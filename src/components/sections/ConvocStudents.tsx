@@ -41,9 +41,14 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
       // Header - Logo
       if (db.config.logo) {
         try {
-          doc.addImage(db.config.logo, 'PNG', 20, 15, 20, 20);
+          // Use auto-detection by omitting the format or using a more robust approach
+          doc.addImage(db.config.logo, 'JPEG', 20, 15, 20, 20); 
         } catch (e) {
-          console.error("Erreur logo:", e);
+          try {
+            doc.addImage(db.config.logo, 'PNG', 20, 15, 20, 20);
+          } catch (e2) {
+            console.error("Erreur logo PDF:", e2);
+          }
         }
       }
 
@@ -77,7 +82,7 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
 
       // Exam Table
       const studentRoom = Object.keys(db.distribution).find(room => 
-        db.distribution[room].some(s => s.id === student.id)
+        db.distribution[room] && db.distribution[room].some(s => s.id === student.id)
       ) || "À définir";
 
       const tableData = db.exams.map(exam => {

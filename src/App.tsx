@@ -18,6 +18,7 @@ import { ExportEDT } from './components/sections/ExportEDT';
 import { ConvocStudents } from './components/sections/ConvocStudents';
 import { ConvocTeachers } from './components/sections/ConvocTeachers';
 import { Corrections } from './components/sections/Corrections';
+import { SecretariatAffichages } from './components/sections/SecretariatAffichages';
 import { ResultsImport } from './components/sections/ResultsImport';
 import { ResultsAnalysis } from './components/sections/ResultsAnalysis';
 import { ResultsReleves } from './components/sections/ResultsReleves';
@@ -26,7 +27,6 @@ import { ResultsSimul } from './components/sections/ResultsSimul';
 import {
   OralConfig,
   SecretariatOrga,
-  SecretariatAffichages,
   SecretariatMatieres,
   SecretariatLots
 } from './components/sections/PlaceholderSections';
