@@ -1,0 +1,328 @@
+import React, { useRef } from 'react';
+import { DB, Student } from '../../types';
+import { Lock, Unlock, Upload, Plus, Trash2, Tag, FileSpreadsheet, Download, Users } from 'lucide-react';
+import { cn, DEFAULT_LABELS } from '../../lib/utils';
+import * as XLSX from 'xlsx';
+
+interface SectionProps {
+  db: DB;
+  updateDb: (updater: (prev: DB) => DB) => void;
+}
+
+export function Students({ db, updateDb }: SectionProps) {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const isLocked = db.uiState.locked.students;
+
+  const toggleLock = () => {
+    updateDb(prev => ({
+      ...prev,
+      uiState: {
+        ...prev.uiState,
+        locked: {
+          ...prev.uiState.locked,
+          students: !isLocked
+        }
+      }
+    }));
+  };
+
+  const addStudent = () => {
+    const newStudent: Student = {
+      id: crypto.randomUUID(),
+      nom: "NOUVEAU",
+      prenom: "Élève",
+      classe: "3A",
+      sexe: "M",
+      tt: false,
+      grades: {}
+    };
+    updateDb(prev => ({
+      ...prev,
+      students: [...prev.students, newStudent]
+    }));
+  };
+
+  const removeStudent = (id: string) => {
+    if (!confirm("Supprimer cet élève ?")) return;
+    updateDb(prev => ({
+      ...prev,
+      students: prev.students.filter(s => s.id !== id)
+    }));
+  };
+
+  const handleExcelImport = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const data = new Uint8Array(event.target?.result as ArrayBuffer);
+      const workbook = XLSX.read(data, { type: 'array' });
+      const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+      const jsonData = XLSX.utils.sheet_to_json(firstSheet);
+
+      const findKey = (row: any, keywords: string[]) => {
+        return Object.keys(row).find(k => keywords.some(kw => k.toLowerCase().includes(kw)));
+      };
+
+      const newStudents: Student[] = jsonData.map((row: any) => {
+        const kNom = findKey(row, ['nom', 'name']);
+        const kPrenom = findKey(row, ['prénom', 'prenom', 'firstname']);
+        const kClasse = findKey(row, ['classe', 'division', 'groupe']);
+        const kSexe = findKey(row, ['sexe', 'gender', 'civilite']);
+        const kMef = findKey(row, ['mef', 'module']);
+        const kAno = findKey(row, ['anonymat', 'numéro', 'code']);
+        const kSpec = findKey(row, ['spécialité', 'speciality', 'option', 'spec']);
+
+        return {
+          id: crypto.randomUUID(),
+          nom: String(row[kNom as string] || "").toUpperCase().trim(),
+          prenom: String(row[kPrenom as string] || "").trim(),
+          classe: String(row[kClasse as string] || "Non Classé").trim(),
+          sexe: String(row[kSexe as string] || "M").toUpperCase().startsWith('F') ? 'F' : 'M',
+          mef: String(row[kMef as string] || "").trim(),
+          anonymat: String(row[kAno as string] || "").trim(),
+          specialty: String(row[kSpec as string] || "").trim(),
+          tt: false,
+          grades: {}
+        };
+      }).filter(s => s.nom !== "");
+
+      updateDb(prev => ({
+        ...prev,
+        students: [...prev.students, ...newStudents]
+      }));
+      alert(`${newStudents.length} élèves importés.`);
+    };
+    reader.readAsArrayBuffer(file);
+    e.target.value = '';
+  };
+
+  const toggleTT = (id: string) => {
+    updateDb(prev => {
+      const students = prev.students.map(s => {
+        if (s.id === id) {
+          const newTT = !s.tt;
+          const labels = s.labels || [];
+          const newLabels = newTT 
+            ? Array.from(new Set([...labels, 'TTEMPS']))
+            : labels.filter(l => l !== 'TTEMPS');
+          return { ...s, tt: newTT, labels: newLabels };
+        }
+        return s;
+      });
+      return { ...prev, students };
+    });
+  };
+
+  const updateStudent = (id: string, field: keyof Student, value: any) => {
+    updateDb(prev => ({
+      ...prev,
+      students: prev.students.map(s => s.id === id ? { ...s, [field]: value } : s)
+    }));
+  };
+
+  return (
+    <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-300">
+      <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-100">
+        <div className="flex flex-wrap justify-between items-center gap-6 mb-8">
+          <div className="flex items-center gap-3">
+            <div className="p-2 bg-indigo-50 rounded-xl text-indigo-600">
+              <Users size={24} />
+            </div>
+            <h3 className="text-xl font-bold text-slate-800 tracking-tight">Gestion des Élèves</h3>
+          </div>
+          <button 
+            onClick={toggleLock}
+            className={cn(
+              "flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold transition-all shadow-md active:scale-95",
+              isLocked 
+                ? "bg-rose-500 text-white shadow-rose-100" 
+                : "bg-indigo-600 text-white shadow-indigo-100"
+            )}
+          >
+            {isLocked ? <Lock size={16} /> : <Unlock size={16} />}
+            {isLocked ? "Base verrouillée" : "Édition active"}
+          </button>
+        </div>
+
+        {!isLocked && (
+          <div className="mb-10 p-10 bg-slate-50 rounded-[32px] border-2 border-dashed border-slate-200 text-center space-y-6 group hover:border-indigo-300 transition-colors">
+            <div className="flex flex-col items-center gap-4">
+              <div className="h-16 w-16 bg-white rounded-full flex items-center justify-center text-indigo-600 shadow-sm border border-slate-100 group-hover:scale-110 transition-transform">
+                <Upload size={28} />
+              </div>
+              <div>
+                <p className="text-lg font-bold text-slate-800">Importer des données</p>
+                <p className="text-sm text-slate-400 mt-1">Glissez votre fichier Excel ou cliquez pour parcourir</p>
+              </div>
+            </div>
+            
+            <div className="flex justify-center gap-4">
+              <button 
+                onClick={() => fileInputRef.current?.click()}
+                className="bg-white text-indigo-700 px-8 py-3 rounded-xl hover:bg-indigo-50 transition-all font-bold border border-indigo-100 shadow-sm"
+              >
+                Choisir un fichier
+              </button>
+              <input 
+                ref={fileInputRef}
+                type="file" 
+                className="hidden" 
+                accept=".csv, .xlsx, .xls"
+                onChange={handleExcelImport}
+              />
+            </div>
+            <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">
+              Format attendu : .xlsx, .xls ou .csv
+            </p>
+          </div>
+        )}
+
+        <div className="mb-6 flex flex-wrap gap-3">
+          {!isLocked && (
+            <button 
+              onClick={addStudent}
+              className="flex items-center gap-2 bg-emerald-500 text-white px-5 py-2.5 rounded-xl font-bold hover:bg-emerald-600 transition-all shadow-md shadow-emerald-100 active:scale-95"
+            >
+              <Plus size={18} />
+              Nouvel élève
+            </button>
+          )}
+          <button 
+            className="flex items-center gap-2 bg-indigo-50 text-indigo-600 px-5 py-2.5 rounded-xl font-bold hover:bg-indigo-100 transition-all"
+            onClick={() => alert("Fonctionnalité en cours d'intégration")}
+          >
+            <Tag size={18} />
+            Étiquettes MEF
+          </button>
+          {!isLocked && db.students.length > 0 && (
+            <button 
+              onClick={() => { if(confirm("Vider toute la liste ?")) updateDb(prev => ({...prev, students: []})) }}
+              className="flex items-center gap-2 text-slate-400 px-5 py-2.5 h-full rounded-xl font-bold hover:text-rose-600 hover:bg-rose-50 transition-all ml-auto"
+            >
+              <Trash2 size={18} />
+              Tout supprimer
+            </button>
+          )}
+        </div>
+
+        <div className="overflow-hidden border border-slate-100 rounded-[2rem] shadow-sm">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="bg-slate-50 text-left">
+                <th className="py-4 px-6 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em]">Nom de l'élève</th>
+                <th className="py-4 px-6 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em]">Prénom</th>
+                <th className="py-4 px-4 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em] text-center w-16">Sexe</th>
+                <th className="py-4 px-6 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em] w-24">Classe</th>
+                <th className="py-4 px-6 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em] w-32">Spécialité</th>
+                <th className="py-4 px-6 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em]">Anonymat</th>
+                <th className="py-4 px-4 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em] text-center w-20">T.Temps</th>
+                {!isLocked && <th className="py-4 px-6 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em] text-center w-16">Actions</th>}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-50">
+              {db.students.map((student) => (
+                <tr key={student.id} className="group hover:bg-slate-50/50 transition-all duration-200">
+                  <td className="py-4 px-6">
+                    <input 
+                      type="text" 
+                      value={student.nom}
+                      disabled={isLocked}
+                      onChange={(e) => updateStudent(student.id, 'nom', e.target.value.toUpperCase())}
+                      className="w-full font-black text-slate-800 bg-transparent border-none outline-none focus:ring-0 uppercase tracking-tight"
+                      placeholder="NOM"
+                    />
+                  </td>
+                  <td className="py-4 px-6">
+                    <input 
+                      type="text" 
+                      value={student.prenom}
+                      disabled={isLocked}
+                      onChange={(e) => updateStudent(student.id, 'prenom', e.target.value)}
+                      className="w-full font-medium text-slate-600 bg-transparent border-none outline-none focus:ring-0"
+                      placeholder="Prénom"
+                    />
+                  </td>
+                  <td className="py-4 px-4 text-center">
+                    <select 
+                      value={student.sexe}
+                      disabled={isLocked}
+                      onChange={(e) => updateStudent(student.id, 'sexe', e.target.value)}
+                      className="text-xs font-bold text-slate-500 bg-slate-100 rounded-lg px-2 py-1 appearance-none cursor-pointer border-none focus:ring-1 focus:ring-indigo-500"
+                    >
+                      <option value="M">M</option>
+                      <option value="F">F</option>
+                    </select>
+                  </td>
+                  <td className="py-4 px-6">
+                    <input 
+                      type="text" 
+                      value={student.classe}
+                      disabled={isLocked}
+                      onChange={(e) => updateStudent(student.id, 'classe', e.target.value)}
+                      className="w-full bg-slate-100 text-slate-700 px-3 py-1.5 rounded-xl text-xs font-black text-center border-none focus:ring-2 focus:ring-indigo-500 transition-all"
+                      placeholder="3A"
+                    />
+                  </td>
+                  <td className="py-4 px-6">
+                    <input 
+                      type="text" 
+                      value={student.specialty || ""}
+                      disabled={isLocked}
+                      onChange={(e) => updateStudent(student.id, 'specialty', e.target.value)}
+                      className="w-full bg-indigo-50/30 text-indigo-700 px-3 py-1.5 rounded-xl text-xs font-bold border-none focus:ring-2 focus:ring-indigo-500 transition-all"
+                      placeholder="Spé"
+                    />
+                  </td>
+                  <td className="py-4 px-6">
+                    <input 
+                      type="text" 
+                      value={student.anonymat || ""}
+                      disabled={isLocked}
+                      placeholder="000"
+                      onChange={(e) => updateStudent(student.id, 'anonymat', e.target.value)}
+                      className="w-full font-mono font-bold text-indigo-600 bg-indigo-50/30 rounded-lg px-3 py-1 text-sm border-none focus:ring-2 focus:ring-indigo-500 text-center"
+                    />
+                  </td>
+                  <td className="py-4 px-4 text-center">
+                    <div className="flex justify-center">
+                      <input 
+                        type="checkbox" 
+                        checked={student.tt}
+                        disabled={isLocked}
+                        onChange={() => toggleTT(student.id)}
+                        className="w-5 h-5 rounded-lg border-2 border-slate-200 text-indigo-600 focus:ring-indigo-500 cursor-pointer transition-all disabled:opacity-50"
+                      />
+                    </div>
+                  </td>
+                  {!isLocked && (
+                    <td className="py-4 px-6 text-center">
+                      <button 
+                        onClick={() => removeStudent(student.id)}
+                        className="opacity-0 group-hover:opacity-100 text-slate-300 hover:text-rose-500 p-2 transition-all"
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {db.students.length === 0 && (
+            <div className="p-20 text-center flex flex-col items-center gap-4 bg-slate-50/30">
+              <div className="p-4 bg-white rounded-full shadow-sm">
+                <Users className="text-slate-200" size={48} />
+              </div>
+              <div>
+                <h4 className="font-bold text-slate-400">Aucun élève enregistré</h4>
+                <p className="text-xs text-slate-300 uppercase tracking-widest mt-1">Utilisez l'import ou ajoutez-en manuellement</p>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,76 @@
+import { clsx, type ClassValue } from "clsx";
+import { twMerge } from "tailwind-merge";
+import { Label, Student } from "../types";
+
+export function cn(...inputs: ClassValue[]) {
+  return twMerge(clsx(inputs));
+}
+
+export const DEFAULT_LABELS: Label[] = [
+  { id: "_l1", code: "TTEMPS", color: "#8e44ad", name: "Tiers-Temps" },
+  { id: "_l2", code: "DNBPRO", color: "#88f10f", name: "DNB Pro" },
+  { id: "_l3", code: "SEGPA", color: "#0f31f1", name: "SEGPA" },
+  { id: "_l4", code: "ULIS", color: "#e6f10f", name: "ULIS" },
+  { id: "_l5", code: "ORDI", color: "#e67e22", name: "Ordinateur" },
+  { id: "_l6", code: "LECT", color: "#27ae60", name: "Assistant Lecteur" },
+  { id: "_l7", code: "AESH", color: "#c0392b", name: "Présence AESH" },
+  { id: "_l8", code: "DICT", color: "#f1c40f", name: "Dictée Aménagée" },
+  { id: "_l9", code: "SCRIPT", color: "#16a085", name: "Scripteur" },
+  { id: "_l10", code: "SORT", color: "#95a5a6", name: "Sortie 1ère Heure" },
+  { id: "_l11", code: "TPSDECOMP", color: "#2c3e50", name: "Temps Décompté" },
+];
+
+export function cleanNumber(val: any): number | null {
+  if (val === undefined || val === null || val === "") return null;
+  if (typeof val === "number") return val;
+  let vStr = val.toString().replace(",", ".").trim();
+  let num = parseFloat(vStr);
+  return isNaN(num) ? null : num;
+}
+
+export function addMinutes(time: string, mins: number): string {
+  if (!time) return "??:??";
+  const [h, m] = time.split(":").map(Number);
+  const date = new Date();
+  date.setHours(h, m + mins);
+  return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
+export function timeToMin(tStr: string): number {
+  if (!tStr) return 0;
+  const [h, m] = tStr.split(":").map(Number);
+  return h * 60 + m;
+}
+
+export const toMin = timeToMin;
+
+export function getMinutesDiff(start: string, end: string): number {
+  return timeToMin(end) - timeToMin(start);
+}
+
+export function getNoteHGEMC(student: Student, splitHGEMC: boolean = false): number | null {
+  if (!student.grades) return null;
+  const g = student.grades;
+
+  if (splitHGEMC) {
+    const hg = cleanNumber(g.hg);
+    const emc = cleanNumber(g.emc);
+    if (hg === null && emc === null) return null;
+    return ((hg || 0) * 1.5 + (emc || 0) * 0.5) / 2;
+  }
+  return cleanNumber(g.hg);
+}
+
+export function getComputedSlots(exam: any, type: 'std' | 'tt'): any[] {
+  if (exam.slots && exam.slots[type] && exam.slots[type].length > 0) {
+    return exam.slots[type].map((s: any, i: number) => ({ ...s, originalIdx: i }));
+  }
+  const startTime = (type === 'tt' && exam.timeTT) ? exam.timeTT : exam.time;
+  const duration = type === 'tt' ? exam.durTT : exam.durStd;
+  const startMin = timeToMin(startTime);
+  const endMin = startMin + parseInt(duration as any);
+  const endH = Math.floor(endMin / 60) % 24;
+  const endM = endMin % 60;
+  const endTime = `${endH.toString().padStart(2, '0')}:${endM.toString().padStart(2, '0')}`;
+  return [{ start: startTime, end: endTime, originalIdx: 0 }];
+}

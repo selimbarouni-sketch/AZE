@@ -1,0 +1,208 @@
+import React from 'react';
+import { DB, Teacher } from '../../types';
+import { GraduationCap, Lock, Unlock, Plus, Trash2, Edit2, AlertCircle } from 'lucide-react';
+import { cn } from '../../lib/utils';
+
+interface SectionProps {
+  db: DB;
+  updateDb: (updater: (prev: DB) => DB) => void;
+}
+
+export function Teachers({ db, updateDb }: SectionProps) {
+  const isLocked = db.uiState.locked.teachers;
+
+  const toggleLock = () => {
+    updateDb(prev => ({
+      ...prev,
+      uiState: {
+        ...prev.uiState,
+        locked: {
+          ...prev.uiState.locked,
+          teachers: !isLocked
+        }
+      }
+    }));
+  };
+
+  const addTeacher = () => {
+    const newTeacher: Teacher = {
+      id: crypto.randomUUID(),
+      civ: "M.",
+      nom: "NOUVEAU",
+      prenom: "Enseignant",
+      matiere: "Divers",
+      noHSE: false
+    };
+    updateDb(prev => ({
+      ...prev,
+      teachers: [...prev.teachers, newTeacher]
+    }));
+  };
+
+  const removeTeacher = (id: number | string) => {
+    if (!confirm("Supprimer cet enseignant ?")) return;
+    updateDb(prev => ({
+      ...prev,
+      teachers: prev.teachers.filter(t => t.id !== id)
+    }));
+  };
+
+  const updateTeacher = (id: number | string, field: keyof Teacher, value: any) => {
+    updateDb(prev => ({
+      ...prev,
+      teachers: prev.teachers.map(t => t.id === id ? { ...t, [field]: value } : t)
+    }));
+  };
+
+  return (
+    <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-300">
+      <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-100">
+        <div className="flex flex-wrap justify-between items-center gap-6 mb-8">
+          <div className="flex items-center gap-3">
+            <div className="p-2 bg-indigo-50 rounded-xl text-indigo-600">
+              <GraduationCap size={24} />
+            </div>
+            <h3 className="text-xl font-bold text-slate-800 tracking-tight">Equipe Pédagogique</h3>
+          </div>
+          <button 
+            onClick={toggleLock}
+            className={cn(
+              "flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold transition-all shadow-md active:scale-95",
+              isLocked 
+                ? "bg-rose-500 text-white shadow-rose-100" 
+                : "bg-indigo-600 text-white shadow-indigo-100"
+            )}
+          >
+            {isLocked ? <Lock size={16} /> : <Unlock size={16} />}
+            {isLocked ? "Equipe figée" : "Mode édition"}
+          </button>
+        </div>
+
+        <div className="mb-6 flex flex-wrap gap-3">
+          {!isLocked && (
+            <>
+              <button 
+                onClick={addTeacher}
+                className="flex items-center gap-2 bg-emerald-500 text-white px-5 py-2.5 rounded-xl font-bold hover:bg-emerald-600 transition-all shadow-md shadow-emerald-100 active:scale-95"
+              >
+                <Plus size={18} />
+                Nouvel enseignant
+              </button>
+              <button 
+                onClick={() => { if(confirm("Vider toute l'équipe ?")) updateDb(prev => ({...prev, teachers: []})) }}
+                className="flex items-center gap-2 text-slate-400 px-5 py-2.5 rounded-xl font-bold hover:text-rose-600 hover:bg-rose-50 transition-all ml-auto"
+              >
+                <Trash2 size={18} />
+                Réinitialiser
+              </button>
+            </>
+          )}
+        </div>
+
+        <div className="overflow-hidden border border-slate-100 rounded-[2rem] shadow-sm">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="bg-slate-50 text-left">
+                <th className="py-4 px-6 text-[10px] font-bold text-slate-400 uppercase tracking-widest w-24">Grade</th>
+                <th className="py-4 px-6 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Nom</th>
+                <th className="py-4 px-6 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Prénom</th>
+                <th className="py-4 px-6 text-[10px] font-bold text-slate-400 uppercase tracking-widest text-center w-32">Refus HSE</th>
+                <th className="py-4 px-6 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Discipline</th>
+                {!isLocked && <th className="py-4 px-6 text-[10px] font-bold text-slate-400 uppercase tracking-widest text-center w-16">Actions</th>}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-50">
+              {db.teachers.sort((a,b) => a.nom.localeCompare(b.nom)).map((teacher) => (
+                <tr key={teacher.id} className={cn(
+                  "group hover:bg-slate-50/50 transition-all duration-200", 
+                  teacher.noHSE && "bg-slate-50/30 opacity-70"
+                )}>
+                  <td className="py-4 px-6">
+                    <select
+                      value={teacher.civ}
+                      disabled={isLocked}
+                      onChange={(e) => updateTeacher(teacher.id, 'civ', e.target.value)}
+                      className="w-full bg-slate-100 text-slate-500 font-bold rounded-lg px-2 py-1 text-xs appearance-none cursor-pointer border-none focus:ring-1 focus:ring-indigo-500"
+                    >
+                      <option value="M.">M.</option>
+                      <option value="Mme">Mme</option>
+                    </select>
+                  </td>
+                  <td className="py-4 px-6">
+                    <input 
+                      type="text" 
+                      value={teacher.nom}
+                      disabled={isLocked}
+                      onChange={(e) => updateTeacher(teacher.id, 'nom', e.target.value.toUpperCase())}
+                      className="w-full font-black text-slate-800 bg-transparent border-none outline-none focus:ring-0 uppercase tracking-tight"
+                    />
+                  </td>
+                  <td className="py-4 px-6">
+                    <input 
+                      type="text" 
+                      value={teacher.prenom}
+                      disabled={isLocked}
+                      onChange={(e) => updateTeacher(teacher.id, 'prenom', e.target.value)}
+                      className="w-full font-medium text-slate-600 bg-transparent border-none outline-none focus:ring-0"
+                    />
+                  </td>
+                  <td className="py-4 px-6 text-center">
+                    <div className="flex justify-center">
+                      <input 
+                        type="checkbox" 
+                        checked={!!teacher.noHSE}
+                        disabled={isLocked}
+                        onChange={(e) => updateTeacher(teacher.id, 'noHSE', e.target.checked)}
+                        className="w-5 h-5 rounded-lg border-2 border-slate-200 text-rose-500 focus:ring-rose-500 cursor-pointer transition-all"
+                      />
+                    </div>
+                  </td>
+                  <td className="py-4 px-6">
+                    <input 
+                      type="text" 
+                      value={teacher.matiere}
+                      disabled={isLocked}
+                      onChange={(e) => updateTeacher(teacher.id, 'matiere', e.target.value)}
+                      className="bg-indigo-50 text-indigo-700 px-3 py-1 rounded-xl text-xs font-black border-none focus:ring-2 focus:ring-indigo-500 transition-all text-center min-w-[100px]"
+                    />
+                  </td>
+                  {!isLocked && (
+                    <td className="py-4 px-6 text-center">
+                      <button 
+                        onClick={() => removeTeacher(teacher.id)}
+                        className="opacity-0 group-hover:opacity-100 text-slate-300 hover:text-rose-500 p-2 transition-all"
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {db.teachers.length === 0 && (
+            <div className="p-20 text-center flex flex-col items-center gap-4 bg-slate-50/30">
+              <div className="p-4 bg-white rounded-full shadow-sm">
+                <GraduationCap className="text-slate-200" size={48} />
+              </div>
+              <div>
+                <h4 className="font-bold text-slate-400">Aucun enseignant répertorié</h4>
+                <p className="text-xs text-slate-300 uppercase tracking-widest mt-1">L'équipe pourra être importée prochainement</p>
+              </div>
+            </div>
+          )}
+        </div>
+        
+        <div className="mt-8 p-6 bg-slate-50 rounded-2xl border border-slate-100 flex items-start gap-4">
+          <div className="p-2 bg-white rounded-xl shadow-sm text-indigo-600">
+            <AlertCircle size={20} />
+          </div>
+          <div>
+            <p className="text-sm font-bold text-slate-800">Gestion des Heures Supplémentaires</p>
+            <p className="text-xs text-slate-500 mt-1 leading-relaxed">Les professeurs ayant coché la case <span className="font-bold text-rose-500">Refus HSE</span> seront exclus des calculs d'indemnités de surveillance excédentaire lors de l'optimisation automatique du planning.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

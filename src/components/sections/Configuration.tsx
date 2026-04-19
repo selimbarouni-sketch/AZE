@@ -1,0 +1,408 @@
+import React from 'react';
+import { DB, Exam } from '../../types';
+import { Settings, Save, Clock, Scissors, Plus, Trash2, Download, CheckCircle, Upload } from 'lucide-react';
+import { cn } from '../../lib/utils';
+
+interface SectionProps {
+  db: DB;
+  updateDb: (updater: (prev: DB) => DB) => void;
+}
+
+export function Configuration({ db, updateDb }: SectionProps) {
+  const handleConfigChange = (field: string, value: any) => {
+    updateDb(prev => ({
+      ...prev,
+      config: {
+        ...prev.config,
+        [field]: value
+      }
+    }));
+  };
+
+  const handleDirectorChange = (field: string, value: string) => {
+    updateDb(prev => ({
+      ...prev,
+      config: {
+        ...prev.config,
+        director: {
+          ...prev.config.director,
+          [field]: value
+        }
+      }
+    }));
+  };
+
+  const handleExamChange = (idx: number, field: keyof Exam, value: any) => {
+    updateDb(prev => {
+      const newExams = [...prev.exams];
+      newExams[idx] = { ...newExams[idx], [field]: value };
+      return { ...prev, exams: newExams };
+    });
+  };
+
+  const addExam = () => {
+    updateDb(prev => ({
+      ...prev,
+      exams: [
+        ...prev.exams,
+        { 
+          name: "Nouvelle Épreuve", 
+          date: new Date().toISOString().split('T')[0], 
+          time: "09:00", 
+          timeTT: "09:00", 
+          durStd: 60, 
+          durTT: 80, 
+          slots: { std: [], tt: [] } 
+        }
+      ]
+    }));
+  };
+
+  const removeExam = (idx: number) => {
+    if (!confirm("Supprimer cette épreuve ?")) return;
+    updateDb(prev => ({
+      ...prev,
+      exams: prev.exams.filter((_, i) => i !== idx)
+    }));
+  };  return (
+    <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-300">
+      <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-100">
+        <div className="flex items-center gap-3 mb-6">
+          <Settings className="text-indigo-600" size={24} />
+          <h3 className="text-xl font-bold text-slate-800 tracking-tight">Paramètres Établissement</h3>
+        </div>
+        
+        <div className="grid grid-cols-1 md:grid-cols-5 gap-6">
+          <div className="md:col-span-1">
+             <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">Logo Établissement</label>
+             <div className="flex flex-col gap-3">
+               <div className="h-20 w-20 bg-slate-50 rounded-2xl border-2 border-dashed border-slate-200 flex items-center justify-center overflow-hidden">
+                 {db.config.logo ? (
+                   <img src={db.config.logo} alt="Logo" className="w-full h-full object-contain" />
+                 ) : (
+                   <div className="text-slate-300 text-xs text-center p-2 font-bold uppercase tracking-tighter">Pas de logo</div>
+                 )}
+               </div>
+               <input 
+                 type="file" 
+                 accept="image/*"
+                 onChange={(e) => {
+                   const file = e.target.files?.[0];
+                   if (file) {
+                     const reader = new FileReader();
+                     reader.onload = (ev) => handleConfigChange('logo', ev.target?.result as string);
+                     reader.readAsDataURL(file);
+                   }
+                 }}
+                 className="text-[10px] text-slate-400 file:mr-2 file:py-1 file:px-2 file:rounded-md file:border-0 file:text-[10px] file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer"
+               />
+             </div>
+          </div>
+          <div className="md:col-span-1">
+            <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">Nom Établissement</label>
+            <input 
+              type="text" 
+              value={db.config.schoolName}
+              onChange={(e) => handleConfigChange('schoolName', e.target.value)}
+              className="w-full bg-slate-50 border-none rounded-xl py-2.5 px-4 text-sm focus:ring-2 focus:ring-indigo-500 outline-none transition-all"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">Ville</label>
+            <input 
+              type="text" 
+              value={db.config.city}
+              onChange={(e) => handleConfigChange('city', e.target.value)}
+              className="w-full bg-slate-50 border-none rounded-xl py-2.5 px-4 text-sm focus:ring-2 focus:ring-indigo-500 outline-none transition-all"
+            />
+          </div>
+          <div className="md:col-span-1">
+            <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">Session</label>
+            <input 
+              type="text" 
+              value={db.config.year}
+              onChange={(e) => handleConfigChange('year', e.target.value)}
+              className="w-full bg-slate-50 border-none rounded-xl py-2.5 px-4 text-sm focus:ring-2 focus:ring-indigo-500 outline-none transition-all"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">Évaluation</label>
+            <select 
+              value={db.config.examType}
+              onChange={(e) => handleConfigChange('examType', e.target.value)}
+              className="w-full bg-slate-50 border-none rounded-xl py-2.5 px-4 text-sm focus:ring-2 focus:ring-indigo-500 outline-none transition-all appearance-none cursor-pointer"
+            >
+              <option value="DNB Blanc">DNB Blanc</option>
+              <option value="DNB">DNB Officiel</option>
+              <option value="BAC Blanc">BAC Blanc</option>
+              <option value="Devoir Commun">Devoir Commun</option>
+              <option value="Concours">Concours</option>
+              <option value="CUSTOM">✏️ Personnalisé...</option>
+            </select>
+            {db.config.examType === 'CUSTOM' && (
+              <input 
+                type="text" 
+                placeholder="Intitulé personnalisé"
+                value={db.config.customExamName || ""}
+                onChange={(e) => handleConfigChange('customExamName', e.target.value)}
+                className="mt-3 w-full bg-slate-50 border-2 border-dashed border-indigo-200 rounded-xl py-2.5 px-4 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
+              />
+            )}
+          </div>
+        </div>
+
+        <div className="mt-8 pt-8 border-t border-slate-100">
+           <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-4">Thème Visuel</label>
+           <div className="flex flex-wrap gap-4">
+              {[
+                { id: 'slate', color: 'bg-slate-600', name: 'Original' },
+                { id: 'indigo', color: 'bg-indigo-600', name: 'Cyan Blue' },
+                { id: 'rose', color: 'bg-rose-600', name: 'Cherry Blossom' },
+                { id: 'emerald', color: 'bg-emerald-600', name: 'Deep Forest' },
+                { id: 'amber', color: 'bg-amber-600', name: 'Golden Sun' },
+                { id: 'violet', color: 'bg-violet-600', name: 'Royal Purple' }
+              ].map(t => (
+                <button
+                  key={t.id}
+                  onClick={() => handleConfigChange('theme', t.id)}
+                  className={cn(
+                    "flex items-center gap-3 px-4 py-2 rounded-2xl border-2 transition-all",
+                    db.config.theme === t.id || (!db.config.theme && t.id === 'slate')
+                      ? "border-indigo-600 bg-indigo-50 text-indigo-700"
+                      : "border-slate-50 bg-white hover:border-slate-200"
+                  )}
+                >
+                  <div className={cn("h-4 w-4 rounded-full", t.color)}></div>
+                  <span className="text-xs font-bold tracking-tight uppercase">{t.name}</span>
+                </button>
+              ))}
+           </div>
+        </div>
+      </div>
+
+      <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-100">
+        <h3 className="text-xl font-bold text-slate-800 mb-6 tracking-tight">Direction & Signature</h3>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-10">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              {[
+                'M. le Principal', 'Mme la Principale', 
+                'M. le Proviseur', 'Mme la Proviseure',
+                "M. le Chef d'établissement", "Mme la Chef d'établissement",
+                'M. le Principal Adjoint', 'Mme la Principale Adjointe',
+                'M. le Proviseur Adjoint', 'Mme la Proviseure Adjointe'
+              ].map(civ => (
+              <button
+                key={civ}
+                onClick={() => handleDirectorChange('civ', civ)}
+                className={cn(
+                  "p-3 rounded-xl text-center transition-all text-xs font-semibold border-2",
+                  db.config.director.civ === civ 
+                    ? "border-indigo-600 bg-indigo-50 text-indigo-700 shadow-sm" 
+                    : "border-slate-50 bg-slate-50 text-slate-500 hover:bg-slate-100"
+                )}
+              >
+                {civ}
+              </button>
+            ))}
+          </div>
+          <div className="space-y-6">
+            <div>
+              <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">Nom du Chef d'établissement</label>
+              <input 
+                type="text" 
+                value={db.config.director.name}
+                onChange={(e) => handleDirectorChange('name', e.target.value)}
+                placeholder="Ex: MAILLART"
+                className="w-full bg-slate-50 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-indigo-500 outline-none transition-all shadow-inner"
+              />
+            </div>
+            <div className="p-4 bg-indigo-900 rounded-2xl text-white shadow-lg overflow-hidden relative group">
+              <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
+                <Settings size={64} />
+              </div>
+              <p className="text-[10px] font-bold uppercase tracking-[0.2em] opacity-60 mb-2">Aperçu Signature</p>
+              <p className="text-xl italic font-serif leading-tight">
+                {db.config.director.civ}<br />
+                {db.config.director.name || "(Nom non défini)"}
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-100 overflow-hidden">
+        <div className="flex flex-wrap justify-between items-center gap-4 mb-8">
+          <div className="flex items-center gap-3">
+            <Clock className="text-indigo-600" size={24} />
+            <h3 className="text-xl font-bold text-slate-800 tracking-tight">Horaires des Épreuves</h3>
+          </div>
+          <button 
+            onClick={addExam}
+            className="flex items-center gap-2 bg-indigo-600 text-white px-5 py-2.5 rounded-xl font-bold hover:bg-indigo-700 transition-all shadow-md shadow-indigo-100 active:scale-95"
+          >
+            <Plus size={18} />
+            Ajouter une épreuve
+          </button>
+        </div>
+        
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left">
+                <th className="pb-4 px-4 text-xs font-bold text-slate-400 uppercase tracking-widest">Épreuve / Spécialité</th>
+                <th className="pb-4 px-4 text-xs font-bold text-slate-400 uppercase tracking-widest">Date</th>
+                <th className="pb-4 px-4 text-xs font-bold text-slate-400 uppercase tracking-widest">Std</th>
+                <th className="pb-4 px-4 text-xs font-bold text-slate-400 uppercase tracking-widest">TT</th>
+                <th className="pb-4 px-4 text-xs font-bold text-slate-400 uppercase tracking-widest text-center">Durée</th>
+                <th className="pb-4 px-4 text-xs font-bold text-slate-400 uppercase tracking-widest text-center">Action</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-50">
+              {db.exams.map((exam, i) => (
+                <tr key={i} className="group hover:bg-slate-50/50 transition-colors">
+                  <td className="py-4 px-4">
+                    <input 
+                      type="text" 
+                      value={exam.name}
+                      onChange={(e) => handleExamChange(i, 'name', e.target.value)}
+                      className="w-full font-bold text-slate-700 border-none bg-transparent focus:ring-0 outline-none mb-1"
+                      placeholder="Nom de l'épreuve"
+                    />
+                    <input 
+                      type="text" 
+                      value={exam.specialty || ""}
+                      onChange={(e) => handleExamChange(i, 'specialty', e.target.value)}
+                      className="w-full text-[10px] text-indigo-500 font-bold border-none bg-transparent focus:ring-0 outline-none uppercase tracking-widest"
+                      placeholder="Spécialité (ex: HGGSP)"
+                    />
+                  </td>
+                  <td className="py-4 px-4">
+                    <input 
+                      type="date" 
+                      value={exam.date}
+                      onChange={(e) => handleExamChange(i, 'date', e.target.value)}
+                      className="bg-slate-50 border-none rounded-lg px-2 py-1 text-xs focus:ring-2 focus:ring-indigo-500"
+                    />
+                  </td>
+                  <td className="py-4 px-4">
+                    <input 
+                      type="time" 
+                      value={exam.time}
+                      onChange={(e) => handleExamChange(i, 'time', e.target.value)}
+                      className="bg-slate-50 border-none rounded-lg px-2 py-1 text-xs focus:ring-2 focus:ring-indigo-500"
+                    />
+                  </td>
+                  <td className="py-4 px-4">
+                    <input 
+                      type="time" 
+                      value={exam.timeTT}
+                      onChange={(e) => handleExamChange(i, 'timeTT', e.target.value)}
+                      className="bg-indigo-50 text-indigo-700 border-none rounded-lg px-2 py-1 text-xs focus:ring-2 focus:ring-indigo-500"
+                    />
+                  </td>
+                  <td className="py-4 px-4">
+                    <div className="flex items-center justify-center gap-2">
+                      <input 
+                        type="number" 
+                        value={exam.durStd}
+                        onChange={(e) => handleExamChange(i, 'durStd', parseInt(e.target.value) || 0)}
+                        className="w-14 bg-slate-50 border-none rounded-lg p-1 text-xs text-center focus:ring-2 focus:ring-indigo-500"
+                      />
+                      <span className="text-slate-300 text-[10px]">/</span>
+                      <input 
+                        type="number" 
+                        value={exam.durTT}
+                        onChange={(e) => handleExamChange(i, 'durTT', parseInt(e.target.value) || 0)}
+                        className="w-14 bg-indigo-50 border-none rounded-lg p-1 text-xs text-center text-indigo-700 font-bold focus:ring-2 focus:ring-indigo-500"
+                      />
+                    </div>
+                  </td>
+                  <td className="py-4 px-4 text-center">
+                    <button 
+                      onClick={() => removeExam(i)}
+                      className="text-slate-300 hover:text-red-500 transition-colors p-2"
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-100">
+        <div className="flex items-center gap-3 mb-6">
+          <Download className="text-indigo-600" size={24} />
+          <h3 className="text-xl font-bold text-slate-800 tracking-tight">Mode Hors Ligne & Export</h3>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+          <div className="p-6 bg-slate-50 rounded-[2rem] border border-slate-100">
+             <p className="text-xs font-black text-slate-400 uppercase tracking-[0.2em] mb-3">Fonctionnement</p>
+             <p className="text-sm text-slate-600 leading-relaxed">
+               BAR_EXAMEN est une application <strong>100% locale</strong>. Toutes vos données sont stockées de manière sécurisée dans la mémoire de votre navigateur (LocalStorage). 
+               Aucune donnée ne quitte votre ordinateur.
+             </p>
+             <div className="mt-4 flex items-center gap-2 text-emerald-600 font-bold text-xs uppercase tracking-widest">
+                <CheckCircle size={14} />
+                Prêt pour le travail sans connexion
+             </div>
+          </div>
+          <div className="space-y-4">
+             <p className="text-xs font-black text-slate-400 uppercase tracking-[0.2em]">Travailler 100% Hors Ligne</p>
+             <p className="text-sm text-slate-500">
+               1. Téléchargez tous les dossiers (ZIP) via le menu <strong>"Settings {">"} Export as ZIP"</strong> en haut à droite.<br/>
+               2. Sur votre ordinateur, installez Node.js si besoin, puis lancez <code>npm install</code> et <code>npm run dev</code>.<br/>
+               3. Utilisez le bouton ci-dessous pour exporter/importer vos données entre différents postes.
+             </p>
+             <button 
+                onClick={() => {
+                  const d = new Date();
+                  const filename = `BAR_EXAMEN_Backup_${d.toISOString().slice(0,10)}.json`;
+                  const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = filename;
+                  a.click();
+                  URL.revokeObjectURL(url);
+                }}
+                className="w-full flex items-center justify-center gap-2 bg-indigo-600 text-white py-3 px-6 rounded-2xl font-bold hover:bg-indigo-700 transition-all shadow-lg shadow-indigo-100"
+             >
+                <Save size={18} />
+                Exporter ma base de données (.json)
+             </button>
+             <button 
+                onClick={() => {
+                  const input = document.createElement('input');
+                  input.type = 'file';
+                  input.accept = 'application/json';
+                  input.onchange = (e: any) => {
+                    const file = e.target.files[0];
+                    if (file) {
+                      const reader = new FileReader();
+                      reader.onload = (ev) => {
+                        try {
+                          const data = JSON.parse(ev.target?.result as string);
+                          if (confirm("Attention : cela va écraser vos données actuelles. Continuer ?")) {
+                            updateDb(() => data);
+                            alert("Base de données restaurée avec succès !");
+                          }
+                        } catch(err) { alert("Erreur lors de la lecture du fichier."); }
+                      };
+                      reader.readAsText(file);
+                    }
+                  };
+                  input.click();
+                }}
+                className="w-full flex items-center justify-center gap-2 bg-white text-indigo-600 border border-indigo-200 py-3 px-6 rounded-2xl font-bold hover:bg-indigo-50 transition-all font-mono text-[10px]"
+             >
+                <Upload size={14} />
+                Restaurer une sauvegarde (.json)
+             </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
