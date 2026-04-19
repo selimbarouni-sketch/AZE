@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { DB, Teacher, Student } from '../../types';
 import { Briefcase, Users, Plus, Trash2, Zap, LayoutGrid, FileSpreadsheet, Package } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { jsPDF } from 'jspdf';
+import 'jspdf-autotable';
 
 interface SectionProps {
   db: DB;
@@ -43,7 +45,53 @@ export function Corrections({ db, updateDb }: SectionProps) {
   };
 
   const generateLots = () => {
-    alert("Génération des lots en cours... (Simulé)");
+    const settings = db.corrections.settings[selectedSubject];
+    if (!settings || settings.teachers.length === 0) {
+      alert("Veuillez d'abord ajouter des correcteurs pour cette discipline.");
+      return;
+    }
+
+    const doc = new jsPDF();
+    const pageWidth = doc.internal.pageSize.getWidth();
+    
+    doc.setFontSize(16);
+    doc.setFont("helvetica", "bold");
+    doc.text(`BORDEREAUX DE CORRECTION - ${subjectNames[selectedSubject].toUpperCase()}`, pageWidth / 2, 20, { align: 'center' });
+    doc.setFontSize(10);
+    doc.text(`${db.config.schoolName} - Session ${db.config.year}`, pageWidth / 2, 27, { align: 'center' });
+
+    settings.teachers.forEach((ct, idx) => {
+      if (idx > 0) doc.addPage();
+      const teacher = db.teachers.find(t => t.id === ct.id);
+      const name = teacher ? `${teacher.nom} ${teacher.prenom}` : "Inconnu";
+
+      doc.setFontSize(14);
+      doc.text(`LOT DE COPIES : ${name}`, 20, 45);
+      doc.setFontSize(10);
+      doc.setFont("helvetica", "normal");
+      doc.text(`Discipline : ${subjectNames[selectedSubject]}`, 20, 52);
+      
+      // Dummy data for example
+      const data = [
+        ["Total copies", db.students.length.toString()],
+        ["Numéros d'anonymat", `De ${db.students[0]?.anonymat || '...'} à ${db.students[db.students.length-1]?.anonymat || '...'}`],
+        ["Date de rendu souhaitée", "Sous 48h"]
+      ];
+
+      (doc as any).autoTable({
+        startY: 60,
+        head: [['Information', 'Valeur']],
+        body: data,
+        theme: 'striped',
+        headStyles: { fillColor: [79, 70, 229] }
+      });
+
+      const finalY = (doc as any).lastAutoTable.finalY + 20;
+      doc.setFont("helvetica", "italic");
+      doc.text("Signature du correcteur pour réception : ...............................................", 20, finalY);
+    });
+
+    doc.save(`Bordereaux_Correction_${selectedSubject}.pdf`);
   };
 
   return (

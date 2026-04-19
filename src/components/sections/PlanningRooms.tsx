@@ -32,14 +32,14 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
     const cStart = toMin(currentSlot.start);
     const cEnd = toMin(currentSlot.end);
 
-    // Check all planning entries for that exam
+    // Check all planning entries
     for (const [key, name] of Object.entries(db.planning)) {
       if (name === teacherName && key !== currentKey) {
-        const [eIdx, rNom, type, sIdx] = key.split('_');
-        if (parseInt(eIdx) !== examIdx) continue; // Different exam (assuming they don't overlap between exams for simplicity, but we could check date if needed)
-        
-        // Check date
-        const otherExam = db.exams[parseInt(eIdx)];
+        const [otherExamIdx, rNom, type, sIdx] = key.split('_');
+        const otherExam = db.exams[parseInt(otherExamIdx)];
+        if (!otherExam) continue;
+
+        // Check if same date
         if (otherExam.date !== exam.date) continue;
 
         const otherSlots = getComputedSlots(otherExam, type as 'std' | 'tt');
@@ -51,7 +51,7 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
 
         // Simple overlap check
         if (Math.max(cStart, oStart) < Math.min(cEnd, oEnd)) {
-          return `Occupé(e) en salle ${rNom}`;
+          return `Occupé(e) en salle ${rNom} (${otherExam.name})`;
         }
       }
     }
