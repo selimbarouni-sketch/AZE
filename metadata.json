@@ -1,5 +1,5 @@
 {
-  "name": "BAR_EXAM",
+  "name": "Gestion Examen BAROUNI",
   "description": "Système de gestion et d'organisation des examens (DNB, Bac, Concours) avec planification des surveillances, répartition des élèves et analyse des résultats.",
   "requestFramePermissions": [],
   "majorCapabilities": []

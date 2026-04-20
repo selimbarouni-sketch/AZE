@@ -116,7 +116,7 @@ export function Sidebar({ activeSection, setActiveSection, examType, year, logo,
           <span className={cn(
               "text-lg font-black tracking-tight leading-tight",
               isMidnight ? "text-slate-100" : "text-slate-800"
-          )}>BAR_EXAMEN</span>
+          )}>G.E. BAROUNI</span>
           <span className="text-[10px] uppercase tracking-widest text-slate-400 font-bold">{examType} {year}</span>
         </div>
       </div>

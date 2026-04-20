@@ -126,65 +126,30 @@ export function SecretariatMatieres({ db }: SectionProps) {
                 try { doc.addImage(db.config.logo, 'PNG', pageWidth*0.75 - logoSize/2, 12, logoSize, logoSize * 0.75); } catch(e){}
             }
 
-            // LEFT HALF: PV
-            doc.setFontSize(20);
-            doc.setFont("helvetica", "bold");
-            doc.text("PROCÈS-VERBAL DE SALLE", pageWidth / 4, 52, { align: 'center' });
-            doc.setFontSize(10);
-            doc.text(`${db.config.examType} - ${exam.name}`, 15, 62);
-            doc.text(`Salle: ${room.nom} | Date: ${new Date(exam.date).toLocaleDateString('fr-FR')}`, 15, 68);
-
-            autoTable(doc, {
-                startY: 75,
-                head: [['#', 'Nom & Prénom', 'T.Temps', 'Répétiteur']],
-                body: (db.distribution[roomName] || []).map((s, i) => [
-                    i+1, 
-                    `${s.nom.toUpperCase()} ${s.prenom}`, 
-                    s.tt ? 'OUI' : 'NON', 
-                    s.profRepetiteur || ''
-                ]),
-                theme: 'grid',
-                headStyles: { fillColor: [31, 41, 55], fontSize: 10 },
-                styles: { fontSize: 9, cellPadding: 3 },
-                margin: { left: 15, right: pageWidth / 2 + 15 },
-                tableWidth: (pageWidth / 2) - 30
-            });
-
-            autoTable(doc, {
-                startY: (doc as any).lastAutoTable.finalY + 12,
-                head: [['RELEVÉ DES INCIDENTS / ABSENCES']],
-                body: Array.from({ length: 6 }).map(() => ['', '']),
-                theme: 'grid',
-                styles: { fontSize: 8 },
-                headStyles: { fillColor: [13, 148, 136] },
-                margin: { left: 15, right: pageWidth / 2 + 15 },
-                tableWidth: (pageWidth / 2) - 30
-            });
-
-            // RIGHT HALF: ROADMAP / COVER
-            const rightX = pageWidth / 2 + 15;
+            // LEFT HALF: COVER / ROOM INFO
+            const leftX = 15;
             doc.setFontSize(26);
             doc.setFont("helvetica", "bold");
-            doc.text(`${db.config.examType} ${db.config.year}`, pageWidth * 0.75, 52, { align: 'center' });
+            doc.text(`${db.config.examType} ${db.config.year}`, pageWidth / 4, 52, { align: 'center' });
             
             doc.setFontSize(14);
-            doc.text("POCHETTE D'ORGANISATION", pageWidth * 0.75, 65, { align: 'center' });
+            doc.text("POCHETTE D'ORGANISATION (COPIES)", pageWidth / 4, 65, { align: 'center' });
 
             doc.setDrawColor(0);
             doc.setLineWidth(1);
-            doc.rect(rightX, 75, (pageWidth / 2) - 30, 40);
+            doc.rect(leftX, 75, (pageWidth / 2) - 30, 40);
             doc.setFontSize(12);
-            doc.text(`ÉPREUVE : ${exam.name.toUpperCase()}`, rightX + 10, 88);
-            doc.text(`DATE : ${new Date(exam.date).toLocaleDateString('fr-FR')}`, rightX + 10, 98);
+            doc.text(`ÉPREUVE : ${exam.name.toUpperCase()}`, leftX + 10, 88);
+            doc.text(`DATE : ${new Date(exam.date).toLocaleDateString('fr-FR')}`, leftX + 10, 98);
             doc.setFontSize(18);
-            doc.text(`SALLE : ${room.nom}`, rightX + 10, 110);
+            doc.text(`SALLE : ${room.nom}`, leftX + 10, 110);
 
             if (room.isTT) {
                 doc.setDrawColor(147, 51, 234);
-                doc.rect(pageWidth - 65, 78, 50, 12);
+                doc.rect(pageWidth / 2 - 65, 78, 50, 12);
                 doc.setTextColor(147, 51, 234);
                 doc.setFontSize(12);
-                doc.text("TIERS-TEMPS", pageWidth - 40, 86, { align: 'center' });
+                doc.text("TIERS-TEMPS", pageWidth / 2 - 40, 86, { align: 'center' });
                 doc.setTextColor(0);
             }
 
@@ -206,6 +171,42 @@ export function SecretariatMatieres({ db }: SectionProps) {
                 theme: 'grid',
                 headStyles: { fillColor: [31, 41, 55] },
                 styles: { fontSize: 10, cellPadding: 5 },
+                margin: { left: leftX },
+                tableWidth: (pageWidth / 2) - 30
+            });
+
+            // RIGHT HALF: PV (LISTE D'ÉMARGEMENT)
+            const rightX = pageWidth / 2 + 15;
+            doc.setFontSize(20);
+            doc.setFont("helvetica", "bold");
+            doc.text("PROCÈS-VERBAL DE SALLE", pageWidth * 0.75, 52, { align: 'center' });
+            doc.setFontSize(10);
+            doc.text(`${db.config.examType} - ${exam.name}`, rightX, 62);
+            doc.text(`Salle: ${room.nom} | Date: ${new Date(exam.date).toLocaleDateString('fr-FR')}`, rightX, 68);
+
+            autoTable(doc, {
+                startY: 75,
+                head: [['#', 'Nom & Prénom', 'T.Temps', 'Répétiteur']],
+                body: (db.distribution[roomName] || []).map((s, i) => [
+                    i+1, 
+                    `${s.nom.toUpperCase()} ${s.prenom}`, 
+                    s.tt ? 'OUI' : 'NON', 
+                    s.profRepetiteur || ''
+                ]),
+                theme: 'grid',
+                headStyles: { fillColor: [31, 41, 55], fontSize: 10 },
+                styles: { fontSize: 9, cellPadding: 3 },
+                margin: { left: rightX },
+                tableWidth: (pageWidth / 2) - 30
+            });
+
+            autoTable(doc, {
+                startY: (doc as any).lastAutoTable.finalY + 12,
+                head: [['RELEVÉ DES INCIDENTS / ABSENCES']],
+                body: Array.from({ length: 6 }).map(() => ['', '']),
+                theme: 'grid',
+                styles: { fontSize: 8 },
+                headStyles: { fillColor: [13, 148, 136] },
                 margin: { left: rightX },
                 tableWidth: (pageWidth / 2) - 30
             });

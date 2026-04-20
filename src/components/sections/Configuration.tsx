@@ -414,7 +414,7 @@ export function Configuration({ db, updateDb }: SectionProps) {
           <div className="p-6 bg-slate-50 rounded-[2rem] border border-slate-100">
              <p className="text-xs font-black text-slate-400 uppercase tracking-[0.2em] mb-3">Fonctionnement</p>
              <p className="text-sm text-slate-600 leading-relaxed">
-               BAR_EXAMEN est une application <strong>100% locale</strong>. Toutes vos données sont stockées de manière sécurisée dans la mémoire de votre navigateur (LocalStorage). 
+               Gestion Examen BAROUNI est une application <strong>100% locale</strong>. Toutes vos données sont stockées de manière sécurisée dans la mémoire de votre navigateur (LocalStorage). 
                Aucune donnée ne quitte votre ordinateur.
              </p>
              <div className="mt-4 flex items-center gap-2 text-emerald-600 font-bold text-xs uppercase tracking-widest">
@@ -432,7 +432,7 @@ export function Configuration({ db, updateDb }: SectionProps) {
              <button 
                 onClick={() => {
                   const d = new Date();
-                  const filename = `BAR_EXAMEN_Backup_${d.toISOString().slice(0,10)}.json`;
+                  const filename = `Gestion_Examen_BAROUNI_Backup_${d.toISOString().slice(0,10)}.json`;
                   const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
                   const url = URL.createObjectURL(blob);
                   const a = document.createElement('a');
