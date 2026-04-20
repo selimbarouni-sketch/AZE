@@ -116,12 +116,15 @@ export function SecretariatMatieres({ db }: SectionProps) {
             doc.setDrawColor(211, 84, 0);
             doc.rect(10, 10, pageWidth - 20, pageHeight - 20);
 
-            if (db.config.logo && db.config.logo.startsWith('data:image')) {
-                try { doc.addImage(db.config.logo, 'JPEG', pageWidth/2 - 15, 20, 30, 30); } catch(e){}
+            if (db.config.logo) {
+                const logoSize = 40;
+                try { doc.addImage(db.config.logo, 'JPEG', pageWidth/2 - logoSize/2, 20, logoSize, logoSize * 0.75); } catch(e){
+                    try { doc.addImage(db.config.logo, 'PNG', pageWidth/2 - logoSize/2, 20, logoSize, logoSize * 0.75); } catch(e2){}
+                }
             }
-            doc.setFontSize(12);
+            doc.setFontSize(16);
             doc.setFont("helvetica", "bold");
-            doc.text(db.config.schoolName, pageWidth/2, 55, { align: 'center' });
+            doc.text(db.config.schoolName, pageWidth/2, 60, { align: 'center' });
 
             doc.setFontSize(36);
             doc.text("POCHETTE MATIÈRE", pageWidth / 2, 85, { align: 'center' });
@@ -136,25 +139,50 @@ export function SecretariatMatieres({ db }: SectionProps) {
             doc.setFontSize(18);
             doc.text(`EFFECTIF SALLE : ${db.distribution[room.nom]?.length} CANDIDATS`, pageWidth / 2, 175, { align: 'center' });
 
-            // PAGE B: Consignes Matière
+            // PAGE B: Actions à Réaliser (TAF)
             doc.addPage();
             doc.setLineWidth(1.5);
-            doc.setDrawColor(211, 84, 0);
+            doc.setDrawColor(31, 41, 55);
             doc.rect(10, 10, pageWidth - 20, pageHeight - 20);
 
-            doc.setFontSize(18);
+            doc.setFontSize(22);
             doc.setFont("helvetica", "bold");
-            doc.text("CONSIGNES POUR CETTE ÉPREUVE :", 20, 30);
+            doc.text("ACTIONS À RÉALISER", pageWidth / 2, 30, { align: 'center' });
             
-            doc.setFont("helvetica", "normal");
-            doc.setFontSize(11);
-            const lines = (db.config.txtPochetteMatieres || "Effectif exact.").split('\n');
-            let currentY = 45;
-             lines.forEach(line => {
-                const splitLine = doc.splitTextToSize(line, pageWidth - 40);
-                doc.text(splitLine, 20, currentY);
-                currentY += (splitLine.length * 6) + 2;
+            const tafData = [
+                ["", "Installation des élèves"],
+                ["", "PV de séance"],
+                ["", "Vérification du nombre de sujets"],
+                ["", "Lecture des consignes à l'attention des candidats"],
+                ["", "Règles spécifiques (matériel, téléphone, pagination, etc.)"],
+                ["", "Récupération des copies et émargement"],
+                ["", "Vérification de la pagination"],
+                ["", "Tri des copies dans l'ordre de la liste d'émargement"],
+                ["", "Dépôt des copies au secrétariat dès la fin de l'épreuve"]
+            ];
+
+            autoTable(doc, {
+                startY: 40,
+                head: [['Fait', "Description de l'action"]],
+                body: tafData,
+                theme: 'grid',
+                headStyles: { fillColor: [241, 245, 249], textColor: [31, 41, 55], fontStyle: 'bold' },
+                columnStyles: {
+                    0: { cellWidth: 20, halign: 'center', minCellHeight: 12 },
+                    1: { cellWidth: 'auto' }
+                },
+                styles: { fontSize: 11, cellPadding: 5 }
             });
+
+            // Signature if available
+            if (db.config.signatureImage) {
+                doc.setFontSize(10);
+                doc.text(db.config.director.civ, pageWidth - 60, (doc as any).lastAutoTable.finalY + 15);
+                try {
+                    doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 70, (doc as any).lastAutoTable.finalY + 20, 50, 25);
+                } catch(e) {}
+                doc.text(db.config.director.name, pageWidth - 60, (doc as any).lastAutoTable.finalY + 50);
+            }
         });
     });
 

@@ -36,36 +36,37 @@ export function ConvocTeachers({ db, updateDb }: SectionProps) {
       if (idx > 0) doc.addPage();
       const fullName = `${teacher.nom} ${teacher.prenom}`;
 
-      // Header - Logo
-      if (db.config.logo && db.config.logo.startsWith('data:image')) {
+      // Header - Logo - Centered and Larger
+      if (db.config.logo) {
+        const logoSize = 35;
         try {
-          doc.addImage(db.config.logo, 'JPEG', 10, 10, 25, 12); 
+          doc.addImage(db.config.logo, 'JPEG', pageWidth / 2 - logoSize / 2, 10, logoSize, logoSize * 0.75); 
         } catch (e) {
-          try { doc.addImage(db.config.logo, 'PNG', 10, 10, 25, 12); } catch (e2) {}
+          try { doc.addImage(db.config.logo, 'PNG', pageWidth / 2 - logoSize / 2, 10, logoSize, logoSize * 0.75); } catch (e2) {}
         }
       }
 
       // Header Context
       doc.setFont("helvetica", "normal");
       doc.setFontSize(10);
-      doc.text(db.config.examType || "DNB BLANC", pageWidth - 15, 15, { align: 'right' });
-      doc.text(`Session ${db.config.year}`, pageWidth - 15, 20, { align: 'right' });
+      doc.text(db.config.examType || "EXAMEN", pageWidth - 15, 18, { align: 'right' });
+      doc.text(`Session ${db.config.year}`, pageWidth - 15, 23, { align: 'right' });
 
       doc.setFont("helvetica", "bold");
       doc.setFontSize(14);
-      doc.text(db.config.schoolName || "LFI Victor Hugo Djerba TUNISIE", pageWidth / 2, 18, { align: 'center' });
+      doc.text(db.config.schoolName || "", pageWidth / 2, 40, { align: 'center' });
 
       // Title
       doc.setFontSize(24);
       doc.setFont("helvetica", "bold");
-      doc.text("CONVOCATION SURVEILLANCE", pageWidth / 2, 40, { align: 'center' });
+      doc.text("CONVOCATION SURVEILLANCE", pageWidth / 2, 55, { align: 'center' });
 
       // Recipient box (Modern rounded look)
       doc.setDrawColor(31, 41, 55);
       doc.setLineWidth(0.7);
-      doc.roundedRect(15, 50, pageWidth - 30, 18, 2, 2);
+      doc.roundedRect(15, 65, pageWidth - 30, 18, 2, 2);
       doc.setFontSize(14);
-      doc.text(`Destinataire : ${teacher.civ} ${teacher.nom.toUpperCase()} ${teacher.prenom}`, 22, 61);
+      doc.text(`Destinataire : ${teacher.civ} ${teacher.nom.toUpperCase()} ${teacher.prenom}`, 22, 76);
 
       const tableData: any[] = [];
       Object.entries(db.planning).forEach(([key, name]) => {
@@ -79,11 +80,11 @@ export function ConvocTeachers({ db, updateDb }: SectionProps) {
           
           if (slot) {
             tableData.push([
-               new Date(exam.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
-               slot.start,
-               slot.end,
-               exam.name,
-               rNom
+              new Date(exam.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
+              slot.start,
+              slot.end,
+              exam.name,
+              rNom
             ]);
           }
         }
@@ -93,7 +94,7 @@ export function ConvocTeachers({ db, updateDb }: SectionProps) {
       tableData.sort((a,b) => a[0].localeCompare(b[0]) || a[1].localeCompare(b[1]));
 
       autoTable(doc, {
-        startY: 80,
+        startY: 95,
         head: [['Date', 'Début', 'Fin', 'Épreuve', 'Salle']],
         body: tableData,
         theme: 'grid',
@@ -118,12 +119,19 @@ export function ConvocTeachers({ db, updateDb }: SectionProps) {
           currentY += (splitLine.length * 6);
       });
 
-      const sigY = Math.max(currentY + 20, pageHeight - 50);
+      const sigY = Math.max(currentY + 20, pageHeight - 55);
       doc.setFontSize(10);
-      doc.text(`Fait à ${db.config.city || "TUNISIE"}, le ${new Date().toLocaleDateString('fr-FR')}`, pageWidth - 15, sigY, { align: 'right' });
+      doc.text(`Fait à ${db.config.city || "Djerba"}, le ${new Date().toLocaleDateString('fr-FR')}`, pageWidth - 15, sigY, { align: 'right' });
       doc.setFont("helvetica", "bold");
       doc.text(`${db.config.director.civ}`, pageWidth - 15, sigY + 8, { align: 'right' });
-      doc.text(`${db.config.director.name}`, pageWidth - 15, sigY + 16, { align: 'right' });
+      
+      if (db.config.signatureImage) {
+          try {
+              doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 65, sigY + 12, 50, 25);
+          } catch(e) {}
+      }
+      
+      doc.text(`${db.config.director.name}`, pageWidth - 15, sigY + 40, { align: 'right' });
     });
 
     doc.save(`Convocations_Surveillants_${db.config.examType}.pdf`);

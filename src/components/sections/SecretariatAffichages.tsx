@@ -19,41 +19,53 @@ export function SecretariatAffichages({ db }: SectionProps) {
       db.rooms.filter(r => db.distribution[r.nom]?.length > 0).forEach((room, rIdx) => {
         doc.addPage();
 
-        // Header
-        if (db.config.logo && db.config.logo.startsWith('data:image')) {
-          try { doc.addImage(db.config.logo, 'JPEG', 15, 10, 20, 15); } catch(e){
-              try { doc.addImage(db.config.logo, 'PNG', 15, 10, 20, 15); } catch(e2){}
+        // Header - Centered Logo
+        if (db.config.logo) {
+          const logoSize = 30;
+          try { doc.addImage(db.config.logo, 'JPEG', pageWidth / 2 - logoSize / 2, 10, logoSize, logoSize * 0.75); } catch(e){
+              try { doc.addImage(db.config.logo, 'PNG', pageWidth / 2 - logoSize / 2, 10, logoSize, logoSize * 0.75); } catch(e2){}
           }
         }
 
         doc.setFontSize(14);
         doc.setFont("helvetica", "bold");
-        doc.text(db.config.schoolName, pageWidth / 2, 15, { align: 'center' });
+        doc.text(db.config.schoolName, pageWidth / 2, 40, { align: 'center' });
         doc.setFontSize(10);
         doc.setFont("helvetica", "normal");
-        doc.text(`${db.config.examType} - Session ${db.config.year}`, pageWidth / 2, 22, { align: 'center' });
+        doc.text(`${db.config.examType} - Session ${db.config.year}`, pageWidth / 2, 47, { align: 'center' });
         
         doc.setFontSize(18);
         doc.setFont("helvetica", "bold");
-        doc.text(`Émargement - ${exam.name} - Salle ${room.nom}`, 20, 40);
+        doc.text(`Émargement - ${exam.name} - Salle ${room.nom}`, 20, 65);
         
         doc.setFontSize(10);
         doc.setFont("helvetica", "normal");
-        doc.text(`Date : ${new Date(exam.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}`, 20, 50);
+        doc.text(`Date : ${new Date(exam.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}`, 20, 75);
         
         const type = room.isTT ? 'tt' : 'std';
         const slots = (exam.slots as any)[type] || [];
-        const slot = slots[0] || { start: '??:??', end: '??:??' };
+        const duration = room.isTT ? exam.durTT : exam.durStd;
+        const startTime = room.isTT ? exam.timeTT : exam.time;
+        
+        // Calculate end time if only start is available
+        const getEndTime = (start: string, durationMin: number) => {
+            const [h, m] = start.split(':').map(Number);
+            const date = new Date();
+            date.setHours(h, m + durationMin);
+            return `${date.getHours().toString().padStart(2, '0')}:${date.getMinutes().toString().padStart(2, '0')}`;
+        };
+
+        const slot = slots[0] || { start: startTime, end: getEndTime(startTime, duration) };
         
         doc.setFont("helvetica", "bold");
-        doc.text(`Horaire : ${slot.start} - ${slot.end}`, 20, 58);
-        doc.text(`Effectif : ${db.distribution[room.nom]?.length} élèves`, pageWidth - 20, 58, { align: 'right' });
+        doc.text(`Horaire : ${slot.start} - ${slot.end}`, 20, 83);
+        doc.text(`Effectif : ${db.distribution[room.nom]?.length} élèves`, pageWidth - 20, 83, { align: 'right' });
 
         const students = [...(db.distribution[room.nom] || [])].sort((a,b) => a.nom.localeCompare(b.nom));
         const body = students.map((s, i) => [s.nom.toUpperCase(), s.prenom, s.classe, s.anonymat || '', '']);
 
         autoTable(doc, {
-          startY: 65,
+          startY: 90,
           head: [['Nom', 'Prénom', 'Classe', 'Anonymat', 'Signature']],
           body: body,
           theme: 'grid',
@@ -78,29 +90,32 @@ export function SecretariatAffichages({ db }: SectionProps) {
         doc.addPage();
         
         if (db.config.logo) {
-            try { doc.addImage(db.config.logo, 'PNG', 15, 10, 20, 15); } catch(e){}
+            const logoSize = 30;
+            try { doc.addImage(db.config.logo, 'JPEG', pageWidth / 2 - logoSize / 2, 10, logoSize, logoSize * 0.75); } catch(e){
+                try { doc.addImage(db.config.logo, 'PNG', pageWidth / 2 - logoSize / 2, 10, logoSize, logoSize * 0.75); } catch(e2){}
+            }
         }
         
         doc.setFontSize(14);
         doc.setFont("helvetica", "bold");
-        doc.text(db.config.schoolName, pageWidth / 2, 15, { align: 'center' });
+        doc.text(db.config.schoolName, pageWidth / 2, 40, { align: 'center' });
         doc.setFontSize(10);
         doc.setFont("helvetica", "normal");
-        doc.text(`${db.config.examType} - Session ${db.config.year}`, pageWidth / 2, 22, { align: 'center' });
+        doc.text(`${db.config.examType} - Session ${db.config.year}`, pageWidth / 2, 47, { align: 'center' });
 
         doc.setFontSize(18);
         doc.setFont("helvetica", "bold");
-        doc.text(`Liste d'affichage - Salle ${room.nom}`, 20, 40);
+        doc.text(`Liste d'affichage - Salle ${room.nom}`, 20, 65);
         
         doc.setFontSize(12);
-        doc.text(room.isTT ? "Tiers-Temps" : "Standard", 20, 50);
-        doc.text(`Effectif : ${db.distribution[room.nom]?.length} élèves`, pageWidth - 20, 50, { align: 'right' });
+        doc.text(room.isTT ? "Tiers-Temps" : "Standard", 20, 75);
+        doc.text(`Effectif : ${db.distribution[room.nom]?.length} élèves`, pageWidth - 20, 75, { align: 'right' });
 
         const students = [...(db.distribution[room.nom] || [])].sort((a,b) => a.nom.localeCompare(b.nom));
         const body = students.map(s => [s.nom.toUpperCase(), s.prenom, s.classe, s.anonymat || '', s.tt ? 'OUI' : '']);
 
         autoTable(doc, {
-            startY: 55,
+            startY: 80,
             head: [['Nom', 'Prénom', 'Classe', 'Anonymat', 'TT']],
             body: body,
             theme: 'grid',
@@ -118,7 +133,10 @@ export function SecretariatAffichages({ db }: SectionProps) {
       const pageWidth = doc.internal.pageSize.getWidth();
 
       if (db.config.logo) {
-          try { doc.addImage(db.config.logo, 'PNG', 15, 10, 25, 15); } catch(e){}
+          const logoSize = 35;
+          try { doc.addImage(db.config.logo, 'JPEG', pageWidth / 2 - logoSize / 2, 10, logoSize, logoSize * 0.75); } catch(e){
+              try { doc.addImage(db.config.logo, 'PNG', pageWidth / 2 - logoSize / 2, 10, logoSize, logoSize * 0.75); } catch(e2){}
+          }
       }
 
       doc.setFontSize(22);

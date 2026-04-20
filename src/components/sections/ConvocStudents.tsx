@@ -38,47 +38,48 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
     db.students.filter(s => s && s.nom && s.prenom).sort((a,b) => (a.classe || "").localeCompare(b.classe || "") || (a.nom || "").localeCompare(b.nom || "")).forEach((student, idx) => {
       if (idx > 0) doc.addPage();
 
-      // Header - Logo(s)
-      if (db.config.logo && db.config.logo.startsWith('data:image')) {
+      // Header - Logo(s) - Centered and Larger
+      if (db.config.logo) {
+        const logoSize = 35;
         try {
-          doc.addImage(db.config.logo, 'JPEG', 15, 10, 20, 20); 
+          doc.addImage(db.config.logo, 'JPEG', pageWidth / 2 - logoSize / 2, 10, logoSize, logoSize * 0.75); 
         } catch (e) {
-          try { doc.addImage(db.config.logo, 'PNG', 15, 10, 20, 20); } catch (e2) {}
+          try { doc.addImage(db.config.logo, 'PNG', pageWidth / 2 - logoSize / 2, 10, logoSize, logoSize * 0.75); } catch (e2) {}
         }
       }
 
       doc.setFontSize(14);
       doc.setFont("helvetica", "bold");
-      doc.text(db.config.schoolName || "LFI Victor Hugo Djerba TUNISIE", pageWidth / 2, 20, { align: 'center' });
+      doc.text(db.config.schoolName || "", pageWidth / 2, 40, { align: 'center' });
       
       doc.setFontSize(10);
       doc.setFont("helvetica", "normal");
-      doc.text(db.config.examType || "DNB BLANC", pageWidth - 15, 18, { align: 'right' });
+      doc.text(db.config.examType || "EXAMEN", pageWidth - 15, 18, { align: 'right' });
       doc.text(`Session ${db.config.year}`, pageWidth - 15, 23, { align: 'right' });
 
       doc.setFontSize(22);
       doc.setFont("helvetica", "bold");
-      doc.text("CONVOCATION", pageWidth / 2, 45, { align: 'center' });
+      doc.text("CONVOCATION", pageWidth / 2, 55, { align: 'center' });
 
       // Student info box
       doc.setDrawColor(0);
       doc.setLineWidth(0.5);
-      doc.rect(15, 55, pageWidth - 30, 25);
+      doc.rect(15, 65, pageWidth - 30, 25);
       
       doc.setFontSize(14);
       doc.setFont("helvetica", "bold");
       const studentName = `${student.nom.toUpperCase()} ${student.prenom}`;
-      doc.text(`Candidat(e) : ${studentName}`, 20, 63);
-      doc.text(`Classe : ${student.classe}`, pageWidth / 2 + 30, 63);
+      doc.text(`Candidat(e) : ${studentName}`, 20, 73);
+      doc.text(`Classe : ${student.classe}`, pageWidth / 2 + 30, 73);
       
       const studentRoom = Object.keys(db.distribution).find(room => 
         db.distribution[room] && db.distribution[room].some(s => s.id === student.id)
       ) || "À définir";
-      doc.text(`Salle : ${studentRoom}`, pageWidth / 2 + 30, 73);
+      doc.text(`Salle : ${studentRoom}`, pageWidth / 2 + 30, 83);
 
       doc.setFontSize(10);
       doc.setFont("helvetica", "normal");
-      doc.text("Veuillez vous présenter aux épreuves selon le planning ci-dessous :", 15, 90);
+      doc.text("Veuillez vous présenter aux épreuves selon le planning ci-dessous :", 15, 100);
 
       // Exam Table
       const tableData = db.exams.map(exam => {
@@ -95,7 +96,7 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
       });
 
       autoTable(doc, {
-        startY: 95,
+        startY: 105,
         head: [['Date', 'Épreuve', 'Début', 'Fin']],
         body: tableData,
         theme: 'striped',
@@ -124,20 +125,27 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
       if (student.labels && student.labels.length > 0) {
           doc.setDrawColor(255, 230, 150);
           doc.setFillColor(255, 250, 230);
-          doc.rect(15, Math.min(currentY + 5, pageHeight - 60), pageWidth - 100, 15, 'FD');
+          doc.rect(15, Math.min(currentY + 5, pageHeight - 75), pageWidth - 100, 15, 'FD');
           doc.setFont("helvetica", "bold");
-          doc.text("Aménagement(s) mis en œuvre :", 20, Math.min(currentY + 11, pageHeight - 54));
+          doc.text("Aménagement(s) mis en œuvre :", 20, Math.min(currentY + 11, pageHeight - 69));
           doc.setFont("helvetica", "normal");
-          doc.text(`• ${student.labels.join(', ')}`, 20, Math.min(currentY + 17, pageHeight - 48));
+          doc.text(`• ${student.labels.join(', ')}`, 20, Math.min(currentY + 17, pageHeight - 63));
       }
 
       // Signature
-      const sigY = pageHeight - 45;
+      const sigY = pageHeight - 55;
       doc.setFontSize(11);
-      doc.text(`Fait à ${db.config.city || "TUNISIE"}, le ${new Date().toLocaleDateString('fr-FR')}`, pageWidth - 20, sigY, { align: 'right' });
+      doc.text(`Fait à ${db.config.city || "Djerba"}, le ${new Date().toLocaleDateString('fr-FR')}`, pageWidth - 20, sigY, { align: 'right' });
       doc.setFont("helvetica", "bold");
       doc.text(`${db.config.director.civ}`, pageWidth - 20, sigY + 8, { align: 'right' });
-      doc.text(`${db.config.director.name}`, pageWidth - 20, sigY + 16, { align: 'right' });
+      
+      if (db.config.signatureImage) {
+          try {
+              doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 70, sigY + 12, 50, 25);
+          } catch(e) {}
+      }
+      
+      doc.text(`${db.config.director.name}`, pageWidth - 20, sigY + 40, { align: 'right' });
     });
 
     doc.save(`Convocations_Eleves_${db.config.examType}.pdf`);
@@ -160,7 +168,7 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
 
             // LEFT SIDE: PROCÈS-VERBAL DE SALLE
             if (db.config.logo) {
-                try { doc.addImage(db.config.logo, 'PNG', 15, 10, 15, 10); } catch(e){}
+                try { doc.addImage(db.config.logo, 'PNG', 15, 10, 20, 15); } catch(e){}
             }
 
             doc.setFontSize(14);
@@ -215,7 +223,7 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
             // RIGHT SIDE: ROADMAP
             const rightStartX = pageWidth / 2 + 15;
             if (db.config.logo) {
-                try { doc.addImage(db.config.logo, 'PNG', rightStartX, 10, 15, 10); } catch(e){}
+                try { doc.addImage(db.config.logo, 'PNG', rightStartX, 10, 20, 15); } catch(e){}
             }
             doc.setFontSize(18);
             doc.setFont("helvetica", "bold");

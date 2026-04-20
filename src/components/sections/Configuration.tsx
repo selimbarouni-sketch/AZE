@@ -240,6 +240,33 @@ export function Configuration({ db, updateDb }: SectionProps) {
                 className="w-full bg-slate-50 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-indigo-500 outline-none transition-all shadow-inner"
               />
             </div>
+            
+            <div>
+              <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">Signature (Image)</label>
+              <div className="flex items-center gap-4">
+                <div className="h-16 w-32 bg-slate-50 rounded-xl border border-dashed border-slate-200 flex items-center justify-center overflow-hidden">
+                  {db.config.signatureImage ? (
+                    <img src={db.config.signatureImage} alt="Signature" className="h-full object-contain" />
+                  ) : (
+                    <span className="text-[10px] text-slate-300">Pas d'image</span>
+                  )}
+                </div>
+                <input 
+                  type="file" 
+                  accept="image/*"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) {
+                      const reader = new FileReader();
+                      reader.onload = (ev) => handleConfigChange('signatureImage', ev.target?.result as string);
+                      reader.readAsDataURL(file);
+                    }
+                  }}
+                  className="text-[10px] text-slate-400"
+                />
+              </div>
+            </div>
+
             <div className="p-4 bg-indigo-900 rounded-2xl text-white shadow-lg overflow-hidden relative group">
               <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
                 <Settings size={64} />

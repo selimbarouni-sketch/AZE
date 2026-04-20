@@ -17,6 +17,7 @@ export interface Config {
   nbSurv: number;
   director: Director;
   signature: string;
+  signatureImage?: string;
   scienceSubjects: string[];
   city: string;
   examType: string;
