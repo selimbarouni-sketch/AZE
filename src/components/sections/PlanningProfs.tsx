@@ -19,27 +19,32 @@ export function PlanningProfs({ db, updateDb }: SectionProps) {
       workload[`${t.nom} ${t.prenom}`] = { assigned: 0 };
     });
 
-    // Calculate assigned hours from planning
-    Object.entries(db.planning).forEach(([key, teacherName]) => {
-      if (!teacherName) return;
-      
-      const [examIdx, roomName, type, slotIdx] = key.split('_');
-      const exam = db.exams[parseInt(examIdx)];
-      if (!exam) return;
+    const datasetsToSearch = (db as any).datasets ? Object.values((db as any).datasets) : [{ planning: db.planning, exams: db.exams }];
 
-      const slots = getComputedSlots(exam, type as 'std' | 'tt');
-      const slot = slots[parseInt(slotIdx)];
-      
-      if (slot) {
-        const duration = toMin(slot.end) - toMin(slot.start);
-        if (workload[teacherName]) {
-          workload[teacherName].assigned += duration;
+    datasetsToSearch.forEach((dataset: any) => {
+      // Calculate assigned hours from planning
+      Object.entries(dataset.planning || {}).forEach(([key, teacherName]) => {
+        if (!teacherName) return;
+        
+        const [examIdx, roomName, type, slotIdx] = key.split('_');
+        const exam = dataset.exams?.[parseInt(examIdx)];
+        if (!exam) return;
+
+        const slots = getComputedSlots(exam, type as 'std' | 'tt');
+        const slot = slots[parseInt(slotIdx)];
+        
+        if (slot) {
+          const duration = toMin(slot.end) - toMin(slot.start);
+          const tName = teacherName as string;
+          if (workload[tName]) {
+            workload[tName].assigned += duration;
+          }
         }
-      }
+      });
     });
 
     return workload;
-  }, [db.teachers, db.planning, db.exams]);
+  }, [db.teachers, db.planning, db.exams, (db as any).datasets]);
 
   const formatDuration = (mins: number) => {
     const h = Math.floor(mins / 60);

@@ -31,11 +31,11 @@ import {
   SecretariatLots
 } from './components/sections/PlaceholderSections';
 
-import { DB, Config, Student, Room, Teacher, CorrectorSetting, SubjectCorrections, Lot, Exam } from './types';
+import { DB, Config, Student, Room, Teacher, CorrectorSetting, SubjectCorrections, Lot, Exam, ExamDataset } from './types';
 import { DEFAULT_LABELS, cn } from './lib/utils';
 import { Save, FileInput } from 'lucide-react';
 
-const STORAGE_KEY = 'OrgaExamCollege_State';
+const STORAGE_KEY = 'OrgaExamCollege_State_v2'; // Changed key to force clean state if needed, or I can migrate
 
 const INITIAL_EXAMS: Exam[] = [
   { name: "Français (Grammaire)", date: "2026-04-16", time: "09:00", timeTT: "09:00", durStd: 90, durTT: 120, slots: { std: [], tt: [] } },
@@ -45,39 +45,41 @@ const INITIAL_EXAMS: Exam[] = [
   { name: "Sciences", date: "2026-04-17", time: "13:30", timeTT: "13:30", durStd: 60, durTT: 80, slots: { std: [], tt: [] } }
 ];
 
+const createEmptyDataset = (examType: string): ExamDataset => ({
+  students: [],
+  distribution: {},
+  planning: {},
+  oralPlanning: {},
+  exams: INITIAL_EXAMS,
+  corrections: { settings: {}, lots: {} },
+  locked: { students: false, rooms: false, teachers: false, distrib: false, grades: false, simul: false }
+});
+
 const INITIAL_DB: DB = {
   config: {
     schoolName: "",
     year: "2026",
     logo: "",
     nbSurv: 1,
-    director: { civ: "M. le Chef d'établissement", name: "" },
+    director: { civ: "Le chef d'établissement", name: "" },
     signature: "",
     scienceSubjects: ['SVT', 'PC', 'TECH'],
     city: "",
     examType: "DNB Blanc",
     labels: DEFAULT_LABELS
   },
-  students: [],
   rooms: [],
   teachers: [],
-  distribution: {},
-  planning: {},
-  exams: INITIAL_EXAMS,
-  uiState: {
-    locked: {
-      students: false,
-      rooms: false,
-      teachers: false,
-      distrib: false,
-      grades: false,
-      simul: false
-    }
+  datasets: {
+    "DNB Blanc": createEmptyDataset("DNB Blanc"),
+    "BAC Blanc": createEmptyDataset("BAC Blanc"),
+    "EAF Blanc": createEmptyDataset("EAF Blanc")
   },
-  corrections: {
-    settings: {},
-    lots: {}
-  }
+  uiState: {
+    activeDataset: "DNB Blanc",
+    locked: { teachers: false, rooms: false }
+  },
+  ...createEmptyDataset("DNB Blanc")
 };
 
 export default function App() {
@@ -86,9 +88,23 @@ export default function App() {
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
-        // Ensure some defaults if they're missing due to older versions
-        if (!parsed.config.labels) parsed.config.labels = DEFAULT_LABELS;
-        if (!parsed.exams) parsed.exams = INITIAL_EXAMS;
+        // Basic check to see if it's the old format
+        if (!parsed.datasets) {
+             console.log("Migrating old DB format...");
+             const migrated: DB = { ...INITIAL_DB, ...parsed, datasets: { ...INITIAL_DB.datasets } };
+             const activeType = parsed.config.examType || "DNB Blanc";
+             migrated.datasets[activeType] = {
+                 students: parsed.students || [],
+                 distribution: parsed.distribution || {},
+                 planning: parsed.planning || {},
+                 oralPlanning: parsed.oralPlanning || {},
+                 exams: parsed.exams || INITIAL_EXAMS,
+                 corrections: parsed.corrections || { settings: {}, lots: {} },
+                 locked: parsed.uiState?.locked || INITIAL_DB.datasets["DNB Blanc"].locked
+             };
+             migrated.uiState.activeDataset = activeType;
+             return migrated;
+        }
         return parsed;
       } catch (e) {
         console.error("Error loading saved state", e);
@@ -108,9 +124,37 @@ export default function App() {
   const updateDb = useCallback((updater: (prev: DB) => DB) => {
     setDb(prev => {
       const next = updater(prev);
-      if (lastUnsavedTime === null) setLastUnsavedTime(Date.now());
-      return next;
+      const currentActiveKey = next.uiState.activeDataset || next.config.examType || 'DNB Blanc';
+      
+      // Ensure dataset exists
+      const datasets = { ...next.datasets };
+      if (!datasets[currentActiveKey]) {
+          datasets[currentActiveKey] = createEmptyDataset(currentActiveKey);
+      }
+
+      // Sync active dataset with the properties we just updated in 'next' (which is the flat view)
+      const datasetProps: ExamDataset = {
+        students: next.students,
+        distribution: next.distribution,
+        planning: next.planning,
+        oralPlanning: next.oralPlanning,
+        exams: next.exams,
+        corrections: next.corrections,
+        locked: next.locked
+      };
+
+      datasets[currentActiveKey] = datasetProps;
+
+      return {
+        ...next,
+        datasets,
+        uiState: {
+            ...next.uiState,
+            activeDataset: currentActiveKey
+        }
+      };
     });
+    if (lastUnsavedTime === null) setLastUnsavedTime(Date.now());
   }, [lastUnsavedTime]);
 
   const handleGlobalSave = () => {

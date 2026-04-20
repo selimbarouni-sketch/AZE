@@ -35,11 +35,11 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
     const pageWidth = doc.internal.pageSize.getWidth();
     const pageHeight = doc.internal.pageSize.getHeight();
 
-    db.students.sort((a,b) => (a.classe + a.nom).localeCompare(b.classe + b.nom)).forEach((student, idx) => {
+    db.students.filter(s => s && s.nom && s.prenom).sort((a,b) => (a.classe || "").localeCompare(b.classe || "") || (a.nom || "").localeCompare(b.nom || "")).forEach((student, idx) => {
       if (idx > 0) doc.addPage();
 
       // Header - Logo(s)
-      if (db.config.logo) {
+      if (db.config.logo && db.config.logo.startsWith('data:image')) {
         try {
           doc.addImage(db.config.logo, 'JPEG', 15, 10, 20, 20); 
         } catch (e) {
@@ -65,8 +65,10 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
       doc.setLineWidth(0.5);
       doc.rect(15, 55, pageWidth - 30, 25);
       
-      doc.setFontSize(12);
-      doc.text(`Candidat(e) : ${student.nom} ${student.prenom}`, 20, 63);
+      doc.setFontSize(14);
+      doc.setFont("helvetica", "bold");
+      const studentName = `${student.nom.toUpperCase()} ${student.prenom}`;
+      doc.text(`Candidat(e) : ${studentName}`, 20, 63);
       doc.text(`Classe : ${student.classe}`, pageWidth / 2 + 30, 63);
       
       const studentRoom = Object.keys(db.distribution).find(room => 
@@ -370,7 +372,7 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
 
       // Student list for that room in 2 columns if many
       const students = [...(db.distribution[room.nom] || [])].sort((a,b) => a.nom.localeCompare(b.nom));
-      const studentData = students.map((s, i) => [i + 1, s.nom, s.prenom, s.classe, '']);
+      const studentData = students.map((s, i) => [i + 1, s.nom.toUpperCase(), s.prenom, s.classe, '']);
       
       (doc as any).autoTable({
         startY: 190,
@@ -378,7 +380,7 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
         body: studentData,
         theme: 'grid',
         headStyles: { fillColor: [51, 65, 85], fontSize: 12, halign: 'center' },
-        styles: { fontSize: 11, cellPadding: 4 },
+        styles: { fontSize: 11, cellPadding: 4, fontStyle: 'bold' },
         columnStyles: {
           0: { cellWidth: 20, halign: 'center' },
           4: { cellWidth: 60 }

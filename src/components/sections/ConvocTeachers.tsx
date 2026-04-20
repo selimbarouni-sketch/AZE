@@ -24,7 +24,7 @@ export function ConvocTeachers({ db, updateDb }: SectionProps) {
     );
 
     if (teachersWithPlanning.length === 0) {
-      alert("Aucun professeur n'est encore affecté au planning.");
+      alert("Aucun professeur n'est encore affecté au planning pour cette épreuve.");
       return;
     }
 
@@ -32,12 +32,12 @@ export function ConvocTeachers({ db, updateDb }: SectionProps) {
     const pageWidth = doc.internal.pageSize.getWidth();
     const pageHeight = doc.internal.pageSize.getHeight();
 
-    teachersWithPlanning.sort((a,b) => a.nom.localeCompare(b.nom)).forEach((teacher, idx) => {
+    teachersWithPlanning.filter(t => t && t.nom).sort((a,b) => (a.nom || "").localeCompare(b.nom || "")).forEach((teacher, idx) => {
       if (idx > 0) doc.addPage();
       const fullName = `${teacher.nom} ${teacher.prenom}`;
 
       // Header - Logo
-      if (db.config.logo) {
+      if (db.config.logo && db.config.logo.startsWith('data:image')) {
         try {
           doc.addImage(db.config.logo, 'JPEG', 15, 10, 20, 20); 
         } catch (e) {

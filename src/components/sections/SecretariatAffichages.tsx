@@ -19,7 +19,7 @@ export function SecretariatAffichages({ db }: SectionProps) {
       if (idx > 0) doc.addPage();
 
       // Header
-      if (db.config.logo) {
+      if (db.config.logo && db.config.logo.startsWith('data:image')) {
         try { doc.addImage(db.config.logo, 'JPEG', 20, 10, 15, 15); } catch(e){
             try { doc.addImage(db.config.logo, 'PNG', 20, 10, 15, 15); } catch(e2){}
         }
@@ -35,7 +35,7 @@ export function SecretariatAffichages({ db }: SectionProps) {
       doc.text(`${db.config.examType} ${db.config.year}`, pageWidth / 2, 42, { align: 'center' });
 
       const students = [...(db.distribution[room.nom] || [])].sort((a,b) => a.nom.localeCompare(b.nom));
-      const body = students.map((s, i) => [i+1, s.nom, s.prenom, s.classe, '']);
+      const body = students.map((s, i) => [i+1, s.nom.toUpperCase(), s.prenom, s.classe, '']);
 
       (doc as any).autoTable({
         startY: 50,
@@ -43,7 +43,7 @@ export function SecretariatAffichages({ db }: SectionProps) {
         body: body,
         theme: 'grid',
         headStyles: { fillColor: [51, 65, 85] },
-        styles: { fontSize: 9, cellPadding: 3 },
+        styles: { fontSize: 9, cellPadding: 3, fontStyle: 'bold' },
         columnStyles: {
             0: { cellWidth: 15 },
             4: { cellWidth: 50 }
@@ -68,7 +68,7 @@ export function SecretariatAffichages({ db }: SectionProps) {
     const allStudents: any[] = [];
     db.students.forEach(s => {
         const room = Object.keys(db.distribution).find(r => db.distribution[r]?.some(st => st.id === s.id)) || "??";
-        allStudents.push([s.nom, s.prenom, s.classe, room]);
+        allStudents.push([s.nom.toUpperCase(), s.prenom, s.classe, room]);
     });
 
     allStudents.sort((a,b) => a[0].localeCompare(b[0]));
@@ -79,7 +79,7 @@ export function SecretariatAffichages({ db }: SectionProps) {
         body: allStudents,
         theme: 'striped',
         headStyles: { fillColor: [79, 70, 229] },
-        styles: { fontSize: 8 }
+        styles: { fontSize: 8, fontStyle: 'bold' }
     });
 
     doc.save(`Liste_Affichage_Couloir_${db.config.examType}.pdf`);

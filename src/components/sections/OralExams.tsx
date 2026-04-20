@@ -76,7 +76,8 @@ export function OralExams({ db, updateDb }: SectionProps) {
       doc.setLineWidth(0.5);
       doc.rect(20, 55, pageWidth - 40, 40);
       doc.setFont("helvetica", "bold");
-      doc.text(`${s.nom} ${s.prenom}`, 30, 70);
+      const studentName = `${s.nom.toUpperCase()} ${s.prenom}`;
+      doc.text(studentName, 30, 70);
       doc.setFont("helvetica", "normal");
       doc.text(`Classe : ${s.classe}`, 30, 80);
 

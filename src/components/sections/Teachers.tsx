@@ -28,11 +28,17 @@ export function Teachers({ db, updateDb }: SectionProps) {
         return Object.keys(row).find(k => keywords.some(kw => k.toLowerCase().includes(kw)));
       };
 
-      const newTeachers: Teacher[] = jsonData.map((row: any) => {
+       const newTeachers: Teacher[] = jsonData.map((row: any) => {
         const kCiv = findKey(row, ['civ', 'genre', 'titre', 'civilite']);
         const kNom = findKey(row, ['nom', 'name', 'last']);
         const kPrenom = findKey(row, ['prénom', 'prenom', 'first']);
         const kMat = findKey(row, ['matiere', 'discipline', 'subject']);
+        const kAvail = findKey(row, ['dispo', 'avail', 'temps']);
+
+        let avail: 'full' | 'morning' | 'afternoon' = 'full';
+        const valAvail = String(row[kAvail as string] || "").toLowerCase();
+        if (valAvail.includes('matin')) avail = 'morning';
+        else if (valAvail.includes('midi') || valAvail.includes('soir')) avail = 'afternoon';
 
         return {
           id: crypto.randomUUID(),
@@ -40,7 +46,8 @@ export function Teachers({ db, updateDb }: SectionProps) {
           nom: String(row[kNom as string] || "").toUpperCase().trim(),
           prenom: String(row[kPrenom as string] || "").trim(),
           matiere: String(row[kMat as string] || "Divers").trim(),
-          noHSE: false
+          noHSE: false,
+          availability: avail
         };
       }).filter(t => t.nom !== "");
 
@@ -74,7 +81,8 @@ export function Teachers({ db, updateDb }: SectionProps) {
       nom: "NOUVEAU",
       prenom: "Enseignant",
       matiere: "Divers",
-      noHSE: false
+      noHSE: false,
+      availability: 'full'
     };
     updateDb(prev => ({
       ...prev,
@@ -167,6 +175,7 @@ export function Teachers({ db, updateDb }: SectionProps) {
                 <th className="py-4 px-6 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Nom</th>
                 <th className="py-4 px-6 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Prénom</th>
                 <th className="py-4 px-6 text-[10px] font-bold text-slate-400 uppercase tracking-widest text-center w-32">Refus HSE</th>
+                <th className="py-4 px-6 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Disponibilité</th>
                 <th className="py-4 px-6 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Discipline</th>
                 {!isLocked && <th className="py-4 px-6 text-[10px] font-bold text-slate-400 uppercase tracking-widest text-center w-16">Actions</th>}
               </tr>
@@ -216,6 +225,18 @@ export function Teachers({ db, updateDb }: SectionProps) {
                         className="w-5 h-5 rounded-lg border-2 border-slate-200 text-rose-500 focus:ring-rose-500 cursor-pointer transition-all"
                       />
                     </div>
+                  </td>
+                  <td className="py-4 px-6">
+                    <select
+                      value={teacher.availability || 'full'}
+                      disabled={isLocked}
+                      onChange={(e) => updateTeacher(teacher.id, 'availability', e.target.value)}
+                      className="w-full bg-slate-100 text-slate-600 font-bold rounded-xl px-3 py-1.5 text-[10px] uppercase tracking-tighter appearance-none cursor-pointer border-none focus:ring-1 focus:ring-indigo-500"
+                    >
+                      <option value="full">Toute la journée</option>
+                      <option value="morning">Matinée uniquement</option>
+                      <option value="afternoon">Après-midi uniquement</option>
+                    </select>
                   </td>
                   <td className="py-4 px-6">
                     <input 

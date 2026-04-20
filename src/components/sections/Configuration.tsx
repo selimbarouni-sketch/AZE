@@ -209,10 +209,10 @@ export function Configuration({ db, updateDb }: SectionProps) {
       <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-100">
         <h3 className="text-xl font-bold text-slate-800 mb-6 tracking-tight">Direction & Signature</h3>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-10">
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 gap-3">
               {[
-                'Le proviseur', 'La proviseure',
-                "Le chef d'établissement", "La chef d'établissement"
+                'Le proviseur',
+                "Le chef d'établissement"
               ].map(civ => (
               <button
                 key={civ}
@@ -249,6 +249,30 @@ export function Configuration({ db, updateDb }: SectionProps) {
                 {db.config.director.name || "(Nom non défini)"}
               </p>
             </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-100">
+        <h3 className="text-xl font-bold text-slate-800 mb-6 tracking-tight">Personnalisation des Documents</h3>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+          <div className="space-y-4">
+            <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest">Contenu "Pochette d'Organisation"</label>
+            <textarea 
+              value={db.config.txtPochetteOrga || ""}
+              onChange={(e) => handleConfigChange('txtPochetteOrga', e.target.value)}
+              placeholder="Instructions pour la pochette d'organisation..."
+              className="w-full h-32 bg-slate-50 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-indigo-500 outline-none transition-all"
+            />
+          </div>
+          <div className="space-y-4">
+            <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest">Contenu "Pochettes Matières"</label>
+            <textarea 
+              value={db.config.txtPochetteMatieres || ""}
+              onChange={(e) => handleConfigChange('txtPochetteMatieres', e.target.value)}
+              placeholder="Instructions pour les pochettes par matière..."
+              className="w-full h-32 bg-slate-50 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-indigo-500 outline-none transition-all"
+            />
           </div>
         </div>
       </div>

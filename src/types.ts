@@ -26,6 +26,8 @@ export interface Config {
   txtPochetteActions?: string;
   txtPochetteProfs?: string;
   txtPochetteEleves?: string;
+  txtPochetteOrga?: string;
+  txtPochetteMatieres?: string;
   txtConvocInfo?: string;
   txtConvocProfsInfo?: string;
   theme?: 'indigo' | 'rose' | 'emerald' | 'amber' | 'slate' | 'violet';
@@ -85,6 +87,7 @@ export interface Teacher {
   prenom: string;
   matiere: string;
   noHSE?: boolean;
+  availability?: 'full' | 'morning' | 'afternoon';
 }
 
 export interface CorrectorSetting {
@@ -106,21 +109,26 @@ export interface Lot {
   copies: Student[];
 }
 
-export interface DB {
-  config: Config;
+export interface ExamDataset {
   students: Student[];
-  rooms: Room[];
-  teachers: Teacher[];
   distribution: Record<string, Student[]>;
   planning: Record<string, string>;
   oralPlanning?: Record<string, { studentId: string; time: string; room: string; jury: string[] }>;
   exams: Exam[];
-  uiState: {
-    locked: Record<string, boolean>;
-  };
   corrections: {
     settings: Record<string, SubjectCorrections>;
     lots: Record<string, Lot[]>;
   };
-  classStats?: Record<string, Record<string, number>>;
+  locked: Record<string, boolean>;
+}
+
+export interface DB extends ExamDataset {
+  config: Config;
+  rooms: Room[];
+  teachers: Teacher[];
+  datasets: Record<string, ExamDataset>;
+  uiState: {
+    activeDataset: string;
+    locked: Record<string, boolean>; // Global locks if needed
+  };
 }
