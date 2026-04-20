@@ -31,7 +31,7 @@ export interface Config {
   txtPochetteMatieres?: string;
   txtConvocInfo?: string;
   txtConvocProfsInfo?: string;
-  theme?: 'indigo' | 'rose' | 'emerald' | 'amber' | 'slate' | 'violet' | 'midnight' | 'blue';
+  theme?: 'azure' | 'organic' | 'nordic' | 'soft' | 'slate' | 'midnight';
 }
 
 export interface Slot {
@@ -69,6 +69,7 @@ export interface Student {
   annualGrades?: Record<string, number | null | undefined>;
   tiersTemps?: boolean; // Some places use this instead/as well as tt
   specialty?: string;
+  profRepetiteur?: string;
 }
 
 export interface Room {

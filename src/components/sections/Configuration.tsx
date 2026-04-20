@@ -181,14 +181,12 @@ export function Configuration({ db, updateDb }: SectionProps) {
            <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-4">Thème Visuel</label>
            <div className="flex flex-wrap gap-4">
               {[
-                { id: 'slate', color: 'bg-slate-600', name: 'Original' },
-                { id: 'indigo', color: 'bg-indigo-600', name: 'Cyan Blue' },
-                { id: 'rose', color: 'bg-rose-600', name: 'Cherry Blossom' },
-                { id: 'emerald', color: 'bg-emerald-600', name: 'Deep Forest' },
-                { id: 'amber', color: 'bg-amber-600', name: 'Golden Sun' },
-                { id: 'violet', color: 'bg-violet-600', name: 'Royal Purple' },
-                { id: 'blue', color: 'bg-blue-700', name: 'Bleu Roi' },
-                { id: 'midnight', color: 'bg-slate-900', name: 'Midnight Blue' }
+                { id: 'slate', color: 'bg-slate-600', name: 'Gris Industriel' },
+                { id: 'azure', color: 'bg-sky-400', name: 'Bleu Azur' },
+                { id: 'organic', color: 'bg-[#5A5A40]', name: 'Écru & Olive' },
+                { id: 'nordic', color: 'bg-slate-100', name: 'Neige Nordique' },
+                { id: 'soft', color: 'bg-emerald-200', name: 'Menthe Douce' },
+                { id: 'midnight', color: 'bg-slate-900', name: 'Minuit Profond' }
               ].map(t => (
                 <button
                   key={t.id}

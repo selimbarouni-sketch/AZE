@@ -222,13 +222,11 @@ export default function App() {
   return (
     <div className={cn(
       "flex h-screen overflow-hidden font-sans",
-      db.config.theme === 'rose' ? "bg-rose-50 text-rose-950" :
-      db.config.theme === 'emerald' ? "bg-emerald-50 text-emerald-950" :
-      db.config.theme === 'amber' ? "bg-amber-50 text-amber-950" :
+      db.config.theme === 'soft' ? "bg-emerald-50 text-emerald-950 theme-soft" :
+      db.config.theme === 'nordic' ? "bg-white text-slate-900 theme-nordic" :
+      db.config.theme === 'organic' ? "bg-[#f5f5f0] text-[#3f3f37] theme-organic" :
       db.config.theme === 'slate' ? "bg-slate-50 text-slate-900" :
-      db.config.theme === 'violet' ? "bg-violet-50 text-violet-950" :
-      db.config.theme === 'indigo' ? "bg-indigo-50 text-indigo-950" :
-      db.config.theme === 'blue' ? "bg-blue-600 text-white theme-blue" :
+      db.config.theme === 'azure' ? "bg-sky-50 text-sky-950 theme-azure" :
       db.config.theme === 'midnight' ? "bg-slate-950 text-white theme-midnight" :
       "bg-slate-50 text-slate-900"
     )}>

@@ -73,6 +73,7 @@ export function Students({ db, updateDb }: SectionProps) {
         const kMef = findKey(row, ['mef', 'module']);
         const kAno = findKey(row, ['anonymat', 'numéro', 'code']);
         const kSpec = findKey(row, ['spécialité', 'speciality', 'option', 'spec']);
+        const kRep = findKey(row, ['répétiteur', 'repetiteur', 'prof', 'secrétaire']);
 
         return {
           id: crypto.randomUUID(),
@@ -83,6 +84,7 @@ export function Students({ db, updateDb }: SectionProps) {
           mef: String(row[kMef as string] || "").trim(),
           anonymat: String(row[kAno as string] || "").trim(),
           specialty: String(row[kSpec as string] || "").trim(),
+          profRepetiteur: String(row[kRep as string] || "").trim(),
           tt: false,
           grades: {}
         };
@@ -216,6 +218,7 @@ export function Students({ db, updateDb }: SectionProps) {
                 <th className="py-4 px-4 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em] text-center w-16">Sexe</th>
                 <th className="py-4 px-6 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em] w-24">Classe</th>
                 <th className="py-4 px-6 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em] w-32">Spécialité</th>
+                <th className="py-4 px-6 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em] w-32">Prof Répétiteur</th>
                 <th className="py-4 px-6 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em]">Anonymat</th>
                 <th className="py-4 px-4 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em] text-center w-20">T.Temps</th>
                 {!isLocked && <th className="py-4 px-6 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em] text-center w-16">Actions</th>}
@@ -273,6 +276,16 @@ export function Students({ db, updateDb }: SectionProps) {
                       onChange={(e) => updateStudent(student.id, 'specialty', e.target.value)}
                       className="w-full bg-indigo-50/30 text-indigo-700 px-3 py-1.5 rounded-xl text-xs font-bold border-none focus:ring-2 focus:ring-indigo-500 transition-all"
                       placeholder="Spé"
+                    />
+                  </td>
+                  <td className="py-4 px-6">
+                    <input 
+                      type="text" 
+                      value={student.profRepetiteur || ""}
+                      disabled={isLocked}
+                      onChange={(e) => updateStudent(student.id, 'profRepetiteur', e.target.value)}
+                      className="w-full bg-amber-50/30 text-amber-700 px-3 py-1.5 rounded-xl text-xs font-bold border-none focus:ring-2 focus:ring-indigo-500 transition-all"
+                      placeholder="Répétiteur"
                     />
                   </td>
                   <td className="py-4 px-6">

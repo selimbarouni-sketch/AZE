@@ -87,18 +87,23 @@ export function SecretariatAffichages({ db }: SectionProps) {
     const pageWidth = doc.internal.pageSize.getWidth();
     const pageHeight = doc.internal.pageSize.getHeight();
 
+    let pageAdded = false;
+
     db.exams.forEach((exam, eIdx) => {
-      // Grouping logic: We need to know which students are in which room for this exam
-      // The distribution is already room-based in db.distribution
-      db.rooms.filter(r => db.distribution[r.nom]?.length > 0).forEach((room, rIdx) => {
+      // Improved robust room iteration
+      const activeRooms = Object.keys(db.distribution).filter(rName => db.distribution[rName]?.length > 0);
+      
+      activeRooms.forEach((roomName) => {
+        const room = db.rooms.find(r => r.nom === roomName) || { nom: roomName, isTT: false } as any;
         doc.addPage();
+        pageAdded = true;
 
         // 1. Header Logos (Centered)
         if (db.config.logo) {
-          const logoWidth = 60;
-          const logoHeight = logoWidth * 0.25;
+          const logoWidth = 50;
+          const logoHeight = logoWidth * 0.8;
           try {
-            doc.addImage(db.config.logo, 'PNG', (pageWidth - logoWidth) / 2, 10, logoWidth, logoHeight);
+            doc.addImage(db.config.logo, 'PNG', (pageWidth - logoWidth) / 2, 8, logoWidth, logoHeight);
           } catch (e) {}
         }
 
@@ -106,37 +111,35 @@ export function SecretariatAffichages({ db }: SectionProps) {
         doc.setDrawColor(0);
         doc.setLineWidth(0.5);
         
-        // Title: Liste d'émergement (J1/J2)
-        doc.setFillColor(240, 240, 240);
-        doc.rect(20, 35, pageWidth - 40, 10, 'F');
-        doc.rect(20, 35, pageWidth - 40, 10, 'D');
+        doc.setFillColor(245, 245, 245);
+        doc.rect(15, 35, pageWidth - 30, 12, 'F');
+        doc.rect(15, 35, pageWidth - 30, 12, 'D');
         doc.setFontSize(16);
         doc.setFont("helvetica", "bold");
-        doc.text(`Liste d'émergement (J${eIdx + 1})`, pageWidth / 2, 42, { align: 'center' });
+        doc.text(`LISTE D'ÉMARGEMENT PAR SPÉCIALITÉ`, pageWidth / 2, 43, { align: 'center' });
 
-        // Subtitle: Bac Blanc N°1 (or exam name)
-        doc.rect(20, 45, pageWidth - 40, 10, 'D');
+        doc.rect(15, 47, pageWidth - 30, 10, 'D');
+        doc.setFontSize(12);
+        doc.text(`${db.config.examType} ${db.config.year} - ${exam.name}`, pageWidth / 2, 53, { align: 'center' });
+
+        // Room and Date row
+        doc.setFillColor(255, 230, 150); 
+        doc.rect(15, 57, 40, 12, 'F');
+        doc.rect(15, 57, 40, 12, 'D');
         doc.setFontSize(14);
-        doc.text(db.config.customExamName || exam.name || "Bac Blanc", pageWidth / 2, 52, { align: 'center' });
+        doc.text("SALLE", 35, 65, { align: 'center' });
 
-        // Room and Date Row
-        doc.setFillColor(255, 200, 50); // Yellowish color for Room number
-        doc.rect(20, 55, 60, 10, 'D');
-        doc.setFontSize(14);
-        doc.text("Salle", 50, 62, { align: 'center' });
+        doc.rect(55, 57, 60, 12, 'D');
+        doc.setFontSize(18);
+        doc.text(room.nom, 85, 66, { align: 'center' });
 
-        doc.rect(80, 55, 60, 10, 'F');
-        doc.rect(80, 55, 60, 10, 'D');
-        doc.text(room.nom, 110, 62, { align: 'center' });
-
-        doc.rect(140, 55, 50, 10, 'D');
+        doc.rect(115, 57, pageWidth - 130, 12, 'D');
         doc.setFontSize(10);
-        doc.text(new Date(exam.date).toLocaleDateString('fr-FR'), 165, 59, { align: 'center' });
-        doc.setFontSize(9);
-        doc.text(`Horaire: ${exam.time} - ${exam.timeTT}`, 165, 63, { align: 'center' });
+        doc.text(`Date : ${new Date(exam.date).toLocaleDateString('fr-FR')}`, 120, 62);
+        doc.text(`Horaire : ${exam.time} (Std) / ${exam.timeTT} (TT)`, 120, 67);
 
-        // 3. Table of Students
-        const students = [...(db.distribution[room.nom] || [])].sort((a,b) => {
+        // 3. Table of Students (LARGER COLUMNS)
+        const students = [...(db.distribution[roomName] || [])].sort((a,b) => {
             const specA = a.specialty || "Sans Spé";
             const specB = b.specialty || "Sans Spé";
             return specA.localeCompare(specB) || a.nom.localeCompare(b.nom);
@@ -145,65 +148,64 @@ export function SecretariatAffichages({ db }: SectionProps) {
         // Prepare table data
         const tableBody: any[] = students.map(s => [
             `${s.nom.toUpperCase()} ${s.prenom}`,
-            "", 
-            s.specialty || "N/A"
+            s.tt ? (s.profRepetiteur ? `OUI (${s.profRepetiteur})` : 'OUI') : 'NON',
+            "", // Empty for signature
+            s.specialty || "-"
         ]);
 
         autoTable(doc, {
-            startY: 70,
-            head: [['Nom & prénom', 'Signature', 'EDS']],
+            startY: 75,
+            head: [['NOM ET PRÉNOM DU CANDIDAT', 'AMÉNAGEMENT', 'SIGNATURE', 'EDS']],
             body: tableBody,
             theme: 'grid',
             headStyles: { 
-                fillColor: [60, 60, 60], 
+                fillColor: [40, 40, 40], 
                 textColor: 255, 
                 fontStyle: 'bold', 
                 halign: 'center',
-                lineWidth: 0.5,
-                lineColor: [0, 0, 0]
+                fontSize: 9
             },
             styles: { 
                 fontSize: 10, 
-                cellPadding: 6, 
+                cellPadding: 7, 
                 lineColor: [0, 0, 0], 
-                lineWidth: 0.5,
-                textColor: 0,
+                lineWidth: 0.3,
                 valign: 'middle'
             },
             columnStyles: {
-                0: { cellWidth: 75 },
-                1: { cellWidth: 70 },
-                2: { cellWidth: 25, halign: 'center', valign: 'middle', fillColor: [200, 240, 150] } 
+                0: { cellWidth: 70 }, // Wide name column
+                1: { cellWidth: 35, fontSize: 8, halign: 'center' },
+                2: { cellWidth: 45 }, // Large signature column
+                3: { cellWidth: 25, halign: 'center', fontStyle: 'bold', fillColor: [240, 255, 240] } 
             },
-            margin: { left: 20, right: 20 },
+            margin: { left: 15, right: 15 },
             didParseCell: (data) => {
-                if (data.section === 'body' && data.column.index === 2) {
+                if (data.section === 'body' && data.column.index === 3) {
                     const rowIndex = data.row.index;
-                    const specialty = students[rowIndex].specialty || "N/A";
-                    
-                    const count = students.filter(st => (st.specialty || "N/A") === specialty).length;
-                    const firstIndex = students.findIndex(st => (st.specialty || "N/A") === specialty);
+                    const specialty = students[rowIndex].specialty || "-";
+                    const count = students.filter(st => (st.specialty || "-") === specialty).length;
+                    const firstIndex = students.findIndex(st => (st.specialty || "-") === specialty);
 
                     if (rowIndex === firstIndex) {
                         data.cell.rowSpan = count;
                     } else {
-                        data.cell.text = []; // Clear text for spanned cells
+                        data.cell.text = [];
                     }
                 }
             },
             didDrawCell: (data) => {
-                if (data.section === 'body' && data.column.index === 2 && (data.cell as any).rowSpan > 0) {
+                // Vertical text for Specialty
+                if (data.section === 'body' && data.column.index === 3 && (data.cell as any).rowSpan > 0) {
                     const cell = data.cell;
                     const specialty = students[data.row.index].specialty || "N/A";
                     
-                    doc.setFontSize(14);
+                    doc.setFontSize(12);
                     doc.setFont("helvetica", "bold");
                     doc.setTextColor(0);
                     
-                    const charList = specialty.split('');
-                    const totalChars = charList.length;
-                    const spacing = 7;
-                    const startY = cell.y + (cell.height / 2) - ((totalChars * spacing) / 2) + 4;
+                    const charList = specialty.substring(0, 12).split('');
+                    const spacing = 6;
+                    const startY = cell.y + (cell.height / 2) - ((charList.length * spacing) / 2) + 3;
                     
                     charList.forEach((char, i) => {
                         doc.text(char, cell.x + cell.width / 2, startY + (i * spacing), { align: 'center' });
@@ -213,24 +215,28 @@ export function SecretariatAffichages({ db }: SectionProps) {
         });
 
         // 4. Professor Signature Block
-        const finalY = (doc as any).lastAutoTable.finalY + 20;
-        if (finalY < pageHeight - 60) {
+        const finalY = (doc as any).lastAutoTable.finalY + 15;
+        if (finalY < pageHeight - 50) {
             autoTable(doc, {
                 startY: finalY,
-                head: [['Professeurs', 'Signature']],
-                body: [['', ''], ['', ''], ['', '']],
+                head: [['Professeurs surveillants', 'Émargement']],
+                body: [['', ''], ['', '']],
                 theme: 'grid',
-                headStyles: { fillColor: [200, 200, 200], textColor: 0, halign: 'center' },
+                headStyles: { fillColor: [230, 230, 230], textColor: 0, halign: 'center' },
                 styles: { cellPadding: 8, lineColor: [0, 0, 0], lineWidth: 0.5 },
-                margin: { left: 20, right: 100 }, // Small table at bottom left
-                tableWidth: 80
+                margin: { left: 15 },
+                tableWidth: 100
             });
         }
       });
     });
 
-    doc.deletePage(1);
-    doc.save(`Emargement_Specialites_${db.config.year}.pdf`);
+    if (pageAdded) {
+        doc.deletePage(1);
+        doc.save(`Emargement_Specialites_${db.config.year}.pdf`);
+    } else {
+        alert("Aucune donnée disponible pour générer ce document.");
+    }
   };
 
   const generateCorridorLists = () => {

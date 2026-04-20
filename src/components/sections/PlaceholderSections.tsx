@@ -114,93 +114,77 @@ export function SecretariatMatieres({ db }: SectionProps) {
             const room = db.rooms.find(r => r.nom === roomName);
             if (!room || !db.distribution[roomName]?.length) return;
 
-            // SIDE 1: [PV | ROADMAP + TAF]
+            // SIDE 1: [PV | ROADMAP]
             doc.addPage();
-            
-            // Vertical divider
-            doc.setDrawColor(230);
-            doc.setLineDashPattern([2, 1], 0);
+            doc.setDrawColor(220);
             doc.line(pageWidth / 2, 0, pageWidth / 2, pageHeight);
-            doc.setLineDashPattern([], 0);
+
+            // LOGO ITERATION: One for each A4 half
+            if (db.config.logo) {
+                const logoSize = 40;
+                try { doc.addImage(db.config.logo, 'PNG', pageWidth/4 - logoSize/2, 12, logoSize, logoSize * 0.75); } catch(e){}
+                try { doc.addImage(db.config.logo, 'PNG', pageWidth*0.75 - logoSize/2, 12, logoSize, logoSize * 0.75); } catch(e){}
+            }
 
             // LEFT HALF: PV
-            if (db.config.logo) {
-                try { doc.addImage(db.config.logo, 'PNG', 15, 10, 20, 15); } catch(e){}
-            }
-            doc.setFontSize(14);
+            doc.setFontSize(20);
             doc.setFont("helvetica", "bold");
-            doc.text("PROCÈS-VERBAL DE SALLE", 40, 18);
+            doc.text("PROCÈS-VERBAL DE SALLE", pageWidth / 4, 52, { align: 'center' });
             doc.setFontSize(10);
-            doc.text(db.config.schoolName, 40, 24);
-            
-            doc.setDrawColor(0);
-            doc.rect(15, 30, (pageWidth / 2) - 30, 22);
-            doc.text(`ÉPREUVE : ${exam.name}`, 22, 38);
-            doc.text(`DATE : ${new Date(exam.date).toLocaleDateString('fr-FR')}`, 22, 47);
-            doc.text(`SALLE : ${room.nom}`, (pageWidth / 4) + 20, 38);
-
-            const statY = 60;
-            doc.text(`INSCRITS : ${db.distribution[roomName].length}`, 15, statY);
-            doc.text(`PRÉSENTS : ......`, 45, statY);
-            doc.text(`ABSENTS : ......`, 75, statY);
-            doc.text(`RETARDS : ......`, 105, statY);
+            doc.text(`${db.config.examType} - ${exam.name}`, 15, 62);
+            doc.text(`Salle: ${room.nom} | Date: ${new Date(exam.date).toLocaleDateString('fr-FR')}`, 15, 68);
 
             autoTable(doc, {
-                startY: 65,
-                head: [['RELEVÉ NOMINATIF (Absences, Retards, Incidents)']],
-                body: [],
+                startY: 75,
+                head: [['#', 'Nom & Prénom', 'T.Temps', 'Répétiteur']],
+                body: (db.distribution[roomName] || []).map((s, i) => [
+                    i+1, 
+                    `${s.nom.toUpperCase()} ${s.prenom}`, 
+                    s.tt ? 'OUI' : 'NON', 
+                    s.profRepetiteur || ''
+                ]),
                 theme: 'grid',
-                headStyles: { fillColor: [31, 41, 55], halign: 'center', fontSize: 9 },
+                headStyles: { fillColor: [31, 41, 55], fontSize: 10 },
+                styles: { fontSize: 9, cellPadding: 3 },
                 margin: { left: 15, right: pageWidth / 2 + 15 },
                 tableWidth: (pageWidth / 2) - 30
             });
+
             autoTable(doc, {
-                startY: (doc as any).lastAutoTable.finalY,
-                head: [['Nom / Prénom du candidat', 'Nature (Abs, Retard) & Motif']],
-                body: Array.from({ length: 10 }).map(() => ['', '']),
+                startY: (doc as any).lastAutoTable.finalY + 12,
+                head: [['RELEVÉ DES INCIDENTS / ABSENCES']],
+                body: Array.from({ length: 6 }).map(() => ['', '']),
                 theme: 'grid',
-                styles: { fontSize: 7, cellPadding: 2 },
-                headStyles: { fillColor: [45, 212, 191], textColor: 0 },
+                styles: { fontSize: 8 },
+                headStyles: { fillColor: [13, 148, 136] },
                 margin: { left: 15, right: pageWidth / 2 + 15 },
                 tableWidth: (pageWidth / 2) - 30
             });
-            doc.setFontSize(9);
-            doc.setFont("helvetica", "bold");
-            doc.text("Noms et Signatures des Examinateurs / Surveillants :", 15, (doc as any).lastAutoTable.finalY + 10);
-            doc.rect(15, (doc as any).lastAutoTable.finalY + 12, (pageWidth / 2) - 30, 25);
 
-
-            // RIGHT HALF: ROADMAP + TAF
+            // RIGHT HALF: ROADMAP / COVER
             const rightX = pageWidth / 2 + 15;
-            if (db.config.logo) {
-                const logoSize = 30;
-                try { doc.addImage(db.config.logo, 'JPEG', pageWidth * 0.75 - logoSize / 2, 10, logoSize, logoSize * 0.75); } catch(e){}
-            }
+            doc.setFontSize(26);
+            doc.setFont("helvetica", "bold");
+            doc.text(`${db.config.examType} ${db.config.year}`, pageWidth * 0.75, 52, { align: 'center' });
+            
+            doc.setFontSize(14);
+            doc.text("POCHETTE D'ORGANISATION", pageWidth * 0.75, 65, { align: 'center' });
+
+            doc.setDrawColor(0);
+            doc.setLineWidth(1);
+            doc.rect(rightX, 75, (pageWidth / 2) - 30, 40);
+            doc.setFontSize(12);
+            doc.text(`ÉPREUVE : ${exam.name.toUpperCase()}`, rightX + 10, 88);
+            doc.text(`DATE : ${new Date(exam.date).toLocaleDateString('fr-FR')}`, rightX + 10, 98);
             doc.setFontSize(18);
-            doc.setFont("helvetica", "bold");
-            doc.text(`${db.config.examType} ${db.config.year}`, pageWidth * 0.75, 42, { align: 'center' });
-
-            doc.setFontSize(10);
-            doc.setFont("helvetica", "bold");
-            doc.text("ÉPREUVE :", rightX, 55);
-            doc.setFont("helvetica", "normal");
-            doc.text(exam.name.toUpperCase(), rightX + 25, 55);
-
-            doc.setFont("helvetica", "bold");
-            doc.text("DATE :", rightX, 63);
-            doc.setFont("helvetica", "normal");
-            doc.text(new Date(exam.date).toLocaleDateString('fr-FR'), rightX + 25, 63);
-
-            doc.setFont("helvetica", "bold");
-            doc.text("SALLE :", rightX, 71);
-            doc.setFont("helvetica", "normal");
-            doc.text(room.nom, rightX + 25, 71);
+            doc.text(`SALLE : ${room.nom}`, rightX + 10, 110);
 
             if (room.isTT) {
-                doc.setFillColor(147, 51, 234);
-                doc.roundedRect(pageWidth - 60, 52, 45, 8, 2, 2, 'F');
-                doc.setTextColor(255);
-                doc.text("TIERS-TEMPS", pageWidth - 52, 57.5);
+                doc.setDrawColor(147, 51, 234);
+                doc.rect(pageWidth - 65, 78, 50, 12);
+                doc.setTextColor(147, 51, 234);
+                doc.setFontSize(12);
+                doc.text("TIERS-TEMPS", pageWidth - 40, 86, { align: 'center' });
                 doc.setTextColor(0);
             }
 
@@ -216,84 +200,77 @@ export function SecretariatMatieres({ db }: SectionProps) {
             });
 
             autoTable(doc, {
-                startY: 78,
-                head: [['Horaires', 'Surveillants']],
+                startY: 125,
+                head: [['Horaire', 'Surveillants']],
                 body: schedule,
                 theme: 'grid',
                 headStyles: { fillColor: [31, 41, 55] },
-                styles: { fontSize: 8 },
-                margin: { left: rightX }
-            });
-
-            // SIDE 2 (BACK): CONSIGNES & TAF
-            doc.addPage();
-            doc.setDrawColor(230);
-            doc.setLineDashPattern([2, 1], 0);
-            doc.line(pageWidth / 2, 0, pageWidth / 2, pageHeight);
-            doc.setLineDashPattern([], 0);
-
-            // LEFT HALF: Consignes Surveillants + TAF (Travail à Faire)
-            doc.setFontSize(14);
-            doc.setFont("helvetica", "bold");
-            doc.setTextColor(41, 128, 185);
-            doc.text("CONSIGNES SURVEILLANTS", pageWidth / 4, 15, { align: 'center' });
-            doc.setTextColor(0);
-            doc.setFontSize(8);
-            doc.setFont("helvetica", "normal");
-            const txtSurv = [
-                "1. ACCUEIL ET INSTALLATION", "- Installation calme.", "- Appel Pronote + PV.", "- Pièces identité.", "",
-                "2. PENDANT L'ÉPREUVE", "- Respect des horaires.", "- Présence 5/15 min avant.", "",
-                "3. FIN D'ÉPREUVE", "- Émargement candidat.", "- Tri alphabétique.", "- Retour au secrétariat."
-            ];
-            doc.text(txtSurv, 20, 25);
-
-            doc.setFont("helvetica", "bold");
-            doc.setTextColor(13, 148, 136);
-            doc.setFontSize(12);
-            doc.text("TRAVAIL À FAIRE (TAF) :", 15, 75);
-            doc.setTextColor(0);
-
-            const taf = [
-                ["Installation des élèves"], ["PV de séance"], ["Nombre de sujets"], 
-                ["Consignes candidats"], ["Sacs et téléphones"], ["Copies et émargement"], 
-                ["Pagination"], ["Tri (alphabetique)"], ["Dépôt secrétariat"]
-            ].map(a => ["", a[0]]);
-
-            autoTable(doc, {
-                startY: 80,
-                head: [['Fait', 'Description de l\'action']],
-                body: taf,
-                theme: 'grid',
-                styles: { fontSize: 8, cellPadding: 2 },
-                headStyles: { fillColor: [240, 253, 250], textColor: 0 },
-                columnStyles: { 0: { cellWidth: 10, halign: 'center' } },
-                margin: { left: 15, right: (pageWidth / 2) + 15 },
+                styles: { fontSize: 10, cellPadding: 5 },
+                margin: { left: rightX },
                 tableWidth: (pageWidth / 2) - 30
             });
 
-            // RIGHT HALF: Consignes Candidats
-            doc.setFontSize(14);
-            doc.setFont("helvetica", "bold");
-            doc.setTextColor(211, 84, 0);
-            doc.text("CONSIGNES AUX CANDIDATS", pageWidth * 0.75, 15, { align: 'center' });
-            doc.setTextColor(0);
-            doc.setFontSize(8);
-            doc.setFont("helvetica", "italic");
-            doc.text("(À lire à haute voix)", pageWidth * 0.75, 21, { align: 'center' });
-            doc.setFont("helvetica", "normal");
-            const txtCand = [
-                "NOTE AUX CANDIDATS :", "", "- Toute communication interdite.", "- Portables éteints dans sacs.",
-                "- Aucun échange matériel.", "", "Sortie après fin d'épreuve."
-            ];
-            doc.text(txtCand, pageWidth / 2 + 20, 30);
+            // SIDE 2 (BACK)
+            doc.addPage();
+            doc.setDrawColor(220);
+            doc.line(pageWidth / 2, 0, pageWidth / 2, pageHeight);
 
-            // Signature at bottom right of SIDE 2
+            if (db.config.logo) {
+                const logoSize = 30;
+                try { doc.addImage(db.config.logo, 'PNG', pageWidth/4 - logoSize/2, 12, logoSize, logoSize * 0.75); } catch(e){}
+                try { doc.addImage(db.config.logo, 'PNG', pageWidth*0.75 - logoSize/2, 12, logoSize, logoSize * 0.75); } catch(e){}
+            }
+
+            // LEFT HALF of BACK: TAF
+            doc.setFontSize(18);
+            doc.setFont("helvetica", "bold");
+            doc.text("TRAVAIL À FAIRE (TAF)", pageWidth / 4, 52, { align: 'center' });
+            
+            const tafRows = [
+                ["Vérification présence", "Appel Pronote et PV"],
+                ["Installation", "Candidats espacés (1m)"],
+                ["Consignes", "Sacs fermés, portables éteints"],
+                ["Sujets", "Ne pas retourner avant le signal"],
+                ["Sorties", "Interdites avant 1 heure"],
+                ["Fin d'épreuve", "Tri alphabétique, émargement"]
+            ];
+            autoTable(doc, {
+                startY: 65,
+                head: [['Action', 'Consigne / Détail']],
+                body: tafRows,
+                theme: 'grid',
+                styles: { fontSize: 10, cellPadding: 6 },
+                headStyles: { fillColor: [13, 148, 136] },
+                margin: { left: 15, right: pageWidth / 2 + 15 },
+                tableWidth: pageWidth / 2 - 30
+            });
+
+            // RIGHT HALF of BACK: CONSIGNES
+            doc.setFontSize(18);
+            doc.setFont("helvetica", "bold");
+            doc.setTextColor(41, 128, 185);
+            doc.text("CONSIGNES SURVEILLANCE", pageWidth * 0.75, 52, { align: 'center' });
+            doc.setTextColor(0);
+            doc.setFontSize(10);
+            doc.setFont("helvetica", "normal");
+            doc.text([
+                "1. Arriver 15 minutes avant le début de l'épreuve.",
+                "2. Vérifier l'identité de chaque candidat.",
+                "3. Faire émarger les candidats sur la liste.",
+                "4. Ne jamais laisser les élèves seuls en salle.",
+                "5. Rapporter la pochette au secrétariat dès la fin.",
+                "",
+                "CONSIGNES CANDIDATS :",
+                "• Silence absolu dès l'entrée.",
+                "• Brouillons fournis obligatoires.",
+                "• Cartouche interdite (encre effaçable).",
+                "• Téléphones dans les sacs éteints."
+            ], pageWidth / 2 + 20, 70);
+
             if (db.config.signatureImage) {
-                try {
-                    doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 45, pageHeight - 35, 24, 12);
-                } catch(e) {}
-                doc.setFontSize(8);
-                doc.text(db.config.director.name, pageWidth - 33, pageHeight - 20, { align: 'center' });
+                try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 50, pageHeight - 40, 30, 15); } catch(e){}
+                doc.setFontSize(9);
+                doc.text(db.config.director.name, pageWidth - 35, pageHeight - 22, { align: 'center' });
             }
         });
     });
