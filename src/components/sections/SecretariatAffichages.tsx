@@ -1,6 +1,7 @@
 import React from 'react';
 import { DB } from '../../types';
 import { LayoutGrid, Printer, Users, ClipboardCheck, BarChart3 } from 'lucide-react';
+import { getLevelRank } from '../../lib/utils';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 
@@ -61,7 +62,12 @@ export function SecretariatAffichages({ db }: SectionProps) {
         doc.text(`Horaire : ${slot.start} - ${slot.end}`, 20, 83);
         doc.text(`Effectif : ${db.distribution[room.nom]?.length} élèves`, pageWidth - 20, 83, { align: 'right' });
 
-        const students = [...(db.distribution[room.nom] || [])].sort((a,b) => a.nom.localeCompare(b.nom));
+        const students = [...(db.distribution[room.nom] || [])].sort((a,b) => {
+            const rankA = getLevelRank(a.classe);
+            const rankB = getLevelRank(b.classe);
+            if (rankA !== rankB) return rankA - rankB;
+            return a.nom.localeCompare(b.nom);
+        });
         const body = students.map((s, i) => [s.nom.toUpperCase(), s.prenom, s.classe, s.anonymat || '', '']);
 
         autoTable(doc, {
@@ -268,7 +274,12 @@ export function SecretariatAffichages({ db }: SectionProps) {
         doc.text(room.isTT ? "Tiers-Temps" : "Standard", 20, 75);
         doc.text(`Effectif : ${db.distribution[room.nom]?.length} élèves`, pageWidth - 20, 75, { align: 'right' });
 
-        const students = [...(db.distribution[room.nom] || [])].sort((a,b) => a.nom.localeCompare(b.nom));
+        const students = [...(db.distribution[room.nom] || [])].sort((a,b) => {
+            const rankA = getLevelRank(a.classe);
+            const rankB = getLevelRank(b.classe);
+            if (rankA !== rankB) return rankA - rankB;
+            return a.nom.localeCompare(b.nom);
+        });
         const body = students.map(s => [s.nom.toUpperCase(), s.prenom, s.classe, s.anonymat || '', s.tt ? 'OUI' : '']);
 
         autoTable(doc, {

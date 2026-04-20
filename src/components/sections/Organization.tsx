@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { DB, Student, Room } from '../../types';
 import { Puzzle, Lock, Unlock, Zap, Save, Trash2, FileText, CheckCircle } from 'lucide-react';
-import { cn } from '../../lib/utils';
+import { cn, getLevelRank } from '../../lib/utils';
 import { jsPDF } from 'jspdf';
 import 'jspdf-autotable';
 
@@ -73,7 +73,12 @@ export function Organization({ db, updateDb }: SectionProps) {
     // Basic auto distribution logic
     updateDb(prev => {
       const distribution: Record<string, Student[]> = {};
-      const students = [...prev.students].sort((a,b) => a.nom.localeCompare(b.nom));
+      const students = [...prev.students].sort((a, b) => {
+        const rankA = getLevelRank(a.classe);
+        const rankB = getLevelRank(b.classe);
+        if (rankA !== rankB) return rankA - rankB;
+        return a.nom.localeCompare(b.nom);
+      });
       
       // Separate TT and Std
       const ttStudents = students.filter(s => s.tt);

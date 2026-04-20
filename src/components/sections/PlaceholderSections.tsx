@@ -1,9 +1,9 @@
 import React from 'react';
-import { DB } from '../../types';
+import { DB, Student } from '../../types';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { ClipboardList, BookOpen, Package, Printer, FileText } from 'lucide-react';
-import { getComputedSlots } from '../../lib/utils';
+import { getComputedSlots, getLevelRank } from '../../lib/utils';
 
 interface SectionProps {
   db: DB;
@@ -187,7 +187,12 @@ export function SecretariatMatieres({ db }: SectionProps) {
             autoTable(doc, {
                 startY: 75,
                 head: [['#', 'Nom & Prénom', 'T.Temps', 'Répétiteur']],
-                body: (db.distribution[roomName] || []).map((s, i) => [
+                body: (db.distribution[roomName] || []).sort((a, b) => {
+                    const rankA = getLevelRank(a.classe);
+                    const rankB = getLevelRank(b.classe);
+                    if (rankA !== rankB) return rankA - rankB;
+                    return a.nom.localeCompare(b.nom);
+                }).map((s, i) => [
                     i+1, 
                     `${s.nom.toUpperCase()} ${s.prenom}`, 
                     s.tt ? 'OUI' : 'NON', 

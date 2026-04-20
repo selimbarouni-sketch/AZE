@@ -61,6 +61,18 @@ export function getNoteHGEMC(student: Student, splitHGEMC: boolean = false): num
   return cleanNumber(g.hg);
 }
 
+export function getLevelRank(classe: string): number {
+  const c = (classe || "").toLowerCase().trim();
+  if (c.includes('3')) return 10; // 3ème
+  if (c.includes('1')) return 20; // 1ère
+  if (c.startsWith('t') || c.includes('term') || c.includes('tle')) return 30; // Terminale
+  if (c.includes('2')) return 15; // 2nde
+  if (c.includes('4')) return 8;  // 4ème
+  if (c.includes('5')) return 6;  // 5ème
+  if (c.includes('6')) return 4;  // 6ème
+  return 100; // Autre
+}
+
 export function getComputedSlots(exam: any, type: 'std' | 'tt'): any[] {
   if (exam.slots && exam.slots[type] && exam.slots[type].length > 0) {
     return exam.slots[type].map((s: any, i: number) => ({ ...s, originalIdx: i }));

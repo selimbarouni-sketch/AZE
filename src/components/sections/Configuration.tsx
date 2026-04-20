@@ -425,10 +425,21 @@ export function Configuration({ db, updateDb }: SectionProps) {
           <div className="space-y-4">
              <p className="text-xs font-black text-slate-400 uppercase tracking-[0.2em]">Travailler 100% Hors Ligne</p>
              <p className="text-sm text-slate-500">
-               1. Téléchargez tous les dossiers (ZIP) via le menu <strong>"Settings {">"} Export as ZIP"</strong> en haut à droite.<br/>
-               2. Sur votre ordinateur, installez Node.js si besoin, puis lancez <code>npm install</code> et <code>npm run dev</code>.<br/>
-               3. Utilisez le bouton ci-dessous pour exporter/importer vos données entre différents postes.
+               Pour installer l'application sur un ordinateur sans internet, suivez le guide ci-dessous.
              </p>
+             
+             <div className="p-4 bg-amber-50 rounded-2xl border border-amber-100 mb-4">
+                <h4 className="text-xs font-bold text-amber-800 uppercase mb-2 flex items-center gap-2">
+                   <Clock size={14} /> Guide d'installation rapide
+                </h4>
+                <ol className="text-[11px] text-amber-900 space-y-1 list-decimal ml-4">
+                   <li>Installez <b>Node.js</b> (LTS) depuis nodejs.org</li>
+                   <li>Exportez ce projet en <b>ZIP</b> (Menu Settings en haut)</li>
+                   <li>Extrayez le ZIP et ouvrez un terminal dans le dossier</li>
+                   <li>Lancez <code>npm install</code> puis <code>npm run dev</code></li>
+                </ol>
+             </div>
+
              <button 
                 onClick={() => {
                   const d = new Date();
