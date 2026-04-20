@@ -227,6 +227,8 @@ export default function App() {
       db.config.theme === 'amber' ? "bg-amber-50 text-amber-950" :
       db.config.theme === 'slate' ? "bg-slate-50 text-slate-900" :
       db.config.theme === 'violet' ? "bg-violet-50 text-violet-950" :
+      db.config.theme === 'indigo' ? "bg-indigo-50 text-indigo-950" :
+      db.config.theme === 'midnight' ? "bg-slate-950 text-white theme-midnight" :
       "bg-slate-50 text-slate-900"
     )}>
       <Sidebar 
@@ -235,6 +237,7 @@ export default function App() {
         examType={db.config.examType} 
         year={db.config.year}
         logo={db.config.logo}
+        theme={db.config.theme}
       />
       
       <main className="flex-1 flex flex-col overflow-hidden">

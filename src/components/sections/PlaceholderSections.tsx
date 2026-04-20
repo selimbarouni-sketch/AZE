@@ -1,7 +1,7 @@
 import React from 'react';
 import { DB } from '../../types';
 import { jsPDF } from 'jspdf';
-import 'jspdf-autotable';
+import autoTable from 'jspdf-autotable';
 import { ClipboardList, BookOpen, Package, Printer, FileText } from 'lucide-react';
 
 interface SectionProps {
@@ -21,60 +21,62 @@ export function OralConfig({ db }: SectionProps) {
 
 export function SecretariatOrga({ db }: SectionProps) { 
   const generatePDF = () => {
-    const doc = new jsPDF({ orientation: 'landscape', format: 'a3' });
+    const doc = new jsPDF({ orientation: 'portrait', format: 'a4' });
     const pageWidth = doc.internal.pageSize.getWidth();
     const pageHeight = doc.internal.pageSize.getHeight();
 
-    // Border
-    doc.setLineWidth(2);
+    // PAGE 1: TITLE & LOGISTICS
+    doc.setLineWidth(1.5);
     doc.setDrawColor(51, 65, 85);
     doc.rect(10, 10, pageWidth - 20, pageHeight - 20);
 
-    // Header logic
     if (db.config.logo && db.config.logo.startsWith('data:image')) {
         try { doc.addImage(db.config.logo, 'JPEG', pageWidth / 2 - 15, 20, 30, 30); } catch(e){}
     }
 
-    doc.setFontSize(32);
+    doc.setFontSize(28);
     doc.setFont("helvetica", "bold");
-    doc.text("POCHETTE D'ORGANISATION GÉNÉRALE", pageWidth / 2, 70, { align: 'center' });
+    doc.text("POCHETTE D'ORGANISATION", pageWidth / 2, 65, { align: 'center' });
     doc.setFontSize(20);
-    doc.text(db.config.schoolName, pageWidth / 2, 85, { align: 'center' });
-    doc.text(`${db.config.examType} - Session ${db.config.year}`, pageWidth / 2, 95, { align: 'center' });
-
-    doc.setDrawColor(0);
-    doc.setLineWidth(1);
-    doc.line(50, 105, pageWidth - 50, 105);
-
-    doc.setFontSize(18);
-    doc.setFont("helvetica", "bold");
-    doc.text("CONSIGNES D'ORGANISATION :", 60, 125);
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(14);
-    
-    const lines = (db.config.txtPochetteOrga || "Aucune consigne spécifique.").split('\n');
-    let currentY = 135;
-    lines.forEach(line => {
-        const splitLine = doc.splitTextToSize(line, pageWidth - 120);
-        doc.text(splitLine, 70, currentY);
-        currentY += (splitLine.length * 8);
-    });
+    doc.text(db.config.schoolName, pageWidth / 2, 80, { align: 'center' });
+    doc.text(`${db.config.examType} - Session ${db.config.year}`, pageWidth / 2, 90, { align: 'center' });
 
     const body = [
         ["Effectif Total Élèves", db.students.length.toString()],
         ["Nombre de Salles", db.rooms.length.toString()],
         ["Équipe Enseignante", db.teachers.length.toString()],
-        ["Ratio Surveillants / Salle", db.config.nbSurv.toString()]
+        ["Ratio Surveillants / Salle", db.config.nbSurv.toString()],
+        ["Date de génération", new Date().toLocaleDateString('fr-FR')]
     ];
 
-    (doc as any).autoTable({
-        startY: currentY + 20,
+    autoTable(doc, {
+        startY: 110,
         head: [['Indicateur de pilotage', 'Valeur session']],
         body: body,
         theme: 'striped',
-        headStyles: { fillColor: [51, 65, 85], fontSize: 14 },
-        styles: { fontSize: 13, cellPadding: 10 },
-        margin: { left: 60, right: 60 }
+        headStyles: { fillColor: [31, 41, 55], fontSize: 12 },
+        styles: { fontSize: 11, cellPadding: 8 },
+        margin: { left: 20, right: 20 }
+    });
+
+    // PAGE 2: CONSIGNES
+    doc.addPage();
+    doc.setLineWidth(1.5);
+    doc.setDrawColor(51, 65, 85);
+    doc.rect(10, 10, pageWidth - 20, pageHeight - 20);
+
+    doc.setFontSize(22);
+    doc.setFont("helvetica", "bold");
+    doc.text("CONSIGNES D'ORGANISATION GÉNÉRALE", pageWidth / 2, 30, { align: 'center' });
+    
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(12);
+    const lines = (db.config.txtPochetteOrga || "Aucune consigne spécifique.").split('\n');
+    let currentY = 50;
+    lines.forEach(line => {
+        const splitLine = doc.splitTextToSize(line, pageWidth - 40);
+        doc.text(splitLine, 20, currentY);
+        currentY += (splitLine.length * 6) + 2;
     });
 
     doc.save(`Organisation_Generale_${db.config.examType}.pdf`);
@@ -102,64 +104,63 @@ export function SecretariatOrga({ db }: SectionProps) {
 
 export function SecretariatMatieres({ db }: SectionProps) { 
   const generatePDF = () => {
-    const doc = new jsPDF({ orientation: 'landscape', format: 'a3' });
+    const doc = new jsPDF({ orientation: 'portrait', format: 'a4' });
     const pageWidth = doc.internal.pageSize.getWidth();
     const pageHeight = doc.internal.pageSize.getHeight();
 
     db.exams.forEach((exam, eIdx) => {
         db.rooms.filter(r => db.distribution[r.nom]?.length > 0).forEach((room, rIdx) => {
+            // PAGE A: Label cover
             doc.addPage();
-
-            // Border
             doc.setLineWidth(1.5);
             doc.setDrawColor(211, 84, 0);
             doc.rect(10, 10, pageWidth - 20, pageHeight - 20);
 
-            // Header
             if (db.config.logo && db.config.logo.startsWith('data:image')) {
-                try { doc.addImage(db.config.logo, 'JPEG', 30, 20, 25, 25); } catch(e){}
+                try { doc.addImage(db.config.logo, 'JPEG', pageWidth/2 - 15, 20, 30, 30); } catch(e){}
             }
-            doc.setFontSize(14);
+            doc.setFontSize(12);
             doc.setFont("helvetica", "bold");
-            doc.text(db.config.schoolName, 65, 25);
-            doc.setFont("helvetica", "normal");
-            doc.text(db.config.city, 65, 32);
+            doc.text(db.config.schoolName, pageWidth/2, 55, { align: 'center' });
 
-            doc.setFontSize(48);
-            doc.setFont("helvetica", "bold");
-            doc.text("POCHETTE MATIÈRE", pageWidth / 2, 65, { align: 'center' });
+            doc.setFontSize(36);
+            doc.text("POCHETTE MATIÈRE", pageWidth / 2, 85, { align: 'center' });
 
             doc.setDrawColor(0);
-            doc.setLineWidth(1);
-            doc.rect(40, 80, pageWidth - 80, 70);
-            
-            doc.setFontSize(28);
-            doc.text(`ÉPREUVE : ${exam.name}`, 60, 105);
-            doc.text(`DATE : ${new Date(exam.date).toLocaleDateString('fr-FR')}`, 60, 125);
-            doc.text(`SALLE : ${room.nom}`, 60, 145);
+            doc.rect(20, 100, pageWidth - 40, 50);
+            doc.setFontSize(22);
+            doc.text(`ÉPREUVE : ${exam.name}`, 30, 115);
+            doc.text(`DATE : ${new Date(exam.date).toLocaleDateString('fr-FR')}`, 30, 128);
+            doc.text(`SALLE : ${room.nom}`, 30, 141);
 
             doc.setFontSize(18);
-            doc.text("CONSIGNES MATIÈRE :", 40, 175);
-            doc.setFont("helvetica", "normal");
-            doc.setFontSize(14);
-            const lines = (db.config.txtPochetteMatieres || "Nombre exact de sujets selon l'effectif.").split('\n');
-            let currentY = 190;
-             lines.forEach(line => {
-                const splitLine = doc.splitTextToSize(line, pageWidth - 100);
-                doc.text(splitLine, 50, currentY);
-                currentY += (splitLine.length * 8);
-            });
+            doc.text(`EFFECTIF SALLE : ${db.distribution[room.nom]?.length} CANDIDATS`, pageWidth / 2, 175, { align: 'center' });
 
+            // PAGE B: Consignes Matière
+            doc.addPage();
+            doc.setLineWidth(1.5);
+            doc.setDrawColor(211, 84, 0);
+            doc.rect(10, 10, pageWidth - 20, pageHeight - 20);
+
+            doc.setFontSize(18);
             doc.setFont("helvetica", "bold");
-            doc.setFontSize(24);
-            doc.text(`EFFECTIF SALLE : ${db.distribution[room.nom]?.length} CANDIDATS`, 40, 240);
+            doc.text("CONSIGNES POUR CETTE ÉPREUVE :", 20, 30);
+            
+            doc.setFont("helvetica", "normal");
+            doc.setFontSize(11);
+            const lines = (db.config.txtPochetteMatieres || "Effectif exact.").split('\n');
+            let currentY = 45;
+             lines.forEach(line => {
+                const splitLine = doc.splitTextToSize(line, pageWidth - 40);
+                doc.text(splitLine, 20, currentY);
+                currentY += (splitLine.length * 6) + 2;
+            });
         });
     });
 
-    // Remove first empty page
+    // Remove empty start
     doc.deletePage(1);
-
-    doc.save(`Pochettes_Matieres_A3_${db.config.examType}.pdf`);
+    doc.save(`Pochettes_Matieres_${db.config.examType}.pdf`);
   };
 
   return (
@@ -195,7 +196,7 @@ export function SecretariatLots({ db }: SectionProps) {
      doc.setFont("helvetica", "normal");
      doc.text(`${db.config.examType} - ${db.config.year}`, pageWidth / 2, 50, { align: 'center' });
 
-     (doc as any).autoTable({
+     autoTable(doc, {
          startY: 65,
          head: [['Lot ID', 'Nombre de Copies', 'Statut']],
          body: Object.entries(db.corrections.lots).map(([subj, lots]) => [

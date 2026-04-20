@@ -1,8 +1,8 @@
 import React from 'react';
 import { DB } from '../../types';
-import { LayoutGrid, Printer, Users, ClipboardCheck } from 'lucide-react';
+import { LayoutGrid, Printer, Users, ClipboardCheck, BarChart3 } from 'lucide-react';
 import { jsPDF } from 'jspdf';
-import 'jspdf-autotable';
+import autoTable from 'jspdf-autotable';
 
 interface SectionProps {
   db: DB;
@@ -12,7 +12,7 @@ interface SectionProps {
 export function SecretariatAffichages({ db }: SectionProps) {
   
   const generateListesEmargement = () => {
-    const doc = new jsPDF();
+    const doc = new jsPDF({ orientation: 'portrait', format: 'a4' });
     const pageWidth = doc.internal.pageSize.getWidth();
 
     db.exams.forEach((exam, eIdx) => {
@@ -21,75 +21,139 @@ export function SecretariatAffichages({ db }: SectionProps) {
 
         // Header
         if (db.config.logo && db.config.logo.startsWith('data:image')) {
-          try { doc.addImage(db.config.logo, 'JPEG', 20, 10, 15, 15); } catch(e){
-              try { doc.addImage(db.config.logo, 'PNG', 20, 10, 15, 15); } catch(e2){}
+          try { doc.addImage(db.config.logo, 'JPEG', 15, 10, 20, 15); } catch(e){
+              try { doc.addImage(db.config.logo, 'PNG', 15, 10, 20, 15); } catch(e2){}
           }
         }
 
-        doc.setFontSize(10);
+        doc.setFontSize(14);
         doc.setFont("helvetica", "bold");
-        doc.text(db.config.schoolName, 40, 15);
-        
-        doc.setFontSize(16);
-        doc.text(`LISTE D'ÉMARGEMENT - SALLE ${room.nom}`, pageWidth / 2, 35, { align: 'center' });
-        doc.setFontSize(12);
-        doc.text(`ÉPREUVE : ${exam.name}`, pageWidth / 2, 43, { align: 'center' });
+        doc.text(db.config.schoolName, pageWidth / 2, 15, { align: 'center' });
         doc.setFontSize(10);
-        doc.text(`Date : ${new Date(exam.date).toLocaleDateString('fr-FR')} - Session ${db.config.year}`, pageWidth / 2, 50, { align: 'center' });
+        doc.setFont("helvetica", "normal");
+        doc.text(`${db.config.examType} - Session ${db.config.year}`, pageWidth / 2, 22, { align: 'center' });
+        
+        doc.setFontSize(18);
+        doc.setFont("helvetica", "bold");
+        doc.text(`Émargement - ${exam.name} - Salle ${room.nom}`, 20, 40);
+        
+        doc.setFontSize(10);
+        doc.setFont("helvetica", "normal");
+        doc.text(`Date : ${new Date(exam.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}`, 20, 50);
+        
+        const type = room.isTT ? 'tt' : 'std';
+        const slots = (exam.slots as any)[type] || [];
+        const slot = slots[0] || { start: '??:??', end: '??:??' };
+        
+        doc.setFont("helvetica", "bold");
+        doc.text(`Horaire : ${slot.start} - ${slot.end}`, 20, 58);
+        doc.text(`Effectif : ${db.distribution[room.nom]?.length} élèves`, pageWidth - 20, 58, { align: 'right' });
 
         const students = [...(db.distribution[room.nom] || [])].sort((a,b) => a.nom.localeCompare(b.nom));
-        const body = students.map((s, i) => [i+1, s.nom.toUpperCase(), s.prenom, s.classe, '']);
+        const body = students.map((s, i) => [s.nom.toUpperCase(), s.prenom, s.classe, s.anonymat || '', '']);
 
-        (doc as any).autoTable({
-          startY: 60,
-          head: [['N°', 'Nom', 'Prénom', 'Classe', 'Émargement']],
+        autoTable(doc, {
+          startY: 65,
+          head: [['Nom', 'Prénom', 'Classe', 'Anonymat', 'Signature']],
           body: body,
           theme: 'grid',
-          headStyles: { fillColor: [51, 65, 85] },
-          styles: { fontSize: 10, cellPadding: 3, fontStyle: 'bold' },
+          headStyles: { fillColor: [31, 41, 55], textColor: 255, fontStyle: 'bold' },
+          styles: { fontSize: 9, cellPadding: 4 },
           columnStyles: {
-              0: { cellWidth: 15 },
-              4: { cellWidth: 50 }
+              4: { cellWidth: 50, minCellHeight: 12 }
           }
         });
       });
     });
 
-    // Remove first empty page
     doc.deletePage(1);
-
-    doc.save(`Listes_Emargement_Par_Salle_Et_Matiere_${db.config.examType}.pdf`);
+    doc.save(`Emargements_${db.config.examType}.pdf`);
   };
 
   const generateCorridorLists = () => {
-    // Lists by alphabetical order for corridors (A to Z)
-    const doc = new jsPDF();
+    const doc = new jsPDF({ orientation: 'portrait', format: 'a4' });
     const pageWidth = doc.internal.pageSize.getWidth();
     
-    doc.setFontSize(16);
-    doc.setFont("helvetica", "bold");
-    doc.text("LISTE GLOBALE DES CANDIDATS (AFFICHAGE COULOIR)", pageWidth / 2, 20, { align: 'center' });
-    doc.setFontSize(10);
-    doc.text(`${db.config.schoolName} - Session ${db.config.year}`, pageWidth / 2, 27, { align: 'center' });
+    db.rooms.filter(r => db.distribution[r.nom]?.length > 0).forEach((room) => {
+        doc.addPage();
+        
+        if (db.config.logo) {
+            try { doc.addImage(db.config.logo, 'PNG', 15, 10, 20, 15); } catch(e){}
+        }
+        
+        doc.setFontSize(14);
+        doc.setFont("helvetica", "bold");
+        doc.text(db.config.schoolName, pageWidth / 2, 15, { align: 'center' });
+        doc.setFontSize(10);
+        doc.setFont("helvetica", "normal");
+        doc.text(`${db.config.examType} - Session ${db.config.year}`, pageWidth / 2, 22, { align: 'center' });
 
-    const allStudents: any[] = [];
-    db.students.forEach(s => {
-        const room = Object.keys(db.distribution).find(r => db.distribution[r]?.some(st => st.id === s.id)) || "??";
-        allStudents.push([s.nom.toUpperCase(), s.prenom, s.classe, room]);
+        doc.setFontSize(18);
+        doc.setFont("helvetica", "bold");
+        doc.text(`Liste d'affichage - Salle ${room.nom}`, 20, 40);
+        
+        doc.setFontSize(12);
+        doc.text(room.isTT ? "Tiers-Temps" : "Standard", 20, 50);
+        doc.text(`Effectif : ${db.distribution[room.nom]?.length} élèves`, pageWidth - 20, 50, { align: 'right' });
+
+        const students = [...(db.distribution[room.nom] || [])].sort((a,b) => a.nom.localeCompare(b.nom));
+        const body = students.map(s => [s.nom.toUpperCase(), s.prenom, s.classe, s.anonymat || '', s.tt ? 'OUI' : '']);
+
+        autoTable(doc, {
+            startY: 55,
+            head: [['Nom', 'Prénom', 'Classe', 'Anonymat', 'TT']],
+            body: body,
+            theme: 'grid',
+            headStyles: { fillColor: [31, 41, 55], textColor: 255 },
+            styles: { fontSize: 10, cellPadding: 3, fontStyle: 'bold' }
+        });
     });
 
-    allStudents.sort((a,b) => a[0].localeCompare(b[0]));
+    doc.deletePage(1);
+    doc.save(`Listes_Affichage_Salles_${db.config.examType}.pdf`);
+  };
 
-    (doc as any).autoTable({
-        startY: 35,
-        head: [['Nom', 'Prénom', 'Classe', 'Salle d\'examen']],
-        body: allStudents,
-        theme: 'striped',
-        headStyles: { fillColor: [79, 70, 229] },
-        styles: { fontSize: 8, fontStyle: 'bold' }
-    });
+  const generateStatsSalles = () => {
+      const doc = new jsPDF({ orientation: 'portrait', format: 'a4' });
+      const pageWidth = doc.internal.pageSize.getWidth();
 
-    doc.save(`Liste_Affichage_Couloir_${db.config.examType}.pdf`);
+      if (db.config.logo) {
+          try { doc.addImage(db.config.logo, 'PNG', 15, 10, 25, 15); } catch(e){}
+      }
+
+      doc.setFontSize(22);
+      doc.setFont("helvetica", "bold");
+      doc.text("Récapitulatif des Effectifs par Salle", pageWidth / 2, 45, { align: 'center' });
+
+      doc.setFontSize(12);
+      doc.setFont("helvetica", "normal");
+      doc.text(`Établissement : ${db.config.schoolName}`, 20, 60);
+      doc.text(`Examen : ${db.config.examType}   Session : ${db.config.year}`, 20, 68);
+
+      const tableData = db.rooms.filter(r => db.distribution[r.nom]?.length > 0).map(room => {
+          const students = db.distribution[room.nom] || [];
+          const ttCount = students.filter(s => s.tt).length;
+          const stdCount = students.length - ttCount;
+          return [room.nom, stdCount, ttCount, students.length];
+      });
+
+      const totalStudents = Object.values(db.distribution).flat().length;
+
+      autoTable(doc, {
+          startY: 80,
+          head: [['Nom de la Salle', 'Élèves Standards', 'Tiers-Temps', 'Total Salle']],
+          body: tableData,
+          theme: 'grid',
+          headStyles: { fillColor: [31, 41, 55], halign: 'center' },
+          styles: { halign: 'center' },
+          foot: [['TOTAL GÉNÉRAL', '', '', totalStudents]],
+          footStyles: { fillColor: [239, 68, 68], textColor: 255, fontStyle: 'bold' }
+      });
+
+      doc.setFontSize(10);
+      doc.text(`Document généré le ${new Date().toLocaleDateString('fr-FR')}`, 20, (doc as any).lastAutoTable.finalY + 20);
+
+      doc.save(`Recapitulatif_Effectifs_${db.config.examType}.pdf`);
   };
 
   return (
@@ -105,31 +169,51 @@ export function SecretariatAffichages({ db }: SectionProps) {
             </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+            {/* Recap Effectifs */}
+            <div className="p-8 bg-slate-50 rounded-[2.5rem] border border-slate-100 flex flex-col items-center text-center">
+                <div className="p-4 bg-white rounded-full shadow-sm text-emerald-500 mb-6">
+                    <BarChart3 size={32} />
+                </div>
+                <h4 className="font-black text-slate-800 uppercase tracking-tighter text-lg mb-2">Synthèse Salles</h4>
+                <p className="text-sm text-slate-500 mb-8 max-w-xs">
+                    Récapitulatif des effectifs par salle (Standards / Tiers-Temps / Total).
+                </p>
+                <button 
+                  onClick={generateStatsSalles}
+                  className="w-full flex items-center justify-center gap-3 py-4 bg-emerald-600 text-white rounded-2xl font-black uppercase tracking-widest text-[10px] hover:bg-emerald-700 transition-all shadow-lg shadow-emerald-100 active:scale-95"
+                >
+                    <Printer size={16} />
+                    Imprimer Synthèse
+                </button>
+            </div>
+
+            {/* Listes Affichage */}
             <div className="p-8 bg-slate-50 rounded-[2.5rem] border border-slate-100 flex flex-col items-center text-center">
                 <div className="p-4 bg-white rounded-full shadow-sm text-indigo-500 mb-6">
                     <Users size={32} />
                 </div>
-                <h4 className="font-black text-slate-800 uppercase tracking-tighter text-lg mb-2">Liste Globale</h4>
+                <h4 className="font-black text-slate-800 uppercase tracking-tighter text-lg mb-2">Listes Affichage</h4>
                 <p className="text-sm text-slate-500 mb-8 max-w-xs">
-                    Liste alphabétique de tous les candidats avec leur salle respective pour affichage à l'entrée du centre.
+                    Listes par salle pour affichage sur les portes avec Anonymat et TT.
                 </p>
                 <button 
                   onClick={generateCorridorLists}
                   className="w-full flex items-center justify-center gap-3 py-4 bg-indigo-600 text-white rounded-2xl font-black uppercase tracking-widest text-[10px] hover:bg-indigo-700 transition-all shadow-lg shadow-indigo-100 active:scale-95"
                 >
                     <Printer size={16} />
-                    Imprimer Liste Couloir
+                    Imprimer Listes Portes
                 </button>
             </div>
 
+            {/* Emargement */}
             <div className="p-8 bg-slate-50 rounded-[2.5rem] border border-slate-100 flex flex-col items-center text-center">
                 <div className="p-4 bg-white rounded-full shadow-sm text-rose-500 mb-6">
                     <ClipboardCheck size={32} />
                 </div>
-                <h4 className="font-black text-slate-800 uppercase tracking-tighter text-lg mb-2">Listes d'Émargement</h4>
+                <h4 className="font-black text-slate-800 uppercase tracking-tighter text-lg mb-2">Émargements</h4>
                 <p className="text-sm text-slate-500 mb-8 max-w-xs">
-                    Listes par salle avec colonne de signature pour le contrôle des présences lors de chaque épreuve.
+                    Listes par salle avec colonne de signature pour chaque épreuve.
                 </p>
                 <button 
                   onClick={generateListesEmargement}

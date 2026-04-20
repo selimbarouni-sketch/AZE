@@ -1,6 +1,6 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import { DB, Teacher } from '../../types';
-import { GraduationCap, Lock, Unlock, Plus, Trash2, Edit2, AlertCircle, Upload, FileSpreadsheet } from 'lucide-react';
+import { GraduationCap, Lock, Unlock, Plus, Trash2, Edit2, AlertCircle, Upload, FileSpreadsheet, Clock, X, Calendar } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import * as XLSX from 'xlsx';
 
@@ -12,6 +12,7 @@ interface SectionProps {
 export function Teachers({ db, updateDb }: SectionProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const isLocked = db.uiState.locked.teachers;
+  const [editingAvail, setEditingAvail] = useState<string | null>(null);
 
   const handleExcelImport = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -33,12 +34,6 @@ export function Teachers({ db, updateDb }: SectionProps) {
         const kNom = findKey(row, ['nom', 'name', 'last']);
         const kPrenom = findKey(row, ['prénom', 'prenom', 'first']);
         const kMat = findKey(row, ['matiere', 'discipline', 'subject']);
-        const kAvail = findKey(row, ['dispo', 'avail', 'temps']);
-
-        let avail: 'full' | 'morning' | 'afternoon' = 'full';
-        const valAvail = String(row[kAvail as string] || "").toLowerCase();
-        if (valAvail.includes('matin')) avail = 'morning';
-        else if (valAvail.includes('midi') || valAvail.includes('soir')) avail = 'afternoon';
 
         return {
           id: crypto.randomUUID(),
@@ -47,7 +42,8 @@ export function Teachers({ db, updateDb }: SectionProps) {
           prenom: String(row[kPrenom as string] || "").trim(),
           matiere: String(row[kMat as string] || "Divers").trim(),
           noHSE: false,
-          availability: avail
+          availability: 'full' as 'full' | 'morning' | 'afternoon',
+          availabilitySlots: []
         };
       }).filter(t => t.nom !== "");
 
@@ -82,7 +78,8 @@ export function Teachers({ db, updateDb }: SectionProps) {
       prenom: "Enseignant",
       matiere: "Divers",
       noHSE: false,
-      availability: 'full'
+      availability: 'full',
+      availabilitySlots: []
     };
     updateDb(prev => ({
       ...prev,
@@ -103,6 +100,29 @@ export function Teachers({ db, updateDb }: SectionProps) {
       ...prev,
       teachers: prev.teachers.map(t => t.id === id ? { ...t, [field]: value } : t)
     }));
+  };
+
+  const addAvailSlot = (teacherId: string | number) => {
+      const dates = Array.from(new Set(db.exams.map(e => e.date))).sort();
+      const defaultDate = dates[0] || new Date().toISOString().split('T')[0];
+      
+      updateDb(prev => ({
+          ...prev,
+          teachers: prev.teachers.map(t => t.id === teacherId ? {
+              ...t,
+              availabilitySlots: [...(t.availabilitySlots || []), { date: defaultDate, start: '08:00', end: '18:00' }]
+          } : t)
+      }));
+  };
+
+  const removeAvailSlot = (teacherId: string | number, index: number) => {
+      updateDb(prev => ({
+          ...prev,
+          teachers: prev.teachers.map(t => t.id === teacherId ? {
+              ...t,
+              availabilitySlots: (t.availabilitySlots || []).filter((_, i) => i !== index)
+          } : t)
+      }));
   };
 
   return (
@@ -175,7 +195,7 @@ export function Teachers({ db, updateDb }: SectionProps) {
                 <th className="py-4 px-6 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Nom</th>
                 <th className="py-4 px-6 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Prénom</th>
                 <th className="py-4 px-6 text-[10px] font-bold text-slate-400 uppercase tracking-widest text-center w-32">Refus HSE</th>
-                <th className="py-4 px-6 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Disponibilité</th>
+                <th className="py-4 px-6 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Dispo. (Plages Horaires)</th>
                 <th className="py-4 px-6 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Discipline</th>
                 {!isLocked && <th className="py-4 px-6 text-[10px] font-bold text-slate-400 uppercase tracking-widest text-center w-16">Actions</th>}
               </tr>
@@ -227,16 +247,69 @@ export function Teachers({ db, updateDb }: SectionProps) {
                     </div>
                   </td>
                   <td className="py-4 px-6">
-                    <select
-                      value={teacher.availability || 'full'}
-                      disabled={isLocked}
-                      onChange={(e) => updateTeacher(teacher.id, 'availability', e.target.value)}
-                      className="w-full bg-slate-100 text-slate-600 font-bold rounded-xl px-3 py-1.5 text-[10px] uppercase tracking-tighter appearance-none cursor-pointer border-none focus:ring-1 focus:ring-indigo-500"
-                    >
-                      <option value="full">Toute la journée</option>
-                      <option value="morning">Matinée uniquement</option>
-                      <option value="afternoon">Après-midi uniquement</option>
-                    </select>
+                      <div className="flex flex-col gap-1.5">
+                          {(teacher.availabilitySlots || []).map((slot, sIdx) => (
+                              <div key={sIdx} className="flex items-center gap-1 bg-slate-100 p-1.5 rounded-xl text-[10px] font-bold">
+                                  <Calendar size={10} className="text-indigo-400" />
+                                  <select 
+                                      value={slot.date}
+                                      disabled={isLocked}
+                                      onChange={(e) => {
+                                          const newSlots = [...(teacher.availabilitySlots || [])];
+                                          newSlots[sIdx].date = e.target.value;
+                                          updateTeacher(teacher.id, 'availabilitySlots', newSlots);
+                                      }}
+                                      className="bg-transparent border-none p-0 text-[10px] font-black focus:ring-0 cursor-pointer"
+                                  >
+                                      {Array.from(new Set(db.exams.map(e => e.date))).sort().map(d => (
+                                          <option key={d} value={d}>{new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })}</option>
+                                      ))}
+                                  </select>
+                                  <span className="text-slate-300">|</span>
+                                  <Clock size={10} className="text-indigo-400 ml-1" />
+                                  <input 
+                                      type="time" 
+                                      value={slot.start}
+                                      disabled={isLocked}
+                                      onChange={(e) => {
+                                          const newSlots = [...(teacher.availabilitySlots || [])];
+                                          newSlots[sIdx].start = e.target.value;
+                                          updateTeacher(teacher.id, 'availabilitySlots', newSlots);
+                                      }}
+                                      className="bg-transparent border-none p-0 text-[10px] w-12 font-mono" 
+                                  />
+                                  <span>-</span>
+                                  <input 
+                                      type="time" 
+                                      value={slot.end}
+                                      disabled={isLocked}
+                                      onChange={(e) => {
+                                          const newSlots = [...(teacher.availabilitySlots || [])];
+                                          newSlots[sIdx].end = e.target.value;
+                                          updateTeacher(teacher.id, 'availabilitySlots', newSlots);
+                                      }}
+                                      className="bg-transparent border-none p-0 text-[10px] w-12 font-mono" 
+                                  />
+                                  {!isLocked && (
+                                      <button onClick={() => removeAvailSlot(teacher.id, sIdx)} className="ml-1 text-slate-300 hover:text-rose-500">
+                                          <X size={12} />
+                                      </button>
+                                  )}
+                              </div>
+                          ))}
+                          {!isLocked && (
+                              <button 
+                                onClick={() => addAvailSlot(teacher.id)}
+                                className="flex items-center gap-1.5 text-indigo-600 hover:text-indigo-700 font-black text-[10px] uppercase tracking-widest pl-1 mt-1 transition-colors"
+                              >
+                                  <Plus size={14} className="bg-indigo-50 rounded-md p-0.5" />
+                                  Ajouter une plage
+                              </button>
+                          )}
+                          {(teacher.availabilitySlots || []).length === 0 && (
+                              <div className="text-[10px] text-slate-400 italic">Libre par défaut</div>
+                          )}
+                      </div>
                   </td>
                   <td className="py-4 px-6">
                     <input 
@@ -279,8 +352,8 @@ export function Teachers({ db, updateDb }: SectionProps) {
             <AlertCircle size={20} />
           </div>
           <div>
-            <p className="text-sm font-bold text-slate-800">Gestion des Heures Supplémentaires</p>
-            <p className="text-xs text-slate-500 mt-1 leading-relaxed">Les professeurs ayant coché la case <span className="font-bold text-rose-500">Refus HSE</span> seront exclus des calculs d'indemnités de surveillance excédentaire lors de l'optimisation automatique du planning.</p>
+            <p className="text-sm font-bold text-slate-800">Gestion des Disponibilités</p>
+            <p className="text-xs text-slate-500 mt-1 leading-relaxed">Définissez précisément les plages horaires de présence par jour d'examen. Si aucune plage n'est définie, le professeur est considéré comme disponible <span className="font-bold text-indigo-600 text-[10px] uppercase tracking-widest">sur toute la session</span>.</p>
           </div>
         </div>
       </div>

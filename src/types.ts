@@ -30,7 +30,7 @@ export interface Config {
   txtPochetteMatieres?: string;
   txtConvocInfo?: string;
   txtConvocProfsInfo?: string;
-  theme?: 'indigo' | 'rose' | 'emerald' | 'amber' | 'slate' | 'violet';
+  theme?: 'indigo' | 'rose' | 'emerald' | 'amber' | 'slate' | 'violet' | 'midnight';
 }
 
 export interface Slot {
@@ -88,6 +88,7 @@ export interface Teacher {
   matiere: string;
   noHSE?: boolean;
   availability?: 'full' | 'morning' | 'afternoon';
+  availabilitySlots?: { date: string; start: string; end: string }[];
 }
 
 export interface CorrectorSetting {

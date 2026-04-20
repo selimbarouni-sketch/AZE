@@ -26,9 +26,10 @@ interface SidebarProps {
   examType: string;
   year: string;
   logo?: string;
+  theme?: string;
 }
 
-export function Sidebar({ activeSection, setActiveSection, examType, year, logo }: SidebarProps) {
+export function Sidebar({ activeSection, setActiveSection, examType, year, logo, theme }: SidebarProps) {
   const [openSubmenus, setOpenSubmenus] = useState<Record<string, boolean>>({
     data: false,
     planning: false,
@@ -37,6 +38,8 @@ export function Sidebar({ activeSection, setActiveSection, examType, year, logo 
     results: false,
     oral: false
   });
+
+  const isMidnight = theme === 'midnight';
 
   const toggleSubmenu = (menu: string) => {
     setOpenSubmenus(prev => ({
@@ -51,8 +54,8 @@ export function Sidebar({ activeSection, setActiveSection, examType, year, logo 
       className={cn(
         "flex items-center w-full px-4 py-3 text-sm font-medium rounded-xl transition-all",
         activeSection === id 
-          ? "bg-indigo-50 text-indigo-700 shadow-sm" 
-          : "text-slate-500 hover:text-slate-700 hover:bg-slate-50"
+          ? (isMidnight ? "bg-slate-800 text-indigo-400 shadow-sm" : "bg-indigo-50 text-indigo-700 shadow-sm")
+          : (isMidnight ? "text-slate-400 hover:text-slate-200 hover:bg-slate-800/50" : "text-slate-500 hover:text-slate-700 hover:bg-slate-50")
       )}
     >
       <div className="flex items-center gap-3">
@@ -67,7 +70,9 @@ export function Sidebar({ activeSection, setActiveSection, examType, year, logo 
       onClick={onClick || (() => setActiveSection(id))}
       className={cn(
         "w-full py-2 px-5 pl-11 text-left text-xs font-medium rounded-lg transition-all",
-        activeSection === id ? "text-indigo-600 bg-indigo-50/50" : "text-slate-400 hover:text-indigo-500 hover:bg-slate-50/50"
+        activeSection === id 
+          ? (isMidnight ? "text-indigo-400 bg-slate-800/50" : "text-indigo-600 bg-indigo-50/50") 
+          : (isMidnight ? "text-slate-500 hover:text-indigo-400 hover:bg-slate-800/30" : "text-slate-400 hover:text-indigo-500 hover:bg-slate-50/50")
       )}
     >
       {label}
@@ -75,14 +80,15 @@ export function Sidebar({ activeSection, setActiveSection, examType, year, logo 
   );
 
   const SubmenuHeader = ({ label, icon: Icon, menuKey }: any) => {
-    const isAnyChildActive = false; // logic simplified for brevity
     return (
       <div className="space-y-1">
         <button
           onClick={() => toggleSubmenu(menuKey)}
           className={cn(
             "flex items-center justify-between w-full px-4 py-3 text-sm font-medium rounded-xl transition-all",
-            openSubmenus[menuKey] ? "text-slate-800" : "text-slate-500 hover:text-slate-700 hover:bg-slate-50"
+            openSubmenus[menuKey] 
+              ? (isMidnight ? "text-slate-200" : "text-slate-800") 
+              : (isMidnight ? "text-slate-500 hover:text-slate-300 hover:bg-slate-800/50" : "text-slate-500 hover:text-slate-700 hover:bg-slate-50")
           )}
         >
           <div className="flex items-center gap-3">
@@ -96,7 +102,10 @@ export function Sidebar({ activeSection, setActiveSection, examType, year, logo 
   };
 
   return (
-    <aside className="w-64 border-r border-slate-200 bg-white flex flex-col shrink-0 overflow-y-auto">
+    <aside className={cn(
+        "w-64 border-r flex flex-col shrink-0 overflow-y-auto transition-colors",
+        isMidnight ? "bg-slate-950 border-slate-800" : "bg-white border-slate-200"
+    )}>
       <div className="p-6 flex items-center gap-3 shrink-0">
         {logo ? (
           <img src={logo} alt="Logo" className="h-10 w-10 object-contain rounded-lg" referrerPolicy="no-referrer" />
@@ -104,7 +113,10 @@ export function Sidebar({ activeSection, setActiveSection, examType, year, logo 
           <div className="h-10 w-10 rounded-lg bg-indigo-600 flex items-center justify-center text-white font-bold text-lg italic shadow-indigo-200 shadow-lg">B</div>
         )}
         <div className="flex flex-col">
-          <span className="text-lg font-black tracking-tight text-slate-800 leading-tight">BAR_EXAMEN</span>
+          <span className={cn(
+              "text-lg font-black tracking-tight leading-tight",
+              isMidnight ? "text-slate-100" : "text-slate-800"
+          )}>BAR_EXAMEN</span>
           <span className="text-[10px] uppercase tracking-widest text-slate-400 font-bold">{examType} {year}</span>
         </div>
       </div>
@@ -115,7 +127,10 @@ export function Sidebar({ activeSection, setActiveSection, examType, year, logo 
         <div className="py-2">
           <SubmenuHeader label="Données" icon={Box} menuKey="data" />
           {openSubmenus.data && (
-            <div className="mt-1 space-y-1 ml-1 border-l-2 border-slate-100">
+            <div className={cn(
+                "mt-1 space-y-1 ml-1 border-l-2",
+                isMidnight ? "border-slate-800" : "border-slate-100"
+            )}>
               <SubmenuItem id="data-eleves" label="Personnes" />
               <SubmenuItem id="data-salles" label="Salles" />
               <SubmenuItem id="data-profs" label="Équipe" />
@@ -129,7 +144,10 @@ export function Sidebar({ activeSection, setActiveSection, examType, year, logo 
         <div className="py-2">
           <SubmenuHeader label="Planning" icon={Calendar} menuKey="planning" />
           {openSubmenus.planning && (
-            <div className="mt-1 space-y-1 ml-1 border-l-2 border-slate-100">
+            <div className={cn(
+                "mt-1 space-y-1 ml-1 border-l-2",
+                isMidnight ? "border-slate-800" : "border-slate-100"
+            )}>
               <SubmenuItem id="planning-rooms" label="Par Salles" />
               <SubmenuItem id="planning-profs" label="Par Profs" />
             </div>
@@ -139,7 +157,10 @@ export function Sidebar({ activeSection, setActiveSection, examType, year, logo 
         <div className="py-2">
           <SubmenuHeader label="Convocations" icon={Mail} menuKey="convoc" />
           {openSubmenus.convoc && (
-            <div className="mt-1 space-y-1 ml-1 border-l-2 border-slate-100">
+            <div className={cn(
+                "mt-1 space-y-1 ml-1 border-l-2",
+                isMidnight ? "border-slate-800" : "border-slate-100"
+            )}>
               <SubmenuItem id="convoc-eleves" label="Élèves" />
               <SubmenuItem id="convoc-profs" label="Professeurs" />
             </div>
@@ -150,7 +171,10 @@ export function Sidebar({ activeSection, setActiveSection, examType, year, logo 
           <div className="py-2">
             <SubmenuHeader label="Secrétariat" icon={ShieldCheck} menuKey="sec" />
             {openSubmenus.sec && (
-              <div className="mt-1 space-y-1 ml-1 border-l-2 border-slate-100">
+              <div className={cn(
+                "mt-1 space-y-1 ml-1 border-l-2",
+                isMidnight ? "border-slate-800" : "border-slate-100"
+              )}>
                 <SubmenuItem id="sec-orga" label="Pochettes Orga" />
                 <SubmenuItem id="sec-affichages" label="Affichages" />
                 <SubmenuItem id="sec-matieres" label="Pochettes Matières" />
@@ -165,7 +189,10 @@ export function Sidebar({ activeSection, setActiveSection, examType, year, logo 
         <div className="py-2">
           <SubmenuHeader label="Résultats" icon={BarChart} menuKey="results" />
           {openSubmenus.results && (
-            <div className="mt-1 space-y-1 ml-1 border-l-2 border-slate-100">
+            <div className={cn(
+                "mt-1 space-y-1 ml-1 border-l-2",
+                isMidnight ? "border-slate-800" : "border-slate-100"
+            )}>
               <SubmenuItem id="res-import" label="Import Notes" />
               <SubmenuItem id="res-analyse" label="Analyse Stats" />
               <SubmenuItem id="res-releves" label="Relevés" />
@@ -178,7 +205,10 @@ export function Sidebar({ activeSection, setActiveSection, examType, year, logo 
         <div className="py-2">
           <SubmenuHeader label="Épreuve Orale" icon={Zap} menuKey="oral" />
           {openSubmenus.oral && (
-            <div className="mt-1 space-y-1 ml-1 border-l-2 border-slate-100">
+            <div className={cn(
+                "mt-1 space-y-1 ml-1 border-l-2",
+                isMidnight ? "border-slate-800" : "border-slate-100"
+            )}>
               <SubmenuItem id="sec-oral-config" label="Configuration" />
               <SubmenuItem id="sec-oral-eleves" label="Élèves" />
               <SubmenuItem id="sec-oral-jurys" label="Jurys" />
@@ -187,11 +217,20 @@ export function Sidebar({ activeSection, setActiveSection, examType, year, logo 
         </div>
       </nav>
       
-      <div className="p-6 border-t border-slate-100">
+      <div className={cn(
+          "p-6 border-t",
+          isMidnight ? "border-slate-800" : "border-slate-100"
+      )}>
         <div className="flex items-center gap-3">
-          <div className="h-10 w-10 rounded-full bg-slate-100 border-2 border-white shadow-sm flex items-center justify-center text-slate-400 font-bold text-xs">AD</div>
+          <div className={cn(
+              "h-10 w-10 rounded-full border-2 shadow-sm flex items-center justify-center font-bold text-xs",
+              isMidnight ? "bg-slate-800 border-slate-700 text-slate-400" : "bg-slate-100 border-white text-slate-400"
+          )}>AD</div>
           <div className="overflow-hidden">
-            <p className="text-sm font-semibold truncate text-slate-800">Admin</p>
+            <p className={cn(
+                "text-sm font-semibold truncate",
+                isMidnight ? "text-slate-100" : "text-slate-800"
+            )}>Admin</p>
             <p className="text-xs text-slate-400">College Premium</p>
           </div>
         </div>

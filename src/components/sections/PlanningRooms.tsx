@@ -3,7 +3,7 @@ import { DB, Teacher, Exam, Slot } from '../../types';
 import { Calendar, HelpCircle, UserCheck, Trash2, FileText, LayoutGrid, Wand2, AlertTriangle, Printer } from 'lucide-react';
 import { cn, getComputedSlots, toMin, addMinutes } from '../../lib/utils';
 import { jsPDF } from 'jspdf';
-import 'jspdf-autotable';
+import autoTable from 'jspdf-autotable';
 
 interface SectionProps {
   db: DB;
@@ -21,21 +21,24 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
     db.exams.forEach((exam, examIdx) => {
       if (examIdx > 0) doc.addPage();
 
-      // Header Logoss
+      // Better Logo placement (Left)
       if (db.config.logo && db.config.logo.startsWith('data:image')) {
-         try { doc.addImage(db.config.logo, 'JPEG', 15, 10, 20, 20); } catch(e){
-            try { doc.addImage(db.config.logo, 'PNG', 15, 10, 20, 20); } catch(e2){}
+         try { 
+            doc.addImage(db.config.logo, 'JPEG', 10, 10, 30, 15); 
+         } catch(e){
+            try { doc.addImage(db.config.logo, 'PNG', 10, 10, 30, 15); } catch(e2){}
          }
       }
 
-      doc.setFontSize(format === 'a3' ? 24 : 16);
+      // Title Section (Centered)
       doc.setFont("helvetica", "bold");
-      doc.text("PLANNING DES SURVEILLANCES", pageWidth / 2, 20, { align: 'center' });
-      doc.setFontSize(format === 'a3' ? 16 : 12);
-      doc.text(`${exam.name} (${new Date(exam.date).toLocaleDateString('fr-FR')})`, pageWidth / 2, format === 'a3' ? 30 : 28, { align: 'center' });
-      doc.setFontSize(format === 'a3' ? 12 : 9);
-      doc.setFont("helvetica", "normal");
-      doc.text(`Centre d'Examen : ${db.config.schoolName}`, pageWidth / 2, format === 'a3' ? 38 : 34, { align: 'center' });
+      const titleFontSize = format === 'a3' ? 28 : 20;
+      doc.setFontSize(titleFontSize);
+      doc.text("PLANNING DES SURVEILLANCES", pageWidth / 2, 25, { align: 'center' });
+      
+      const subTitleFontSize = format === 'a3' ? 18 : 14;
+      doc.setFontSize(subTitleFontSize);
+      doc.text(`${exam.name} (${new Date(exam.date).toLocaleDateString('fr-FR')})`, pageWidth / 2, 35, { align: 'center' });
 
       const slotsStd = getComputedSlots(exam, 'std');
       const slotsTT = getComputedSlots(exam, 'tt');
@@ -62,9 +65,11 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
                 const names = [];
                 for(let i=0; i<roomSurvLimit; i++) {
                     const val = db.planning[`${examIdx}_${room.nom}_${roomType}_${sIdx}_${i}`];
-                    if (val) names.push(val);
+                    if (val) names.push(val.toUpperCase());
                 }
-                row.push(names.join('\n') || "-");
+                // Prepend the specific slot time for better matching with model
+                const prefix = `${activeSlot.start} - ${activeSlot.end}`;
+                row.push(`${prefix}\n${names.join('\n')}` || "-");
             } else {
                 row.push("-");
             }
@@ -72,22 +77,46 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
         return row;
       });
 
-      (doc as any).autoTable({
-        startY: format === 'a3' ? 45 : 40,
+      autoTable(doc, {
+        startY: 45,
         head: tableHead,
         body: tableBody,
         theme: 'grid',
-        headStyles: { fillColor: [51, 65, 85], halign: 'center', fontSize: format === 'a3' ? 12 : 9 },
-        styles: { fontSize: format === 'a3' ? 10 : 7, cellPadding: format === 'a3' ? 5 : 2, halign: 'center', valign: 'middle', fontStyle: 'bold' },
-        columnStyles: { 0: { halign: 'left', fontStyle: 'bold', cellWidth: format === 'a3' ? 50 : 30 } }
+        headStyles: { 
+            fillColor: [31, 41, 55], // Darker navy for matching model
+            halign: 'center', 
+            fontSize: format === 'a3' ? 14 : 11,
+            fontStyle: 'bold'
+        },
+        styles: { 
+            fontSize: format === 'a3' ? 11 : 9, 
+            cellPadding: format === 'a3' ? 4 : 3, 
+            halign: 'center', 
+            valign: 'middle', 
+            fontStyle: 'normal',
+            textColor: [31, 41, 55]
+        },
+        columnStyles: { 
+            0: { halign: 'left', fontStyle: 'bold', cellWidth: format === 'a3' ? 40 : 25, fillColor: [249, 250, 251] } 
+        },
+        didParseCell: (data: any) => {
+            // Apply bold to teacher names (anything after the first line)
+            if (data.section === 'body' && data.column.index > 0 && data.cell.text.length > 1) {
+                // jspdf-autotable doesn't easily support mixed styles in one cell, 
+                // but we can make the whole cell bold for consistency with modern planning
+                data.cell.styles.fontStyle = 'bold';
+            }
+        }
       });
 
+      const footerY = doc.internal.pageSize.getHeight() - 10;
       doc.setFontSize(8);
-      doc.setFont("helvetica", "italic");
-      doc.text(`Document de pilotage interne - Généré le ${new Date().toLocaleString('fr-FR')} - Page ${doc.getNumberOfPages()}`, 15, doc.internal.pageSize.getHeight() - 10);
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(150);
+      doc.text(`Généré le ${new Date().toLocaleDateString('fr-FR')} - Page ${doc.getNumberOfPages()}`, 15, footerY);
     });
 
-    doc.save(`Planning_Surveillance_${db.config.examType}_${format.toUpperCase()}.pdf`);
+    doc.save(`Planning_Surveillance_${db.config.examType}.pdf`);
   };
 
   const generateTeacherPlanningPDF = () => {
@@ -130,7 +159,7 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
             return [name, slots.length, details];
         });
 
-    (doc as any).autoTable({
+    autoTable(doc, {
         startY: 40,
         head: [['Nom du Professeur', 'Total créneaux', 'Détail des surveillances']],
         body: body,
@@ -144,6 +173,72 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
     });
 
     doc.save(`Recapitulatif_Surveillants_${db.config.examType}.pdf`);
+  };
+
+  const generateVerticalRoomPlanning = () => {
+      const doc = new jsPDF({ orientation: 'portrait' });
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const pageHeight = doc.internal.pageSize.getHeight();
+
+      db.rooms.filter(r => r.isSpecial || (db.distribution[r.nom] && db.distribution[r.nom].length > 0)).forEach((room, rIdx) => {
+          doc.addPage();
+          
+          if (db.config.logo) {
+              try { doc.addImage(db.config.logo, 'PNG', 15, 10, 20, 15); } catch(e){}
+          }
+
+          doc.setFontSize(22);
+          doc.setFont("helvetica", "bold");
+          doc.text("Planning de Surveillance", pageWidth / 2, 45, { align: 'center' });
+          doc.setFontSize(18);
+          doc.text(`Salle : ${room.nom}`, pageWidth / 2, 55, { align: 'center' });
+          doc.setFontSize(12);
+          doc.text(room.isTT ? "TEMPS MAJORÉ (TIERS-TEMPS)" : "DUREE STANDARD", pageWidth / 2, 63, { align: 'center' });
+
+          const type = room.isTT ? 'tt' : 'std';
+          const tableData: any[] = [];
+
+          db.exams.forEach((exam, eIdx) => {
+              const slots = getComputedSlots(exam, type);
+              slots.forEach(slot => {
+                  const sIdx = slot.originalIdx || 0;
+                  const roomSurvLimit = room.nbSurv || db.config.nbSurv;
+                  const names = [];
+                  for(let i=0; i<roomSurvLimit; i++) {
+                      const name = db.planning[`${eIdx}_${room.nom}_${type}_${sIdx}_${i}`];
+                      if (name) names.push(name.toUpperCase());
+                  }
+                  tableData.push([
+                      new Date(exam.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }),
+                      `${slot.start} - ${slot.end}`,
+                      exam.name,
+                      names.join('\n') || 'Non assigné'
+                  ]);
+              });
+          });
+
+          autoTable(doc, {
+              startY: 80,
+              head: [['Date', 'Horaire', 'Épreuve', 'Surveillant(s)']],
+              body: tableData,
+              theme: 'grid',
+              headStyles: { fillColor: [31, 41, 55], textColor: 255, fontStyle: 'bold', halign: 'center' },
+              styles: { fontSize: 10, cellPadding: 5, valign: 'middle' },
+              columnStyles: {
+                  0: { cellWidth: 40 },
+                  1: { cellWidth: 30, halign: 'center', fontStyle: 'bold' },
+                  3: { fontStyle: 'bold' }
+              }
+          });
+
+          doc.setFontSize(8);
+          doc.setTextColor(150);
+          doc.text(`${db.config.examType} ${db.config.year} - Planning Salle`, 15, pageHeight - 10);
+          doc.text(`Page ${doc.getNumberOfPages()}`, pageWidth - 20, pageHeight - 10);
+      });
+
+      doc.deletePage(1);
+      doc.save(`Planning_Vertical_Salles_${db.config.examType}.pdf`);
   };
 
   const handleSurvChange = (key: string, teacherName: string) => {
@@ -167,16 +262,15 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
     const cStart = toMin(currentSlot.start);
     const cEnd = toMin(currentSlot.end);
 
-    // Check all planning entries across ALL datasets
+    // 1. Cross-Exam Dataset Conflict Check (A teacher can only be in one exam at a time)
     const datasetsToSearch = (db as any).datasets ? Object.entries((db as any).datasets) : [[db.config.examType, { planning: db.planning, exams: db.exams }]];
 
     for (const [datasetName, dataset] of datasetsToSearch) {
         const d: any = dataset;
-        const examTypeInDoc = (db as any).config.activeDataset || db.config.examType;
-        
+        // Search in the planning of each dataset
         for (const [key, name] of Object.entries(d.planning || {})) {
-          // If it's the same dataset AND the same key, skip it
-          if (datasetName === examTypeInDoc && key === currentKey) continue;
+          // If it's the current active dataset AND the same key, skip it
+          if (datasetName === db.uiState.activeDataset && key === currentKey) continue;
           
           if (name === teacherName) {
             const [otherExamIdx, rNom, type, sIdx] = key.split('_');
@@ -193,17 +287,36 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
             const oStart = toMin(otherSlot.start);
             const oEnd = toMin(otherSlot.end);
     
-            // Simple overlap check
+            // Overlap check
             if (Math.max(cStart, oStart) < Math.min(cEnd, oEnd)) {
-              return `Occupé(e) : ${datasetName} - ${rNom} (${otherExam.name})`;
+              return `DÉJÀ EN SURVEILLANCE : ${datasetName} - Salle ${rNom} (${otherExam.name})`;
             }
           }
         }
     }
 
-    // Availability constraints check
+    // 2. Precise Availability Slots Check
     const teacher = db.teachers.find(t => `${t.nom} ${t.prenom}` === teacherName);
-    if (teacher && teacher.availability && teacher.availability !== 'full') {
+    if (teacher && teacher.availabilitySlots && teacher.availabilitySlots.length > 0) {
+        // Find if any slot covers THIS specific exam date
+        const relevantSlots = teacher.availabilitySlots.filter(s => s.date === exam.date);
+        
+        if (relevantSlots.length === 0) {
+            return "Indisponible ce jour (pas de plage définie)";
+        }
+
+        // Check if CURRENT exam time is WITHIN any of the teacher's available slots
+        const isOk = relevantSlots.some(slot => {
+            const sTime = toMin(slot.start);
+            const eTime = toMin(slot.end);
+            return (cStart >= sTime && cEnd <= eTime);
+        });
+
+        if (!isOk) {
+            return "Hors plages de disponibilité définies";
+        }
+    } else if (teacher && teacher.availability && teacher.availability !== 'full') {
+        // Fallback to old simple availability if no slots
         const morningLimit = 13 * 60; // 13:00
         if (teacher.availability === 'morning' && cEnd > morningLimit) {
             return "Indisponible l'après-midi";
@@ -212,6 +325,7 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
             return "Indisponible le matin";
         }
     }
+
     return null;
   };
 
@@ -279,6 +393,14 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
               >
                 <Printer size={16} />
                 Planning / Professeur
+             </button>
+
+             <button 
+                onClick={generateVerticalRoomPlanning}
+                className="flex items-center gap-2 bg-white text-rose-700 px-4 py-2.5 rounded-xl font-bold hover:bg-rose-50 transition-all text-xs border border-rose-100 shadow-sm"
+              >
+                <Printer size={16} />
+                Planning / Salle (Vertical)
              </button>
 
              <button 
