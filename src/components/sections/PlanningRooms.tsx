@@ -13,9 +13,10 @@ interface SectionProps {
 export function PlanningRooms({ db, updateDb }: SectionProps) {
   const [nbSurveillants, setNbSurveillants] = useState(db.config.nbSurv);
 
-  const generatePDF = () => {
-    const doc = new jsPDF({ orientation: 'landscape' });
+  const generatePDF = (format: 'a4' | 'a3' = 'a4') => {
+    const doc = new jsPDF({ orientation: 'landscape', format: format });
     const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
 
     db.exams.forEach((exam, examIdx) => {
       if (examIdx > 0) doc.addPage();
@@ -27,11 +28,14 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
          }
       }
 
-      doc.setFontSize(16);
+      doc.setFontSize(format === 'a3' ? 24 : 16);
       doc.setFont("helvetica", "bold");
       doc.text("PLANNING DES SURVEILLANCES", pageWidth / 2, 20, { align: 'center' });
-      doc.setFontSize(12);
-      doc.text(`${exam.name} (${new Date(exam.date).toLocaleDateString('fr-FR')})`, pageWidth / 2, 28, { align: 'center' });
+      doc.setFontSize(format === 'a3' ? 16 : 12);
+      doc.text(`${exam.name} (${new Date(exam.date).toLocaleDateString('fr-FR')})`, pageWidth / 2, format === 'a3' ? 30 : 28, { align: 'center' });
+      doc.setFontSize(format === 'a3' ? 12 : 9);
+      doc.setFont("helvetica", "normal");
+      doc.text(`Centre d'Examen : ${db.config.schoolName}`, pageWidth / 2, format === 'a3' ? 38 : 34, { align: 'center' });
 
       const slotsStd = getComputedSlots(exam, 'std');
       const slotsTT = getComputedSlots(exam, 'tt');
@@ -69,21 +73,77 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
       });
 
       (doc as any).autoTable({
-        startY: 40,
+        startY: format === 'a3' ? 45 : 40,
         head: tableHead,
         body: tableBody,
         theme: 'grid',
-        headStyles: { fillColor: [51, 65, 85], halign: 'center' },
-        styles: { fontSize: 8, cellPadding: 3, halign: 'center', valign: 'middle' },
-        columnStyles: { 0: { halign: 'left', fontStyle: 'bold', cellWidth: 30 } }
+        headStyles: { fillColor: [51, 65, 85], halign: 'center', fontSize: format === 'a3' ? 12 : 9 },
+        styles: { fontSize: format === 'a3' ? 10 : 7, cellPadding: format === 'a3' ? 5 : 2, halign: 'center', valign: 'middle', fontStyle: 'bold' },
+        columnStyles: { 0: { halign: 'left', fontStyle: 'bold', cellWidth: format === 'a3' ? 50 : 30 } }
       });
 
       doc.setFontSize(8);
       doc.setFont("helvetica", "italic");
-      doc.text(`Généré le ${new Date().toLocaleString('fr-FR')} - Page ${doc.getNumberOfPages()}`, 15, doc.internal.pageSize.getHeight() - 10);
+      doc.text(`Document de pilotage interne - Généré le ${new Date().toLocaleString('fr-FR')} - Page ${doc.getNumberOfPages()}`, 15, doc.internal.pageSize.getHeight() - 10);
     });
 
-    doc.save(`Planning_Surveillance_${db.config.examType}.pdf`);
+    doc.save(`Planning_Surveillance_${db.config.examType}_${format.toUpperCase()}.pdf`);
+  };
+
+  const generateTeacherPlanningPDF = () => {
+    const doc = new jsPDF();
+    const pageWidth = doc.internal.pageSize.getWidth();
+
+    doc.setFontSize(18);
+    doc.setFont("helvetica", "bold");
+    doc.text("RÉCAPITULATIF DES SURVEILLANCES PAR PROFESSEUR", pageWidth / 2, 20, { align: 'center' });
+    doc.setFontSize(12);
+    doc.text(`${db.config.examType} - Session ${db.config.year}`, pageWidth / 2, 28, { align: 'center' });
+
+    const teacherPlanning: Record<string, any[]> = {};
+    db.teachers.forEach(t => {
+        teacherPlanning[`${t.nom} ${t.prenom}`] = [];
+    });
+
+    Object.entries(db.planning).forEach(([key, name]) => {
+        if (teacherPlanning[name]) {
+            const [eIdx, rNom, type, sIdx] = key.split('_');
+            const exam = db.exams[parseInt(eIdx)];
+            if (!exam) return;
+            const slots = getComputedSlots(exam, type as 'std' | 'tt');
+            const slot = slots.find(s => s.originalIdx === parseInt(sIdx)) || slots[0];
+            teacherPlanning[name].push({
+                date: exam.date,
+                exam: exam.name,
+                room: rNom,
+                time: `${slot.start} - ${slot.end}`
+            });
+        }
+    });
+
+    const body = Object.entries(teacherPlanning)
+        .filter(([name, slots]) => slots.length > 0)
+        .sort((a,b) => a[0].localeCompare(b[0]))
+        .map(([name, slots]) => {
+            slots.sort((a,b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
+            const details = slots.map(s => `${new Date(s.date).toLocaleDateString('fr-FR')} : ${s.time} (${s.room} - ${s.exam})`).join('\n');
+            return [name, slots.length, details];
+        });
+
+    (doc as any).autoTable({
+        startY: 40,
+        head: [['Nom du Professeur', 'Total créneaux', 'Détail des surveillances']],
+        body: body,
+        theme: 'grid',
+        headStyles: { fillColor: [79, 70, 229] },
+        styles: { fontSize: 8, cellPadding: 3 },
+        columnStyles: {
+            0: { cellWidth: 40, fontStyle: 'bold' },
+            1: { cellWidth: 30, halign: 'center' }
+        }
+    });
+
+    doc.save(`Recapitulatif_Surveillants_${db.config.examType}.pdf`);
   };
 
   const handleSurvChange = (key: string, teacherName: string) => {
@@ -198,33 +258,27 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
              </div>
              
              <button 
-                onClick={generatePDF}
+                onClick={() => generatePDF('a4')}
                 className="flex items-center gap-2 bg-slate-800 text-white px-4 py-2.5 rounded-xl font-bold hover:bg-slate-900 transition-all shadow-md shadow-slate-100 active:scale-95 text-xs"
               >
                 <Printer size={16} />
-                Imprimer Planning ({db.config.examType})
+                Imprimer Planning A4
              </button>
 
              <button 
-                onClick={() => {
-                   const doc = new jsPDF({ orientation: 'landscape' });
-                   const datasets = (db as any).datasets;
-                   if (!datasets) { generatePDF(); return; }
-                   
-                   Object.keys(datasets).forEach((dName, idx) => {
-                     if (idx > 0) doc.addPage();
-                     const d = datasets[dName];
-                     // Header, Table generation etc... 
-                     // (Simpler to reuse a local function or just loop here)
-                     // Because this is a bit lengthy, I'll just add the call to a logic that handles all 
-                   });
-                   // For now, I'll guide the user to switch context, 
-                   // but I can implement a cleaner one if they really need it consolidated.
-                }}
-                className="hidden flex items-center gap-2 bg-indigo-50 text-indigo-700 px-4 py-2.5 rounded-xl font-bold hover:bg-indigo-100 transition-all text-xs"
+                onClick={() => generatePDF('a3')}
+                className="flex items-center gap-2 bg-indigo-50 text-indigo-700 px-4 py-2.5 rounded-xl font-bold hover:bg-indigo-100 transition-all text-xs border border-indigo-100 shadow-sm"
               >
                 <Printer size={16} />
-                Imprimer Tout (Global)
+                Imprimer Planning A3
+             </button>
+
+             <button 
+                onClick={generateTeacherPlanningPDF}
+                className="flex items-center gap-2 bg-white text-emerald-700 px-4 py-2.5 rounded-xl font-bold hover:bg-emerald-50 transition-all text-xs border border-emerald-100 shadow-sm"
+              >
+                <Printer size={16} />
+                Planning / Professeur
              </button>
 
              <button 

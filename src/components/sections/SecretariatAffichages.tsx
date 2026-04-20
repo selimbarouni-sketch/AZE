@@ -15,43 +15,50 @@ export function SecretariatAffichages({ db }: SectionProps) {
     const doc = new jsPDF();
     const pageWidth = doc.internal.pageSize.getWidth();
 
-    db.rooms.filter(r => db.distribution[r.nom]?.length > 0).forEach((room, idx) => {
-      if (idx > 0) doc.addPage();
+    db.exams.forEach((exam, eIdx) => {
+      db.rooms.filter(r => db.distribution[r.nom]?.length > 0).forEach((room, rIdx) => {
+        doc.addPage();
 
-      // Header
-      if (db.config.logo && db.config.logo.startsWith('data:image')) {
-        try { doc.addImage(db.config.logo, 'JPEG', 20, 10, 15, 15); } catch(e){
-            try { doc.addImage(db.config.logo, 'PNG', 20, 10, 15, 15); } catch(e2){}
+        // Header
+        if (db.config.logo && db.config.logo.startsWith('data:image')) {
+          try { doc.addImage(db.config.logo, 'JPEG', 20, 10, 15, 15); } catch(e){
+              try { doc.addImage(db.config.logo, 'PNG', 20, 10, 15, 15); } catch(e2){}
+          }
         }
-      }
 
-      doc.setFontSize(10);
-      doc.setFont("helvetica", "bold");
-      doc.text(db.config.schoolName, 40, 15);
-      
-      doc.setFontSize(16);
-      doc.text(`LISTE D'ÉMARGEMENT - SALLE ${room.nom}`, pageWidth / 2, 35, { align: 'center' });
-      doc.setFontSize(10);
-      doc.text(`${db.config.examType} ${db.config.year}`, pageWidth / 2, 42, { align: 'center' });
+        doc.setFontSize(10);
+        doc.setFont("helvetica", "bold");
+        doc.text(db.config.schoolName, 40, 15);
+        
+        doc.setFontSize(16);
+        doc.text(`LISTE D'ÉMARGEMENT - SALLE ${room.nom}`, pageWidth / 2, 35, { align: 'center' });
+        doc.setFontSize(12);
+        doc.text(`ÉPREUVE : ${exam.name}`, pageWidth / 2, 43, { align: 'center' });
+        doc.setFontSize(10);
+        doc.text(`Date : ${new Date(exam.date).toLocaleDateString('fr-FR')} - Session ${db.config.year}`, pageWidth / 2, 50, { align: 'center' });
 
-      const students = [...(db.distribution[room.nom] || [])].sort((a,b) => a.nom.localeCompare(b.nom));
-      const body = students.map((s, i) => [i+1, s.nom.toUpperCase(), s.prenom, s.classe, '']);
+        const students = [...(db.distribution[room.nom] || [])].sort((a,b) => a.nom.localeCompare(b.nom));
+        const body = students.map((s, i) => [i+1, s.nom.toUpperCase(), s.prenom, s.classe, '']);
 
-      (doc as any).autoTable({
-        startY: 50,
-        head: [['N°', 'Nom', 'Prénom', 'Classe', 'Émargement']],
-        body: body,
-        theme: 'grid',
-        headStyles: { fillColor: [51, 65, 85] },
-        styles: { fontSize: 9, cellPadding: 3, fontStyle: 'bold' },
-        columnStyles: {
-            0: { cellWidth: 15 },
-            4: { cellWidth: 50 }
-        }
+        (doc as any).autoTable({
+          startY: 60,
+          head: [['N°', 'Nom', 'Prénom', 'Classe', 'Émargement']],
+          body: body,
+          theme: 'grid',
+          headStyles: { fillColor: [51, 65, 85] },
+          styles: { fontSize: 10, cellPadding: 3, fontStyle: 'bold' },
+          columnStyles: {
+              0: { cellWidth: 15 },
+              4: { cellWidth: 50 }
+          }
+        });
       });
     });
 
-    doc.save(`Listes_Emargement_${db.config.examType}.pdf`);
+    // Remove first empty page
+    doc.deletePage(1);
+
+    doc.save(`Listes_Emargement_Par_Salle_Et_Matiere_${db.config.examType}.pdf`);
   };
 
   const generateCorridorLists = () => {
