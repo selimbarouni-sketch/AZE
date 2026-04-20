@@ -83,7 +83,7 @@ export function ConvocTeachers({ db, updateDb }: SectionProps) {
               new Date(exam.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
               slot.start,
               slot.end,
-              exam.name,
+              exam.category ? `[${exam.category}] ${exam.name}` : exam.name,
               rNom
             ]);
           }

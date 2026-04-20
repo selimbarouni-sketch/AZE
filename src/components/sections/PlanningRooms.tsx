@@ -499,6 +499,17 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
             <h4 className="flex items-center gap-3 text-lg font-black text-slate-800 mb-8 uppercase tracking-tighter">
               <span className="h-8 w-1 bg-indigo-600 rounded-full"></span>
               {exam.name}
+              {exam.category && (
+                <span className={cn(
+                  "ml-3 px-2 py-0.5 rounded-lg text-[9px] font-black uppercase tracking-widest border",
+                  exam.category === 'BAC' ? "bg-amber-100 text-amber-700 border-amber-200" :
+                  exam.category === 'DNB' ? "bg-sky-100 text-sky-700 border-sky-200" :
+                  exam.category === 'EAF' ? "bg-emerald-100 text-emerald-700 border-emerald-200" :
+                  "bg-slate-100 text-slate-500 border-slate-200"
+                )}>
+                  {exam.category}
+                </span>
+              )}
               <span className="text-[10px] font-bold text-slate-300 uppercase tracking-widest ml-4">{new Date(exam.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</span>
             </h4>
             

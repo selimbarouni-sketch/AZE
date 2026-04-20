@@ -53,6 +53,7 @@ export interface Exam {
     tt: Slot[];
   };
   specialty?: string;
+  category?: 'DNB' | 'BAC' | 'EAF' | 'Autre';
 }
 
 export interface Student {

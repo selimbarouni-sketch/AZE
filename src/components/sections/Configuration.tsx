@@ -21,25 +21,39 @@ export function Configuration({ db, updateDb }: SectionProps) {
 
       // Auto-populate exams based on evaluation type
       if (field === 'examType') {
-        if (value === 'DNB Blanc') {
-           nextDb.exams = [
-             { name: "Français (Grammaire)", date: "2026-05-07", time: "08:30", timeTT: "08:30", durStd: 90, durTT: 120, slots: { std: [], tt: [] } },
-             { name: "Français (Rédaction)", date: "2026-05-07", time: "11:00", timeTT: "11:00", durStd: 90, durTT: 120, slots: { std: [], tt: [] } },
-             { name: "Mathématiques", date: "2026-05-07", time: "14:00", timeTT: "14:00", durStd: 120, durTT: 160, slots: { std: [], tt: [] } },
-             { name: "Hist-Géo / EMC", date: "2026-05-08", time: "08:30", timeTT: "08:30", durStd: 120, durTT: 160, slots: { std: [], tt: [] } },
-             { name: "Sciences", date: "2026-05-08", time: "10:45", timeTT: "10:45", durStd: 60, durTT: 80, slots: { std: [], tt: [] } }
-           ];
+        if (value === 'Examen Blanc (DNB/BAC/EAF)') {
+            nextDb.exams = [
+              // DNB
+              { name: "Français (Grammaire)", date: "2026-05-11", time: "08:30", timeTT: "08:30", durStd: 90, durTT: 120, slots: { std: [], tt: [] }, category: 'DNB' },
+              { name: "Français (Rédaction)", date: "2026-05-11", time: "11:00", timeTT: "11:00", durStd: 90, durTT: 120, slots: { std: [], tt: [] }, category: 'DNB' },
+              { name: "Mathématiques", date: "2026-05-11", time: "14:30", timeTT: "14:30", durStd: 120, durTT: 160, slots: { std: [], tt: [] }, category: 'DNB' },
+              { name: "Hist-Géo / EMC", date: "2026-05-12", time: "08:30", timeTT: "08:30", durStd: 120, durTT: 160, slots: { std: [], tt: [] }, category: 'DNB' },
+              { name: "Sciences", date: "2026-05-12", time: "11:00", timeTT: "11:00", durStd: 60, durTT: 80, slots: { std: [], tt: [] }, category: 'DNB' },
+              // BAC
+              { name: "Spécialité 1", date: "2026-05-11", time: "08:00", timeTT: "08:00", durStd: 210, durTT: 280, slots: { std: [], tt: [] }, category: 'BAC' },
+              { name: "Spécialité 2", date: "2026-05-12", time: "08:00", timeTT: "08:00", durStd: 210, durTT: 280, slots: { std: [], tt: [] }, category: 'BAC' },
+              // EAF
+              { name: "Français écrit", date: "2026-05-11", time: "08:00", timeTT: "08:00", durStd: 240, durTT: 320, slots: { std: [], tt: [] }, category: 'EAF' },
+              { name: "Mathématiques", date: "2026-05-12", time: "14:00", timeTT: "14:00", durStd: 120, durTT: 160, slots: { std: [], tt: [] }, category: 'EAF' }
+            ];
+        } else if (value === 'DNB Blanc') {
+            nextDb.exams = [
+              { name: "Français (Grammaire)", date: "2026-05-11", time: "08:30", timeTT: "08:30", durStd: 90, durTT: 120, slots: { std: [], tt: [] }, category: 'DNB' },
+              { name: "Français (Rédaction)", date: "2026-05-11", time: "11:00", timeTT: "11:00", durStd: 90, durTT: 120, slots: { std: [], tt: [] }, category: 'DNB' },
+              { name: "Mathématiques", date: "2026-05-11", time: "14:30", timeTT: "14:30", durStd: 120, durTT: 160, slots: { std: [], tt: [] }, category: 'DNB' },
+              { name: "Hist-Géo / EMC", date: "2026-05-12", time: "08:30", timeTT: "08:30", durStd: 120, durTT: 160, slots: { std: [], tt: [] }, category: 'DNB' },
+              { name: "Sciences", date: "2026-05-12", time: "11:00", timeTT: "11:00", durStd: 60, durTT: 80, slots: { std: [], tt: [] }, category: 'DNB' }
+            ];
         } else if (value === 'BAC Blanc') {
-           nextDb.exams = [
-             { name: "Philosophie", date: "2026-05-11", time: "08:00", timeTT: "08:00", durStd: 240, durTT: 320, slots: { std: [], tt: [] } },
-             { name: "Spécialité 1", date: "2026-05-12", time: "08:00", timeTT: "08:00", durStd: 210, durTT: 280, slots: { std: [], tt: [] } },
-             { name: "Spécialité 2", date: "2026-05-13", time: "08:00", timeTT: "08:00", durStd: 210, durTT: 280, slots: { std: [], tt: [] } }
-           ];
+            nextDb.exams = [
+              { name: "Spécialité 1", date: "2026-05-11", time: "08:00", timeTT: "08:00", durStd: 210, durTT: 280, slots: { std: [], tt: [] }, category: 'BAC' },
+              { name: "Spécialité 2", date: "2026-05-12", time: "08:00", timeTT: "08:00", durStd: 210, durTT: 280, slots: { std: [], tt: [] }, category: 'BAC' }
+            ];
         } else if (value === 'EAF Blanc') {
-           nextDb.exams = [
-             { name: "Français écrit", date: "2026-06-12", time: "08:00", timeTT: "08:00", durStd: 240, durTT: 320, slots: { std: [], tt: [] } },
-             { name: "Mathématiques", date: "2026-06-12", time: "14:00", timeTT: "14:00", durStd: 120, durTT: 160, slots: { std: [], tt: [] } }
-           ];
+            nextDb.exams = [
+              { name: "Français écrit", date: "2026-05-11", time: "08:00", timeTT: "08:00", durStd: 240, durTT: 320, slots: { std: [], tt: [] }, category: 'EAF' },
+              { name: "Mathématiques", date: "2026-05-12", time: "14:00", timeTT: "14:00", durStd: 120, durTT: 160, slots: { std: [], tt: [] }, category: 'EAF' }
+            ];
         }
       }
       return nextDb;
@@ -159,6 +173,7 @@ export function Configuration({ db, updateDb }: SectionProps) {
               onChange={(e) => handleConfigChange('examType', e.target.value)}
               className="w-full bg-slate-50 border-none rounded-xl py-2.5 px-4 text-sm focus:ring-2 focus:ring-indigo-500 outline-none transition-all appearance-none cursor-pointer"
             >
+              <option value="Examen Blanc (DNB/BAC/EAF)">Examen Blanc (Groupé)</option>
               <option value="DNB Blanc">DNB Blanc</option>
               <option value="BAC Blanc">BAC Blanc</option>
               <option value="EAF Blanc">EAF Blanc</option>
@@ -324,6 +339,7 @@ export function Configuration({ db, updateDb }: SectionProps) {
             <thead>
               <tr className="text-left">
                 <th className="pb-4 px-4 text-xs font-bold text-slate-400 uppercase tracking-widest">Épreuve / Spécialité</th>
+                <th className="pb-4 px-4 text-xs font-bold text-slate-400 uppercase tracking-widest text-center">Type</th>
                 <th className="pb-4 px-4 text-xs font-bold text-slate-400 uppercase tracking-widest">Date</th>
                 <th className="pb-4 px-4 text-xs font-bold text-slate-400 uppercase tracking-widest">Std</th>
                 <th className="pb-4 px-4 text-xs font-bold text-slate-400 uppercase tracking-widest">TT</th>
@@ -349,6 +365,18 @@ export function Configuration({ db, updateDb }: SectionProps) {
                       className="w-full text-[10px] text-indigo-500 font-bold border-none bg-transparent focus:ring-0 outline-none uppercase tracking-widest"
                       placeholder="Spécialité (ex: HGGSP)"
                     />
+                  </td>
+                  <td className="py-4 px-4 text-center">
+                    <select 
+                      value={exam.category || "Autre"}
+                      onChange={(e) => handleExamChange(i, 'category', e.target.value)}
+                      className="text-[10px] bg-white border border-slate-200 rounded px-1 py-1 font-bold outline-none focus:ring-1 focus:ring-indigo-500"
+                    >
+                      <option value="DNB">DNB</option>
+                      <option value="BAC">BAC</option>
+                      <option value="EAF">EAF</option>
+                      <option value="Autre">Autre</option>
+                    </select>
                   </td>
                   <td className="py-4 px-4">
                     <input 
