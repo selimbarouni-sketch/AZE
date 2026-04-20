@@ -152,7 +152,7 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
   };
 
   const generatePVs = () => {
-    const doc = new jsPDF({ orientation: 'landscape', format: 'a4' });
+    const doc = new jsPDF({ orientation: 'landscape', format: 'a3' });
     const pageWidth = doc.internal.pageSize.getWidth();
     const pageHeight = doc.internal.pageSize.getHeight();
 
@@ -497,7 +497,7 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
                   <div className="p-2 bg-slate-100 rounded-xl text-slate-400 group-hover:text-rose-600 group-hover:bg-rose-50 transition-colors">
                       <ClipboardCheck size={20} />
                   </div>
-                  Générer PV de Salle
+                  Générer PV de Salle (A3)
                 </button>
 
                 <button 

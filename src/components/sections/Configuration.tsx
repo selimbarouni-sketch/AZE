@@ -187,6 +187,7 @@ export function Configuration({ db, updateDb }: SectionProps) {
                 { id: 'emerald', color: 'bg-emerald-600', name: 'Deep Forest' },
                 { id: 'amber', color: 'bg-amber-600', name: 'Golden Sun' },
                 { id: 'violet', color: 'bg-violet-600', name: 'Royal Purple' },
+                { id: 'blue', color: 'bg-blue-700', name: 'Bleu Roi' },
                 { id: 'midnight', color: 'bg-slate-900', name: 'Midnight Blue' }
               ].map(t => (
                 <button

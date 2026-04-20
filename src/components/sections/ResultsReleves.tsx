@@ -111,7 +111,11 @@ export function ResultsReleves({ db }: SectionProps) {
       doc.text(`MOYENNE GÉNÉRALE : ${finalGrade.toFixed(2)} / 20`, 25, finalY + 16);
       
       doc.setFontSize(14);
-      doc.setTextColor(finalGrade >= 10 ? [22, 163, 74] : [220, 38, 38]);
+      if (finalGrade >= 10) {
+        doc.setTextColor(22, 163, 74);
+      } else {
+        doc.setTextColor(220, 38, 38);
+      }
       doc.text(`RÉSULTAT : ${finalGrade >= 10 ? 'ADMIS' : 'REFUSÉ'}`, pageWidth - 25, finalY + 11, { align: 'right' });
       
       doc.setFontSize(10);

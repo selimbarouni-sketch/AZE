@@ -64,3 +64,78 @@
 .theme-midnight .divide-slate-100 > * + * {
   border-color: var(--border-color) !important;
 }
+
+/* Theme Blue Overrides */
+.theme-blue {
+    --bg-primary: #1e3a8a; /* blue-900 */
+    --bg-secondary: #1d4ed8; /* blue-700 */
+    --bg-card: #1e40af; /* blue-800 */
+    --text-primary: #ffffff;
+    --text-secondary: #cbd5e1; /* slate-300 */
+    --border-color: #3b82f6; /* blue-500 */
+}
+
+.theme-blue main {
+    background-color: var(--bg-secondary) !important;
+}
+
+.theme-blue .bg-white {
+    background-color: var(--bg-card) !important;
+    color: var(--text-primary) !important;
+}
+
+.theme-blue .bg-slate-50,
+.theme-blue .bg-slate-100,
+.theme-blue .bg-indigo-50,
+.theme-blue .bg-indigo-50\/30,
+.theme-blue .bg-emerald-50,
+.theme-blue .bg-rose-50,
+.theme-blue .bg-amber-50 {
+    background-color: rgba(255, 255, 255, 0.1) !important;
+}
+
+.theme-blue .text-slate-800,
+.theme-blue .text-slate-700,
+.theme-blue .text-slate-600,
+.theme-blue .text-indigo-700,
+.theme-blue .text-emerald-600,
+.theme-blue .text-rose-600,
+.theme-blue .text-amber-600 {
+    color: var(--text-primary) !important;
+}
+
+.theme-blue .text-slate-400,
+.theme-blue .text-slate-500,
+.theme-blue .text-slate-300 {
+    color: var(--text-secondary) !important;
+}
+
+.theme-blue .border-slate-100,
+.theme-blue .border-slate-200,
+.theme-blue .border-slate-50,
+.theme-blue .border-indigo-100,
+.theme-blue .border-emerald-100,
+.theme-blue .border-rose-100,
+.theme-blue .border-amber-100 {
+    border-color: var(--border-color) !important;
+}
+
+.theme-blue input,
+.theme-blue select,
+.theme-blue textarea {
+    background-color: rgba(0, 0, 0, 0.2) !important;
+    color: var(--text-primary) !important;
+    border-color: var(--border-color) !important;
+}
+
+.theme-blue .shadow-sm,
+.theme-blue .shadow-md,
+.theme-blue .shadow-lg,
+.theme-blue .shadow-xl {
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3) !important;
+}
+
+.theme-blue .divide-slate-50 > * + *,
+.theme-blue .divide-slate-100 > * + * {
+    border-color: var(--border-color) !important;
+}

@@ -228,6 +228,7 @@ export default function App() {
       db.config.theme === 'slate' ? "bg-slate-50 text-slate-900" :
       db.config.theme === 'violet' ? "bg-violet-50 text-violet-950" :
       db.config.theme === 'indigo' ? "bg-indigo-50 text-indigo-950" :
+      db.config.theme === 'blue' ? "bg-blue-600 text-white theme-blue" :
       db.config.theme === 'midnight' ? "bg-slate-950 text-white theme-midnight" :
       "bg-slate-50 text-slate-900"
     )}>

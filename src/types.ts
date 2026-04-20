@@ -31,7 +31,7 @@ export interface Config {
   txtPochetteMatieres?: string;
   txtConvocInfo?: string;
   txtConvocProfsInfo?: string;
-  theme?: 'indigo' | 'rose' | 'emerald' | 'amber' | 'slate' | 'violet' | 'midnight';
+  theme?: 'indigo' | 'rose' | 'emerald' | 'amber' | 'slate' | 'violet' | 'midnight' | 'blue';
 }
 
 export interface Slot {

@@ -3,6 +3,7 @@ import { DB } from '../../types';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { ClipboardList, BookOpen, Package, Printer, FileText } from 'lucide-react';
+import { getComputedSlots } from '../../lib/utils';
 
 interface SectionProps {
   db: DB;
@@ -21,14 +22,14 @@ export function OralConfig({ db }: SectionProps) {
 
 export function SecretariatOrga({ db }: SectionProps) { 
   const generatePDF = () => {
-    const doc = new jsPDF({ orientation: 'portrait', format: 'a4' });
+    const doc = new jsPDF({ orientation: 'portrait', format: 'a3' });
     const pageWidth = doc.internal.pageSize.getWidth();
     const pageHeight = doc.internal.pageSize.getHeight();
 
     // PAGE 1: TITLE & LOGISTICS
-    doc.setLineWidth(1.5);
+    doc.setLineWidth(2);
     doc.setDrawColor(51, 65, 85);
-    doc.rect(10, 10, pageWidth - 20, pageHeight - 20);
+    doc.rect(15, 15, pageWidth - 30, pageHeight - 30);
 
     if (db.config.logo && db.config.logo.startsWith('data:image')) {
         try { doc.addImage(db.config.logo, 'JPEG', pageWidth / 2 - 15, 20, 30, 30); } catch(e){}
@@ -104,12 +105,12 @@ export function SecretariatOrga({ db }: SectionProps) {
 
 export function SecretariatMatieres({ db }: SectionProps) { 
   const generatePDF = () => {
-    const doc = new jsPDF({ orientation: 'landscape', format: 'a4' });
+    const doc = new jsPDF({ orientation: 'landscape', format: 'a3' });
     const pageWidth = doc.internal.pageSize.getWidth();
     const pageHeight = doc.internal.pageSize.getHeight();
 
     db.exams.forEach((exam, eIdx) => {
-        db.distributionRooms.forEach((roomName) => {
+        Object.keys(db.distribution).forEach((roomName) => {
             const room = db.rooms.find(r => r.nom === roomName);
             if (!room || !db.distribution[roomName]?.length) return;
 
@@ -224,9 +225,32 @@ export function SecretariatMatieres({ db }: SectionProps) {
                 margin: { left: rightX }
             });
 
+            // SIDE 2 (BACK): CONSIGNES & TAF
+            doc.addPage();
+            doc.setDrawColor(230);
+            doc.setLineDashPattern([2, 1], 0);
+            doc.line(pageWidth / 2, 0, pageWidth / 2, pageHeight);
+            doc.setLineDashPattern([], 0);
+
+            // LEFT HALF: Consignes Surveillants + TAF (Travail à Faire)
+            doc.setFontSize(14);
+            doc.setFont("helvetica", "bold");
+            doc.setTextColor(41, 128, 185);
+            doc.text("CONSIGNES SURVEILLANTS", pageWidth / 4, 15, { align: 'center' });
+            doc.setTextColor(0);
+            doc.setFontSize(8);
+            doc.setFont("helvetica", "normal");
+            const txtSurv = [
+                "1. ACCUEIL ET INSTALLATION", "- Installation calme.", "- Appel Pronote + PV.", "- Pièces identité.", "",
+                "2. PENDANT L'ÉPREUVE", "- Respect des horaires.", "- Présence 5/15 min avant.", "",
+                "3. FIN D'ÉPREUVE", "- Émargement candidat.", "- Tri alphabétique.", "- Retour au secrétariat."
+            ];
+            doc.text(txtSurv, 20, 25);
+
             doc.setFont("helvetica", "bold");
             doc.setTextColor(13, 148, 136);
-            doc.text("ACTIONS À RÉALISER :", rightX, (doc as any).lastAutoTable.finalY + 10);
+            doc.setFontSize(12);
+            doc.text("TRAVAIL À FAIRE (TAF) :", 15, 75);
             doc.setTextColor(0);
 
             const taf = [
@@ -236,53 +260,32 @@ export function SecretariatMatieres({ db }: SectionProps) {
             ].map(a => ["", a[0]]);
 
             autoTable(doc, {
-                startY: (doc as any).lastAutoTable.finalY + 12,
+                startY: 80,
                 head: [['Fait', 'Description de l\'action']],
                 body: taf,
                 theme: 'grid',
-                styles: { fontSize: 8, cellPadding: 1.5 },
+                styles: { fontSize: 8, cellPadding: 2 },
                 headStyles: { fillColor: [240, 253, 250], textColor: 0 },
                 columnStyles: { 0: { cellWidth: 10, halign: 'center' } },
-                margin: { left: rightX }
+                margin: { left: 15, right: (pageWidth / 2) + 15 },
+                tableWidth: (pageWidth / 2) - 30
             });
-
-            // SIDE 2 (BACK): CONSIGNES
-            doc.addPage();
-            doc.setDrawColor(230);
-            doc.setLineDashPattern([2, 1], 0);
-            doc.line(pageWidth / 2, 0, pageWidth / 2, pageHeight);
-            doc.setLineDashPattern([], 0);
-
-            // LEFT HALF: Consignes Surveillants
-            doc.setFontSize(14);
-            doc.setFont("helvetica", "bold");
-            doc.setTextColor(41, 128, 185);
-            doc.text("CONSIGNES SURVEILLANTS", pageWidth / 4, 20, { align: 'center' });
-            doc.setTextColor(0);
-            doc.setFontSize(8);
-            doc.setFont("helvetica", "normal");
-            const txtSurv = [
-                "1. ACCUEIL ET INSTALLATION", "- Installation calme.", "- Appel Pronote + PV.", "- Pièces identité.", "",
-                "2. PENDANT L'ÉPREUVE", "- Respect des horaires.", "- Présence 5/15 min avant.", "",
-                "3. FIN D'ÉPREUVE", "- Émargement candidat.", "- Tri alphabétique.", "- Retour au secrétariat."
-            ];
-            doc.text(txtSurv, 20, 35);
 
             // RIGHT HALF: Consignes Candidats
             doc.setFontSize(14);
             doc.setFont("helvetica", "bold");
             doc.setTextColor(211, 84, 0);
-            doc.text("CONSIGNES AUX CANDIDATS", pageWidth * 0.75, 20, { align: 'center' });
+            doc.text("CONSIGNES AUX CANDIDATS", pageWidth * 0.75, 15, { align: 'center' });
             doc.setTextColor(0);
             doc.setFontSize(8);
             doc.setFont("helvetica", "italic");
-            doc.text("(À lire à haute voix)", pageWidth * 0.75, 26, { align: 'center' });
+            doc.text("(À lire à haute voix)", pageWidth * 0.75, 21, { align: 'center' });
             doc.setFont("helvetica", "normal");
             const txtCand = [
                 "NOTE AUX CANDIDATS :", "", "- Toute communication interdite.", "- Portables éteints dans sacs.",
                 "- Aucun échange matériel.", "", "Sortie après fin d'épreuve."
             ];
-            doc.text(txtCand, pageWidth / 2 + 20, 35);
+            doc.text(txtCand, pageWidth / 2 + 20, 30);
 
             // Signature at bottom right of SIDE 2
             if (db.config.signatureImage) {
