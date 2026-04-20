@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { DB } from '../../types';
-import { Mail, FileText, Printer, AlertTriangle } from 'lucide-react';
+import { Mail, FileText, Printer, AlertTriangle, ClipboardCheck } from 'lucide-react';
 import { cn, getComputedSlots } from '../../lib/utils';
 import { jsPDF } from 'jspdf';
 import 'jspdf-autotable';
@@ -38,101 +38,292 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
     db.students.sort((a,b) => (a.classe + a.nom).localeCompare(b.classe + b.nom)).forEach((student, idx) => {
       if (idx > 0) doc.addPage();
 
-      // Header - Logo
+      // Header - Logo(s)
       if (db.config.logo) {
         try {
-          // Use auto-detection by omitting the format or using a more robust approach
-          doc.addImage(db.config.logo, 'JPEG', 20, 15, 20, 20); 
+          doc.addImage(db.config.logo, 'JPEG', 15, 10, 20, 20); 
         } catch (e) {
-          try {
-            doc.addImage(db.config.logo, 'PNG', 20, 15, 20, 20);
-          } catch (e2) {
-            console.error("Erreur logo PDF:", e2);
-          }
+          try { doc.addImage(db.config.logo, 'PNG', 15, 10, 20, 20); } catch (e2) {}
         }
       }
 
-      doc.setFontSize(10);
+      doc.setFontSize(14);
       doc.setFont("helvetica", "bold");
-      doc.text(db.config.schoolName || "Établissement Scolaire", 45, 20);
-      doc.text(db.config.city || "", 45, 25);
+      doc.text(db.config.schoolName || "LFI Victor Hugo Djerba TUNISIE", pageWidth / 2, 20, { align: 'center' });
       
-      doc.setFontSize(16);
-      doc.text("CONVOCATION AUX ÉPREUVES", pageWidth / 2, 45, { align: 'center' });
-      doc.setFontSize(12);
-      doc.text(`${db.config.examType} - Session ${db.config.year}`, pageWidth / 2, 52, { align: 'center' });
+      doc.setFontSize(10);
+      doc.setFont("helvetica", "normal");
+      doc.text(db.config.examType || "DNB BLANC", pageWidth - 15, 18, { align: 'right' });
+      doc.text(`Session ${db.config.year}`, pageWidth - 15, 23, { align: 'right' });
+
+      doc.setFontSize(22);
+      doc.setFont("helvetica", "bold");
+      doc.text("CONVOCATION", pageWidth / 2, 45, { align: 'center' });
 
       // Student info box
-      doc.setDrawColor(200);
-      doc.setFillColor(245, 245, 245);
-      doc.roundedRect(20, 65, pageWidth - 40, 30, 3, 3, 'FD');
+      doc.setDrawColor(0);
+      doc.setLineWidth(0.5);
+      doc.rect(15, 55, pageWidth - 30, 25);
       
-      doc.setFontSize(10);
-      doc.setFont("helvetica", "normal");
-      doc.text("Candidat(e) :", 25, 75);
-      doc.setFont("helvetica", "bold");
       doc.setFontSize(12);
-      doc.text(`${student.nom} ${student.prenom}`, 25, 82);
+      doc.text(`Candidat(e) : ${student.nom} ${student.prenom}`, 20, 63);
+      doc.text(`Classe : ${student.classe}`, pageWidth / 2 + 30, 63);
       
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(10);
-      doc.text("Classe :", pageWidth - 70, 75);
-      doc.setFont("helvetica", "bold");
-      doc.text(student.classe, pageWidth - 70, 82);
-
-      // Exam Table
       const studentRoom = Object.keys(db.distribution).find(room => 
         db.distribution[room] && db.distribution[room].some(s => s.id === student.id)
       ) || "À définir";
+      doc.text(`Salle : ${studentRoom}`, pageWidth / 2 + 30, 73);
 
+      doc.setFontSize(10);
+      doc.setFont("helvetica", "normal");
+      doc.text("Veuillez vous présenter aux épreuves selon le planning ci-dessous :", 15, 90);
+
+      // Exam Table
       const tableData = db.exams.map(exam => {
         const type = student.tt ? 'tt' : 'std';
         const slots = getComputedSlots(exam, type);
         const startTime = slots[0].start;
         const endTime = slots[0].end;
         return [
+          new Date(exam.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }),
           exam.name + (exam.specialty ? ` (${exam.specialty})` : ""),
-          new Date(exam.date).toLocaleDateString('fr-FR'),
           startTime,
-          endTime,
-          studentRoom
+          endTime
         ];
       });
 
       (doc as any).autoTable({
-        startY: 105,
-        head: [['Épreuve', 'Date', 'Début', 'Fin', 'Salle']],
+        startY: 95,
+        head: [['Date', 'Épreuve', 'Début', 'Fin']],
         body: tableData,
-        theme: 'grid',
-        headStyles: { fillColor: [79, 70, 229], textColor: 255 },
-        styles: { fontSize: 9 }
+        theme: 'striped',
+        headStyles: { fillColor: [51, 65, 85], textColor: 255 },
+        styles: { fontSize: 10, cellPadding: 4 }
       });
 
-      const finalY = (doc as any).lastAutoTable.finalY + 15;
+      let nextY = (doc as any).lastAutoTable.finalY + 15;
 
       // Instructions
       doc.setFont("helvetica", "bold");
-      doc.setFontSize(10);
-      doc.text("CONSIGNES IMPORTANTES :", 20, finalY);
+      doc.setFontSize(11);
+      doc.text("INFORMATIONS :", 15, nextY);
       doc.setFont("helvetica", "normal");
-      doc.setFontSize(9);
-      const splitInfo = doc.splitTextToSize(convocInfo, pageWidth - 40);
-      doc.text(splitInfo, 20, finalY + 7);
+      doc.setFontSize(10);
+      
+      const infoList = convocInfo.split('\n');
+      let currentY = nextY + 7;
+      infoList.forEach(line => {
+          const splitLine = doc.splitTextToSize(line, pageWidth - 35);
+          doc.text(splitLine, 20, currentY);
+          currentY += (splitLine.length * 5);
+      });
+
+      // Special labels
+      if (student.labels && student.labels.length > 0) {
+          doc.setDrawColor(255, 230, 150);
+          doc.setFillColor(255, 250, 230);
+          doc.rect(15, Math.min(currentY + 5, pageHeight - 60), pageWidth - 100, 15, 'FD');
+          doc.setFont("helvetica", "bold");
+          doc.text("Aménagement(s) mis en œuvre :", 20, Math.min(currentY + 11, pageHeight - 54));
+          doc.setFont("helvetica", "normal");
+          doc.text(`• ${student.labels.join(', ')}`, 20, Math.min(currentY + 17, pageHeight - 48));
+      }
 
       // Signature
-      const sigY = pageHeight - 40;
-      doc.setFontSize(10);
-      doc.text(`Fait à ${db.config.city || "................"}, le ${new Date().toLocaleDateString('fr-FR')}`, pageWidth - 80, sigY);
+      const sigY = pageHeight - 45;
+      doc.setFontSize(11);
+      doc.text(`Fait à ${db.config.city || "TUNISIE"}, le ${new Date().toLocaleDateString('fr-FR')}`, pageWidth - 20, sigY, { align: 'right' });
       doc.setFont("helvetica", "bold");
-      doc.text(db.config.director.civ || "Le Principal", pageWidth - 80, sigY + 7);
-      doc.text(db.config.director.name || "", pageWidth - 80, sigY + 14);
-      
-      doc.setFont("helvetica", "italic");
-      doc.setFontSize(8);
-      doc.text("Signature et cachet de l'établissement", pageWidth - 80, sigY + 22);
+      doc.text(`${db.config.director.civ}`, pageWidth - 20, sigY + 8, { align: 'right' });
+      doc.text(`${db.config.director.name}`, pageWidth - 20, sigY + 16, { align: 'right' });
     });
 
     doc.save(`Convocations_Eleves_${db.config.examType}.pdf`);
+  };
+
+  const generatePVs = () => {
+    const doc = new jsPDF({ orientation: 'landscape', format: 'a4' });
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+
+    // Generate one PV per room per exam
+    db.exams.forEach((exam, eIdx) => {
+        db.rooms.filter(r => db.distribution[r.nom]?.length > 0).forEach((room, rIdx) => {
+            if (eIdx !== 0 || rIdx !== 0) doc.addPage();
+
+            // Divider line for center-fold illusion (dotted)
+            doc.setDrawColor(200);
+            doc.setLineDashPattern([2, 5], 0);
+            doc.line(pageWidth / 2, 0, pageWidth / 2, pageHeight);
+            doc.setLineDashPattern([], 0);
+
+            // LEFT SIDE: Procès-Verbal de Salle
+            doc.setFontSize(14);
+            doc.setFont("helvetica", "bold");
+            doc.text("PROCÈS-VERBAL DE SALLE", 15, 20);
+            doc.setFontSize(10);
+            doc.text(`${db.config.examType} ${db.config.year}`, 15, 27);
+
+            doc.setDrawColor(0);
+            doc.rect(15, 35, (pageWidth / 2) - 30, 20);
+            doc.text(`ÉPREUVE : ${exam.name}`, 20, 43);
+            doc.text(`DATE : ${new Date(exam.date).toLocaleDateString('fr-FR')}`, 20, 50);
+            doc.text(`SALLE : ${room.nom}`, (pageWidth / 4) + 10, 43);
+
+            const inscrits = db.distribution[room.nom]?.length || 0;
+            doc.text(`INSCRITS : ${inscrits}`, 15, 70);
+            doc.text("PRÉSENTS : .......", 45, 70);
+            doc.text("ABSENTS : .......", 75, 70);
+            doc.text("RETARDS : .......", 105, 70);
+
+            doc.setFillColor(51, 65, 85);
+            doc.rect(15, 78, (pageWidth / 2) - 30, 6, 'F');
+            doc.setTextColor(255);
+            doc.setFontSize(8);
+            doc.text("RELEVÉ NOMINATIF (Absences, Retards, Incidents)", pageWidth / 4, 82, { align: 'center' });
+            doc.setTextColor(0);
+
+            (doc as any).autoTable({
+                startY: 84,
+                head: [['Nom / Prénom du candidat', 'Nature (Abs, Retard) & Motif']],
+                body: Array.from({ length: 15 }).map(() => ['', '']),
+                theme: 'grid',
+                styles: { fontSize: 7, cellPadding: 2 },
+                margin: { left: 15, right: pageWidth / 2 + 15 },
+                tableWidth: (pageWidth / 2) - 30
+            });
+
+            doc.text("Noms et Signatures des Examinateurs / Surveillants :", 15, pageHeight - 45);
+            doc.rect(15, pageHeight - 40, (pageWidth / 2) - 30, 25);
+
+            // RIGHT SIDE: Actions & Plannings
+            doc.setFontSize(14);
+            doc.setFont("helvetica", "bold");
+            doc.text(`${db.config.examType} ${db.config.year}`, pageWidth / 2 + 40, 25);
+            
+            doc.setFontSize(10);
+            doc.text(`ÉPREUVE :  ${exam.name.toUpperCase()}`, pageWidth / 2 + 15, 43);
+            doc.text(`DATE :  ${new Date(exam.date).toLocaleDateString('fr-FR')}`, pageWidth / 2 + 15, 50);
+            doc.text(`SALLE :  ${room.nom}`, pageWidth / 2 + 15, 57);
+
+            if (room.isTT || room.isAmen) {
+                doc.setFillColor(142, 68, 173);
+                doc.roundedRect(pageWidth - 65, 40, 45, 8, 2, 2, 'F');
+                doc.setTextColor(255);
+                doc.text("TIERS-TEMPS", pageWidth - 55, 45.5);
+                doc.setTextColor(0);
+            }
+
+            // Surveillants list
+            const type = room.isTT ? 'tt' : 'std';
+            const slots = getComputedSlots(exam, type);
+            const slot = slots[0]; // Assuming first slot for simplicity in header table
+            const plannings = Object.entries(db.planning)
+                .filter(([k, v]) => k.startsWith(`${eIdx}_${room.nom}_${type}`))
+                .map(([k, v]) => v)
+                .join(' / ');
+            
+            (doc as any).autoTable({
+                startY: 65,
+                head: [[`Horaires (${type.toUpperCase()})`, 'Surveillants']],
+                body: [[`${slot.start} - ${slot.end}`, plannings || "..."]],
+                theme: 'grid',
+                headStyles: { fillColor: [51, 65, 85] },
+                margin: { left: pageWidth / 2 + 15 }
+            });
+
+            doc.setFont("helvetica", "bold");
+            doc.setTextColor(39, 174, 96);
+            doc.text("ACTIONS À RÉALISER :", pageWidth / 2 + 15, 100);
+            doc.setTextColor(0);
+
+            const actions = [
+                ["Fait", "Description de l'action"],
+                ["", "Installation des élèves"],
+                ["", "PV de séance"],
+                ["", "Vérification du nombre de sujets"],
+                ["", "Lecture des consignes à l'attention des candidats"],
+                ["", "Règles spécifiques (matériel, téléphone, pagination, etc.)"],
+                ["", "Récupération des copies et émargement"],
+                ["", "Vérification de la pagination"],
+                ["", "Tri des copies dans l'ordre de la liste d'émargement"],
+                ["", "Dépôt des copies au secrétariat dès la fin de l'épreuve"]
+            ];
+
+            (doc as any).autoTable({
+                startY: 105,
+                body: actions.slice(1),
+                head: [actions[0]],
+                theme: 'grid',
+                styles: { fontSize: 8 },
+                columnStyles: { 0: { cellWidth: 10 } },
+                margin: { left: pageWidth / 2 + 15 }
+            });
+
+            // NEW PAGE FOR CONSIGNES (Images 2/4/6/8 show them on back)
+            doc.addPage();
+            doc.setDrawColor(200);
+            doc.setLineDashPattern([2, 5], 0);
+            doc.line(pageWidth / 2, 0, pageWidth / 2, pageHeight);
+            doc.setLineDashPattern([], 0);
+
+            // Back Page Left: Consignes Surveillants
+            doc.setFontSize(14);
+            doc.setFont("helvetica", "bold");
+            doc.setTextColor(41, 128, 185);
+            doc.text("CONSIGNES SURVEILLANTS", pageWidth / 4, 15, { align: 'center' });
+            doc.setTextColor(0);
+            doc.setFontSize(8);
+            doc.setFont("helvetica", "normal");
+            const consSurv = [
+                "1. ACCUEIL ET INSTALLATION",
+                "- Les surveillants installent les élèves.",
+                "- Les surveillants de salle procèdent à l'appel sur Pronote et notent également sur le PV le nom des absents.",
+                "- Le surveillant lit le document intitulé « consignes à l'attention des candidats » et vérifie les pièces d'identité et convocations.",
+                "- En cas de non-présentation de la pièce d'identité, le surveillant inscrit le nom de l'élève sur le procès-verbal.",
+                "",
+                "2. PENDANT L'ÉPREUVE",
+                "- Les élèves ne tiennent pas compte des sonneries mais des horaires prévus et inscrits sur leur convocation.",
+                "- Les élèves et les surveillants de salle doivent être présents dans les salles 5 minutes avant l'horaire prévu (15 min pour la 1ère épreuve).",
+                "- Les sujets seront dans les casiers des surveillants ou remis en mains propres.",
+                "",
+                "3. FIN D'ÉPREUVE ET COPIES",
+                "- Les élèves émargent avant de sortir.",
+                "- Les copies classées dans l'ordre de la liste d'émargement sont à ramener au secrétariat dès la fin des épreuves."
+            ];
+            doc.text(consSurv, 15, 30);
+
+            // Back Page Right: Consignes Candidats
+            doc.setFontSize(14);
+            doc.setFont("helvetica", "bold");
+            doc.setTextColor(211, 84, 0);
+            doc.text("CONSIGNES AUX CANDIDATS", (3 * pageWidth / 4), 15, { align: 'center' });
+            doc.setTextColor(0);
+            doc.setFontSize(8);
+            doc.setFont("helvetica", "italic");
+            doc.text("(À lire à haute voix)", (3 * pageWidth / 4), 22, { align: 'center' });
+            doc.setFont("helvetica", "normal");
+            
+            const consCand = [
+                "NOTE À LIRE AUX CANDIDATS AVANT LE DÉBUT DE CHAQUE ÉPREUVE :",
+                "",
+                "\"Toute communication entre candidats pendant les épreuves, toute utilisation d'informations ou de",
+                "documents non autorisés, ainsi que toute substitution d'identité seront considérées comme des éléments",
+                "constitutifs de fraude.",
+                "",
+                "Pendant les épreuves :",
+                "- Les téléphones portables doivent être ÉTEINTS et placés au fond du cartable.",
+                "- Le cartable est placé au fond de la salle ou à l'entrée.",
+                "- Aucun échange de matériel n'est autorisé.",
+                "",
+                "Aucune sortie anticipée n'est autorisée. Vous devez rester assis et silencieux jusqu'à la fin de l'épreuve",
+                "par respect pour vos camarades.\""
+            ];
+            doc.text(consCand, pageWidth / 2 + 15, 35);
+        });
+    });
+
+    doc.save(`PV_Salles_${db.config.examType}.pdf`);
   };
 
   const generatePochettes = () => {
@@ -231,7 +422,7 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
         </div>
         
         <div className="p-10 bg-indigo-50/30 rounded-[3rem] border border-indigo-100/50 text-center">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-3xl mx-auto mb-8">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl mx-auto mb-8">
                 <button 
                   onClick={generatePochettes}
                   className="flex items-center justify-center gap-4 py-5 bg-white text-slate-800 border border-slate-200 rounded-[2rem] font-black uppercase tracking-tighter text-sm hover:shadow-xl hover:shadow-indigo-200/40 hover:border-indigo-200 active:scale-95 transition-all group"
@@ -240,6 +431,16 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
                       <FileText size={20} />
                   </div>
                   Impression Pochettes
+                </button>
+
+                <button 
+                  onClick={generatePVs}
+                  className="flex items-center justify-center gap-4 py-5 bg-white text-slate-800 border border-slate-200 rounded-[2rem] font-black uppercase tracking-tighter text-sm hover:shadow-xl hover:shadow-indigo-200/40 hover:border-indigo-200 active:scale-95 transition-all group"
+                >
+                  <div className="p-2 bg-slate-100 rounded-xl text-slate-400 group-hover:text-rose-600 group-hover:bg-rose-50 transition-colors">
+                      <ClipboardCheck size={20} />
+                  </div>
+                  Générer PV de Salle
                 </button>
                 
                 <button 

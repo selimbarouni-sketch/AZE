@@ -24,8 +24,8 @@ import { ResultsAnalysis } from './components/sections/ResultsAnalysis';
 import { ResultsReleves } from './components/sections/ResultsReleves';
 import { ResultsDatavis } from './components/sections/ResultsDatavis';
 import { ResultsSimul } from './components/sections/ResultsSimul';
+import { OralExams } from './components/sections/OralExams';
 import {
-  OralConfig,
   SecretariatOrga,
   SecretariatMatieres,
   SecretariatLots
@@ -157,20 +157,20 @@ export default function App() {
       case 'organization': return <Organization db={db} updateDb={updateDb} />;
       case 'planning-rooms': return <PlanningRooms db={db} updateDb={updateDb} />;
       case 'planning-profs': return <PlanningProfs db={db} updateDb={updateDb} />;
-      case 'view-edt': return <ExportEDT db={db} updateDb={updateDb} />;
       case 'convoc-eleves': return <ConvocStudents db={db} updateDb={updateDb} />;
       case 'convoc-profs': return <ConvocTeachers db={db} updateDb={updateDb} />;
       case 'sec-orga': return <SecretariatOrga db={db} updateDb={updateDb} />;
       case 'sec-affichages': return <SecretariatAffichages db={db} updateDb={updateDb} />;
       case 'sec-matieres': return <SecretariatMatieres db={db} updateDb={updateDb} />;
       case 'sec-lots': return <SecretariatLots db={db} updateDb={updateDb} />;
-      case 'corr-repartition': return <Corrections db={db} updateDb={updateDb} />;
       case 'res-import': return <ResultsImport db={db} updateDb={updateDb} />;
       case 'res-analyse': return <ResultsAnalysis db={db} updateDb={updateDb} />;
       case 'res-releves': return <ResultsReleves db={db} updateDb={updateDb} />;
       case 'res-datavis': return <ResultsDatavis db={db} updateDb={updateDb} />;
       case 'res-simul': return <ResultsSimul db={db} updateDb={updateDb} />;
-      case 'sec-oral-config': return <OralConfig db={db} updateDb={updateDb} />;
+      case 'sec-oral-config': return <OralExams db={db} updateDb={updateDb} />;
+      case 'sec-oral-eleves': return <OralExams db={db} updateDb={updateDb} />;
+      case 'sec-oral-jurys': return <OralExams db={db} updateDb={updateDb} />;
       default: return <Configuration db={db} updateDb={updateDb} />;
     }
   };

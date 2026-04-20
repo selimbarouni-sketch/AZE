@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { DB, Teacher } from '../../types';
-import { GraduationCap, Lock, Unlock, Plus, Trash2, Edit2, AlertCircle } from 'lucide-react';
+import { GraduationCap, Lock, Unlock, Plus, Trash2, Edit2, AlertCircle, Upload, FileSpreadsheet } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import * as XLSX from 'xlsx';
 
 interface SectionProps {
   db: DB;
@@ -9,7 +10,49 @@ interface SectionProps {
 }
 
 export function Teachers({ db, updateDb }: SectionProps) {
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const isLocked = db.uiState.locked.teachers;
+
+  const handleExcelImport = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const data = new Uint8Array(event.target?.result as ArrayBuffer);
+      const workbook = XLSX.read(data, { type: 'array' });
+      const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+      const jsonData = XLSX.utils.sheet_to_json(firstSheet);
+
+      const findKey = (row: any, keywords: string[]) => {
+        return Object.keys(row).find(k => keywords.some(kw => k.toLowerCase().includes(kw)));
+      };
+
+      const newTeachers: Teacher[] = jsonData.map((row: any) => {
+        const kCiv = findKey(row, ['civ', 'genre', 'titre', 'civilite']);
+        const kNom = findKey(row, ['nom', 'name', 'last']);
+        const kPrenom = findKey(row, ['prénom', 'prenom', 'first']);
+        const kMat = findKey(row, ['matiere', 'discipline', 'subject']);
+
+        return {
+          id: crypto.randomUUID(),
+          civ: (String(row[kCiv as string] || "M.").startsWith('F') || String(row[kCiv as string]).toLowerCase().includes('mme')) ? 'Mme' : 'M.',
+          nom: String(row[kNom as string] || "").toUpperCase().trim(),
+          prenom: String(row[kPrenom as string] || "").trim(),
+          matiere: String(row[kMat as string] || "Divers").trim(),
+          noHSE: false
+        };
+      }).filter(t => t.nom !== "");
+
+      updateDb(prev => ({
+        ...prev,
+        teachers: [...prev.teachers, ...newTeachers]
+      }));
+      alert(`${newTeachers.length} professeurs importés.`);
+    };
+    reader.readAsArrayBuffer(file);
+    e.target.value = '';
+  };
 
   const toggleLock = () => {
     updateDb(prev => ({
@@ -81,13 +124,30 @@ export function Teachers({ db, updateDb }: SectionProps) {
         <div className="mb-6 flex flex-wrap gap-3">
           {!isLocked && (
             <>
-              <button 
-                onClick={addTeacher}
-                className="flex items-center gap-2 bg-emerald-500 text-white px-5 py-2.5 rounded-xl font-bold hover:bg-emerald-600 transition-all shadow-md shadow-emerald-100 active:scale-95"
-              >
-                <Plus size={18} />
-                Nouvel enseignant
-              </button>
+              <div className="flex items-center bg-emerald-50 rounded-2xl p-1 border border-emerald-100 shadow-sm">
+                <button 
+                  onClick={addTeacher}
+                  className="flex items-center gap-2 bg-emerald-500 text-white px-5 py-2.5 rounded-xl font-bold hover:bg-emerald-600 transition-all active:scale-95 shadow-sm"
+                >
+                  <Plus size={18} />
+                  Nouvel enseignant
+                </button>
+                <button 
+                  onClick={() => fileInputRef.current?.click()}
+                  className="flex items-center gap-2 text-emerald-600 px-5 py-2.5 rounded-xl font-bold hover:bg-emerald-100 transition-all active:scale-95"
+                >
+                  <Upload size={18} />
+                  Importer (XLSX)
+                </button>
+                <input 
+                  type="file" 
+                  ref={fileInputRef} 
+                  className="hidden" 
+                  accept=".xlsx,.xls,.csv" 
+                  onChange={handleExcelImport}
+                />
+              </div>
+
               <button 
                 onClick={() => { if(confirm("Vider toute l'équipe ?")) updateDb(prev => ({...prev, teachers: []})) }}
                 className="flex items-center gap-2 text-slate-400 px-5 py-2.5 rounded-xl font-bold hover:text-rose-600 hover:bg-rose-50 transition-all ml-auto"

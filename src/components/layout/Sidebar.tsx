@@ -136,8 +136,6 @@ export function Sidebar({ activeSection, setActiveSection, examType, year, logo 
           )}
         </div>
 
-        <MenuItem id="view-edt" label="Vers EDT" icon={ArrowRight} />
-
         <div className="py-2">
           <SubmenuHeader label="Convocations" icon={Mail} menuKey="convoc" />
           {openSubmenus.convoc && (
@@ -148,7 +146,7 @@ export function Sidebar({ activeSection, setActiveSection, examType, year, logo 
           )}
         </div>
 
-        {examType === 'DNB' && (
+        {(examType.includes('DNB') || examType.includes('BAC') || examType.includes('EAF')) && (
           <div className="py-2">
             <SubmenuHeader label="Secrétariat" icon={ShieldCheck} menuKey="sec" />
             {openSubmenus.sec && (
@@ -162,7 +160,7 @@ export function Sidebar({ activeSection, setActiveSection, examType, year, logo 
           </div>
         )}
 
-        <MenuItem id="corr-repartition" label="Corrections" icon={Briefcase} />
+        {/* <MenuItem id="corr-repartition" label="Corrections" icon={Briefcase} /> */}
 
         <div className="py-2">
           <SubmenuHeader label="Résultats" icon={BarChart} menuKey="results" />

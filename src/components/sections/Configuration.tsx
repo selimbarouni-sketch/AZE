@@ -10,13 +10,40 @@ interface SectionProps {
 
 export function Configuration({ db, updateDb }: SectionProps) {
   const handleConfigChange = (field: string, value: any) => {
-    updateDb(prev => ({
-      ...prev,
-      config: {
-        ...prev.config,
-        [field]: value
+    updateDb(prev => {
+      let nextDb = {
+        ...prev,
+        config: {
+          ...prev.config,
+          [field]: value
+        }
+      };
+
+      // Auto-populate exams based on evaluation type
+      if (field === 'examType') {
+        if (value === 'DNB Blanc') {
+           nextDb.exams = [
+             { name: "Français (Grammaire)", date: "2026-05-07", time: "08:30", timeTT: "08:30", durStd: 90, durTT: 120, slots: { std: [], tt: [] } },
+             { name: "Français (Rédaction)", date: "2026-05-07", time: "11:00", timeTT: "11:00", durStd: 90, durTT: 120, slots: { std: [], tt: [] } },
+             { name: "Mathématiques", date: "2026-05-07", time: "14:00", timeTT: "14:00", durStd: 120, durTT: 160, slots: { std: [], tt: [] } },
+             { name: "Hist-Géo / EMC", date: "2026-05-08", time: "08:30", timeTT: "08:30", durStd: 120, durTT: 160, slots: { std: [], tt: [] } },
+             { name: "Sciences", date: "2026-05-08", time: "10:45", timeTT: "10:45", durStd: 60, durTT: 80, slots: { std: [], tt: [] } }
+           ];
+        } else if (value === 'BAC Blanc') {
+           nextDb.exams = [
+             { name: "Philosophie", date: "2026-05-11", time: "08:00", timeTT: "08:00", durStd: 240, durTT: 320, slots: { std: [], tt: [] } },
+             { name: "Spécialité 1", date: "2026-05-12", time: "08:00", timeTT: "08:00", durStd: 210, durTT: 280, slots: { std: [], tt: [] } },
+             { name: "Spécialité 2", date: "2026-05-13", time: "08:00", timeTT: "08:00", durStd: 210, durTT: 280, slots: { std: [], tt: [] } }
+           ];
+        } else if (value === 'EAF Blanc') {
+           nextDb.exams = [
+             { name: "Français écrit", date: "2026-06-12", time: "08:00", timeTT: "08:00", durStd: 240, durTT: 320, slots: { std: [], tt: [] } },
+             { name: "Mathématiques", date: "2026-06-12", time: "14:00", timeTT: "14:00", durStd: 120, durTT: 160, slots: { std: [], tt: [] } }
+           ];
+        }
       }
-    }));
+      return nextDb;
+    });
   };
 
   const handleDirectorChange = (field: string, value: string) => {
@@ -133,10 +160,9 @@ export function Configuration({ db, updateDb }: SectionProps) {
               className="w-full bg-slate-50 border-none rounded-xl py-2.5 px-4 text-sm focus:ring-2 focus:ring-indigo-500 outline-none transition-all appearance-none cursor-pointer"
             >
               <option value="DNB Blanc">DNB Blanc</option>
-              <option value="DNB">DNB Officiel</option>
               <option value="BAC Blanc">BAC Blanc</option>
+              <option value="EAF Blanc">EAF Blanc</option>
               <option value="Devoir Commun">Devoir Commun</option>
-              <option value="Concours">Concours</option>
               <option value="CUSTOM">✏️ Personnalisé...</option>
             </select>
             {db.config.examType === 'CUSTOM' && (
@@ -185,11 +211,8 @@ export function Configuration({ db, updateDb }: SectionProps) {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-10">
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               {[
-                'M. le Principal', 'Mme la Principale', 
-                'M. le Proviseur', 'Mme la Proviseure',
-                "M. le Chef d'établissement", "Mme la Chef d'établissement",
-                'M. le Principal Adjoint', 'Mme la Principale Adjointe',
-                'M. le Proviseur Adjoint', 'Mme la Proviseure Adjointe'
+                'Le proviseur', 'La proviseure',
+                "Le chef d'établissement", "La chef d'établissement"
               ].map(civ => (
               <button
                 key={civ}

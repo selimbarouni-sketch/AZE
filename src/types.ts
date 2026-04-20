@@ -113,6 +113,7 @@ export interface DB {
   teachers: Teacher[];
   distribution: Record<string, Student[]>;
   planning: Record<string, string>;
+  oralPlanning?: Record<string, { studentId: string; time: string; room: string; jury: string[] }>;
   exams: Exam[];
   uiState: {
     locked: Record<string, boolean>;

@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { DB, Teacher, Exam, Slot } from '../../types';
-import { Calendar, HelpCircle, UserCheck, Trash2, FileText, LayoutGrid, Wand2, AlertTriangle } from 'lucide-react';
+import { Calendar, HelpCircle, UserCheck, Trash2, FileText, LayoutGrid, Wand2, AlertTriangle, Printer } from 'lucide-react';
 import { cn, getComputedSlots, toMin, addMinutes } from '../../lib/utils';
+import { jsPDF } from 'jspdf';
+import 'jspdf-autotable';
 
 interface SectionProps {
   db: DB;
@@ -10,6 +12,79 @@ interface SectionProps {
 
 export function PlanningRooms({ db, updateDb }: SectionProps) {
   const [nbSurveillants, setNbSurveillants] = useState(db.config.nbSurv);
+
+  const generatePDF = () => {
+    const doc = new jsPDF({ orientation: 'landscape' });
+    const pageWidth = doc.internal.pageSize.getWidth();
+
+    db.exams.forEach((exam, examIdx) => {
+      if (examIdx > 0) doc.addPage();
+
+      // Header Logoss
+      if (db.config.logo) {
+         try { doc.addImage(db.config.logo, 'JPEG', 15, 10, 20, 20); } catch(e){
+            try { doc.addImage(db.config.logo, 'PNG', 15, 10, 20, 20); } catch(e2){}
+         }
+      }
+
+      doc.setFontSize(16);
+      doc.setFont("helvetica", "bold");
+      doc.text("PLANNING DES SURVEILLANCES", pageWidth / 2, 20, { align: 'center' });
+      doc.setFontSize(12);
+      doc.text(`${exam.name} (${new Date(exam.date).toLocaleDateString('fr-FR')})`, pageWidth / 2, 28, { align: 'center' });
+
+      const slotsStd = getComputedSlots(exam, 'std');
+      const slotsTT = getComputedSlots(exam, 'tt');
+      const allPoints = new Set<string>();
+      [...slotsStd, ...slotsTT].forEach(s => { allPoints.add(s.start); allPoints.add(s.end); });
+      const sortedPoints = Array.from(allPoints).sort((a, b) => toMin(a) - toMin(b));
+      const gridCols: Slot[] = [];
+      for (let i = 0; i < sortedPoints.length - 1; i++) {
+        gridCols.push({ start: sortedPoints[i], end: sortedPoints[i + 1] });
+      }
+
+      const tableHead = [['Salle', ...gridCols.map(c => `${c.start} - ${c.end}`)]];
+      const tableBody = sortedRooms.map(room => {
+        const isRoomTT = room.isTT;
+        const roomSlots = isRoomTT ? slotsTT : slotsStd;
+        const roomType = isRoomTT ? 'tt' : 'std';
+        
+        const row = [room.nom];
+        gridCols.forEach(col => {
+            const activeSlot = roomSlots.find(rs => (toMin(rs.start) <= toMin(col.start) && toMin(rs.end) >= toMin(col.end)));
+            if (activeSlot) {
+                const sIdx = activeSlot.originalIdx || 0;
+                const roomSurvLimit = room.nbSurv || nbSurveillants;
+                const names = [];
+                for(let i=0; i<roomSurvLimit; i++) {
+                    const val = db.planning[`${examIdx}_${room.nom}_${roomType}_${sIdx}_${i}`];
+                    if (val) names.push(val);
+                }
+                row.push(names.join('\n') || "-");
+            } else {
+                row.push("-");
+            }
+        });
+        return row;
+      });
+
+      (doc as any).autoTable({
+        startY: 40,
+        head: tableHead,
+        body: tableBody,
+        theme: 'grid',
+        headStyles: { fillColor: [51, 65, 85], halign: 'center' },
+        styles: { fontSize: 8, cellPadding: 3, halign: 'center', valign: 'middle' },
+        columnStyles: { 0: { halign: 'left', fontStyle: 'bold', cellWidth: 30 } }
+      });
+
+      doc.setFontSize(8);
+      doc.setFont("helvetica", "italic");
+      doc.text(`Généré le ${new Date().toLocaleString('fr-FR')} - Page ${doc.getNumberOfPages()}`, 15, doc.internal.pageSize.getHeight() - 10);
+    });
+
+    doc.save(`Planning_Surveillance_${db.config.examType}.pdf`);
+  };
 
   const handleSurvChange = (key: string, teacherName: string) => {
     updateDb(prev => ({
@@ -100,6 +175,14 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
                 ))}
              </div>
              
+             <button 
+                onClick={generatePDF}
+                className="flex items-center gap-2 bg-slate-800 text-white px-4 py-2.5 rounded-xl font-bold hover:bg-slate-900 transition-all shadow-md shadow-slate-100 active:scale-95 text-xs"
+              >
+                <Printer size={16} />
+                Imprimer Plannings
+             </button>
+
              <button 
                 onClick={() => {
                   const teachers = [...db.teachers].sort(() => Math.random() - 0.5);
