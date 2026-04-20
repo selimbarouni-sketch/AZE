@@ -1,6 +1,9 @@
 import React from 'react';
-import { DB } from '../../types';
-import { FileText, Printer, FolderOpen } from 'lucide-react';
+import { DB, Student } from '../../types';
+import { FileText, Printer, FolderOpen, AlertCircle } from 'lucide-react';
+import { jsPDF } from 'jspdf';
+import autoTable from 'jspdf-autotable';
+import { getNoteHGEMC } from '../../lib/utils';
 
 interface SectionProps {
   db: DB;
@@ -8,12 +11,173 @@ interface SectionProps {
 }
 
 export function ResultsReleves({ db }: SectionProps) {
+  
+  const calculateStudentFinal = (s: Student) => {
+    const g = s.grades || {};
+    const nFr = Number(g.fr) || 0;
+    const nMath = Number(g.math) || 0;
+    const nOral = Number(g.oral) || 0;
+    const nHG = getNoteHGEMC(s, !!db.config.splitHGEMC) || 0;
+    let sumSc = 0, nbSc = 0;
+    if (g.svt != null) { sumSc += Number(g.svt); nbSc++; }
+    if (g.pc != null) { sumSc += Number(g.pc); nbSc++; }
+    if (g.tech != null) { sumSc += Number(g.tech); nbSc++; }
+    const nSciences = nbSc > 0 ? (sumSc / nbSc) : (Number(g.sciences) || 0);
+    
+    const nSocle = (Number(g.genAvg) || 0) * 20; 
+    const nExamPts = nFr + nMath + nHG + nSciences + nOral;
+    return (nSocle + nExamPts) / 40;
+  };
+
+  const getMention = (grade: number) => {
+    if (grade >= 16) return "Très Bien";
+    if (grade >= 14) return "Bien";
+    if (grade >= 12) return "Assez Bien";
+    if (grade >= 10) return "Admis";
+    return "Refusé";
+  };
+
   const generateReleves = () => {
-    alert("Génération des relevés de notes PDF en cours... (Simulé)");
+    if (db.students.length === 0) return;
+    const doc = new jsPDF();
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+
+    db.students.sort((a,b) => a.classe.localeCompare(b.classe) || a.nom.localeCompare(b.nom)).forEach((student, sIdx) => {
+      if (sIdx > 0) doc.addPage();
+
+      // Header
+      if (db.config.logo) {
+          const logoSize = 30;
+          try { doc.addImage(db.config.logo, 'PNG', 15, 10, logoSize, logoSize * 0.75); } catch(e){}
+      }
+      doc.setFontSize(10);
+      doc.setFont("helvetica", "normal");
+      doc.text(db.config.schoolName, 50, 15);
+      doc.text(`Année Scolaire ${db.config.year}`, 50, 20);
+
+      doc.setFontSize(22);
+      doc.setFont("helvetica", "bold");
+      doc.text("RELEVÉ DE NOTES", pageWidth / 2, 45, { align: 'center' });
+      doc.setFontSize(14);
+      doc.text(db.config.examType.toUpperCase(), pageWidth / 2, 53, { align: 'center' });
+
+      // Student info
+      doc.setFillColor(245, 247, 250);
+      doc.rect(15, 65, pageWidth - 30, 25, 'F');
+      doc.setFontSize(12);
+      doc.text(`Nom : ${student.nom.toUpperCase()} ${student.prenom}`, 25, 75);
+      doc.text(`Classe : ${student.classe}`, 25, 83);
+      doc.text(`Sexe : ${student.sexe}`, pageWidth - 50, 75);
+
+      // Grades Table
+      const g = student.grades || {};
+      const nHG = getNoteHGEMC(student, !!db.config.splitHGEMC);
+      let sumSc = 0, nbSc = 0;
+      if (g.svt != null) { sumSc += Number(g.svt); nbSc++; }
+      if (g.pc != null) { sumSc += Number(g.pc); nbSc++; }
+      if (g.tech != null) { sumSc += Number(g.tech); nbSc++; }
+      const nSciences = nbSc > 0 ? (sumSc / nbSc) : (Number(g.sciences) || 0);
+
+      const tableBody = [
+          ["Français", "20", "1", (Number(g.fr) || 0).toFixed(2)],
+          ["Mathématiques", "20", "1", (Number(g.math) || 0).toFixed(2)],
+          ["Hist.-Géo. / EMC", "20", "1", nHG.toFixed(2)],
+          ["Sciences (SVT/PC/T)", "20", "1", nSciences.toFixed(2)],
+          ["Épreuve Orale", "20", "1", (Number(g.oral) || 0).toFixed(2)],
+          ["Moyenne Annuelle", "20", "1", (Number(g.genAvg) || 0).toFixed(2)]
+      ];
+
+      autoTable(doc, {
+          startY: 100,
+          head: [['Discipline', 'Barème', 'Coeff.', 'Note / 20']],
+          body: tableBody,
+          theme: 'grid',
+          headStyles: { fillColor: [31, 41, 55], halign: 'center' },
+          styles: { halign: 'center', fontSize: 10 },
+          columnStyles: { 0: { halign: 'left', cellWidth: 70 } }
+      });
+
+      const finalY = (doc as any).lastAutoTable.finalY + 15;
+      const finalGrade = calculateStudentFinal(student);
+      const mention = getMention(finalGrade);
+
+      doc.setDrawColor(31, 41, 55);
+      doc.setLineWidth(1);
+      doc.rect(15, finalY, pageWidth - 30, 25);
+      
+      doc.setFontSize(16);
+      doc.setFont("helvetica", "bold");
+      doc.text(`MOYENNE GÉNÉRALE : ${finalGrade.toFixed(2)} / 20`, 25, finalY + 16);
+      
+      doc.setFontSize(14);
+      doc.setTextColor(finalGrade >= 10 ? [22, 163, 74] : [220, 38, 38]);
+      doc.text(`RÉSULTAT : ${finalGrade >= 10 ? 'ADMIS' : 'REFUSÉ'}`, pageWidth - 25, finalY + 11, { align: 'right' });
+      
+      doc.setFontSize(10);
+      doc.setTextColor(100);
+      doc.text(`Mention : ${mention}`, pageWidth - 25, finalY + 18, { align: 'right' });
+
+      doc.setTextColor(0);
+      doc.setFontSize(10);
+      doc.setFont("helvetica", "normal");
+      doc.text(`Fait à ${db.config.city || "Djerba"}, le ${new Date().toLocaleDateString('fr-FR')}`, pageWidth - 20, pageHeight - 40, { align: 'right' });
+      
+      if (db.config.signatureImage) {
+          try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 50, pageHeight - 35, 30, 15); } catch(e){}
+      }
+      doc.setFont("helvetica", "bold");
+      doc.text(db.config.director.name, pageWidth - 20, pageHeight - 15, { align: 'right' });
+    });
+
+    doc.save(`Releves_Notes_${db.config.examType}.pdf`);
   };
 
   const generatePochettes = () => {
-    alert("Génération des pochettes de classe en cours... (Simulé)");
+    const classes = Array.from(new Set(db.students.map(s => s.classe))).sort();
+    if (classes.length === 0) return;
+
+    const doc = new jsPDF();
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+
+    classes.forEach((classe, idx) => {
+      if (idx > 0) doc.addPage();
+
+      doc.setLineWidth(2);
+      doc.setDrawColor(51, 65, 85);
+      doc.rect(10, 10, pageWidth - 20, pageHeight - 20);
+
+      if (db.config.logo) {
+          const logoSize = 40;
+          try { doc.addImage(db.config.logo, 'PNG', pageWidth / 2 - logoSize / 2, 30, logoSize, logoSize * 0.75); } catch(e){}
+      }
+
+      doc.setFontSize(16);
+      doc.setFont("helvetica", "bold");
+      doc.text(db.config.schoolName || "", pageWidth / 2, 70, { align: 'center' });
+
+      doc.setFontSize(60);
+      doc.text(classe, pageWidth / 2, 130, { align: 'center' });
+
+      doc.setFontSize(30);
+      doc.text("POCHETTE DIVISIONNELLE", pageWidth / 2, 160, { align: 'center' });
+      
+      doc.setFontSize(18);
+      doc.setFont("helvetica", "normal");
+      doc.text(`${db.config.examType} - Session ${db.config.year}`, pageWidth / 2, 175, { align: 'center' });
+
+      const studentsInClass = db.students.filter(s => s.classe === classe);
+      doc.setFontSize(22);
+      doc.setFont("helvetica", "bold");
+      doc.text(`EFFECTIF : ${studentsInClass.length} ÉLÈVES`, pageWidth / 2, 210, { align: 'center' });
+
+      doc.setFontSize(12);
+      doc.setFont("helvetica", "italic");
+      doc.text("À l'attention du Professeur Principal", pageWidth / 2, 240, { align: 'center' });
+    });
+
+    doc.save(`Pochettes_Divisionnelles_${db.config.examType}.pdf`);
   };
 
   return (

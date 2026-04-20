@@ -127,11 +127,11 @@ export function ConvocTeachers({ db, updateDb }: SectionProps) {
       
       if (db.config.signatureImage) {
           try {
-              doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 65, sigY + 12, 50, 25);
+              doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 45, sigY + 10, 30, 15);
           } catch(e) {}
       }
       
-      doc.text(`${db.config.director.name}`, pageWidth - 15, sigY + 40, { align: 'right' });
+      doc.text(`${db.config.director.name}`, pageWidth - 15, sigY + 30, { align: 'right' });
     });
 
     doc.save(`Convocations_Surveillants_${db.config.examType}.pdf`);

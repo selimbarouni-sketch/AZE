@@ -141,11 +141,11 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
       
       if (db.config.signatureImage) {
           try {
-              doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 70, sigY + 12, 50, 25);
+              doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 50, sigY + 12, 30, 15);
           } catch(e) {}
       }
       
-      doc.text(`${db.config.director.name}`, pageWidth - 20, sigY + 40, { align: 'right' });
+      doc.text(`${db.config.director.name}`, pageWidth - 20, sigY + 32, { align: 'right' });
     });
 
     doc.save(`Convocations_Eleves_${db.config.examType}.pdf`);

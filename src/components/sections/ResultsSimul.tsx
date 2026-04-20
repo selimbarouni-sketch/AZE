@@ -27,30 +27,47 @@ export function ResultsSimul({ db, updateDb }: SectionProps) {
 
   const calculateStudentFinal = (s: Student) => {
     const g = s.grades || {};
-    const nFr = Number(g.fr) || 0;
-    const nMath = Number(g.math) || 0;
-    const nOral = Number(g.oral) || 0;
-    const nHG = getNoteHGEMC(s, !!db.config.splitHGEMC) || 0;
+    const examType = db.config.examType;
     
-    let sumSc = 0, nbSc = 0;
-    if (g.svt != null) { sumSc += Number(g.svt); nbSc++; }
-    if (g.pc != null) { sumSc += Number(g.pc); nbSc++; }
-    if (g.tech != null) { sumSc += Number(g.tech); nbSc++; }
-    const nSciences = nbSc > 0 ? (sumSc / nbSc) : 0;
+    // Official DNB (800 points total: 400 socle + 400 exams)
+    if (examType === 'DNB Blanc' || examType === 'DNB') {
+        const nFr = Number(g.fr) || 0; // / 100
+        const nMath = Number(g.math) || 0; // / 100
+        const nOral = Number(g.oral) || 0; // / 100
+        const nHG = getNoteHGEMC(s, !!db.config.splitHGEMC) || 0; // / 50
+        
+        // Sciences is 50 pts
+        let sumSc = 0, nbSc = 0;
+        if (g.svt != null) { sumSc += Number(g.svt); nbSc++; }
+        if (g.pc != null) { sumSc += Number(g.pc); nbSc++; }
+        if (g.tech != null) { sumSc += Number(g.tech); nbSc++; }
+        const nSciences = nbSc > 0 ? (sumSc / nbSc) : (Number(g.sciences) || 0);
 
-    const avgEpreuves = (nFr + nMath + nHG + nSciences + nOral) / 5;
-    const avgGen = Number(g.genAvg) || 0;
+        // Raw points calculation (simulated)
+        // Socle estimate from general average (400 pts max)
+        const nSocle = (Number(g.genAvg) || 0) * 20; 
+        
+        // Exam points (400 pts max)
+        const nExamPts = nFr + nMath + nHG + nSciences + nOral;
+        
+        const totalPts = nSocle + nExamPts;
+        const grade20 = totalPts / 40;
+        return Math.round(grade20 * 100) / 100;
+    } 
     
-    const finalGrade = (avgEpreuves * 0.6) + (avgGen * 0.4);
+    // Simplified for other exams (mean of available grades)
+    const validGrades = Object.values(g).map(Number).filter(n => !isNaN(n));
+    const finalGrade = validGrades.length > 0 ? validGrades.reduce((a,b) => a + b, 0) / validGrades.length : 0;
     return Math.round(finalGrade * 100) / 100;
   };
 
   const getMention = (grade: number) => {
-    if (grade >= 16) return { text: "Très Bien", color: "text-amber-600 bg-amber-50 border-amber-100" };
-    if (grade >= 14) return { text: "Bien", color: "text-indigo-600 bg-indigo-50 border-indigo-100" };
-    if (grade >= 12) return { text: "Assez Bien", color: "text-blue-600 bg-blue-50 border-blue-100" };
-    if (grade >= 10) return { text: "Admis", color: "text-green-600 bg-green-50 border-green-100" };
-    return { text: "Refusé", color: "text-red-600 bg-red-50 border-red-100" };
+    if (grade >= 16) return { text: "Admis (TB)", color: "text-amber-600 bg-amber-50 border-amber-100", status: 'Admis' };
+    if (grade >= 14) return { text: "Admis (B)", color: "text-indigo-600 bg-indigo-50 border-indigo-100", status: 'Admis' };
+    if (grade >= 12) return { text: "Admis (AB)", color: "text-blue-600 bg-blue-50 border-blue-100", status: 'Admis' };
+    if (grade >= 10) return { text: "Admis", color: "text-green-600 bg-green-50 border-green-100", status: 'Admis' };
+    if (grade >= 8) return { text: "Second Groupe", color: "text-orange-500 bg-orange-50 border-orange-100", status: 'Oral possible' };
+    return { text: "Refusé", color: "text-red-600 bg-red-50 border-red-100", status: 'Refusé' };
   };
 
   const filteredStudents = useMemo(() => {

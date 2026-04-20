@@ -111,11 +111,31 @@ export interface Lot {
   copies: Student[];
 }
 
+export interface Jury {
+  id: string;
+  name: string;
+  room: string;
+  teachers: string[]; // Names of teachers
+  slots: { start: string; end: string; studentId?: string }[];
+}
+
+export interface OralConfig {
+  type: 'DNB' | 'Français' | 'Grand Oral';
+  date: string;
+  startTime: string;
+  endTime: string;
+  durationPrep: number; // in minutes
+  durationPassage: number; // in minutes
+  breakTime: number; // in minutes
+  juries: Jury[];
+}
+
 export interface ExamDataset {
   students: Student[];
   distribution: Record<string, Student[]>;
   planning: Record<string, string>;
   oralPlanning?: Record<string, { studentId: string; time: string; room: string; jury: string[] }>;
+  oralConfig?: OralConfig;
   exams: Exam[];
   corrections: {
     settings: Record<string, SubjectCorrections>;
