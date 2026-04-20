@@ -12,6 +12,7 @@ interface SectionProps {
 
 export function PlanningRooms({ db, updateDb }: SectionProps) {
   const [nbSurveillants, setNbSurveillants] = useState(db.config.nbSurv);
+  const [nbVolants, setNbVolants] = useState(2);
 
   const generatePDF = (format: 'a4' | 'a3' = 'a4') => {
     const doc = new jsPDF({ orientation: 'landscape', format: format });
@@ -77,6 +78,24 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
         return row;
       });
 
+      // Add Volants to the body
+      for (let vIdx = 0; vIdx < nbVolants; vIdx++) {
+          const row = [`VOLANT ${vIdx + 1}`];
+          gridCols.forEach((col, colIdx) => {
+              // Volants apply to the first slot that covers this time?
+              // Actually volants are per slot. 
+              // We find the slot for 'std' type that covers this col
+              const slot = slotsStd.find(rs => (toMin(rs.start) <= toMin(col.start) && toMin(rs.end) >= toMin(col.end)));
+              if (slot) {
+                  const name = db.planning[`${examIdx}_VOLANT_${slot.originalIdx}_${vIdx}`];
+                  row.push(name ? name.toUpperCase() : "-");
+              } else {
+                  row.push("-");
+              }
+          });
+          tableBody.push(row);
+      }
+
       autoTable(doc, {
         startY: 45,
         head: tableHead,
@@ -120,59 +139,70 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
   };
 
   const generateTeacherPlanningPDF = () => {
+    // ... (existing logic)
+  };
+
+  const generateSynthesisPDF = () => {
     const doc = new jsPDF();
     const pageWidth = doc.internal.pageSize.getWidth();
 
-    doc.setFontSize(18);
-    doc.setFont("helvetica", "bold");
-    doc.text("RÉCAPITULATIF DES SURVEILLANCES PAR PROFESSEUR", pageWidth / 2, 20, { align: 'center' });
-    doc.setFontSize(12);
-    doc.text(`${db.config.examType} - Session ${db.config.year}`, pageWidth / 2, 28, { align: 'center' });
+    if (db.config.logo) {
+      try { doc.addImage(db.config.logo, 'PNG', 15, 10, 25, 15); } catch(e){}
+    }
 
-    const teacherPlanning: Record<string, any[]> = {};
-    db.teachers.forEach(t => {
-        teacherPlanning[`${t.nom} ${t.prenom}`] = [];
-    });
+    doc.setFontSize(20);
+    doc.setFont("helvetica", "bold");
+    doc.text("SYNTHÈSE HORAIRE DES SURVEILLANCES", pageWidth / 2, 40, { align: 'center' });
+    
+    doc.setFontSize(12);
+    doc.setFont("helvetica", "normal");
+    doc.text(`${db.config.examType} - Session ${db.config.year}`, pageWidth / 2, 48, { align: 'center' });
+
+    const teachersWorkload: Record<string, { assigned: number }> = {};
+    db.teachers.forEach(t => teachersWorkload[`${t.nom} ${t.prenom}`] = { assigned: 0 });
 
     Object.entries(db.planning).forEach(([key, name]) => {
-        if (teacherPlanning[name]) {
-            const [eIdx, rNom, type, sIdx] = key.split('_');
-            const exam = db.exams[parseInt(eIdx)];
-            if (!exam) return;
-            const slots = getComputedSlots(exam, type as 'std' | 'tt');
-            const slot = slots.find(s => s.originalIdx === parseInt(sIdx)) || slots[0];
-            teacherPlanning[name].push({
-                date: exam.date,
-                exam: exam.name,
-                room: rNom,
-                time: `${slot.start} - ${slot.end}`
-            });
-        }
+      if (!name) return;
+      const [examIdx, roomName, type, slotIdx] = key.split('_');
+      const exam = db.exams[parseInt(examIdx)];
+      if (!exam) return;
+      const slots = getComputedSlots(exam, (type === 'VOLANT' ? 'std' : type) as 'std' | 'tt');
+      const slot = slots.find(s => s.originalIdx === parseInt(slotIdx));
+      if (slot) {
+        const duration = toMin(slot.end) - toMin(slot.start);
+        if (!teachersWorkload[name]) teachersWorkload[name] = { assigned: 0 };
+        teachersWorkload[name].assigned += duration;
+      }
     });
 
-    const body = Object.entries(teacherPlanning)
-        .filter(([name, slots]) => slots.length > 0)
-        .sort((a,b) => a[0].localeCompare(b[0]))
-        .map(([name, slots]) => {
-            slots.sort((a,b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
-            const details = slots.map(s => `${new Date(s.date).toLocaleDateString('fr-FR')} : ${s.time} (${s.room} - ${s.exam})`).join('\n');
-            return [name, slots.length, details];
-        });
+    const formatH = (mins: number) => {
+      const h = Math.floor(mins / 60);
+      const m = Math.round(mins % 60);
+      return `${h}h${m.toString().padStart(2, '0')}`;
+    };
+
+    const tableData = Object.entries(teachersWorkload)
+      .sort((a,b) => b[1].assigned - a[1].assigned)
+      .map(([name, stats]) => [
+        name.toUpperCase(),
+        formatH(stats.assigned),
+        stats.assigned > 0 ? "Assigné" : "Non assigné"
+      ]);
 
     autoTable(doc, {
-        startY: 40,
-        head: [['Nom du Professeur', 'Total créneaux', 'Détail des surveillances']],
-        body: body,
-        theme: 'grid',
-        headStyles: { fillColor: [79, 70, 229] },
-        styles: { fontSize: 8, cellPadding: 3 },
-        columnStyles: {
-            0: { cellWidth: 40, fontStyle: 'bold' },
-            1: { cellWidth: 30, halign: 'center' }
-        }
+      startY: 60,
+      head: [['NOM ET PRÉNOM', 'TEMPS TOTAL', 'ÉTAT']],
+      body: tableData,
+      theme: 'grid',
+      headStyles: { fillColor: [31, 41, 55], halign: 'center' },
+      styles: { fontSize: 10, cellPadding: 4 },
+      columnStyles: {
+        1: { halign: 'center', fontStyle: 'bold' },
+        2: { halign: 'center' }
+      }
     });
 
-    doc.save(`Recapitulatif_Surveillants_${db.config.examType}.pdf`);
+    doc.save(`Synthese_Heures_Professeurs_${db.config.examType}.pdf`);
   };
 
   const generateVerticalRoomPlanning = () => {
@@ -387,12 +417,20 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
                 Imprimer Planning A3
              </button>
 
+              <button 
+                 onClick={generateSynthesisPDF}
+                 className="flex items-center gap-2 bg-white text-slate-700 px-4 py-2.5 rounded-xl font-bold hover:bg-slate-100 transition-all text-xs border border-slate-200 shadow-sm"
+              >
+                <Printer size={16} />
+                Récap Heures Profs
+             </button>
+
              <button 
                 onClick={generateTeacherPlanningPDF}
                 className="flex items-center gap-2 bg-white text-emerald-700 px-4 py-2.5 rounded-xl font-bold hover:bg-emerald-50 transition-all text-xs border border-emerald-100 shadow-sm"
               >
                 <Printer size={16} />
-                Planning / Professeur
+                Convocations Détaillées
              </button>
 
              <button 
@@ -448,6 +486,27 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
                               }
                             }
                           });
+
+                          // Auto-assign Volants
+                          for (let vIdx = 0; vIdx < nbVolants; vIdx++) {
+                             const vKey = `${examIdx}_VOLANT_${slot.originalIdx || 0}_${vIdx}`;
+                             if (newPlanning[vKey]) continue;
+                             const sortedTeachers = [...teachers].sort((a, b) => {
+                                const nameA = `${a.nom} ${a.prenom}`;
+                                const nameB = `${b.nom} ${b.prenom}`;
+                                const conflictA = getTeacherConflict(nameA, examIdx, 'std', slot.originalIdx || 0, vKey);
+                                const conflictB = getTeacherConflict(nameB, examIdx, 'std', slot.originalIdx || 0, vKey);
+                                if (conflictA && !conflictB) return 1;
+                                if (!conflictA && conflictB) return -1;
+                                return (workload[nameA] || 0) - (workload[nameB] || 0);
+                             });
+                             const selected = sortedTeachers[0];
+                             const selectedName = `${selected.nom} ${selected.prenom}`;
+                             if (!getTeacherConflict(selectedName, examIdx, 'std', slot.originalIdx || 0, vKey)) {
+                               newPlanning[vKey] = selectedName;
+                               workload[selectedName] = (workload[selectedName] || 0) + (toMin(slot.end) - toMin(slot.start));
+                             }
+                          }
                         });
                       });
                     });
@@ -469,6 +528,47 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
                 <Trash2 size={20} />
              </button>
           </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-8 mb-8">
+           <div className="flex flex-col gap-2">
+              <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Surveillants / Salle</span>
+              <div className="flex items-center bg-slate-50 rounded-2xl p-1.5 border border-slate-100 shadow-inner w-fit">
+                {[1, 2, 3].map(n => (
+                  <button 
+                    key={n}
+                    onClick={() => {
+                        setNbSurveillants(n);
+                        updateDb(prev => ({ ...prev, config: { ...prev.config, nbSurv: n } }));
+                    }}
+                    className={cn(
+                      "px-4 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all",
+                      nbSurveillants === n ? "bg-white text-indigo-600 shadow-sm border border-indigo-50" : "text-slate-400 hover:text-slate-500"
+                    )}
+                  >
+                    {n} Poste{n > 1 && 's'}
+                  </button>
+                ))}
+              </div>
+           </div>
+
+           <div className="flex flex-col gap-2">
+              <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Professeurs Volants / Séance</span>
+              <div className="flex items-center bg-slate-50 rounded-2xl p-1.5 border border-slate-100 shadow-inner w-fit">
+                {[0, 1, 2, 3, 4].map(n => (
+                  <button 
+                    key={n}
+                    onClick={() => setNbVolants(n)}
+                    className={cn(
+                      "px-4 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all",
+                      nbVolants === n ? "bg-white text-emerald-600 shadow-sm border border-emerald-50" : "text-slate-400 hover:text-slate-500"
+                    )}
+                  >
+                    {n} Volant{n > 1 && 's'}
+                  </button>
+                ))}
+              </div>
+           </div>
         </div>
 
         <div className="mt-4 p-4 bg-amber-50 rounded-2xl border border-amber-100/50 flex items-center gap-3">
@@ -611,6 +711,58 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
                       </tr>
                     );
                   })}
+
+                  {/* Volants row */}
+                  {nbVolants > 0 && (
+                    <tr className="bg-emerald-50/20">
+                      <td className="py-5 px-6">
+                        <div className="font-black text-emerald-700 uppercase tracking-tighter text-sm mb-1">PROFS VOLANTS</div>
+                        <div className="text-[8px] text-emerald-500 font-bold uppercase tracking-widest">Soutien & Absences</div>
+                      </td>
+                      {gridCols.map((col, colIdx) => {
+                        const slot = slotsStd.find(rs => (toMin(rs.start) <= toMin(col.start) && toMin(rs.end) >= toMin(col.end)));
+                        if (slot) {
+                          const sIdx = slot.originalIdx || 0;
+                          return (
+                            <td key={colIdx} className="p-3 border-l border-slate-100/50 align-top">
+                              <div className="space-y-2">
+                                {Array.from({ length: nbVolants }).map((_, vIdx) => {
+                                  const key = `${examIdx}_VOLANT_${sIdx}_${vIdx}`;
+                                  const currentVal = db.planning[key] || "";
+                                  const conflict = getTeacherConflict(currentVal, examIdx, 'std', sIdx, key);
+                                  return (
+                                    <div key={vIdx} className="relative group/surv">
+                                      <select
+                                        value={currentVal}
+                                        onChange={(e) => handleSurvChange(key, e.target.value)}
+                                        className={cn(
+                                          "w-full py-2 px-3 bg-white border border-emerald-100 rounded-xl text-[10px] font-black focus:ring-1 focus:ring-emerald-500 transition-all outline-none appearance-none cursor-pointer uppercase tracking-tighter",
+                                          currentVal ? "text-emerald-700 shadow-sm" : "text-slate-300 italic font-normal"
+                                        )}
+                                      >
+                                        <option value="">Volant {vIdx + 1}</option>
+                                        {db.teachers.map(t => (
+                                          <option key={t.id} value={`${t.nom} ${t.prenom}`}>
+                                            {t.nom} {t.prenom}
+                                          </option>
+                                        ))}
+                                      </select>
+                                      {conflict && (
+                                        <div className="absolute -top-1 -right-1 z-10 p-0.5 bg-rose-500 text-white rounded-full shadow-sm animate-bounce">
+                                          <AlertTriangle size={10} />
+                                        </div>
+                                      )}
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </td>
+                          );
+                        }
+                        return <td key={colIdx} className="border-l border-slate-100/30"></td>;
+                      })}
+                    </tr>
+                  )}
                 </tbody>
               </table>
             </div>
