@@ -36,10 +36,10 @@ export function ConvocTeachers({ db, updateDb }: SectionProps) {
       if (idx > 0) doc.addPage();
       const fullName = `${teacher.nom} ${teacher.prenom}`;
 
-      // Header - Logo - Centered and Larger
+      // Header - Logo - Centered and Larger (Taille réelle optimisée)
       if (db.config.logo) {
-        const logoWidth = 45;
-        const logoHeight = 35;
+        const logoWidth = 60;
+        const logoHeight = 45;
         try {
           doc.addImage(db.config.logo, 'JPEG', (pageWidth - logoWidth) / 2, 8, logoWidth, logoHeight); 
         } catch (e) {
@@ -55,19 +55,19 @@ export function ConvocTeachers({ db, updateDb }: SectionProps) {
 
       doc.setFont("helvetica", "bold");
       doc.setFontSize(14);
-      doc.text(db.config.schoolName || "", pageWidth / 2, 48, { align: 'center' });
+      doc.text(db.config.schoolName || "", pageWidth / 2, 58, { align: 'center' });
 
       // Title
       doc.setFontSize(24);
       doc.setFont("helvetica", "bold");
-      doc.text("CONVOCATION SURVEILLANCE", pageWidth / 2, 60, { align: 'center' });
+      doc.text("CONVOCATION SURVEILLANCE", pageWidth / 2, 70, { align: 'center' });
 
       // Recipient box (Modern rounded look)
       doc.setDrawColor(31, 41, 55);
       doc.setLineWidth(0.7);
-      doc.roundedRect(15, 70, pageWidth - 30, 18, 2, 2);
+      doc.roundedRect(15, 80, pageWidth - 30, 18, 2, 2);
       doc.setFontSize(14);
-      doc.text(`Destinataire : ${teacher.civ} ${teacher.nom.toUpperCase()} ${teacher.prenom}`, 22, 81);
+      doc.text(`Destinataire : ${teacher.civ} ${teacher.nom.toUpperCase()} ${teacher.prenom}`, 22, 91);
 
       const tableData: any[] = [];
       Object.entries(db.planning).forEach(([key, name]) => {
@@ -95,7 +95,7 @@ export function ConvocTeachers({ db, updateDb }: SectionProps) {
       tableData.sort((a,b) => a[0].localeCompare(b[0]) || a[1].localeCompare(b[1]));
 
       autoTable(doc, {
-        startY: 105,
+        startY: 110,
         head: [['Date', 'Début', 'Fin', 'Épreuve', 'Salle']],
         body: tableData,
         theme: 'grid',
