@@ -410,14 +410,22 @@ export function SecretariatSeatingPlans({ db }: SectionProps) {
 
                     // Contenu : Uniquement Nom et Classe (visibilité maximale)
                     const fontSize = Math.min(14, labelHeight / 3);
-                    
                     doc.setFontSize(fontSize);
                     doc.setFont("helvetica", "bold");
-                    doc.text(`${student.nom.toUpperCase()} ${student.prenom}`, x + labelWidth / 2, y + (labelHeight / 2) - 1, { align: 'center' });
+
+                    const fullName = `${student.nom.toUpperCase()} ${student.prenom}`;
+                    const splitName = doc.splitTextToSize(fullName, labelWidth - 4);
+                    
+                    // Calcul de la position verticale pour le nom (centrage dynamique selon le nombre de lignes)
+                    const nameHeight = splitName.length * (fontSize * 0.4); 
+                    const nameY = y + (labelHeight / 2) - (fontSize / 4) - (splitName.length > 1 ? (fontSize / 4) : 0);
+
+                    doc.text(splitName, x + labelWidth / 2, nameY, { align: 'center' });
                     
                     doc.setFontSize(fontSize - 3);
                     doc.setFont("helvetica", "normal");
-                    doc.text(student.classe, x + labelWidth / 2, y + (labelHeight / 2) + fontSize / 2 + 1, { align: 'center' });
+                    const classeY = nameY + (splitName.length * (fontSize * 0.4)) + 2;
+                    doc.text(student.classe, x + labelWidth / 2, classeY, { align: 'center' });
                 });
             });
         });
