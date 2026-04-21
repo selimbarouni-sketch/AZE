@@ -22,14 +22,14 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
     db.exams.forEach((exam, examIdx) => {
       if (examIdx > 0) doc.addPage();
 
-      // Better Logo placement (Left) - Format 604x91 respecté
+      // Better Logo placement (Center) - Format 604x91 respecté
       if (db.config.logo && db.config.logo.startsWith('data:image')) {
-         const logoW = 50;
-         const logoH = 8;
+         const logoW = 80; // A bit smaller for landscape to keep space
+         const logoH = logoW * (91 / 604);
          try { 
-            doc.addImage(db.config.logo, 'JPEG', 10, 10, logoW, logoH); 
+            doc.addImage(db.config.logo, 'JPEG', (pageWidth - logoW) / 2, 8, logoW, logoH); 
          } catch(e){
-            try { doc.addImage(db.config.logo, 'PNG', 10, 10, logoW, logoH); } catch(e2){}
+            try { doc.addImage(db.config.logo, 'PNG', (pageWidth - logoW) / 2, 8, logoW, logoH); } catch(e2){}
          }
       }
 
@@ -165,9 +165,9 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
     const pageWidth = doc.internal.pageSize.getWidth();
 
     if (db.config.logo) {
-      const logoW = 60;
-      const logoH = 9; // ~604x91
-      try { doc.addImage(db.config.logo, 'PNG', 15, 10, logoW, logoH); } catch(e){}
+      const logoW = 100;
+      const logoH = 15; // Exact 604x91
+      try { doc.addImage(db.config.logo, 'PNG', (pageWidth - logoW) / 2, 10, logoW, logoH); } catch(e){}
     }
 
     doc.setFontSize(20);
@@ -244,9 +244,9 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
           doc.addPage();
           
           if (db.config.logo) {
-              const logoW = 50;
-              const logoH = 8;
-              try { doc.addImage(db.config.logo, 'PNG', 15, 10, logoW, logoH); } catch(e){}
+              const logoW = 100;
+              const logoH = 15;
+              try { doc.addImage(db.config.logo, 'PNG', (pageWidth - logoW) / 2, 10, logoW, logoH); } catch(e){}
           }
 
           doc.setFontSize(22);

@@ -264,18 +264,18 @@ export function SecretariatAffichages({ db }: SectionProps) {
             const logoWidth = 100;
             const logoHeight = 15;
             try { 
-                doc.addImage(db.config.logo, 'JPEG', pageWidth / 2 - logoWidth / 2, 10, logoWidth, logoHeight); 
+                doc.addImage(db.config.logo, 'JPEG', (pageWidth - logoWidth) / 2, 10, logoWidth, logoHeight); 
             } catch(e){
-                try { doc.addImage(db.config.logo, 'PNG', pageWidth / 2 - logoWidth / 2, 10, logoWidth, logoHeight); } catch(e2){}
+                try { doc.addImage(db.config.logo, 'PNG', (pageWidth - logoWidth) / 2, 10, logoWidth, logoHeight); } catch(e2){}
             }
         }
         
         doc.setFontSize(14);
         doc.setFont("helvetica", "bold");
-        doc.text(db.config.schoolName, pageWidth / 2, 35, { align: 'center' });
+        doc.text(db.config.schoolName, pageWidth / 2, 38, { align: 'center' });
         doc.setFontSize(10);
         doc.setFont("helvetica", "normal");
-        doc.text(`${db.config.examType} - Session ${db.config.year}`, pageWidth / 2, 62, { align: 'center' });
+        doc.text(`${db.config.examType} - Session ${db.config.year}`, pageWidth / 2, 15, { align: 'center' }); // Side text area
 
         doc.setFontSize(18);
         doc.setFont("helvetica", "bold");
@@ -312,12 +312,12 @@ export function SecretariatAffichages({ db }: SectionProps) {
       const pageWidth = doc.internal.pageSize.getWidth();
 
       if (db.config.logo) {
-          const logoWidth = 120;
-          const logoHeight = 18;
+          const logoWidth = 100;
+          const logoHeight = 15;
           try { 
-              doc.addImage(db.config.logo, 'JPEG', pageWidth / 2 - logoWidth / 2, 10, logoWidth, logoHeight); 
+              doc.addImage(db.config.logo, 'JPEG', (pageWidth - logoWidth) / 2, 10, logoWidth, logoHeight); 
           } catch(e){
-              try { doc.addImage(db.config.logo, 'PNG', pageWidth / 2 - logoWidth / 2, 10, logoWidth, logoHeight); } catch(e2){}
+              try { doc.addImage(db.config.logo, 'PNG', (pageWidth - logoWidth) / 2, 10, logoWidth, logoHeight); } catch(e2){}
           }
       }
 

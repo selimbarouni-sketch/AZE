@@ -53,24 +53,24 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
         const logoWidth = 100;
         const logoHeight = 15;
         try {
-          doc.addImage(db.config.logo, 'JPEG', (pageWidth - logoWidth) / 2, 8, logoWidth, logoHeight); 
+          doc.addImage(db.config.logo, 'JPEG', (pageWidth - logoWidth) / 2, 10, logoWidth, logoHeight); 
         } catch (e) {
-          try { doc.addImage(db.config.logo, 'PNG', (pageWidth - logoWidth) / 2, 8, logoWidth, logoHeight); } catch (e2) {}
+          try { doc.addImage(db.config.logo, 'PNG', (pageWidth - logoWidth) / 2, 10, logoWidth, logoHeight); } catch (e2) {}
         }
       }
 
       doc.setFontSize(14);
       doc.setFont("helvetica", "bold");
-      doc.text(db.config.schoolName || "", pageWidth / 2, 45, { align: 'center' });
+      doc.text(db.config.schoolName || "", pageWidth / 2, 38, { align: 'center' });
       
       doc.setFontSize(10);
       doc.setFont("helvetica", "normal");
-      doc.text(db.config.examType || "EXAMEN", pageWidth - 15, 28, { align: 'right' });
-      doc.text(`Session ${db.config.year}`, pageWidth - 15, 33, { align: 'right' });
+      doc.text(db.config.examType || "EXAMEN", pageWidth - 15, 15, { align: 'right' });
+      doc.text(`Session ${db.config.year}`, pageWidth - 15, 20, { align: 'right' });
 
       doc.setFontSize(22);
       doc.setFont("helvetica", "bold");
-      doc.text("CONVOCATION", pageWidth / 2, 60, { align: 'center' });
+      doc.text("CONVOCATION", pageWidth / 2, 55, { align: 'center' });
 
       // Student info box
       doc.setDrawColor(0);

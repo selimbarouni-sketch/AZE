@@ -24,8 +24,8 @@ export function SecretariatDailyRecap({ db }: SectionProps) {
 
           // LOGO CENTRÉ ET CLAIR (Format 604x91 respecté)
           if (db.config.logo) {
-              const logoWidth = 120;
-              const logoHeight = 18;
+              const logoWidth = 100;
+              const logoHeight = 15;
               try { 
                   doc.addImage(db.config.logo, 'JPEG', (pageWidth - logoWidth) / 2, 10, logoWidth, logoHeight); 
               } catch(e){
@@ -149,8 +149,8 @@ export function SecretariatDailyRooms({ db }: SectionProps) {
   
             // LOGO CENTRÉ ET CLAIR (Format 604x91 respecté)
             if (db.config.logo) {
-                const logoWidth = 120;
-                const logoHeight = 18;
+                const logoWidth = 100;
+                const logoHeight = 15;
                 try { 
                     doc.addImage(db.config.logo, 'JPEG', (pageWidth - logoWidth) / 2, 10, logoWidth, logoHeight); 
                 } catch(e){
@@ -297,8 +297,8 @@ export function SecretariatSeatingPlans({ db }: SectionProps) {
 
                 // LOGO CENTRÉ ET CLAIR (Format 604x91 respecté)
                 if (db.config.logo) {
-                    const logoWidth = 120;
-                    const logoHeight = 18;
+                    const logoWidth = 100;
+                    const logoHeight = 15;
                     try { 
                         doc.addImage(db.config.logo, 'JPEG', (pageWidth - logoWidth) / 2, 10, logoWidth, logoHeight); 
                     } catch(e){

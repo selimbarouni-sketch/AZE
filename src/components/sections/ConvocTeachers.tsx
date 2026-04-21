@@ -50,17 +50,17 @@ export function ConvocTeachers({ db, updateDb }: SectionProps) {
       // Header Context
       doc.setFont("helvetica", "normal");
       doc.setFontSize(10);
-      doc.text(db.config.examType || "EXAMEN", pageWidth - 15, 28, { align: 'right' });
-      doc.text(`Session ${db.config.year}`, pageWidth - 15, 33, { align: 'right' });
+      doc.text(db.config.examType || "EXAMEN", pageWidth - 15, 15, { align: 'right' });
+      doc.text(`Session ${db.config.year}`, pageWidth - 15, 20, { align: 'right' });
 
       doc.setFont("helvetica", "bold");
       doc.setFontSize(14);
-      doc.text(db.config.schoolName || "", pageWidth / 2, 45, { align: 'center' });
+      doc.text(db.config.schoolName || "", pageWidth / 2, 38, { align: 'center' });
 
       // Title
       doc.setFontSize(24);
       doc.setFont("helvetica", "bold");
-      doc.text("CONVOCATION SURVEILLANCE", pageWidth / 2, 75, { align: 'center' });
+      doc.text("CONVOCATION SURVEILLANCE", pageWidth / 2, 60, { align: 'center' });
 
       // Recipient box (Modern rounded look)
       doc.setDrawColor(31, 41, 55);

@@ -47,21 +47,22 @@ export function ResultsReleves({ db }: SectionProps) {
       if (sIdx > 0) doc.addPage();
 
       // Header - Logo (Format 604x91 respecté)
+      // Header - Logo Centré (Format 604x91 respecté)
       if (db.config.logo) {
-          const logoW = 60;
-          const logoH = 9;
-          try { doc.addImage(db.config.logo, 'PNG', 15, 10, logoW, logoH); } catch(e){}
+          const logoW = 100;
+          const logoH = 15;
+          try { doc.addImage(db.config.logo, 'PNG', (pageWidth - logoW) / 2, 10, logoW, logoH); } catch(e){}
       }
       doc.setFontSize(10);
       doc.setFont("helvetica", "normal");
-      doc.text(db.config.schoolName, 15, 25);
-      doc.text(`Année Scolaire ${db.config.year}`, 15, 30);
+      doc.text(db.config.schoolName, pageWidth / 2, 35, { align: 'center' });
+      doc.text(`Année Scolaire ${db.config.year}`, pageWidth / 2, 40, { align: 'center' });
 
       doc.setFontSize(22);
       doc.setFont("helvetica", "bold");
-      doc.text("RELEVÉ DE NOTES", pageWidth / 2, 45, { align: 'center' });
+      doc.text("RELEVÉ DE NOTES", pageWidth / 2, 55, { align: 'center' });
       doc.setFontSize(14);
-      doc.text(db.config.examType.toUpperCase(), pageWidth / 2, 53, { align: 'center' });
+      doc.text(db.config.examType.toUpperCase(), pageWidth / 2, 63, { align: 'center' });
 
       // Student info
       doc.setFillColor(245, 247, 250);
@@ -156,7 +157,7 @@ export function ResultsReleves({ db }: SectionProps) {
       if (db.config.logo) {
           const logoW = 100;
           const logoH = 15;
-          try { doc.addImage(db.config.logo, 'PNG', pageWidth / 2 - logoW / 2, 30, logoW, logoH); } catch(e){}
+          try { doc.addImage(db.config.logo, 'PNG', (pageWidth - logoW) / 2, 30, logoW, logoH); } catch(e){}
       }
 
       doc.setFontSize(16);

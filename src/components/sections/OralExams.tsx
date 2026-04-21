@@ -133,13 +133,13 @@ export function OralExams({ db, updateDb }: SectionProps) {
 
       // Header - Logo (Format 604x91 respecté)
       if (db.config.logo) {
-          const logoW = 50;
-          const logoH = 8;
-          try { doc.addImage(db.config.logo, 'PNG', 15, 10, logoW, logoH); } catch(e){}
+          const logoW = 100;
+          const logoH = 15;
+          try { doc.addImage(db.config.logo, 'PNG', (pageWidth - logoW) / 2, 10, logoW, logoH); } catch(e){}
       }
 
       doc.setFontSize(10);
-      doc.text(db.config.schoolName, pageWidth / 2, 15, { align: 'center' });
+      doc.text(db.config.schoolName, pageWidth / 2, 35, { align: 'center' });
       doc.text(`${oralConfig.type} - Session ${db.config.year}`, pageWidth - 15, 15, { align: 'right' });
 
       doc.setFontSize(22);
