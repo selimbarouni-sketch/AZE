@@ -353,16 +353,10 @@ export function SecretariatSeatingPlans({ db }: SectionProps) {
     };
 
     const generateLabels = () => {
-        const doc = new jsPDF({ orientation: 'portrait' });
+        // Format A4 Portrait pour regrouper tous les candidats d'une salle sur la même page
+        const doc = new jsPDF({ orientation: 'portrait', format: 'a4' });
         const pageWidth = doc.internal.pageSize.getWidth();
         const pageHeight = doc.internal.pageSize.getHeight();
-
-        // Standard labels: 24 per page (3 columns x 8 rows)
-        const cols = 3;
-        const rows = 8;
-        const margin = 10;
-        const labelWidth = (pageWidth - (2 * margin)) / cols;
-        const labelHeight = (pageHeight - (2 * margin)) / rows;
 
         db.exams.forEach((exam) => {
             const examRooms = Object.keys(db.distribution);
@@ -378,45 +372,58 @@ export function SecretariatSeatingPlans({ db }: SectionProps) {
 
                 if (students.length === 0) return;
 
-                // Shuffle for labels too if requested, but usually labels match the plan
+                // Tri par le mélange du plan de salle pour la cohérence physique
                 const seed = exam.name + exam.date + roomName;
                 const placedStudents = [...students].sort((a, b) => getHash(a.id + seed) - getHash(b.id + seed));
 
-                let currentOnPage = 0;
-                placedStudents.forEach((student) => {
-                    if (currentOnPage === 0) doc.addPage();
+                doc.addPage();
 
-                    const col = currentOnPage % cols;
-                    const row = Math.floor(currentOnPage / cols);
+                // Titre discret en haut de page pour le secrétariat
+                doc.setFontSize(9);
+                doc.setFont("helvetica", "bold");
+                doc.setTextColor(120);
+                doc.text(`PLANCHE D'ÉTIQUETTES - SALLE : ${roomName.toUpperCase()} - ${exam.name.toUpperCase()}`, pageWidth / 2, 10, { align: 'center' });
+                doc.setTextColor(0);
+
+                const margin = 10;
+                const topOffset = 15;
+                const cols = 3;
+                const labelWidth = (pageWidth - (2 * margin)) / cols;
+                
+                const totalStudents = placedStudents.length;
+                const rows = Math.ceil(totalStudents / cols);
+                const availableHeight = pageHeight - topOffset - margin;
+                
+                // La hauteur s'adapte pour que tout tienne sur la page
+                const labelHeight = Math.min(availableHeight / rows, 40);
+
+                placedStudents.forEach((student, i) => {
+                    const col = i % cols;
+                    const row = Math.floor(i / cols);
                     const x = margin + (col * labelWidth);
-                    const y = margin + (row * labelHeight);
+                    const y = topOffset + (row * labelHeight);
 
-                    // Label Border
+                    // Cadre de découpe léger
                     doc.setDrawColor(200);
                     doc.setLineWidth(0.1);
-                    doc.rect(x + 1, y + 1, labelWidth - 2, labelHeight - 2);
+                    doc.rect(x, y, labelWidth, labelHeight);
 
-                    // Label Content
-                    doc.setFontSize(10);
-                    doc.setFont("helvetica", "bold");
-                    doc.text(student.nom.toUpperCase(), x + labelWidth / 2, y + 8, { align: 'center' });
-                    doc.text(student.prenom, x + labelWidth / 2, y + 13, { align: 'center' });
+                    // Contenu : Uniquement Nom et Classe (visibilité maximale)
+                    const fontSize = Math.min(14, labelHeight / 3);
                     
-                    doc.setFontSize(8);
+                    doc.setFontSize(fontSize);
+                    doc.setFont("helvetica", "bold");
+                    doc.text(`${student.nom.toUpperCase()} ${student.prenom}`, x + labelWidth / 2, y + (labelHeight / 2) - 1, { align: 'center' });
+                    
+                    doc.setFontSize(fontSize - 3);
                     doc.setFont("helvetica", "normal");
-                    doc.text(`Classe : ${student.classe}`, x + labelWidth / 2, y + 18, { align: 'center' });
-                    doc.text(`Salle : ${roomName}`, x + labelWidth / 2, y + 23, { align: 'center' });
-                    doc.setFontSize(7);
-                    doc.text(exam.name.substring(0, 30), x + labelWidth / 2, y + 28, { align: 'center' });
-
-                    currentOnPage++;
-                    if (currentOnPage >= (cols * rows)) currentOnPage = 0;
+                    doc.text(student.classe, x + labelWidth / 2, y + (labelHeight / 2) + fontSize / 2 + 1, { align: 'center' });
                 });
             });
         });
 
         doc.deletePage(1);
-        doc.save(`Etiquettes_Tables_${db.config.examType}.pdf`);
+        doc.save(`Etiquettes_Par_Salle_${db.config.examType}.pdf`);
     };
 
     return (
