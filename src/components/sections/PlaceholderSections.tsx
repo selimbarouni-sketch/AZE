@@ -2,12 +2,271 @@ import React from 'react';
 import { DB, Student } from '../../types';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { ClipboardList, BookOpen, Package, Printer, FileText } from 'lucide-react';
+import { ClipboardList, BookOpen, Package, Printer, FileText, UserCheck, Calendar, Users } from 'lucide-react';
 import { getComputedSlots, getLevelRank, toMin } from '../../lib/utils';
 
 interface SectionProps {
   db: DB;
   updateDb: (updater: (prev: DB) => DB) => void;
+}
+
+export function SecretariatDailyRecap({ db }: SectionProps) {
+  const generatePDF = () => {
+      const doc = new jsPDF({ orientation: 'landscape' });
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const pageHeight = doc.internal.pageSize.getHeight();
+
+      // Group exams by date
+      const dates = Array.from(new Set(db.exams.map(e => e.date))).sort();
+
+      dates.forEach((date, dIdx) => {
+          if (dIdx > 0) doc.addPage();
+
+          if (db.config.logo) {
+              try { doc.addImage(db.config.logo, 'PNG', 15, 10, 20, 15); } catch(e){}
+          }
+
+          doc.setFontSize(20);
+          doc.setFont("helvetica", "bold");
+          doc.text("RÉCAPITULATIF JOURNALIER DES SURVEILLANCES", pageWidth / 2, 25, { align: 'center' });
+          doc.setFontSize(14);
+          doc.text(new Date(date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase(), pageWidth / 2, 35, { align: 'center' });
+
+          const dailyExamsIdx = db.exams.map((e, i) => e.date === date ? i : -1).filter(i => i !== -1);
+          
+          const monitoringTeachers = new Set<string>();
+          const tableData: any[] = [];
+
+          // 1. Collecting currently monitoring teachers for this day
+          Object.entries(db.planning).forEach(([key, teacherName]) => {
+              if (!teacherName) return;
+              const [eIdx, roomNom, type, slotIdx] = key.split('_');
+              const examIdx = parseInt(eIdx);
+              if (dailyExamsIdx.includes(examIdx)) {
+                  monitoringTeachers.add(teacherName);
+                  const exam = db.exams[examIdx];
+                  const slots = getComputedSlots(exam, (type === 'VOLANT' ? 'std' : type) as 'std' | 'tt');
+                  const slot = slots.find(s => s.originalIdx === parseInt(slotIdx));
+                  if (slot) {
+                      tableData.push([
+                          teacherName.toUpperCase(),
+                          exam.name,
+                          roomNom === 'VOLANT' ? 'COULOIRS (VOLANT)' : roomNom,
+                          `${slot.start} - ${slot.end}`
+                      ]);
+                  }
+              }
+          });
+
+          autoTable(doc, {
+              startY: 45,
+              head: [['Surveillant', 'Épreuve', 'Salle', 'Horaire']],
+              body: tableData.sort((a,b) => a[0].localeCompare(b[0])),
+              theme: 'grid',
+              headStyles: { fillColor: [31, 41, 55] },
+              styles: { fontSize: 9, cellPadding: 3 }
+          });
+
+          // 2. Listing Available Teachers (Not monitoring today)
+          const availableTeachers = db.teachers
+            .filter(t => !monitoringTeachers.has(`${t.nom} ${t.prenom}`))
+            .map(t => [ `${t.nom.toUpperCase()} ${t.prenom}`, t.matiere.toUpperCase(), "DISPONIBLE" ]);
+
+          if (availableTeachers.length > 0) {
+              const currentY = (doc as any).lastAutoTable.finalY + 15;
+              doc.setFontSize(14);
+              doc.setFont("helvetica", "bold");
+              doc.setTextColor(13, 148, 136); // Emerald
+              doc.text("ENSEIGNANTS DISPONIBLES (SANS SURVEILLANCE CE JOUR)", 15, currentY);
+              doc.setTextColor(0);
+
+              autoTable(doc, {
+                  startY: currentY + 5,
+                  head: [['Nom et Prénom', 'Matière', 'Statut']],
+                  body: availableTeachers.sort((a,b) => a[0].localeCompare(b[0])),
+                  theme: 'striped',
+                  headStyles: { fillColor: [13, 148, 136] },
+                  styles: { fontSize: 8, cellPadding: 2 }
+              });
+          }
+
+          doc.setFontSize(8);
+          doc.setTextColor(150);
+          doc.text(`Généré le ${new Date().toLocaleDateString('fr-FR')} - Page ${doc.getNumberOfPages()}`, 15, pageHeight - 10);
+      });
+
+      doc.save(`Recap_Journalier_Surveillants_${db.config.examType}.pdf`);
+  };
+
+  return (
+    <div className="bg-white p-12 rounded-[2.5rem] shadow-sm border border-slate-100 text-center animate-in fade-in slide-in-from-bottom-4 duration-300">
+      <div className="flex justify-center mb-6">
+        <div className="p-4 bg-teal-50 rounded-full text-teal-600">
+          <Calendar size={40} />
+        </div>
+      </div>
+      <h3 className="text-xl font-bold text-slate-800 tracking-tight">Récapitulatif par Jour</h3>
+      <p className="text-slate-400 text-sm mt-2 max-w-sm mx-auto mb-8">Résumé des surveillants par jour et liste des enseignants disponibles en renfort.</p>
+      <button 
+        onClick={generatePDF}
+        className="flex items-center justify-center gap-3 py-4 px-10 bg-teal-600 text-white rounded-2xl font-black uppercase tracking-widest text-[10px] hover:bg-teal-700 transition-all shadow-lg shadow-teal-100 active:scale-95 mx-auto"
+      >
+        <Printer size={16} />
+        Générer Récapitulatif Quotidien
+      </button>
+    </div>
+  );
+}
+
+export function StudentConvocations({ db }: SectionProps) {
+  const [levelFilter, setLevelFilter] = React.useState<'all' | '3' | '1' | 't'>('all');
+
+  const generatePDF = () => {
+    const doc = new jsPDF();
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+
+    const students = db.students.filter(s => {
+        const rank = getLevelRank(s.classe);
+        if (levelFilter === '3') return rank === 10;
+        if (levelFilter === '1') return rank === 20;
+        if (levelFilter === 't') return rank === 30;
+        return true;
+    }).sort((a,b) => a.nom.localeCompare(b.nom));
+
+    if (students.length === 0) {
+        alert("Aucun élève trouvé pour ce filtre.");
+        return;
+    }
+
+    students.forEach((student, sIdx) => {
+        if (sIdx > 0) doc.addPage();
+
+        // Border
+        doc.setDrawColor(200);
+        doc.rect(10, 10, pageWidth - 20, pageHeight - 20);
+
+        if (db.config.logo) {
+            try { doc.addImage(db.config.logo, 'PNG', 15, 15, 25, 15); } catch(e){}
+        }
+
+        doc.setFontSize(22);
+        doc.setFont("helvetica", "bold");
+        doc.text("CONVOCATION AUX ÉPREUVES", pageWidth / 2, 35, { align: 'center' });
+        doc.setFontSize(14);
+        doc.text(`${db.config.schoolName} - Session ${db.config.year}`, pageWidth / 2, 45, { align: 'center' });
+
+        // Student Info
+        doc.setDrawColor(51, 65, 85);
+        doc.setLineWidth(0.5);
+        doc.line(20, 55, pageWidth - 20, 55);
+
+        doc.setFontSize(16);
+        doc.text(`${student.nom.toUpperCase()} ${student.prenom}`, 20, 70);
+        doc.setFontSize(12);
+        doc.setFont("helvetica", "normal");
+        doc.text(`Classe : ${student.classe}`, 20, 78);
+        if (student.tt) {
+            doc.setTextColor(147, 51, 234);
+            doc.setFont("helvetica", "bold");
+            doc.text("BÉNÉFICIE DU TIERS-TEMPS", 20, 86);
+            doc.setTextColor(0);
+        }
+
+        // Exam Table
+        const examRows: any[] = [];
+        db.exams.forEach(exam => {
+            // Find room
+            const roomName = Object.entries(db.distribution).find(([_, list]) => list.some(s => s.id === student.id))?.[0];
+            const room = db.rooms.find(r => r.nom === roomName);
+            if (room) {
+                const type = student.tt ? 'tt' : 'std';
+                const slots = getComputedSlots(exam, type);
+                examRows.push([
+                    new Date(exam.date).toLocaleDateString('fr-FR'),
+                    `${slots[0].start} - ${slots[slots.length-1].end}`,
+                    exam.name,
+                    roomName || 'Non assigné'
+                ]);
+            }
+        });
+
+        autoTable(doc, {
+            startY: 95,
+            head: [['Date', 'Horaire', 'Épreuve', 'Salle']],
+            body: examRows,
+            theme: 'grid',
+            headStyles: { fillColor: [31, 41, 55] },
+            styles: { fontSize: 10 }
+        });
+
+        // Instructions
+        const instructionsY = (doc as any).lastAutoTable.finalY + 15;
+        doc.setFontSize(12);
+        doc.setFont("helvetica", "bold");
+        doc.text("CONSIGNES IMPORTANTES :", 20, instructionsY);
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(9);
+        const instructions = (db.config.txtConvocInfo || "Présentez-vous 15 minutes avant le début des épreuves muni d'une pièce d'identité.").split('\n');
+        let iY = instructionsY + 8;
+        instructions.forEach(line => {
+            const split = doc.splitTextToSize(line, pageWidth - 40);
+            doc.text(split, 20, iY);
+            iY += (split.length * 5);
+        });
+
+        // Signature
+        if (db.config.signatureImage) {
+            try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 60, pageHeight - 50, 40, 20); } catch(e){}
+        }
+        doc.setFontSize(10);
+        doc.text(db.config.director.name, pageWidth - 40, pageHeight - 25, { align: 'center' });
+        doc.text("Le Chef d'Établissement", pageWidth - 40, pageHeight - 20, { align: 'center' });
+    });
+
+    const levelName = levelFilter === '3' ? 'DNB' : levelFilter === '1' ? 'EAF' : levelFilter === 't' ? 'BAC' : 'TOUS';
+    doc.save(`Convocations_${levelName}_${db.config.year}.pdf`);
+  };
+
+  return (
+    <div className="bg-white p-12 rounded-[2.5rem] shadow-sm border border-slate-100 text-center animate-in fade-in slide-in-from-bottom-4 duration-300">
+      <div className="flex justify-center mb-6">
+        <div className="p-4 bg-indigo-50 rounded-full text-indigo-600">
+          <FileText size={40} />
+        </div>
+      </div>
+      <h3 className="text-xl font-bold text-slate-800 tracking-tight">Convocations Élèves</h3>
+      <p className="text-slate-400 text-sm mt-2 max-w-sm mx-auto mb-6">Impression des convocations individuelles par niveau d'examen.</p>
+      
+      <div className="flex justify-center gap-2 mb-8">
+        {[
+            { id: 'all', label: 'Tous' },
+            { id: '3', label: '3ème (DNB)' },
+            { id: '1', label: '1ère (EAF)' },
+            { id: 't', label: 'Term (BAC)' }
+        ].map(l => (
+            <button
+                key={l.id}
+                onClick={() => setLevelFilter(l.id as any)}
+                className={cn(
+                    "px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all border",
+                    levelFilter === l.id ? "bg-indigo-600 text-white border-indigo-600 shadow-md" : "bg-slate-50 text-slate-400 border-slate-100 hover:bg-slate-100"
+                )}
+            >
+                {l.label}
+            </button>
+        ))}
+      </div>
+
+      <button 
+        onClick={generatePDF}
+        className="flex items-center justify-center gap-3 py-4 px-10 bg-indigo-600 text-white rounded-2xl font-black uppercase tracking-widest text-[10px] hover:bg-indigo-700 transition-all shadow-lg shadow-indigo-100 active:scale-95 mx-auto"
+      >
+        <Printer size={16} />
+        Imprimer Convocations
+      </button>
+    </div>
+  );
 }
 
 export function OralConfig({ db }: SectionProps) { 

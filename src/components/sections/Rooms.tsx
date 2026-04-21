@@ -53,6 +53,15 @@ export function Rooms({ db, updateDb }: SectionProps) {
     }));
   };
 
+  const [filter, setFilter] = React.useState<'all' | 'std' | 'tt' | 'amen'>('all');
+
+  const rooms = db.rooms.filter(r => {
+    if (filter === 'std') return !r.isTT && !r.isAmen;
+    if (filter === 'tt') return r.isTT;
+    if (filter === 'amen') return r.isAmen;
+    return true;
+  });
+
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-300">
       <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-100">
@@ -77,9 +86,29 @@ export function Rooms({ db, updateDb }: SectionProps) {
           </button>
         </div>
 
-        <div className="mb-6 flex gap-3">
+        <div className="mb-8 flex flex-wrap items-center gap-4">
+          <div className="bg-slate-50 p-1.5 rounded-2xl border border-slate-100 flex items-center gap-1">
+            {[
+              { id: 'all', label: 'Toutes' },
+              { id: 'std', label: 'Standard' },
+              { id: 'tt', label: 'Tiers-Temps' },
+              { id: 'amen', label: 'Aménagements' }
+            ].map(f => (
+              <button
+                key={f.id}
+                onClick={() => setFilter(f.id as any)}
+                className={cn(
+                  "px-6 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all",
+                  filter === f.id ? "bg-white text-indigo-600 shadow-sm border border-indigo-50" : "text-slate-400 hover:text-slate-600"
+                )}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+
           {!isLocked && (
-            <>
+            <div className="flex items-center gap-3 ml-auto">
               <button 
                 onClick={addRoom}
                 className="flex items-center gap-2 bg-emerald-500 text-white px-5 py-2.5 rounded-xl font-bold hover:bg-emerald-600 transition-all shadow-md shadow-emerald-100 active:scale-95"
@@ -89,17 +118,17 @@ export function Rooms({ db, updateDb }: SectionProps) {
               </button>
               <button 
                 onClick={() => { if(confirm("Vider toutes les salles ?")) updateDb(prev => ({...prev, rooms: []})) }}
-                className="flex items-center gap-2 text-slate-400 px-5 py-2.5 rounded-xl font-bold hover:text-rose-600 hover:bg-rose-50 transition-all ml-auto"
+                className="flex items-center gap-2 text-slate-400 px-5 py-2.5 rounded-xl font-bold hover:text-rose-600 hover:bg-rose-50 transition-all"
               >
                 <Trash2 size={18} />
                 Réinitialiser
               </button>
-            </>
+            </div>
           )}
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {db.rooms.map((room) => (
+          {rooms.map((room) => (
             <div key={room.id} className="group relative bg-white border border-slate-100 rounded-[2rem] p-6 hover:shadow-xl hover:shadow-slate-200/50 transition-all duration-300">
               <div className="flex justify-between items-start mb-6">
                 <div className="flex-1">

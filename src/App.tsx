@@ -27,6 +27,7 @@ import { ResultsSimul } from './components/sections/ResultsSimul';
 import { OralExams } from './components/sections/OralExams';
 import {
   SecretariatOrga,
+  SecretariatDailyRecap,
   SecretariatMatieres,
   SecretariatLots
 } from './components/sections/PlaceholderSections';
@@ -204,6 +205,7 @@ export default function App() {
       case 'convoc-eleves': return <ConvocStudents db={db} updateDb={updateDb} />;
       case 'convoc-profs': return <ConvocTeachers db={db} updateDb={updateDb} />;
       case 'sec-orga': return <SecretariatOrga db={db} updateDb={updateDb} />;
+      case 'sec-daily-recap': return <SecretariatDailyRecap db={db} updateDb={updateDb} />;
       case 'sec-affichages': return <SecretariatAffichages db={db} updateDb={updateDb} />;
       case 'sec-matieres': return <SecretariatMatieres db={db} updateDb={updateDb} />;
       case 'sec-lots': return <SecretariatLots db={db} updateDb={updateDb} />;

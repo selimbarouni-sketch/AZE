@@ -292,6 +292,18 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
     const cStart = toMin(currentSlot.start);
     const cEnd = toMin(currentSlot.end);
 
+    // 0. DNB French Rule: Professors of 'FRANÇAIS' or 'LETTRES' should not monitor DNB French (dictation)
+    const teacher = db.teachers.find(t => `${t.nom} ${t.prenom}` === teacherName);
+    const isDNBFrench = (exam.category === 'DNB' || (exam.category === 'Autre' && exam.name.includes('DNB'))) && 
+                       (exam.name.toLowerCase().includes('français') || exam.name.toLowerCase().includes('francais'));
+                       
+    if (isDNBFrench && teacher) {
+        const mat = teacher.matiere.toUpperCase();
+        if (mat.includes('FRANÇAIS') || mat.includes('FRANCAIS') || mat.includes('LETTRES')) {
+            return "Professeur de Français/Lettres (DNB Français - Dictée)";
+        }
+    }
+
     // 1. Cross-Exam Dataset Conflict Check (A teacher can only be in one exam at a time)
     const datasetsToSearch = (db as any).datasets ? Object.entries((db as any).datasets) : [[db.config.examType, { planning: db.planning, exams: db.exams }]];
 
@@ -326,7 +338,6 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
     }
 
     // 2. Precise Availability Slots Check
-    const teacher = db.teachers.find(t => `${t.nom} ${t.prenom}` === teacherName);
     if (teacher && teacher.availabilitySlots && teacher.availabilitySlots.length > 0) {
         // Find if any slot covers THIS specific exam date
         const relevantSlots = teacher.availabilitySlots.filter(s => s.date === exam.date);

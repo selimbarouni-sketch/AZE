@@ -176,6 +176,7 @@ export function Sidebar({ activeSection, setActiveSection, examType, year, logo,
                 isMidnight ? "border-slate-800" : "border-slate-100"
               )}>
                 <SubmenuItem id="sec-orga" label="Pochettes Orga" />
+                <SubmenuItem id="sec-daily-recap" label="Récap par jour" />
                 <SubmenuItem id="sec-affichages" label="Affichages" />
                 <SubmenuItem id="sec-matieres" label="Pochettes Matières" />
                 <SubmenuItem id="sec-lots" label="Lots de copie" />

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { DB } from '../../types';
 import { Mail, FileText, Printer, AlertTriangle, ClipboardCheck } from 'lucide-react';
-import { cn, getComputedSlots } from '../../lib/utils';
+import { cn, getComputedSlots, getLevelRank } from '../../lib/utils';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 
@@ -11,6 +11,7 @@ interface SectionProps {
 }
 
 export function ConvocStudents({ db, updateDb }: SectionProps) {
+  const [levelFilter, setLevelFilter] = useState<'all' | '3' | '1' | 't'>('all');
   const [convocInfo, setConvocInfo] = useState(db.config.txtConvocInfo || `- Attention : Les aménagements accordés pour cet examen ne préjugent pas de la décision finale qui sera rendue par les services du Rectorat pour l'examen officiel.
 - Présence obligatoire 15 minutes avant le début des épreuves.
 - Pièce d'identité ou carnet de correspondance obligatoire.
@@ -26,8 +27,17 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
   };
 
   const generatePDF = () => {
-    if (db.students.length === 0) {
-      alert("Aucun élève dans la base.");
+    const students = db.students.filter(s => {
+        if (!s || !s.nom || !s.prenom) return false;
+        const rank = getLevelRank(s.classe);
+        if (levelFilter === '3') return rank === 10;
+        if (levelFilter === '1') return rank === 20;
+        if (levelFilter === 't') return rank === 30;
+        return true;
+    }).sort((a,b) => (a.classe || "").localeCompare(b.classe || "") || (a.nom || "").localeCompare(b.nom || ""));
+
+    if (students.length === 0) {
+      alert("Aucun élève correspondant au filtre.");
       return;
     }
 
@@ -35,7 +45,7 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
     const pageWidth = doc.internal.pageSize.getWidth();
     const pageHeight = doc.internal.pageSize.getHeight();
 
-    db.students.filter(s => s && s.nom && s.prenom).sort((a,b) => (a.classe || "").localeCompare(b.classe || "") || (a.nom || "").localeCompare(b.nom || "")).forEach((student, idx) => {
+    students.forEach((student, idx) => {
       if (idx > 0) doc.addPage();
 
       // Header - Logo(s) - Centered and Larger
@@ -478,6 +488,27 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
           </div>
         </div>
         
+        <div className="flex flex-wrap items-center justify-center gap-2 mb-8 bg-slate-50 p-2 rounded-2xl border border-slate-100 max-w-2xl mx-auto">
+            <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest mr-2 px-3">Groupe :</span>
+            {[
+                { id: 'all', label: 'Tous' },
+                { id: '3', label: '3ème (DNB)' },
+                { id: '1', label: '1ère (EAF)' },
+                { id: 't', label: 'Term (BAC)' }
+            ].map(l => (
+                <button
+                    key={l.id}
+                    onClick={() => setLevelFilter(l.id as any)}
+                    className={cn(
+                        "px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all",
+                        levelFilter === l.id ? "bg-white text-indigo-600 shadow-sm border border-indigo-50" : "text-slate-400 hover:text-slate-600"
+                    )}
+                >
+                    {l.label}
+                </button>
+            ))}
+        </div>
+
         <div className="p-10 bg-indigo-50/30 rounded-[3rem] border border-indigo-100/50 text-center">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl mx-auto mb-8">
                 <button 
