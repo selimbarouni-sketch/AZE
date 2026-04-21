@@ -2,7 +2,7 @@ import React from 'react';
 import { DB, Student } from '../../types';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { ClipboardList, BookOpen, Package, Printer, FileText, UserCheck, Calendar, Users } from 'lucide-react';
+import { ClipboardList, BookOpen, Package, Printer, FileText, UserCheck, Calendar, Users, LayoutGrid } from 'lucide-react';
 import { getComputedSlots, getLevelRank, toMin, cn } from '../../lib/utils';
 
 interface SectionProps {
@@ -23,14 +23,16 @@ export function SecretariatDailyRecap({ db }: SectionProps) {
           if (dIdx > 0) doc.addPage();
 
           if (db.config.logo) {
-              try { doc.addImage(db.config.logo, 'PNG', 15, 10, 20, 15); } catch(e){}
+              const logoWidth = 40;
+              const logoHeight = 30;
+              try { doc.addImage(db.config.logo, 'PNG', (pageWidth - logoWidth) / 2, 10, logoWidth, logoHeight); } catch(e){}
           }
 
-          doc.setFontSize(20);
+          doc.setFontSize(22);
           doc.setFont("helvetica", "bold");
-          doc.text("RÉCAPITULATIF JOURNALIER DES SURVEILLANCES", pageWidth / 2, 25, { align: 'center' });
+          doc.text("RÉCAPITULATIF JOURNALIER DES SURVEILLANCES", pageWidth / 2, 50, { align: 'center' });
           doc.setFontSize(14);
-          doc.text(new Date(date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase(), pageWidth / 2, 35, { align: 'center' });
+          doc.text(new Date(date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase(), pageWidth / 2, 60, { align: 'center' });
 
           const dailyExamsIdx = db.exams.map((e, i) => e.date === date ? i : -1).filter(i => i !== -1);
           
@@ -59,7 +61,7 @@ export function SecretariatDailyRecap({ db }: SectionProps) {
           });
 
           autoTable(doc, {
-              startY: 45,
+              startY: 70,
               head: [['Surveillant', 'Épreuve', 'Salle', 'Horaire']],
               body: tableData.sort((a,b) => a[0].localeCompare(b[0])),
               theme: 'grid',
@@ -93,6 +95,17 @@ export function SecretariatDailyRecap({ db }: SectionProps) {
           doc.setFontSize(8);
           doc.setTextColor(150);
           doc.text(`Généré le ${new Date().toLocaleDateString('fr-FR')} - Page ${doc.getNumberOfPages()}`, 15, pageHeight - 10);
+
+          // Name + Signature
+          if (db.config.signatureImage) {
+            try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 60, pageHeight - 45, 40, 20); } catch(e){}
+          }
+          doc.setFontSize(10);
+          doc.setFont("helvetica", "bold");
+          doc.setTextColor(0);
+          doc.text(db.config.director.name, pageWidth - 40, pageHeight - 20, { align: 'center' });
+          doc.setFont("helvetica", "normal");
+          doc.text("Le Chef d'Établissement", pageWidth - 40, pageHeight - 15, { align: 'center' });
       });
 
       doc.save(`Recap_Journalier_Surveillants_${db.config.examType}.pdf`);
@@ -105,7 +118,7 @@ export function SecretariatDailyRecap({ db }: SectionProps) {
           <Calendar size={40} />
         </div>
       </div>
-      <h3 className="text-xl font-bold text-slate-800 tracking-tight">Récapitulatif par Jour</h3>
+      <h3 className="text-xl font-bold text-slate-800 tracking-tight">Récapitulatif Surveillances</h3>
       <p className="text-slate-400 text-sm mt-2 max-w-sm mx-auto mb-8">Résumé des surveillants par jour et liste des enseignants disponibles en renfort.</p>
       <button 
         onClick={generatePDF}
@@ -116,6 +129,224 @@ export function SecretariatDailyRecap({ db }: SectionProps) {
       </button>
     </div>
   );
+}
+
+export function SecretariatDailyRooms({ db }: SectionProps) {
+    const generatePDF = () => {
+        const doc = new jsPDF({ orientation: 'landscape' });
+        const pageWidth = doc.internal.pageSize.getWidth();
+        const pageHeight = doc.internal.pageSize.getHeight();
+  
+        const dates = Array.from(new Set(db.exams.map(e => e.date))).sort();
+  
+        dates.forEach((date, dIdx) => {
+            if (dIdx > 0) doc.addPage();
+  
+            // LOGO CENTRÉ ET CLAIR
+            if (db.config.logo) {
+                const logoWidth = 40;
+                const logoHeight = 30;
+                try { doc.addImage(db.config.logo, 'PNG', (pageWidth - logoWidth) / 2, 10, logoWidth, logoHeight); } catch(e){}
+            }
+  
+            doc.setFontSize(22);
+            doc.setFont("helvetica", "bold");
+            doc.text("RÉCAPITULATIF JOURNALIER DES SALLES", pageWidth / 2, 50, { align: 'center' });
+            doc.setFontSize(14);
+            doc.text(new Date(date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase(), pageWidth / 2, 60, { align: 'center' });
+  
+            const dailyExams = db.exams.filter(e => e.date === date);
+            const tableData: any[] = [];
+
+            // For each room, what's happening today
+            db.rooms.filter(r => !r.isSpecial).forEach(room => {
+                dailyExams.forEach(exam => {
+                    const roomName = room.nom;
+                    const studentsCount = (db.distribution[roomName] || []).filter(s => {
+                        const studentLevel = getLevelRank(s.classe);
+                        const examCategory = exam.category;
+                        if (studentLevel === 10 && examCategory !== 'DNB') return false;
+                        if (studentLevel === 20 && examCategory !== 'EAF') return false;
+                        if (studentLevel === 30 && examCategory !== 'BAC') return false;
+                        return true;
+                    }).length;
+
+                    if (studentsCount > 0 || (exam.forcedRoom && exam.forcedRoom === roomName)) {
+                        const type = room.isTT ? 'tt' : 'std';
+                        const slots = getComputedSlots(exam, type);
+                        const actualCount = exam.forcedRoom === roomName 
+                            ? db.students.filter(s => {
+                                const rank = getLevelRank(s.classe);
+                                return (exam.category === 'DNB' && rank === 10) || (exam.category === 'EAF' && rank === 20) || (exam.category === 'BAC' && rank === 30);
+                              }).length
+                            : studentsCount;
+
+                        tableData.push([
+                            roomName,
+                            exam.name,
+                            `${slots[0].start} - ${slots[slots.length-1].end}`,
+                            actualCount,
+                            room.isTT ? "OUI" : "NON"
+                        ]);
+                    }
+                });
+            });
+  
+            autoTable(doc, {
+                startY: 70,
+                head: [['Salle', 'Épreuve', 'Horaire', 'Effectif', 'Tiers-Temps']],
+                body: tableData.sort((a,b) => a[0].localeCompare(b[0])),
+                theme: 'grid',
+                headStyles: { fillColor: [51, 65, 85] },
+                styles: { fontSize: 10, cellPadding: 4 },
+                columnStyles: {
+                    3: { halign: 'center', fontStyle: 'bold' },
+                    4: { halign: 'center' }
+                }
+            });
+
+            doc.setFontSize(8);
+            doc.setTextColor(150);
+            doc.text(`Généré le ${new Date().toLocaleDateString('fr-FR')} - Page ${doc.getNumberOfPages()}`, 15, pageHeight - 10);
+  
+            if (db.config.signatureImage) {
+              try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 60, pageHeight - 45, 40, 20); } catch(e){}
+            }
+            doc.setFontSize(10);
+            doc.setFont("helvetica", "bold");
+            doc.setTextColor(0);
+            doc.text(db.config.director.name, pageWidth - 40, pageHeight - 20, { align: 'center' });
+            doc.setFont("helvetica", "normal");
+            doc.text("Le Chef d'Établissement", pageWidth - 40, pageHeight - 15, { align: 'center' });
+        });
+  
+        doc.save(`Recap_Journalier_Salles_${db.config.examType}.pdf`);
+    };
+  
+    return (
+      <div className="bg-white p-12 rounded-[2.5rem] shadow-sm border border-slate-100 text-center animate-in fade-in slide-in-from-bottom-4 duration-300">
+        <div className="flex justify-center mb-6">
+          <div className="p-4 bg-sky-50 rounded-full text-sky-600">
+            <Users size={40} />
+          </div>
+        </div>
+        <h3 className="text-xl font-bold text-slate-800 tracking-tight">Récapitulatif Salles</h3>
+        <p className="text-slate-400 text-sm mt-2 max-w-sm mx-auto mb-8">Résumé des occupations des salles par jour et par épreuve.</p>
+        <button 
+          onClick={generatePDF}
+          className="flex items-center justify-center gap-3 py-4 px-10 bg-sky-600 text-white rounded-2xl font-black uppercase tracking-widest text-[10px] hover:bg-sky-700 transition-all shadow-lg shadow-sky-100 active:scale-95 mx-auto"
+        >
+          <Printer size={16} />
+          Générer Récapitulatif Salles
+        </button>
+      </div>
+    );
+  }
+
+export function SecretariatSeatingPlans({ db }: SectionProps) {
+    const generatePDF = () => {
+        const doc = new jsPDF({ orientation: 'portrait' });
+        const pageWidth = doc.internal.pageSize.getWidth();
+        const pageHeight = doc.internal.pageSize.getHeight();
+  
+        db.exams.forEach((exam, eIdx) => {
+            const examRooms = Object.keys(db.distribution);
+            
+            examRooms.forEach((roomName) => {
+                const students = (db.distribution[roomName] || []).filter(s => {
+                    const studentLevel = getLevelRank(s.classe);
+                    const examCategory = exam.category;
+                    if (studentLevel === 10 && examCategory !== 'DNB') return false;
+                    if (studentLevel === 20 && examCategory !== 'EAF') return false;
+                    if (studentLevel === 30 && examCategory !== 'BAC') return false;
+                    
+                    if (studentLevel === 30 && exam.specialty) {
+                        const s1 = (s.specialty1 || "").toUpperCase().trim();
+                        const s2 = (s.specialty2 || "").toUpperCase().trim();
+                        const exSpec = exam.specialty.toUpperCase().trim();
+                        if (exSpec && exSpec !== s1 && exSpec !== s2) return false;
+                    }
+                    return true;
+                });
+
+                if (students.length === 0) return;
+
+                doc.addPage();
+
+                // LOGO CENTRÉ ET CLAIR
+                if (db.config.logo) {
+                    const logoWidth = 50;
+                    const logoHeight = 35;
+                    try { doc.addImage(db.config.logo, 'PNG', (pageWidth - logoWidth) / 2, 10, logoWidth, logoHeight); } catch(e){}
+                }
+
+                doc.setFontSize(24);
+                doc.setFont("helvetica", "bold");
+                doc.text("PLAN DE SALLE", pageWidth / 2, 60, { align: 'center' });
+                
+                doc.setFontSize(14);
+                doc.text(`${db.config.schoolName} - ${db.config.examType}`, pageWidth / 2, 70, { align: 'center' });
+                doc.text(`${exam.name} - ${new Date(exam.date).toLocaleDateString('fr-FR')}`, pageWidth / 2, 78, { align: 'center' });
+                doc.text(`SALLE : ${roomName.toUpperCase()}`, pageWidth / 2, 86, { align: 'center' });
+
+                // Grid Visualization (Seating) - 4 columns
+                const cols = 4;
+                const cellWidth = (pageWidth - 40) / cols;
+                const cellHeight = 25;
+                let startY = 100;
+
+                students.forEach((student, sIdx) => {
+                    const col = sIdx % cols;
+                    const row = Math.floor(sIdx / cols);
+                    const x = 20 + (col * cellWidth);
+                    const y = startY + (row * cellHeight);
+
+                    doc.setDrawColor(200);
+                    doc.setLineWidth(0.2);
+                    doc.rect(x + 2, y + 2, cellWidth - 4, cellHeight - 4);
+                    
+                    doc.setFontSize(8);
+                    doc.setFont("helvetica", "bold");
+                    doc.text(student.nom.toUpperCase(), x + cellWidth/2, y + 10, { align: 'center' });
+                    doc.setFont("helvetica", "normal");
+                    doc.text(student.prenom, x + cellWidth/2, y + 15, { align: 'center' });
+                    doc.text(student.classe, x + cellWidth/2, y + 20, { align: 'center' });
+                });
+
+                // Signature
+                if (db.config.signatureImage) {
+                    try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 60, pageHeight - 45, 40, 20); } catch(e){}
+                }
+                doc.setFontSize(10);
+                doc.setFont("helvetica", "bold");
+                doc.text(db.config.director.name, pageWidth - 40, pageHeight - 20, { align: 'center' });
+                doc.setFont("helvetica", "normal");
+                doc.text("Le Chef d'Établissement", pageWidth - 40, pageHeight - 15, { align: 'center' });
+            });
+        });
+
+        doc.deletePage(1);
+        doc.save(`Plans_de_salle_${db.config.examType}.pdf`);
+    };
+
+    return (
+        <div className="bg-white p-12 rounded-[2.5rem] shadow-sm border border-slate-100 text-center animate-in fade-in slide-in-from-bottom-4 duration-300">
+          <div className="flex justify-center mb-6">
+            <div className="p-4 bg-orange-50 rounded-full text-orange-600">
+              <LayoutGrid size={40} />
+            </div>
+          </div>
+          <h3 className="text-xl font-bold text-slate-800 tracking-tight">Plans de Salle</h3>
+          <p className="text-slate-400 text-sm mt-2 max-w-sm mx-auto mb-8">Génération visuelle de la disposition des candidats par salle.</p>
+          <button 
+            onClick={generatePDF}
+            className="flex items-center justify-center gap-3 py-4 px-10 bg-orange-600 text-white rounded-2xl font-black uppercase tracking-widest text-[10px] hover:bg-orange-700 transition-all shadow-lg shadow-orange-100 active:scale-95 mx-auto"
+          >
+            <Printer size={16} />
+            Générer Plans de Salle
+          </button>
+        </div>
+      );
 }
 
 export function StudentConvocations({ db }: SectionProps) {
@@ -146,30 +377,33 @@ export function StudentConvocations({ db }: SectionProps) {
         doc.setDrawColor(200);
         doc.rect(10, 10, pageWidth - 20, pageHeight - 20);
 
+        // LOGO CENTRÉ ET CLAIR
         if (db.config.logo) {
-            try { doc.addImage(db.config.logo, 'PNG', 15, 15, 25, 15); } catch(e){}
+            const logoWidth = 50;
+            const logoHeight = 35;
+            try { doc.addImage(db.config.logo, 'PNG', (pageWidth - logoWidth) / 2, 15, logoWidth, logoHeight); } catch(e){}
         }
 
         doc.setFontSize(22);
         doc.setFont("helvetica", "bold");
-        doc.text("CONVOCATION AUX ÉPREUVES", pageWidth / 2, 35, { align: 'center' });
+        doc.text("CONVOCATION AUX ÉPREUVES", pageWidth / 2, 60, { align: 'center' });
         doc.setFontSize(14);
-        doc.text(`${db.config.schoolName} - Session ${db.config.year}`, pageWidth / 2, 45, { align: 'center' });
+        doc.text(`${db.config.schoolName} - Session ${db.config.year}`, pageWidth / 2, 70, { align: 'center' });
 
         // Student Info
         doc.setDrawColor(51, 65, 85);
         doc.setLineWidth(0.5);
-        doc.line(20, 55, pageWidth - 20, 55);
+        doc.line(20, 80, pageWidth - 20, 80);
 
         doc.setFontSize(16);
-        doc.text(`${student.nom.toUpperCase()} ${student.prenom}`, 20, 70);
+        doc.text(`${student.nom.toUpperCase()} ${student.prenom}`, 20, 95);
         doc.setFontSize(12);
         doc.setFont("helvetica", "normal");
-        doc.text(`Classe : ${student.classe}`, 20, 78);
+        doc.text(`Classe : ${student.classe}`, 20, 103);
         if (student.tt) {
             doc.setTextColor(147, 51, 234);
             doc.setFont("helvetica", "bold");
-            doc.text("BÉNÉFICIE DU TIERS-TEMPS", 20, 86);
+            doc.text("BÉNÉFICIE DU TIERS-TEMPS", 20, 111);
             doc.setTextColor(0);
         }
 
@@ -192,7 +426,7 @@ export function StudentConvocations({ db }: SectionProps) {
         });
 
         autoTable(doc, {
-            startY: 95,
+            startY: 120,
             head: [['Date', 'Horaire', 'Épreuve', 'Salle']],
             body: examRows,
             theme: 'grid',
@@ -217,11 +451,14 @@ export function StudentConvocations({ db }: SectionProps) {
 
         // Signature
         if (db.config.signatureImage) {
-            try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 60, pageHeight - 50, 40, 20); } catch(e){}
+            try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 60, pageHeight - 45, 40, 20); } catch(e){}
         }
         doc.setFontSize(10);
-        doc.text(db.config.director.name, pageWidth - 40, pageHeight - 25, { align: 'center' });
-        doc.text("Le Chef d'Établissement", pageWidth - 40, pageHeight - 20, { align: 'center' });
+        doc.setFont("helvetica", "bold");
+        doc.setTextColor(0);
+        doc.text(db.config.director.name, pageWidth - 40, pageHeight - 20, { align: 'center' });
+        doc.setFont("helvetica", "normal");
+        doc.text("Le Chef d'Établissement", pageWidth - 40, pageHeight - 15, { align: 'center' });
     });
 
     const levelName = levelFilter === '3' ? 'DNB' : levelFilter === '1' ? 'EAF' : levelFilter === 't' ? 'BAC' : 'TOUS';
@@ -290,16 +527,19 @@ export function SecretariatOrga({ db }: SectionProps) {
     doc.setDrawColor(51, 65, 85);
     doc.rect(15, 15, pageWidth - 30, pageHeight - 30);
 
+    // LOGO CENTRÉ ET CLAIR
     if (db.config.logo && db.config.logo.startsWith('data:image')) {
-        try { doc.addImage(db.config.logo, 'JPEG', pageWidth / 2 - 15, 20, 30, 30); } catch(e){}
+        const logoWidth = 60;
+        const logoHeight = 45;
+        try { doc.addImage(db.config.logo, 'JPEG', (pageWidth - logoWidth) / 2, 20, logoWidth, logoHeight); } catch(e){}
     }
 
-    doc.setFontSize(28);
+    doc.setFontSize(32);
     doc.setFont("helvetica", "bold");
-    doc.text("POCHETTE D'ORGANISATION", pageWidth / 2, 65, { align: 'center' });
-    doc.setFontSize(20);
-    doc.text(db.config.schoolName, pageWidth / 2, 80, { align: 'center' });
-    doc.text(`${db.config.examType} - Session ${db.config.year}`, pageWidth / 2, 90, { align: 'center' });
+    doc.text("POCHETTE D'ORGANISATION", pageWidth / 2, 75, { align: 'center' });
+    doc.setFontSize(22);
+    doc.text(db.config.schoolName, pageWidth / 2, 90, { align: 'center' });
+    doc.text(`${db.config.examType} - Session ${db.config.year}`, pageWidth / 2, 100, { align: 'center' });
 
     const body = [
         ["Effectif Total Élèves", db.students.length.toString()],
@@ -339,6 +579,16 @@ export function SecretariatOrga({ db }: SectionProps) {
         currentY += (splitLine.length * 6) + 2;
     });
 
+    // Signature
+    if (db.config.signatureImage) {
+      try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 60, pageHeight - 45, 40, 20); } catch(e){}
+    }
+    doc.setFontSize(10);
+    doc.setFont("helvetica", "bold");
+    doc.text(db.config.director.name, pageWidth - 40, pageHeight - 20, { align: 'center' });
+    doc.setFont("helvetica", "normal");
+    doc.text("Le Chef d'Établissement", pageWidth - 40, pageHeight - 15, { align: 'center' });
+
     doc.save(`Organisation_Generale_${db.config.examType}.pdf`);
   };
 
@@ -352,16 +602,19 @@ export function SecretariatOrga({ db }: SectionProps) {
     doc.setDrawColor(51, 65, 85);
     doc.rect(15, 15, pageWidth - 30, pageHeight - 30);
 
+    // LOGO CENTRÉ ET CLAIR
     if (db.config.logo && db.config.logo.startsWith('data:image')) {
-        try { doc.addImage(db.config.logo, 'JPEG', pageWidth / 2 - 15, 20, 30, 30); } catch(e){}
+        const logoWidth = 60;
+        const logoHeight = 45;
+        try { doc.addImage(db.config.logo, 'JPEG', (pageWidth - logoWidth) / 2, 20, logoWidth, logoHeight); } catch(e){}
     }
 
-    doc.setFontSize(28);
+    doc.setFontSize(32);
     doc.setFont("helvetica", "bold");
-    doc.text("POCHETTE D'ORGANISATION GÉNERALE", pageWidth / 2, 65, { align: 'center' });
-    doc.setFontSize(20);
-    doc.text(db.config.schoolName, pageWidth / 2, 80, { align: 'center' });
-    doc.text(`${db.config.examType} - Session ${db.config.year}`, pageWidth / 2, 90, { align: 'center' });
+    doc.text("POCHETTE D'ORGANISATION GÉNERALE", pageWidth / 2, 75, { align: 'center' });
+    doc.setFontSize(22);
+    doc.text(db.config.schoolName, pageWidth / 2, 90, { align: 'center' });
+    doc.text(`${db.config.examType} - Session ${db.config.year}`, pageWidth / 2, 100, { align: 'center' });
 
     const pilotData = [
         ["Effectif Total Élèves", db.students.length.toString()],
@@ -372,7 +625,7 @@ export function SecretariatOrga({ db }: SectionProps) {
     ];
 
     autoTable(doc, {
-        startY: 110,
+        startY: 120,
         head: [['Indicateur de pilotage', 'Valeur session']],
         body: pilotData,
         theme: 'striped',
@@ -458,6 +711,22 @@ export function SecretariatOrga({ db }: SectionProps) {
         currentY += (splitLine.length * 8) + 4;
     });
 
+    // Validation Page
+    doc.addPage();
+    doc.setFontSize(22);
+    doc.text("VALIDATION ET SIGNATURES", pageWidth / 2, 30, { align: 'center' });
+    doc.setFontSize(14);
+    doc.text(`Fait à ${db.config.city || "Djerba"}, le ${new Date().toLocaleDateString('fr-FR')}`, 40, 60);
+
+    if (db.config.signatureImage) {
+        try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 100, 100, 60, 30); } catch(e){}
+    }
+    doc.setFontSize(16);
+    doc.setFont("helvetica", "bold");
+    doc.text(db.config.director.name, pageWidth - 70, 140, { align: 'center' });
+    doc.setFont("helvetica", "normal");
+    doc.text("Le Chef d'Établissement", pageWidth - 70, 150, { align: 'center' });
+
     doc.save(`Organisation_Generale_A3_${db.config.examType}.pdf`);
   };
 
@@ -530,22 +799,23 @@ export function SecretariatMatieres({ db }: SectionProps) {
 
             // LOGO ITERATION
             if (db.config.logo) {
-                const logoSize = 40;
-                try { doc.addImage(db.config.logo, 'PNG', pageWidth/4 - logoSize/2, 12, logoSize, logoSize * 0.75); } catch(e){}
-                try { doc.addImage(db.config.logo, 'PNG', pageWidth*0.75 - logoSize/2, 12, logoSize, logoSize * 0.75); } catch(e){}
+                const logoW = 50;
+                const logoH = 35;
+                try { doc.addImage(db.config.logo, 'PNG', pageWidth/4 - logoW/2, 10, logoW, logoH); } catch(e){}
+                try { doc.addImage(db.config.logo, 'PNG', pageWidth*0.75 - logoW/2, 10, logoW, logoH); } catch(e){}
             }
 
             // LEFT HALF: PV
             const leftX = 15;
-            doc.setFontSize(20);
+            doc.setFontSize(22);
             doc.setFont("helvetica", "bold");
-            doc.text("PROCÈS-VERBAL DE SALLE", pageWidth / 4, 52, { align: 'center' });
+            doc.text("PROCÈS-VERBAL DE SALLE", pageWidth / 4, 55, { align: 'center' });
             doc.setFontSize(10);
-            doc.text(`${db.config.examType} - ${examFullName}`, leftX, 62);
-            doc.text(`Salle: ${room.nom} | Date: ${new Date(exam.date).toLocaleDateString('fr-FR')}`, leftX, 68);
+            doc.text(`${db.config.examType} - ${examFullName}`, leftX, 65);
+            doc.text(`Salle: ${room.nom} | Date: ${new Date(exam.date).toLocaleDateString('fr-FR')}`, leftX, 71);
 
             autoTable(doc, {
-                startY: 75,
+                startY: 78,
                 head: [['#', 'Nom & Prénom', 'Classe', 'T.Temps', 'Répétiteur']],
                 body: examStudents.sort((a, b) => {
                     const rankA = getLevelRank(a.classe);
@@ -579,21 +849,21 @@ export function SecretariatMatieres({ db }: SectionProps) {
 
             // RIGHT HALF: COVER / ROOM INFO - WAS LEFT HALF
             const rightX = pageWidth / 2 + 15;
-            doc.setFontSize(26);
+            doc.setFontSize(28);
             doc.setFont("helvetica", "bold");
-            doc.text(`${db.config.examType} ${db.config.year}`, pageWidth * 0.75, 52, { align: 'center' });
+            doc.text(`${db.config.examType} ${db.config.year}`, pageWidth * 0.75, 55, { align: 'center' });
             
-            doc.setFontSize(14);
-            doc.text("POCHETTE D'ORGANISATION (COPIES)", pageWidth * 0.75, 65, { align: 'center' });
+            doc.setFontSize(16);
+            doc.text("POCHETTE D'ORGANISATION (COPIES)", pageWidth * 0.75, 68, { align: 'center' });
 
             doc.setDrawColor(0);
             doc.setLineWidth(1);
-            doc.rect(rightX, 75, (pageWidth / 2) - 30, 40);
-            doc.setFontSize(12);
-            doc.text(`ÉPREUVE : ${examFullName.toUpperCase()}`, rightX + 10, 88);
-            doc.text(`DATE : ${new Date(exam.date).toLocaleDateString('fr-FR')}`, rightX + 10, 98);
+            doc.rect(rightX, 78, (pageWidth / 2) - 30, 42);
+            doc.setFontSize(14);
+            doc.text(`ÉPREUVE : ${examFullName.toUpperCase()}`, rightX + 10, 92);
+            doc.text(`DATE : ${new Date(exam.date).toLocaleDateString('fr-FR')}`, rightX + 10, 102);
             doc.setFontSize(18);
-            doc.text(`SALLE : ${room.nom}`, rightX + 10, 110);
+            doc.text(`SALLE : ${room.nom}`, rightX + 10, 114);
 
             if (room.isTT) {
                 doc.setDrawColor(147, 51, 234);
@@ -695,10 +965,13 @@ export function SecretariatMatieres({ db }: SectionProps) {
             ], pageWidth / 2 + 20, 70);
 
             if (db.config.signatureImage) {
-                try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 50, pageHeight - 40, 30, 15); } catch(e){}
-                doc.setFontSize(9);
-                doc.text(db.config.director.name, pageWidth - 35, pageHeight - 22, { align: 'center' });
+                try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 60, pageHeight - 50, 40, 20); } catch(e){}
             }
+            doc.setFontSize(10);
+            doc.setFont("helvetica", "bold");
+            doc.text(db.config.director.name, pageWidth - 40, pageHeight - 25, { align: 'center' });
+            doc.setFont("helvetica", "normal");
+            doc.text("Le Chef d'Établissement", pageWidth - 40, pageHeight - 20, { align: 'center' });
         });
     });
 
@@ -730,17 +1003,25 @@ export function SecretariatLots({ db }: SectionProps) {
   const generatePDF = () => {
      const doc = new jsPDF();
      const pageWidth = doc.internal.pageSize.getWidth();
+     const pageHeight = doc.internal.pageSize.getHeight();
+
+     // LOGO CENTRÉ ET CLAIR
+     if (db.config.logo) {
+         const logoWidth = 40;
+         const logoHeight = 30;
+         try { doc.addImage(db.config.logo, 'PNG', (pageWidth - logoWidth) / 2, 10, logoWidth, logoHeight); } catch(e){}
+     }
 
      doc.setFontSize(22);
      doc.setFont("helvetica", "bold");
-     doc.text("LOTS DE COPIES POUR CORRECTION", pageWidth / 2, 40, { align: 'center' });
+     doc.text("LOTS DE COPIES POUR CORRECTION", pageWidth / 2, 50, { align: 'center' });
      
      doc.setFontSize(12);
      doc.setFont("helvetica", "normal");
-     doc.text(`${db.config.examType} - ${db.config.year}`, pageWidth / 2, 50, { align: 'center' });
+     doc.text(`${db.config.examType} - ${db.config.year}`, pageWidth / 2, 60, { align: 'center' });
 
      autoTable(doc, {
-         startY: 65,
+         startY: 75,
          head: [['Lot ID', 'Nombre de Copies', 'Statut']],
          body: Object.entries(db.corrections.lots).map(([subj, lots]) => [
              subj,
@@ -750,6 +1031,16 @@ export function SecretariatLots({ db }: SectionProps) {
          theme: 'grid',
          headStyles: { fillColor: [16, 185, 129] }
      });
+
+     // Signature
+     if (db.config.signatureImage) {
+        try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 60, pageHeight - 50, 40, 20); } catch(e){}
+     }
+     doc.setFontSize(10);
+     doc.setFont("helvetica", "bold");
+     doc.text(db.config.director.name, pageWidth - 40, pageHeight - 25, { align: 'center' });
+     doc.setFont("helvetica", "normal");
+     doc.text("Le Chef d'Établissement", pageWidth - 40, pageHeight - 20, { align: 'center' });
 
      doc.save(`Lots_Copies_${db.config.examType}.pdf`);
   };

@@ -138,6 +138,17 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
       doc.setFont("helvetica", "normal");
       doc.setTextColor(150);
       doc.text(`Généré le ${new Date().toLocaleDateString('fr-FR')} - Page ${doc.getNumberOfPages()}`, 15, footerY);
+
+      // Signature
+      if (db.config.signatureImage) {
+        try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 55, pageHeight - 45, 40, 20); } catch(e){}
+      }
+      doc.setFontSize(10);
+      doc.setFont("helvetica", "bold");
+      doc.setTextColor(0);
+      doc.text(db.config.director.name, pageWidth - 35, pageHeight - 20, { align: 'center' });
+      doc.setFont("helvetica", "normal");
+      doc.text("Le Chef d'Établissement", pageWidth - 35, pageHeight - 15, { align: 'center' });
     });
 
     doc.save(`Planning_Surveillance_${db.config.examType}.pdf`);
@@ -207,6 +218,16 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
       }
     });
 
+    const pageHeight = doc.internal.pageSize.getHeight();
+    if (db.config.signatureImage) {
+      try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 60, pageHeight - 50, 40, 20); } catch(e){}
+    }
+    doc.setFontSize(10);
+    doc.setFont("helvetica", "bold");
+    doc.text(db.config.director.name, pageWidth - 40, pageHeight - 25, { align: 'center' });
+    doc.setFont("helvetica", "normal");
+    doc.text("Le Chef d'Établissement", pageWidth - 40, pageHeight - 20, { align: 'center' });
+
     doc.save(`Synthese_Heures_Professeurs_${db.config.examType}.pdf`);
   };
 
@@ -273,6 +294,17 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
           doc.setTextColor(150);
           doc.text(`${db.config.examType} ${db.config.year} - Planning Salle`, 15, pageHeight - 10);
           doc.text(`Page ${doc.getNumberOfPages()}`, pageWidth - 20, pageHeight - 10);
+
+          // Signature
+          if (db.config.signatureImage) {
+            try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 55, pageHeight - 45, 40, 20); } catch(e){}
+          }
+          doc.setFontSize(10);
+          doc.setFont("helvetica", "bold");
+          doc.setTextColor(0);
+          doc.text(db.config.director.name, pageWidth - 35, pageHeight - 20, { align: 'center' });
+          doc.setFont("helvetica", "normal");
+          doc.text("Le Chef d'Établissement", pageWidth - 35, pageHeight - 15, { align: 'center' });
       });
 
       doc.deletePage(1);
@@ -416,6 +448,22 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
                     )}
                   >
                     {n} Surveillant{n > 1 && 's'}
+                  </button>
+                ))}
+             </div>
+
+             <div className="flex items-center bg-slate-50 rounded-2xl p-1.5 border border-slate-100 shadow-inner">
+                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest px-3 italic">Volants :</span>
+                {[1, 2, 3, 4].map(n => (
+                  <button 
+                    key={n}
+                    onClick={() => setNbVolants(n)}
+                    className={cn(
+                      "px-4 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all",
+                      nbVolants === n ? "bg-white text-emerald-600 shadow-sm border border-emerald-50" : "text-slate-400 hover:text-slate-500"
+                    )}
+                  >
+                    {n}
                   </button>
                 ))}
              </div>

@@ -38,35 +38,36 @@ export function ConvocTeachers({ db, updateDb }: SectionProps) {
 
       // Header - Logo - Centered and Larger
       if (db.config.logo) {
-        const logoSize = 35;
+        const logoWidth = 45;
+        const logoHeight = 35;
         try {
-          doc.addImage(db.config.logo, 'JPEG', pageWidth / 2 - logoSize / 2, 10, logoSize, logoSize * 0.75); 
+          doc.addImage(db.config.logo, 'JPEG', (pageWidth - logoWidth) / 2, 8, logoWidth, logoHeight); 
         } catch (e) {
-          try { doc.addImage(db.config.logo, 'PNG', pageWidth / 2 - logoSize / 2, 10, logoSize, logoSize * 0.75); } catch (e2) {}
+          try { doc.addImage(db.config.logo, 'PNG', (pageWidth - logoWidth) / 2, 8, logoWidth, logoHeight); } catch (e2) {}
         }
       }
 
       // Header Context
       doc.setFont("helvetica", "normal");
       doc.setFontSize(10);
-      doc.text(db.config.examType || "EXAMEN", pageWidth - 15, 18, { align: 'right' });
-      doc.text(`Session ${db.config.year}`, pageWidth - 15, 23, { align: 'right' });
+      doc.text(db.config.examType || "EXAMEN", pageWidth - 15, 20, { align: 'right' });
+      doc.text(`Session ${db.config.year}`, pageWidth - 15, 25, { align: 'right' });
 
       doc.setFont("helvetica", "bold");
       doc.setFontSize(14);
-      doc.text(db.config.schoolName || "", pageWidth / 2, 40, { align: 'center' });
+      doc.text(db.config.schoolName || "", pageWidth / 2, 48, { align: 'center' });
 
       // Title
       doc.setFontSize(24);
       doc.setFont("helvetica", "bold");
-      doc.text("CONVOCATION SURVEILLANCE", pageWidth / 2, 55, { align: 'center' });
+      doc.text("CONVOCATION SURVEILLANCE", pageWidth / 2, 60, { align: 'center' });
 
       // Recipient box (Modern rounded look)
       doc.setDrawColor(31, 41, 55);
       doc.setLineWidth(0.7);
-      doc.roundedRect(15, 65, pageWidth - 30, 18, 2, 2);
+      doc.roundedRect(15, 70, pageWidth - 30, 18, 2, 2);
       doc.setFontSize(14);
-      doc.text(`Destinataire : ${teacher.civ} ${teacher.nom.toUpperCase()} ${teacher.prenom}`, 22, 76);
+      doc.text(`Destinataire : ${teacher.civ} ${teacher.nom.toUpperCase()} ${teacher.prenom}`, 22, 81);
 
       const tableData: any[] = [];
       Object.entries(db.planning).forEach(([key, name]) => {
@@ -94,7 +95,7 @@ export function ConvocTeachers({ db, updateDb }: SectionProps) {
       tableData.sort((a,b) => a[0].localeCompare(b[0]) || a[1].localeCompare(b[1]));
 
       autoTable(doc, {
-        startY: 95,
+        startY: 105,
         head: [['Date', 'Début', 'Fin', 'Épreuve', 'Salle']],
         body: tableData,
         theme: 'grid',
@@ -122,6 +123,14 @@ export function ConvocTeachers({ db, updateDb }: SectionProps) {
       const sigY = Math.max(currentY + 20, pageHeight - 55);
       doc.setFontSize(10);
       doc.text(`Fait à ${db.config.city || "Djerba"}, le ${new Date().toLocaleDateString('fr-FR')}`, pageWidth - 15, sigY, { align: 'right' });
+
+      // Note obligatoire
+      doc.setFont("helvetica", "bolditalic");
+      doc.setFontSize(9);
+      doc.setTextColor(220, 38, 38); // Red-600
+      doc.text("NOTE : Votre présence est obligatoire pendant les jours 07-08/05 même si vous n'êtes pas convoqués en surveillance.", 15, pageHeight - 65);
+      doc.setTextColor(0);
+
       doc.setFont("helvetica", "bold");
       doc.text(`${db.config.director.civ}`, pageWidth - 15, sigY + 8, { align: 'right' });
       
@@ -132,6 +141,8 @@ export function ConvocTeachers({ db, updateDb }: SectionProps) {
       }
       
       doc.text(`${db.config.director.name}`, pageWidth - 15, sigY + 30, { align: 'right' });
+      doc.setFont("helvetica", "normal");
+      doc.text("Le Chef d'Établissement", pageWidth - 15, sigY + 35, { align: 'right' });
     });
 
     doc.save(`Convocations_Surveillants_${db.config.examType}.pdf`);
