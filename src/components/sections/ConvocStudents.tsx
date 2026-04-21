@@ -61,53 +61,50 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
 
       doc.setFontSize(14);
       doc.setFont("helvetica", "bold");
-      doc.text(db.config.schoolName || "", pageWidth / 2, 40, { align: 'center' });
+      doc.text(db.config.schoolName || "", pageWidth / 2, 45, { align: 'center' });
       
       doc.setFontSize(10);
       doc.setFont("helvetica", "normal");
-      doc.text(db.config.examType || "EXAMEN", pageWidth - 15, 18, { align: 'right' });
-      doc.text(`Session ${db.config.year}`, pageWidth - 15, 23, { align: 'right' });
+      doc.text(db.config.examType || "EXAMEN", pageWidth - 15, 28, { align: 'right' });
+      doc.text(`Session ${db.config.year}`, pageWidth - 15, 33, { align: 'right' });
 
       doc.setFontSize(22);
       doc.setFont("helvetica", "bold");
-      doc.text("CONVOCATION", pageWidth / 2, 55, { align: 'center' });
+      doc.text("CONVOCATION", pageWidth / 2, 60, { align: 'center' });
 
       // Student info box
       doc.setDrawColor(0);
       doc.setLineWidth(0.5);
-      doc.rect(15, 65, pageWidth - 30, 25);
+      doc.rect(15, 70, pageWidth - 30, 25);
       
       doc.setFontSize(14);
       doc.setFont("helvetica", "bold");
       const studentName = `${student.nom.toUpperCase()} ${student.prenom}`;
-      doc.text(`Candidat(e) : ${studentName}`, 20, 73);
-      doc.text(`Classe : ${student.classe}`, pageWidth / 2 + 30, 73);
+      doc.text(`Candidat(e) : ${studentName}`, 20, 78);
+      doc.text(`Classe : ${student.classe}`, pageWidth / 2 + 30, 78);
       
       const studentRoom = Object.keys(db.distribution).find(room => 
         db.distribution[room] && db.distribution[room].some(s => s.id === student.id)
       ) || "À définir";
-      doc.text(`Salle : ${studentRoom}`, pageWidth / 2 + 30, 83);
+      doc.text(`Salle : ${studentRoom}`, pageWidth / 2 + 30, 88);
 
       doc.setFontSize(10);
       doc.setFont("helvetica", "normal");
-      doc.text("Veuillez vous présenter aux épreuves selon le planning ci-dessous :", 15, 100);
+      doc.text("Veuillez vous présenter aux épreuves selon le planning ci-dessous :", 15, 105);
 
       // Exam Table
       const studentLevel = getLevelRank(student.classe);
       const studentExams = db.exams.filter(exam => {
-        // Match level categories
         if (studentLevel === 10 && exam.category !== 'DNB') return false;
         if (studentLevel === 20 && exam.category !== 'EAF') return false;
         if (studentLevel === 30 && exam.category !== 'BAC') return false;
         
-        // Terminale Specialty Filtering
         if (studentLevel === 30 && exam.specialty) {
             const s1 = (student.specialty1 || "").toUpperCase().trim();
             const s2 = (student.specialty2 || "").toUpperCase().trim();
             const exSpec = exam.specialty.toUpperCase().trim();
             if (exSpec && exSpec !== s1 && exSpec !== s2) return false;
         }
-
         return true;
       });
 
@@ -126,7 +123,7 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
       });
 
       autoTable(doc, {
-        startY: 105,
+        startY: 110,
         head: [['Date', 'Épreuve', 'Salle', 'Début', 'Fin']],
         body: tableData,
         theme: 'striped',
@@ -234,19 +231,19 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
 
             doc.setFontSize(14);
             doc.setFont("helvetica", "bold");
-            doc.text("PROCÈS-VERBAL DE SALLE", 40, 18);
+            doc.text("PROCÈS-VERBAL DE SALLE", 15, 28);
             doc.setFontSize(10);
-            doc.text(`${db.config.examType} ${db.config.year}`, 40, 24);
+            doc.text(`${db.config.examType} ${db.config.year}`, 15, 34);
 
             doc.setDrawColor(0);
             doc.setLineWidth(0.5);
-            doc.rect(15, 30, (pageWidth / 2) - 30, 22);
+            doc.rect(15, 40, (pageWidth / 2) - 30, 22);
             doc.setFontSize(10);
-            doc.text(`ÉPREUVE : ${exam.name}`, 20, 38);
-            doc.text(`DATE : ${new Date(exam.date).toLocaleDateString('fr-FR')}`, 20, 47);
-            doc.text(`SALLE : ${room.nom}`, (pageWidth / 4) + 20, 38);
+            doc.text(`ÉPREUVE : ${exam.name}`, 20, 48);
+            doc.text(`DATE : ${new Date(exam.date).toLocaleDateString('fr-FR')}`, 20, 57);
+            doc.text(`SALLE : ${room.nom}`, (pageWidth / 4) + 20, 48);
 
-            const statsY = 60;
+            const statsY = 70;
             const inscrits = examStudents.length;
             doc.setFontSize(8);
             doc.text(`INSCRITS : ${inscrits}`, 15, statsY);
@@ -255,7 +252,7 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
             doc.text("RETARDS : .......", 105, statsY);
 
             autoTable(doc, {
-                startY: 65,
+                startY: 75,
                 head: [['RELEVÉ NOMINATIF (Absences, Retards, Incidents)']],
                 body: [],
                 theme: 'grid',
