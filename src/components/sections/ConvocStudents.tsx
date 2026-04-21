@@ -92,7 +92,25 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
       doc.text("Veuillez vous présenter aux épreuves selon le planning ci-dessous :", 15, 100);
 
       // Exam Table
-      const tableData = db.exams.map(exam => {
+      const studentLevel = getLevelRank(student.classe);
+      const studentExams = db.exams.filter(exam => {
+        // Match level categories
+        if (studentLevel === 10 && exam.category !== 'DNB') return false;
+        if (studentLevel === 20 && exam.category !== 'EAF') return false;
+        if (studentLevel === 30 && exam.category !== 'BAC') return false;
+        
+        // Terminale Specialty Filtering
+        if (studentLevel === 30 && exam.specialty) {
+            const s1 = (student.specialty1 || "").toUpperCase().trim();
+            const s2 = (student.specialty2 || "").toUpperCase().trim();
+            const exSpec = exam.specialty.toUpperCase().trim();
+            if (exSpec && exSpec !== s1 && exSpec !== s2) return false;
+        }
+
+        return true;
+      });
+
+      const tableData = studentExams.map(exam => {
         const type = student.tt ? 'tt' : 'std';
         const slots = getComputedSlots(exam, type);
         const startTime = slots[0].start;
@@ -100,6 +118,7 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
         return [
           new Date(exam.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }),
           exam.name + (exam.specialty ? ` (${exam.specialty})` : ""),
+          exam.forcedRoom || studentRoom,
           startTime,
           endTime
         ];
@@ -107,11 +126,14 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
 
       autoTable(doc, {
         startY: 105,
-        head: [['Date', 'Épreuve', 'Début', 'Fin']],
+        head: [['Date', 'Épreuve', 'Salle', 'Début', 'Fin']],
         body: tableData,
         theme: 'striped',
         headStyles: { fillColor: [51, 65, 85], textColor: 255 },
-        styles: { fontSize: 10, cellPadding: 4 }
+        styles: { fontSize: 10, cellPadding: 4 },
+        columnStyles: {
+            2: { halign: 'center', fontStyle: 'bold' }
+        }
       });
 
       let nextY = (doc as any).lastAutoTable.finalY + 15;
@@ -167,8 +189,34 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
     const pageHeight = doc.internal.pageSize.getHeight();
 
     db.exams.forEach((exam, eIdx) => {
-        db.rooms.filter(r => db.distribution[r.nom]?.length > 0).forEach((room, rIdx) => {
-            if (eIdx !== 0 || rIdx !== 0) doc.addPage();
+        const finalRooms = exam.forcedRoom ? [exam.forcedRoom] : Object.keys(db.distribution);
+
+        finalRooms.forEach((roomName, rIdx) => {
+            const room = db.rooms.find(r => r.nom === roomName) || { nom: roomName, isTT: false, nbSurv: db.config.nbSurv, isAmen: false };
+            
+            let examStudents = [];
+            if (exam.forcedRoom) {
+                const targetLevel = exam.category === 'DNB' ? 10 : exam.category === 'EAF' ? 20 : exam.category === 'BAC' ? 30 : -1;
+                examStudents = db.students.filter(s => getLevelRank(s.classe) === targetLevel);
+            } else {
+                examStudents = (db.distribution[roomName] || []).filter(s => {
+                    const studentLevel = getLevelRank(s.classe);
+                    if (studentLevel === 10 && exam.category !== 'DNB') return false;
+                    if (studentLevel === 20 && exam.category !== 'EAF') return false;
+                    if (studentLevel === 30 && exam.category !== 'BAC') return false;
+                    if (studentLevel === 30 && exam.specialty) {
+                        const s1 = (s.specialty1 || "").toUpperCase().trim();
+                        const s2 = (s.specialty2 || "").toUpperCase().trim();
+                        const exSpec = exam.specialty.toUpperCase().trim();
+                        if (exSpec && exSpec !== s1 && exSpec !== s2) return false;
+                    }
+                    return true;
+                });
+            }
+
+            if (examStudents.length === 0) return;
+
+            doc.addPage();
 
             // Vertical divider line (dotted)
             doc.setDrawColor(220);
@@ -178,7 +226,8 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
 
             // LEFT SIDE: PROCÈS-VERBAL DE SALLE
             if (db.config.logo) {
-                try { doc.addImage(db.config.logo, 'PNG', 15, 10, 20, 15); } catch(e){}
+                const logoS = 20;
+                try { doc.addImage(db.config.logo, 'PNG', 15, 10, logoS, logoS * 0.75); } catch(e){}
             }
 
             doc.setFontSize(14);
@@ -196,7 +245,7 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
             doc.text(`SALLE : ${room.nom}`, (pageWidth / 4) + 20, 38);
 
             const statsY = 60;
-            const inscrits = db.distribution[room.nom]?.length || 0;
+            const inscrits = examStudents.length;
             doc.setFontSize(8);
             doc.text(`INSCRITS : ${inscrits}`, 15, statsY);
             doc.text("PRÉSENTS : .......", 45, statsY);

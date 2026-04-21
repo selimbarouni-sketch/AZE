@@ -54,6 +54,7 @@ export interface Exam {
   };
   specialty?: string;
   category?: 'DNB' | 'BAC' | 'EAF' | 'Autre';
+  forcedRoom?: string;
 }
 
 export interface Student {
@@ -70,6 +71,8 @@ export interface Student {
   annualGrades?: Record<string, number | null | undefined>;
   tiersTemps?: boolean; // Some places use this instead/as well as tt
   specialty?: string;
+  specialty1?: string;
+  specialty2?: string;
   profRepetiteur?: string;
 }
 

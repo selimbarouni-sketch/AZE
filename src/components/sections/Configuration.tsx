@@ -32,6 +32,7 @@ export function Configuration({ db, updateDb }: SectionProps) {
               // BAC
               { name: "Spécialité 1", date: "2026-05-11", time: "08:00", timeTT: "08:00", durStd: 210, durTT: 280, slots: { std: [], tt: [] }, category: 'BAC' },
               { name: "Spécialité 2", date: "2026-05-12", time: "08:00", timeTT: "08:00", durStd: 210, durTT: 280, slots: { std: [], tt: [] }, category: 'BAC' },
+              { name: "Philosophie", date: "2026-05-16", time: "08:00", timeTT: "08:00", durStd: 240, durTT: 320, slots: { std: [], tt: [] }, category: 'BAC' },
               // EAF
               { name: "Français écrit", date: "2026-05-11", time: "08:00", timeTT: "08:00", durStd: 240, durTT: 320, slots: { std: [], tt: [] }, category: 'EAF' },
               { name: "Mathématiques", date: "2026-05-12", time: "14:00", timeTT: "14:00", durStd: 120, durTT: 160, slots: { std: [], tt: [] }, category: 'EAF' }
@@ -341,6 +342,7 @@ export function Configuration({ db, updateDb }: SectionProps) {
                 <th className="pb-4 px-4 text-xs font-bold text-slate-400 uppercase tracking-widest">Épreuve / Spécialité</th>
                 <th className="pb-4 px-4 text-xs font-bold text-slate-400 uppercase tracking-widest text-center">Type</th>
                 <th className="pb-4 px-4 text-xs font-bold text-slate-400 uppercase tracking-widest">Date</th>
+                <th className="pb-4 px-4 text-xs font-bold text-slate-400 uppercase tracking-widest text-center">Salle Spé.</th>
                 <th className="pb-4 px-4 text-xs font-bold text-slate-400 uppercase tracking-widest">Std</th>
                 <th className="pb-4 px-4 text-xs font-bold text-slate-400 uppercase tracking-widest">TT</th>
                 <th className="pb-4 px-4 text-xs font-bold text-slate-400 uppercase tracking-widest text-center">Durée</th>
@@ -383,7 +385,16 @@ export function Configuration({ db, updateDb }: SectionProps) {
                       type="date" 
                       value={exam.date}
                       onChange={(e) => handleExamChange(i, 'date', e.target.value)}
-                      className="bg-slate-50 border-none rounded-lg px-2 py-1 text-xs focus:ring-2 focus:ring-indigo-500"
+                      className="bg-slate-50 border-none rounded-lg px-2 py-1 text-xs focus:ring-2 focus:ring-indigo-500 w-28"
+                    />
+                  </td>
+                  <td className="py-4 px-4 text-center">
+                    <input 
+                      type="text" 
+                      value={exam.forcedRoom || ""}
+                      onChange={(e) => handleExamChange(i, 'forcedRoom', e.target.value)}
+                      placeholder="Toutes"
+                      className="w-16 bg-amber-50 text-amber-700 border-none rounded-lg p-1 text-[10px] text-center font-bold focus:ring-2 focus:ring-amber-500"
                     />
                   </td>
                   <td className="py-4 px-4">

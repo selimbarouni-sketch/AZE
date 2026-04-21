@@ -3,7 +3,7 @@ import { DB, Student } from '../../types';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { ClipboardList, BookOpen, Package, Printer, FileText, UserCheck, Calendar, Users } from 'lucide-react';
-import { getComputedSlots, getLevelRank, toMin } from '../../lib/utils';
+import { getComputedSlots, getLevelRank, toMin, cn } from '../../lib/utils';
 
 interface SectionProps {
   db: DB;
@@ -487,11 +487,40 @@ export function SecretariatMatieres({ db }: SectionProps) {
     const pageWidth = doc.internal.pageSize.getWidth();
     const pageHeight = doc.internal.pageSize.getHeight();
 
-    db.exams.forEach((exam, eIdx) => {
-        Object.keys(db.distribution).forEach((roomName) => {
-            const room = db.rooms.find(r => r.nom === roomName);
-            if (!room || !db.distribution[roomName]?.length) return;
+    const allStudents = db.students;
 
+    db.exams.forEach((exam, eIdx) => {
+        // If there's a forced room, we generate one big pochette for it
+        const finalRooms = exam.forcedRoom ? [exam.forcedRoom] : Object.keys(db.distribution);
+
+        finalRooms.forEach((roomName) => {
+            let examStudents: Student[] = [];
+            
+            if (exam.forcedRoom) {
+                // If forced room, take all students of the level
+                const targetLevel = exam.category === 'DNB' ? 10 : exam.category === 'EAF' ? 20 : exam.category === 'BAC' ? 30 : -1;
+                examStudents = allStudents.filter(s => getLevelRank(s.classe) === targetLevel);
+            } else {
+                // Otherwise take students from this room matching the level/specialty
+                examStudents = (db.distribution[roomName] || []).filter(s => {
+                    const studentLevel = getLevelRank(s.classe);
+                    if (studentLevel === 10 && exam.category !== 'DNB') return false;
+                    if (studentLevel === 20 && exam.category !== 'EAF') return false;
+                    if (studentLevel === 30 && exam.category !== 'BAC') return false;
+                    
+                    if (studentLevel === 30 && exam.specialty) {
+                        const s1 = (s.specialty1 || "").toUpperCase().trim();
+                        const s2 = (s.specialty2 || "").toUpperCase().trim();
+                        const exSpec = exam.specialty.toUpperCase().trim();
+                        if (exSpec && exSpec !== s1 && exSpec !== s2) return false;
+                    }
+                    return true;
+                });
+            }
+
+            if (examStudents.length === 0) return;
+
+            const room = db.rooms.find(r => r.nom === roomName) || { nom: roomName, isTT: false, nbSurv: db.config.nbSurv, capacite: 0 };
             const examFullName = `${exam.category ? `[${exam.category}] ` : ""}${exam.name}`;
 
             // SIDE 1: [PV | COVER]
@@ -499,14 +528,14 @@ export function SecretariatMatieres({ db }: SectionProps) {
             doc.setDrawColor(220);
             doc.line(pageWidth / 2, 0, pageWidth / 2, pageHeight);
 
-            // LOGO ITERATION: One for each A4 half
+            // LOGO ITERATION
             if (db.config.logo) {
                 const logoSize = 40;
                 try { doc.addImage(db.config.logo, 'PNG', pageWidth/4 - logoSize/2, 12, logoSize, logoSize * 0.75); } catch(e){}
                 try { doc.addImage(db.config.logo, 'PNG', pageWidth*0.75 - logoSize/2, 12, logoSize, logoSize * 0.75); } catch(e){}
             }
 
-            // LEFT HALF: PV (LISTE D'ÉMARGEMENT) - WAS RIGHT HALF
+            // LEFT HALF: PV
             const leftX = 15;
             doc.setFontSize(20);
             doc.setFont("helvetica", "bold");
@@ -517,8 +546,8 @@ export function SecretariatMatieres({ db }: SectionProps) {
 
             autoTable(doc, {
                 startY: 75,
-                head: [['#', 'Nom & Prénom', 'T.Temps', 'Répétiteur']],
-                body: (db.distribution[roomName] || []).sort((a, b) => {
+                head: [['#', 'Nom & Prénom', 'Classe', 'T.Temps', 'Répétiteur']],
+                body: examStudents.sort((a, b) => {
                     const rankA = getLevelRank(a.classe);
                     const rankB = getLevelRank(b.classe);
                     if (rankA !== rankB) return rankA - rankB;
@@ -526,12 +555,13 @@ export function SecretariatMatieres({ db }: SectionProps) {
                 }).map((s, i) => [
                     i+1, 
                     `${s.nom.toUpperCase()} ${s.prenom}`, 
-                    s.tt ? 'OUI' : 'NON', 
+                    s.classe,
+                    (s.tt || s.tiersTemps) ? 'OUI' : 'NON', 
                     s.profRepetiteur || ''
                 ]),
                 theme: 'grid',
                 headStyles: { fillColor: [31, 41, 55], fontSize: 10 },
-                styles: { fontSize: 9, cellPadding: 3 },
+                styles: { fontSize: 8, cellPadding: 2.5 },
                 margin: { left: leftX },
                 tableWidth: (pageWidth / 2) - 30
             });

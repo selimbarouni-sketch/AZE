@@ -1,7 +1,7 @@
 import React, { useRef } from 'react';
 import { DB, Student } from '../../types';
 import { Lock, Unlock, Upload, Plus, Trash2, Tag, FileSpreadsheet, Download, Users } from 'lucide-react';
-import { cn, DEFAULT_LABELS } from '../../lib/utils';
+import { cn, DEFAULT_LABELS, getLevelRank } from '../../lib/utils';
 import * as XLSX from 'xlsx';
 
 interface SectionProps {
@@ -217,7 +217,7 @@ export function Students({ db, updateDb }: SectionProps) {
                 <th className="py-4 px-6 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em]">Prénom</th>
                 <th className="py-4 px-4 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em] text-center w-16">Sexe</th>
                 <th className="py-4 px-6 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em] w-24">Classe</th>
-                <th className="py-4 px-6 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em] w-32">Spécialité</th>
+                <th className="py-4 px-6 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em] w-32">Spécialité(s)</th>
                 <th className="py-4 px-6 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em] w-32">Prof Répétiteur</th>
                 <th className="py-4 px-6 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em]">Anonymat</th>
                 <th className="py-4 px-4 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em] text-center w-20">T.Temps</th>
@@ -269,14 +269,35 @@ export function Students({ db, updateDb }: SectionProps) {
                     />
                   </td>
                   <td className="py-4 px-6">
-                    <input 
-                      type="text" 
-                      value={student.specialty || ""}
-                      disabled={isLocked}
-                      onChange={(e) => updateStudent(student.id, 'specialty', e.target.value)}
-                      className="w-full bg-indigo-50/30 text-indigo-700 px-3 py-1.5 rounded-xl text-xs font-bold border-none focus:ring-2 focus:ring-indigo-500 transition-all"
-                      placeholder="Spé"
-                    />
+                    {getLevelRank(student.classe) === 30 ? (
+                      <div className="flex flex-col gap-1">
+                        <input 
+                          type="text" 
+                          value={student.specialty1 || ""}
+                          disabled={isLocked}
+                          onChange={(e) => updateStudent(student.id, 'specialty1', e.target.value.toUpperCase())}
+                          className="w-full bg-indigo-50/30 text-indigo-700 px-3 py-1 rounded-lg text-[10px] font-bold border-none focus:ring-2 focus:ring-indigo-500 tracking-tight"
+                          placeholder="Spé 1 (Jour 1)"
+                        />
+                        <input 
+                          type="text" 
+                          value={student.specialty2 || ""}
+                          disabled={isLocked}
+                          onChange={(e) => updateStudent(student.id, 'specialty2', e.target.value.toUpperCase())}
+                          className="w-full bg-blue-50/30 text-blue-700 px-3 py-1 rounded-lg text-[10px] font-bold border-none focus:ring-2 focus:ring-indigo-500 tracking-tight"
+                          placeholder="Spé 2 (Jour 2)"
+                        />
+                      </div>
+                    ) : (
+                      <input 
+                        type="text" 
+                        value={student.specialty || ""}
+                        disabled={isLocked}
+                        onChange={(e) => updateStudent(student.id, 'specialty', e.target.value)}
+                        className="w-full bg-indigo-50/30 text-indigo-700 px-3 py-1.5 rounded-xl text-xs font-bold border-none focus:ring-2 focus:ring-indigo-500 transition-all"
+                        placeholder="Spé"
+                      />
+                    )}
                   </td>
                   <td className="py-4 px-6">
                     <input 

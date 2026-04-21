@@ -59,7 +59,12 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
         
         const row = [room.nom];
         gridCols.forEach(col => {
-            const activeSlot = roomSlots.find(rs => (toMin(rs.start) <= toMin(col.start) && toMin(rs.end) >= toMin(col.end)));
+            let activeSlot = roomSlots.find(rs => (toMin(rs.start) <= toMin(col.start) && toMin(rs.end) >= toMin(col.end)));
+            
+            if (activeSlot && exam.forcedRoom && room.nom !== exam.forcedRoom) {
+               activeSlot = undefined;
+            }
+
             if (activeSlot) {
                 const sIdx = activeSlot.originalIdx || 0;
                 const roomSurvLimit = room.nbSurv || nbSurveillants;
@@ -229,6 +234,9 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
           const tableData: any[] = [];
 
           db.exams.forEach((exam, eIdx) => {
+              // Respect forcedRoom
+              if (exam.forcedRoom && room.nom !== exam.forcedRoom) return;
+
               const slots = getComputedSlots(exam, type);
               slots.forEach(slot => {
                   const sIdx = slot.originalIdx || 0;
@@ -659,8 +667,13 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
                             return null;
                           }
 
-                          const activeSlot = roomSlots.find(rs => (toMin(rs.start) <= toMin(col.start) && toMin(rs.end) >= toMin(col.end)));
+                          let activeSlot = roomSlots.find(rs => (toMin(rs.start) <= toMin(col.start) && toMin(rs.end) >= toMin(col.end)));
                           
+                          // If forcedRoom is set, only show in that specific room
+                          if (exam.forcedRoom && room.nom !== exam.forcedRoom) {
+                            activeSlot = undefined;
+                          }
+
                           if (activeSlot) {
                             let span = 1;
                             const slotEndVal = toMin(activeSlot.end);
