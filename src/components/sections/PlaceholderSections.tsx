@@ -245,6 +245,15 @@ export function SecretariatDailyRooms({ db }: SectionProps) {
   }
 
 export function SecretariatSeatingPlans({ db }: SectionProps) {
+    const getHash = (str: string) => {
+        let hash = 0;
+        for (let i = 0; i < str.length; i++) {
+            hash = ((hash << 5) - hash) + str.charCodeAt(i);
+            hash |= 0;
+        }
+        return hash;
+    };
+
     const generatePDF = () => {
         const doc = new jsPDF({ orientation: 'portrait' });
         const pageWidth = doc.internal.pageSize.getWidth();
@@ -254,7 +263,7 @@ export function SecretariatSeatingPlans({ db }: SectionProps) {
             const examRooms = Object.keys(db.distribution);
             
             examRooms.forEach((roomName) => {
-                const students = (db.distribution[roomName] || []).filter(s => {
+                const rawStudents = (db.distribution[roomName] || []).filter(s => {
                     const studentLevel = getLevelRank(s.classe);
                     const examCategory = exam.category;
                     if (studentLevel === 10 && examCategory !== 'DNB') return false;
@@ -270,7 +279,11 @@ export function SecretariatSeatingPlans({ db }: SectionProps) {
                     return true;
                 });
 
-                if (students.length === 0) return;
+                if (rawStudents.length === 0) return;
+
+                // VARIABILITÉ : Mélange déterministe par séance
+                const seed = exam.name + exam.date + roomName;
+                const students = [...rawStudents].sort((a, b) => getHash(a.id + seed) - getHash(b.id + seed));
 
                 doc.addPage();
 
@@ -288,12 +301,12 @@ export function SecretariatSeatingPlans({ db }: SectionProps) {
                 doc.setFontSize(14);
                 doc.text(`${db.config.schoolName} - ${db.config.examType}`, pageWidth / 2, 80, { align: 'center' });
                 doc.text(`${exam.name} - ${new Date(exam.date).toLocaleDateString('fr-FR')}`, pageWidth / 2, 88, { align: 'center' });
-                doc.text(`SALLE : ${roomName.toUpperCase()}`, pageWidth / 2, 96, { align: 'center' });
+                doc.text(`SALLE : ${roomName.toUpperCase()} (3 RANGÉES)`, pageWidth / 2, 96, { align: 'center' });
 
-                // Grid Visualization (Seating) - 4 columns
-                const cols = 4;
+                // Grid Visualization (Seating) - 3 columns as requested
+                const cols = 3;
                 const cellWidth = (pageWidth - 40) / cols;
-                const cellHeight = 25;
+                const cellHeight = 30;
                 let startY = 110;
 
                 students.forEach((student, sIdx) => {
@@ -302,16 +315,25 @@ export function SecretariatSeatingPlans({ db }: SectionProps) {
                     const x = 20 + (col * cellWidth);
                     const y = startY + (row * cellHeight);
 
-                    doc.setDrawColor(200);
-                    doc.setLineWidth(0.2);
-                    doc.rect(x + 2, y + 2, cellWidth - 4, cellHeight - 4);
+                    // Skip to new page if needed (rare for plans but safe)
+                    if (y + cellHeight > pageHeight - 30) {
+                        doc.addPage();
+                        startY = 20;
+                        // re-calc y with new start
+                    }
+
+                    doc.setDrawColor(31, 41, 55);
+                    doc.setLineWidth(0.5);
+                    doc.rect(x + 5, y + 5, cellWidth - 10, cellHeight - 10);
                     
-                    doc.setFontSize(8);
+                    doc.setFontSize(10);
                     doc.setFont("helvetica", "bold");
-                    doc.text(student.nom.toUpperCase(), x + cellWidth/2, y + 10, { align: 'center' });
+                    doc.text(student.nom.toUpperCase(), x + cellWidth/2, y + 14, { align: 'center' });
+                    doc.setFontSize(9);
                     doc.setFont("helvetica", "normal");
-                    doc.text(student.prenom, x + cellWidth/2, y + 15, { align: 'center' });
-                    doc.text(student.classe, x + cellWidth/2, y + 20, { align: 'center' });
+                    doc.text(student.prenom, x + cellWidth/2, y + 20, { align: 'center' });
+                    doc.setFontSize(8);
+                    doc.text(student.classe, x + cellWidth/2, y + 25, { align: 'center' });
                 });
 
                 // Signature
@@ -327,7 +349,74 @@ export function SecretariatSeatingPlans({ db }: SectionProps) {
         });
 
         doc.deletePage(1);
-        doc.save(`Plans_de_salle_${db.config.examType}.pdf`);
+        doc.save(`Plans_de_salle_3_Rangees_${db.config.examType}.pdf`);
+    };
+
+    const generateLabels = () => {
+        const doc = new jsPDF({ orientation: 'portrait' });
+        const pageWidth = doc.internal.pageSize.getWidth();
+        const pageHeight = doc.internal.pageSize.getHeight();
+
+        // Standard labels: 24 per page (3 columns x 8 rows)
+        const cols = 3;
+        const rows = 8;
+        const margin = 10;
+        const labelWidth = (pageWidth - (2 * margin)) / cols;
+        const labelHeight = (pageHeight - (2 * margin)) / rows;
+
+        db.exams.forEach((exam) => {
+            const examRooms = Object.keys(db.distribution);
+            
+            examRooms.forEach((roomName) => {
+                const students = (db.distribution[roomName] || []).filter(s => {
+                    const studentLevel = getLevelRank(s.classe);
+                    if (studentLevel === 10 && exam.category !== 'DNB') return false;
+                    if (studentLevel === 20 && exam.category !== 'EAF') return false;
+                    if (studentLevel === 30 && exam.category !== 'BAC') return false;
+                    return true;
+                });
+
+                if (students.length === 0) return;
+
+                // Shuffle for labels too if requested, but usually labels match the plan
+                const seed = exam.name + exam.date + roomName;
+                const placedStudents = [...students].sort((a, b) => getHash(a.id + seed) - getHash(b.id + seed));
+
+                let currentOnPage = 0;
+                placedStudents.forEach((student) => {
+                    if (currentOnPage === 0) doc.addPage();
+
+                    const col = currentOnPage % cols;
+                    const row = Math.floor(currentOnPage / cols);
+                    const x = margin + (col * labelWidth);
+                    const y = margin + (row * labelHeight);
+
+                    // Label Border
+                    doc.setDrawColor(200);
+                    doc.setLineWidth(0.1);
+                    doc.rect(x + 1, y + 1, labelWidth - 2, labelHeight - 2);
+
+                    // Label Content
+                    doc.setFontSize(10);
+                    doc.setFont("helvetica", "bold");
+                    doc.text(student.nom.toUpperCase(), x + labelWidth / 2, y + 8, { align: 'center' });
+                    doc.text(student.prenom, x + labelWidth / 2, y + 13, { align: 'center' });
+                    
+                    doc.setFontSize(8);
+                    doc.setFont("helvetica", "normal");
+                    doc.text(`Classe : ${student.classe}`, x + labelWidth / 2, y + 18, { align: 'center' });
+                    doc.text(`Salle : ${roomName}`, x + labelWidth / 2, y + 23, { align: 'center' });
+                    doc.setFontSize(7);
+                    doc.text(exam.name.substring(0, 30), x + labelWidth / 2, y + 28, { align: 'center' });
+
+                    currentOnPage++;
+                    if (currentOnPage >= (cols * rows)) currentOnPage = 0;
+                });
+            });
+        });
+
+        doc.deletePage(1);
+        doc.save(`Etiquettes_Tables_${db.config.examType}.pdf`);
     };
 
     return (
@@ -337,15 +426,25 @@ export function SecretariatSeatingPlans({ db }: SectionProps) {
               <LayoutGrid size={40} />
             </div>
           </div>
-          <h3 className="text-xl font-bold text-slate-800 tracking-tight">Plans de Salle</h3>
-          <p className="text-slate-400 text-sm mt-2 max-w-sm mx-auto mb-8">Génération visuelle de la disposition des candidats par salle.</p>
-          <button 
-            onClick={generatePDF}
-            className="flex items-center justify-center gap-3 py-4 px-10 bg-orange-600 text-white rounded-2xl font-black uppercase tracking-widest text-[10px] hover:bg-orange-700 transition-all shadow-lg shadow-orange-100 active:scale-95 mx-auto"
-          >
-            <Printer size={16} />
-            Générer Plans de Salle
-          </button>
+          <h3 className="text-xl font-bold text-slate-800 tracking-tight">Plans & Étiquettes</h3>
+          <p className="text-slate-400 text-sm mt-2 max-w-sm mx-auto mb-8">Disposition en 3 rangées variable par séance et étiquettes de table.</p>
+          
+          <div className="flex flex-col sm:flex-row gap-4 justify-center">
+            <button 
+                onClick={generatePDF}
+                className="flex items-center justify-center gap-3 py-4 px-10 bg-orange-600 text-white rounded-2xl font-black uppercase tracking-widest text-[10px] hover:bg-orange-700 transition-all shadow-lg shadow-orange-100 active:scale-95"
+            >
+                <Printer size={16} />
+                Plans de Salle (3 Rang.)
+            </button>
+            <button 
+                onClick={generateLabels}
+                className="flex items-center justify-center gap-3 py-4 px-10 bg-slate-800 text-white rounded-2xl font-black uppercase tracking-widest text-[10px] hover:bg-slate-900 transition-all shadow-lg shadow-slate-100 active:scale-95"
+            >
+                <Printer size={16} />
+                Étiquettes Tables
+            </button>
+          </div>
         </div>
       );
 }
