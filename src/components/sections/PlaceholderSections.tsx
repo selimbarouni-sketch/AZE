@@ -929,26 +929,28 @@ export function SecretariatMatieres({ db }: SectionProps) {
             doc.setDrawColor(220);
             doc.line(pageWidth / 2, 0, pageWidth / 2, pageHeight);
 
-            // LOGO ITERATION (Taille réelle optimisée A3)
+            // LOGO ITERATION (Format 604x91 respecté)
             if (db.config.logo) {
-                const logoW = 70;
-                const logoH = 50;
-                try { doc.addImage(db.config.logo, 'PNG', pageWidth/4 - logoW/2, 10, logoW, logoH); } catch(e){}
-                try { doc.addImage(db.config.logo, 'PNG', pageWidth*0.75 - logoW/2, 10, logoW, logoH); } catch(e){}
+                const logoW = 100;
+                const logoH = 15;
+                try { 
+                    doc.addImage(db.config.logo, 'PNG', pageWidth/4 - logoW/2, 10, logoW, logoH); 
+                    doc.addImage(db.config.logo, 'PNG', pageWidth*0.75 - logoW/2, 10, logoW, logoH);
+                } catch(e){}
             }
 
             // LEFT HALF: PV
             const leftX = 15;
             doc.setFontSize(22);
             doc.setFont("helvetica", "bold");
-            doc.text("PROCÈS-VERBAL DE SALLE", pageWidth / 4, 70, { align: 'center' });
+            doc.text("PROCÈS-VERBAL DE SALLE", pageWidth / 4, 60, { align: 'center' });
             doc.setFontSize(10);
-            doc.text(`${db.config.examType} - ${examFullName}`, leftX, 80);
-            doc.text(`Salle: ${room.nom} | Date: ${new Date(exam.date).toLocaleDateString('fr-FR')}`, leftX, 86);
+            doc.text(`${db.config.examType} - ${examFullName}`, leftX, 70);
+            doc.text(`Salle: ${room.nom} | Date: ${new Date(exam.date).toLocaleDateString('fr-FR')}`, leftX, 76);
 
             autoTable(doc, {
-                startY: 95,
-                head: [['#', 'Nom & Prénom', 'Classe', 'T.Temps', 'Répétiteur']],
+                startY: 85,
+                head: [['#', 'Nom & Prénom', 'Classe', 'T.Temps', 'Répét.', 'Émargement']],
                 body: examStudents.sort((a, b) => {
                     const rankA = getLevelRank(a.classe);
                     const rankB = getLevelRank(b.classe);
@@ -959,19 +961,25 @@ export function SecretariatMatieres({ db }: SectionProps) {
                     `${s.nom.toUpperCase()} ${s.prenom}`, 
                     s.classe,
                     (s.tt || s.tiersTemps) ? 'OUI' : 'NON', 
-                    s.profRepetiteur || ''
+                    s.profRepetiteur || '',
+                    ''
                 ]),
                 theme: 'grid',
                 headStyles: { fillColor: [31, 41, 55], fontSize: 10 },
-                styles: { fontSize: 8, cellPadding: 2.5 },
+                styles: { fontSize: examStudents.length > 30 ? 7 : 8, cellPadding: examStudents.length > 30 ? 1.5 : 2.5 },
+                columnStyles: {
+                    4: { cellWidth: 20 },
+                    5: { cellWidth: 25 } // Column for signature
+                },
                 margin: { left: leftX },
                 tableWidth: (pageWidth / 2) - 30
             });
 
+            const incidentsY = (doc as any).lastAutoTable.finalY + 10;
             autoTable(doc, {
-                startY: (doc as any).lastAutoTable.finalY + 12,
+                startY: incidentsY,
                 head: [['RELEVÉ DES INCIDENTS / ABSENCES']],
-                body: Array.from({ length: 6 }).map(() => ['', '']),
+                body: Array.from({ length: 4 }).map(() => ['', '']),
                 theme: 'grid',
                 styles: { fontSize: 8 },
                 headStyles: { fillColor: [13, 148, 136] },
@@ -979,23 +987,30 @@ export function SecretariatMatieres({ db }: SectionProps) {
                 tableWidth: (pageWidth / 2) - 30
             });
 
-            // RIGHT HALF: COVER / ROOM INFO - WAS LEFT HALF
+            const signaturesY = (doc as any).lastAutoTable.finalY + 15;
+            doc.setFontSize(9);
+            doc.setFont("helvetica", "bold");
+            doc.text("SIGNATURE(S) DES SURVEILLANT(S) :", leftX, signaturesY);
+            doc.setFont("helvetica", "normal");
+            doc.rect(leftX, signaturesY + 5, (pageWidth / 2) - 30, 20);
+
+            // RIGHT HALF: COVER / ROOM INFO
             const rightX = pageWidth / 2 + 15;
             doc.setFontSize(28);
             doc.setFont("helvetica", "bold");
-            doc.text(`${db.config.examType} ${db.config.year}`, pageWidth * 0.75, 70, { align: 'center' });
+            doc.text(`${db.config.examType} ${db.config.year}`, pageWidth * 0.75, 60, { align: 'center' });
             
             doc.setFontSize(16);
-            doc.text("POCHETTE D'ORGANISATION (COPIES)", pageWidth * 0.75, 83, { align: 'center' });
+            doc.text("POCHETTE D'ORGANISATION (COPIES)", pageWidth * 0.75, 73, { align: 'center' });
 
             doc.setDrawColor(0);
             doc.setLineWidth(1);
-            doc.rect(rightX, 90, (pageWidth / 2) - 30, 42);
+            doc.rect(rightX, 85, (pageWidth / 2) - 30, 42);
             doc.setFontSize(14);
-            doc.text(`ÉPREUVE : ${examFullName.toUpperCase()}`, rightX + 10, 104);
-            doc.text(`DATE : ${new Date(exam.date).toLocaleDateString('fr-FR')}`, rightX + 10, 114);
+            doc.text(`ÉPREUVE : ${examFullName.toUpperCase()}`, rightX + 10, 99);
+            doc.text(`DATE : ${new Date(exam.date).toLocaleDateString('fr-FR')}`, rightX + 10, 109);
             doc.setFontSize(18);
-            doc.text(`SALLE : ${room.nom}`, rightX + 10, 126);
+            doc.text(`SALLE : ${room.nom}`, rightX + 10, 121);
 
             if (room.isTT) {
                 doc.setDrawColor(147, 51, 234);
@@ -1019,43 +1034,38 @@ export function SecretariatMatieres({ db }: SectionProps) {
 
             autoTable(doc, {
                 startY: 138,
-                head: [['Horaire', 'Surveillants']],
+                head: [['Horaire', 'Surveillants', 'Émargement']],
                 body: schedule,
                 theme: 'grid',
                 headStyles: { fillColor: [31, 41, 55] },
                 styles: { fontSize: 10, cellPadding: 5 },
+                columnStyles: {
+                    2: { cellWidth: 30 } // Column for signature
+                },
                 margin: { left: rightX },
                 tableWidth: (pageWidth / 2) - 30
             });
 
-            autoTable(doc, {
-                startY: (doc as any).lastAutoTable.finalY + 12,
-                head: [['RELEVÉ DES INCIDENTS / ABSENCES']],
-                body: Array.from({ length: 6 }).map(() => ['', '']),
-                theme: 'grid',
-                styles: { fontSize: 8 },
-                headStyles: { fillColor: [13, 148, 136] },
-                margin: { left: rightX },
-                tableWidth: (pageWidth / 2) - 30
-            });
+            const retourY = (doc as any).lastAutoTable.finalY + 15;
+            doc.setFontSize(10);
+            doc.setFont("helvetica", "bold");
+            doc.text("RETOURS SECRÉTARIAT (Signature Surveillant) :", rightX, retourY);
+            doc.setFont("helvetica", "normal");
+            doc.rect(rightX, retourY + 5, (pageWidth / 2) - 30, 20);
 
-            // SIDE 2 (BACK)
+            // Side 2 (BACK) - Logo (Format 604x91 respecté)
             doc.addPage();
             doc.setDrawColor(220);
             doc.line(pageWidth / 2, 0, pageWidth / 2, pageHeight);
 
             if (db.config.logo) {
-                const logoW = 80;
-                const logoH = 12;
+                const logoW = 100;
+                const logoH = 15;
                 try { 
                     doc.addImage(db.config.logo, 'JPEG', pageWidth/4 - logoW/2, 10, logoW, logoH); 
-                } catch(e){
-                    try { doc.addImage(db.config.logo, 'PNG', pageWidth/4 - logoW/2, 10, logoW, logoH); } catch(e2){}
-                }
-                try { 
                     doc.addImage(db.config.logo, 'JPEG', pageWidth*0.75 - logoW/2, 10, logoW, logoH); 
                 } catch(e){
-                    try { doc.addImage(db.config.logo, 'PNG', pageWidth*0.75 - logoW/2, 10, logoW, logoH); } catch(e2){}
+                    try { doc.addImage(db.config.logo, 'PNG', pageWidth/4 - logoW/2, 10, logoW, logoH); } catch(e2){}
                 }
             }
 

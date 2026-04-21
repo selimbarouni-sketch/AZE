@@ -165,7 +165,9 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
     const pageWidth = doc.internal.pageSize.getWidth();
 
     if (db.config.logo) {
-      try { doc.addImage(db.config.logo, 'PNG', 15, 10, 25, 15); } catch(e){}
+      const logoW = 60;
+      const logoH = 9; // ~604x91
+      try { doc.addImage(db.config.logo, 'PNG', 15, 10, logoW, logoH); } catch(e){}
     }
 
     doc.setFontSize(20);
@@ -242,7 +244,9 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
           doc.addPage();
           
           if (db.config.logo) {
-              try { doc.addImage(db.config.logo, 'PNG', 15, 10, 20, 15); } catch(e){}
+              const logoW = 50;
+              const logoH = 8;
+              try { doc.addImage(db.config.logo, 'PNG', 15, 10, logoW, logoH); } catch(e){}
           }
 
           doc.setFontSize(22);

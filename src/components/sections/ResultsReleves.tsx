@@ -154,8 +154,9 @@ export function ResultsReleves({ db }: SectionProps) {
       doc.rect(10, 10, pageWidth - 20, pageHeight - 20);
 
       if (db.config.logo) {
-          const logoSize = 40;
-          try { doc.addImage(db.config.logo, 'PNG', pageWidth / 2 - logoSize / 2, 30, logoSize, logoSize * 0.75); } catch(e){}
+          const logoW = 100;
+          const logoH = 15;
+          try { doc.addImage(db.config.logo, 'PNG', pageWidth / 2 - logoW / 2, 30, logoW, logoH); } catch(e){}
       }
 
       doc.setFontSize(16);
