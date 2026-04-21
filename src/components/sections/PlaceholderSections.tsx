@@ -950,7 +950,7 @@ export function SecretariatMatieres({ db }: SectionProps) {
 
             autoTable(doc, {
                 startY: 85,
-                head: [['#', 'Nom & Prénom', 'Classe', 'T.Temps', 'Répét.', 'Émargement']],
+                head: [['#', 'Nom & Prénom', 'Classe', 'T.T.', 'Émargement']],
                 body: examStudents.sort((a, b) => {
                     const rankA = getLevelRank(a.classe);
                     const rankB = getLevelRank(b.classe);
@@ -961,38 +961,43 @@ export function SecretariatMatieres({ db }: SectionProps) {
                     `${s.nom.toUpperCase()} ${s.prenom}`, 
                     s.classe,
                     (s.tt || s.tiersTemps) ? 'OUI' : 'NON', 
-                    s.profRepetiteur || '',
                     ''
                 ]),
                 theme: 'grid',
-                headStyles: { fillColor: [31, 41, 55], fontSize: 10 },
-                styles: { fontSize: examStudents.length > 30 ? 7 : 8, cellPadding: examStudents.length > 30 ? 1.5 : 2.5 },
+                headStyles: { fillColor: [31, 41, 55], fontSize: 9 },
+                styles: { 
+                    fontSize: examStudents.length > 35 ? 6 : (examStudents.length > 25 ? 7 : 8), 
+                    cellPadding: examStudents.length > 25 ? 1 : 2 
+                },
                 columnStyles: {
-                    4: { cellWidth: 20 },
-                    5: { cellWidth: 25 } // Column for signature
+                    0: { cellWidth: 10 },
+                    2: { cellWidth: 15 },
+                    3: { cellWidth: 12 },
+                    4: { cellWidth: 35 } // Signature
                 },
                 margin: { left: leftX },
                 tableWidth: (pageWidth / 2) - 30
             });
 
-            const incidentsY = (doc as any).lastAutoTable.finalY + 10;
+            const incidentsY = (doc as any).lastAutoTable.finalY + 8;
+            const incidentRows = examStudents.length > 35 ? 1 : (examStudents.length > 25 ? 2 : 4);
             autoTable(doc, {
                 startY: incidentsY,
                 head: [['RELEVÉ DES INCIDENTS / ABSENCES']],
-                body: Array.from({ length: 4 }).map(() => ['', '']),
+                body: Array.from({ length: incidentRows }).map(() => ['', '']),
                 theme: 'grid',
-                styles: { fontSize: 8 },
+                styles: { fontSize: 7 },
                 headStyles: { fillColor: [13, 148, 136] },
                 margin: { left: leftX },
                 tableWidth: (pageWidth / 2) - 30
             });
 
-            const signaturesY = (doc as any).lastAutoTable.finalY + 15;
-            doc.setFontSize(9);
+            const signaturesY = (doc as any).lastAutoTable.finalY + 10;
+            doc.setFontSize(8);
             doc.setFont("helvetica", "bold");
             doc.text("SIGNATURE(S) DES SURVEILLANT(S) :", leftX, signaturesY);
             doc.setFont("helvetica", "normal");
-            doc.rect(leftX, signaturesY + 5, (pageWidth / 2) - 30, 20);
+            doc.rect(leftX, signaturesY + 4, (pageWidth / 2) - 30, 15);
 
             // RIGHT HALF: COVER / ROOM INFO
             const rightX = pageWidth / 2 + 15;
@@ -1116,7 +1121,7 @@ export function SecretariatMatieres({ db }: SectionProps) {
             ], pageWidth / 2 + 20, 50);
 
             if (db.config.signatureImage) {
-                try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 60, pageHeight - 50, 40, 20); } catch(e){}
+                // Signature image removed from BACK page as per user request (signatures unique to first page)
             }
             doc.setFontSize(10);
             doc.setFont("helvetica", "bold");
