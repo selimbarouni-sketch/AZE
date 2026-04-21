@@ -48,13 +48,14 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
     students.forEach((student, idx) => {
       if (idx > 0) doc.addPage();
 
-      // Header - Logo(s) - Centered and Larger
+      // Header - Logo(s) - Centered (Format 604x91 respecté)
       if (db.config.logo) {
-        const logoSize = 35;
+        const logoWidth = 100;
+        const logoHeight = 15;
         try {
-          doc.addImage(db.config.logo, 'JPEG', pageWidth / 2 - logoSize / 2, 10, logoSize, logoSize * 0.75); 
+          doc.addImage(db.config.logo, 'JPEG', (pageWidth - logoWidth) / 2, 8, logoWidth, logoHeight); 
         } catch (e) {
-          try { doc.addImage(db.config.logo, 'PNG', pageWidth / 2 - logoSize / 2, 10, logoSize, logoSize * 0.75); } catch (e2) {}
+          try { doc.addImage(db.config.logo, 'PNG', (pageWidth - logoWidth) / 2, 8, logoWidth, logoHeight); } catch (e2) {}
         }
       }
 
@@ -224,10 +225,11 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
             doc.line(pageWidth / 2, 0, pageWidth / 2, pageHeight);
             doc.setLineDashPattern([], 0);
 
-            // LEFT SIDE: PROCÈS-VERBAL DE SALLE
+            // LEFT SIDE: PROCÈS-VERBAL DE SALLE (Format 604x91 respecté)
             if (db.config.logo) {
-                const logoS = 20;
-                try { doc.addImage(db.config.logo, 'PNG', 15, 10, logoS, logoS * 0.75); } catch(e){}
+                const logoW = 50;
+                const logoH = 8;
+                try { doc.addImage(db.config.logo, 'PNG', 15, 10, logoW, logoH); } catch(e){}
             }
 
             doc.setFontSize(14);
@@ -279,10 +281,12 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
             doc.text("Noms et Signatures des Examinateurs / Surveillants :", 15, nextY);
             doc.rect(15, nextY + 3, (pageWidth / 2) - 30, 25);
 
-            // RIGHT SIDE: ROADMAP
+            // RIGHT SIDE: ROADMAP (Format 604x91 respecté)
             const rightStartX = pageWidth / 2 + 15;
             if (db.config.logo) {
-                try { doc.addImage(db.config.logo, 'PNG', rightStartX, 10, 20, 15); } catch(e){}
+                const logoW = 50;
+                const logoH = 8;
+                try { doc.addImage(db.config.logo, 'PNG', rightStartX, 10, logoW, logoH); } catch(e){}
             }
             doc.setFontSize(18);
             doc.setFont("helvetica", "bold");
@@ -446,7 +450,9 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
       doc.rect(10, 10, pageWidth - 20, pageHeight - 20);
       
       if (db.config.logo) {
-         try { doc.addImage(db.config.logo, 'PNG', pageWidth/2 - 20, 25, 40, 25); } catch(e){}
+         const logoW = 80;
+         const logoH = 12;
+         try { doc.addImage(db.config.logo, 'PNG', pageWidth/2 - logoW/2, 20, logoW, logoH); } catch(e){}
       }
 
       doc.setFontSize(12);

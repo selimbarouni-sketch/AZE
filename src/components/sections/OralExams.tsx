@@ -131,8 +131,11 @@ export function OralExams({ db, updateDb }: SectionProps) {
       if (!s) return;
       if (idx > 0) doc.addPage();
 
+      // Header - Logo (Format 604x91 respecté)
       if (db.config.logo) {
-          try { doc.addImage(db.config.logo, 'PNG', 15, 10, 20, 15); } catch(e){}
+          const logoW = 50;
+          const logoH = 8;
+          try { doc.addImage(db.config.logo, 'PNG', 15, 10, logoW, logoH); } catch(e){}
       }
 
       doc.setFontSize(10);

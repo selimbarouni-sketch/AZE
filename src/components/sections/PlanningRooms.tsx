@@ -22,12 +22,14 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
     db.exams.forEach((exam, examIdx) => {
       if (examIdx > 0) doc.addPage();
 
-      // Better Logo placement (Left)
+      // Better Logo placement (Left) - Format 604x91 respecté
       if (db.config.logo && db.config.logo.startsWith('data:image')) {
+         const logoW = 50;
+         const logoH = 8;
          try { 
-            doc.addImage(db.config.logo, 'JPEG', 10, 10, 30, 15); 
+            doc.addImage(db.config.logo, 'JPEG', 10, 10, logoW, logoH); 
          } catch(e){
-            try { doc.addImage(db.config.logo, 'PNG', 10, 10, 30, 15); } catch(e2){}
+            try { doc.addImage(db.config.logo, 'PNG', 10, 10, logoW, logoH); } catch(e2){}
          }
       }
 

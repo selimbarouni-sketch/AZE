@@ -46,15 +46,16 @@ export function ResultsReleves({ db }: SectionProps) {
     db.students.sort((a,b) => a.classe.localeCompare(b.classe) || a.nom.localeCompare(b.nom)).forEach((student, sIdx) => {
       if (sIdx > 0) doc.addPage();
 
-      // Header
+      // Header - Logo (Format 604x91 respecté)
       if (db.config.logo) {
-          const logoSize = 30;
-          try { doc.addImage(db.config.logo, 'PNG', 15, 10, logoSize, logoSize * 0.75); } catch(e){}
+          const logoW = 60;
+          const logoH = 9;
+          try { doc.addImage(db.config.logo, 'PNG', 15, 10, logoW, logoH); } catch(e){}
       }
       doc.setFontSize(10);
       doc.setFont("helvetica", "normal");
-      doc.text(db.config.schoolName, 50, 15);
-      doc.text(`Année Scolaire ${db.config.year}`, 50, 20);
+      doc.text(db.config.schoolName, 15, 25);
+      doc.text(`Année Scolaire ${db.config.year}`, 15, 30);
 
       doc.setFontSize(22);
       doc.setFont("helvetica", "bold");

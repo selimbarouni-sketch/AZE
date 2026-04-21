@@ -36,26 +36,26 @@ export function ConvocTeachers({ db, updateDb }: SectionProps) {
       if (idx > 0) doc.addPage();
       const fullName = `${teacher.nom} ${teacher.prenom}`;
 
-      // Header - Logo - Centered and Larger (Taille réelle optimisée)
+      // Header - Logo - Centered (Format 604x91 respecté)
       if (db.config.logo) {
-        const logoWidth = 60;
-        const logoHeight = 45;
+        const logoWidth = 100;
+        const logoHeight = 15;
         try {
-          doc.addImage(db.config.logo, 'JPEG', (pageWidth - logoWidth) / 2, 8, logoWidth, logoHeight); 
+          doc.addImage(db.config.logo, 'JPEG', (pageWidth - logoWidth) / 2, 10, logoWidth, logoHeight); 
         } catch (e) {
-          try { doc.addImage(db.config.logo, 'PNG', (pageWidth - logoWidth) / 2, 8, logoWidth, logoHeight); } catch (e2) {}
+          try { doc.addImage(db.config.logo, 'PNG', (pageWidth - logoWidth) / 2, 10, logoWidth, logoHeight); } catch (e2) {}
         }
       }
 
       // Header Context
       doc.setFont("helvetica", "normal");
       doc.setFontSize(10);
-      doc.text(db.config.examType || "EXAMEN", pageWidth - 15, 20, { align: 'right' });
-      doc.text(`Session ${db.config.year}`, pageWidth - 15, 25, { align: 'right' });
+      doc.text(db.config.examType || "EXAMEN", pageWidth - 15, 15, { align: 'right' });
+      doc.text(`Session ${db.config.year}`, pageWidth - 15, 20, { align: 'right' });
 
       doc.setFont("helvetica", "bold");
       doc.setFontSize(14);
-      doc.text(db.config.schoolName || "", pageWidth / 2, 58, { align: 'center' });
+      doc.text(db.config.schoolName || "", pageWidth / 2, 38, { align: 'center' });
 
       // Title
       doc.setFontSize(24);

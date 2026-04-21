@@ -22,16 +22,20 @@ export function SecretariatDailyRecap({ db }: SectionProps) {
       dates.forEach((date, dIdx) => {
           if (dIdx > 0) doc.addPage();
 
-          // LOGO CENTRÉ ET CLAIR (Taille réelle optimisée)
+          // LOGO CENTRÉ ET CLAIR (Format 604x91 respecté)
           if (db.config.logo) {
-              const logoWidth = 70;
-              const logoHeight = 45;
-              try { doc.addImage(db.config.logo, 'PNG', (pageWidth - logoWidth) / 2, 8, logoWidth, logoHeight); } catch(e){}
+              const logoWidth = 120;
+              const logoHeight = 18;
+              try { 
+                  doc.addImage(db.config.logo, 'JPEG', (pageWidth - logoWidth) / 2, 10, logoWidth, logoHeight); 
+              } catch(e){
+                  try { doc.addImage(db.config.logo, 'PNG', (pageWidth - logoWidth) / 2, 10, logoWidth, logoHeight); } catch(e2){}
+              }
           }
 
           doc.setFontSize(22);
           doc.setFont("helvetica", "bold");
-          doc.text("RÉCAPITULATIF JOURNALIER DES SURVEILLANCES", pageWidth / 2, 65, { align: 'center' });
+          doc.text("RÉCAPITULATIF JOURNALIER DES SURVEILLANCES", pageWidth / 2, 45, { align: 'center' });
           doc.setFontSize(14);
           doc.text(new Date(date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase(), pageWidth / 2, 75, { align: 'center' });
 
@@ -143,16 +147,20 @@ export function SecretariatDailyRooms({ db }: SectionProps) {
         dates.forEach((date, dIdx) => {
             if (dIdx > 0) doc.addPage();
   
-            // LOGO CENTRÉ ET CLAIR (Taille réelle optimisée)
+            // LOGO CENTRÉ ET CLAIR (Format 604x91 respecté)
             if (db.config.logo) {
-                const logoWidth = 70;
-                const logoHeight = 45;
-                try { doc.addImage(db.config.logo, 'PNG', (pageWidth - logoWidth) / 2, 8, logoWidth, logoHeight); } catch(e){}
+                const logoWidth = 120;
+                const logoHeight = 18;
+                try { 
+                    doc.addImage(db.config.logo, 'JPEG', (pageWidth - logoWidth) / 2, 10, logoWidth, logoHeight); 
+                } catch(e){
+                    try { doc.addImage(db.config.logo, 'PNG', (pageWidth - logoWidth) / 2, 10, logoWidth, logoHeight); } catch(e2){}
+                }
             }
   
             doc.setFontSize(22);
             doc.setFont("helvetica", "bold");
-            doc.text("RÉCAPITULATIF JOURNALIER DES SALLES", pageWidth / 2, 65, { align: 'center' });
+            doc.text("RÉCAPITULATIF JOURNALIER DES SALLES", pageWidth / 2, 45, { align: 'center' });
             doc.setFontSize(14);
             doc.text(new Date(date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase(), pageWidth / 2, 75, { align: 'center' });
   
@@ -287,27 +295,34 @@ export function SecretariatSeatingPlans({ db }: SectionProps) {
 
                 doc.addPage();
 
-                // LOGO CENTRÉ ET CLAIR (Taille réelle optimisée)
+                // LOGO CENTRÉ ET CLAIR (Format 604x91 respecté)
                 if (db.config.logo) {
-                    const logoWidth = 60;
-                    const logoHeight = 45;
-                    try { doc.addImage(db.config.logo, 'PNG', (pageWidth - logoWidth) / 2, 8, logoWidth, logoHeight); } catch(e){}
+                    const logoWidth = 120;
+                    const logoHeight = 18;
+                    try { 
+                        doc.addImage(db.config.logo, 'JPEG', (pageWidth - logoWidth) / 2, 10, logoWidth, logoHeight); 
+                    } catch(e){
+                        try { doc.addImage(db.config.logo, 'PNG', (pageWidth - logoWidth) / 2, 10, logoWidth, logoHeight); } catch(e2){}
+                    }
                 }
 
                 doc.setFontSize(24);
                 doc.setFont("helvetica", "bold");
-                doc.text("PLAN DE SALLE", pageWidth / 2, 70, { align: 'center' });
+                doc.text("PLAN DE SALLE", pageWidth / 2, 45, { align: 'center' });
                 
                 doc.setFontSize(14);
-                doc.text(`${db.config.schoolName} - ${db.config.examType}`, pageWidth / 2, 80, { align: 'center' });
-                doc.text(`${exam.name} - ${new Date(exam.date).toLocaleDateString('fr-FR')}`, pageWidth / 2, 88, { align: 'center' });
-                doc.text(`SALLE : ${roomName.toUpperCase()} (3 RANGÉES)`, pageWidth / 2, 96, { align: 'center' });
+                doc.text(`${db.config.schoolName} - ${db.config.examType}`, pageWidth / 2, 55, { align: 'center' });
+                doc.text(`${exam.name} - ${new Date(exam.date).toLocaleDateString('fr-FR')}`, pageWidth / 2, 63, { align: 'center' });
+                doc.text(`SALLE : ${roomName.toUpperCase()} (3 RANGÉES)`, pageWidth / 2, 71, { align: 'center' });
 
                 // Grid Visualization (Seating) - 3 columns as requested
+                // On adapte la hauteur pour que tout tienne sur UNE seule page
                 const cols = 3;
+                const rowsCount = Math.ceil(students.length / cols);
+                const startY = 80;
+                const availableHeight = pageHeight - startY - 50; 
                 const cellWidth = (pageWidth - 40) / cols;
-                const cellHeight = 30;
-                let startY = 110;
+                const cellHeight = Math.min(30, availableHeight / rowsCount);
 
                 students.forEach((student, sIdx) => {
                     const col = sIdx % cols;
@@ -315,25 +330,19 @@ export function SecretariatSeatingPlans({ db }: SectionProps) {
                     const x = 20 + (col * cellWidth);
                     const y = startY + (row * cellHeight);
 
-                    // Skip to new page if needed (rare for plans but safe)
-                    if (y + cellHeight > pageHeight - 30) {
-                        doc.addPage();
-                        startY = 20;
-                        // re-calc y with new start
-                    }
-
                     doc.setDrawColor(31, 41, 55);
-                    doc.setLineWidth(0.5);
-                    doc.rect(x + 5, y + 5, cellWidth - 10, cellHeight - 10);
+                    doc.setLineWidth(0.4);
+                    doc.rect(x + 3, y + 3, cellWidth - 6, cellHeight - 6);
                     
-                    doc.setFontSize(10);
+                    // Adaptation de la taille de police si les cases sont petites
+                    const fontSize = Math.min(10, cellHeight / 2.5);
+                    doc.setFontSize(fontSize);
                     doc.setFont("helvetica", "bold");
-                    doc.text(student.nom.toUpperCase(), x + cellWidth/2, y + 14, { align: 'center' });
-                    doc.setFontSize(9);
+                    doc.text(student.nom.toUpperCase(), x + cellWidth/2, y + (cellHeight/2) - (fontSize/4), { align: 'center' });
+                    
+                    doc.setFontSize(fontSize - 2);
                     doc.setFont("helvetica", "normal");
-                    doc.text(student.prenom, x + cellWidth/2, y + 20, { align: 'center' });
-                    doc.setFontSize(8);
-                    doc.text(student.classe, x + cellWidth/2, y + 25, { align: 'center' });
+                    doc.text(`${student.prenom} (${student.classe})`, x + cellWidth/2, y + (cellHeight/2) + (fontSize/1.5), { align: 'center' });
                 });
 
                 // Signature
@@ -642,16 +651,20 @@ export function SecretariatOrga({ db }: SectionProps) {
     doc.setDrawColor(51, 65, 85);
     doc.rect(15, 15, pageWidth - 30, pageHeight - 30);
 
-    // LOGO CENTRÉ ET CLAIR (Taille réelle optimisée)
+    // LOGO CENTRÉ ET CLAIR (Format 604x91 respecté)
     if (db.config.logo && db.config.logo.startsWith('data:image')) {
-        const logoWidth = 80;
-        const logoHeight = 60;
-        try { doc.addImage(db.config.logo, 'JPEG', (pageWidth - logoWidth) / 2, 20, logoWidth, logoHeight); } catch(e){}
+        const logoWidth = 100;
+        const logoHeight = 15;
+        try { 
+            doc.addImage(db.config.logo, 'JPEG', (pageWidth - logoWidth) / 2, 18, logoWidth, logoHeight); 
+        } catch(e){
+            try { doc.addImage(db.config.logo, 'PNG', (pageWidth - logoWidth) / 2, 18, logoWidth, logoHeight); } catch(e2){}
+        }
     }
 
     doc.setFontSize(32);
     doc.setFont("helvetica", "bold");
-    doc.text("POCHETTE D'ORGANISATION", pageWidth / 2, 85, { align: 'center' });
+    doc.text("POCHETTE D'ORGANISATION", pageWidth / 2, 50, { align: 'center' });
     doc.setFontSize(22);
     doc.text(db.config.schoolName, pageWidth / 2, 100, { align: 'center' });
     doc.text(`${db.config.examType} - Session ${db.config.year}`, pageWidth / 2, 112, { align: 'center' });
@@ -717,16 +730,20 @@ export function SecretariatOrga({ db }: SectionProps) {
     doc.setDrawColor(51, 65, 85);
     doc.rect(15, 15, pageWidth - 30, pageHeight - 30);
 
-    // LOGO CENTRÉ ET CLAIR (Taille réelle optimisée)
+    // LOGO CENTRÉ ET CLAIR (Format 604x91 respecté)
     if (db.config.logo && db.config.logo.startsWith('data:image')) {
-        const logoWidth = 80;
-        const logoHeight = 60;
-        try { doc.addImage(db.config.logo, 'JPEG', (pageWidth - logoWidth) / 2, 20, logoWidth, logoHeight); } catch(e){}
+        const logoWidth = 120;
+        const logoHeight = 18;
+        try { 
+            doc.addImage(db.config.logo, 'JPEG', (pageWidth - logoWidth) / 2, 20, logoWidth, logoHeight); 
+        } catch(e){
+            try { doc.addImage(db.config.logo, 'PNG', (pageWidth - logoWidth) / 2, 20, logoWidth, logoHeight); } catch(e2){}
+        }
     }
 
     doc.setFontSize(32);
     doc.setFont("helvetica", "bold");
-    doc.text("POCHETTE D'ORGANISATION GÉNERALE", pageWidth / 2, 85, { align: 'center' });
+    doc.text("POCHETTE D'ORGANISATION GÉNERALE", pageWidth / 2, 55, { align: 'center' });
     doc.setFontSize(22);
     doc.text(db.config.schoolName, pageWidth / 2, 100, { align: 'center' });
     doc.text(`${db.config.examType} - Session ${db.config.year}`, pageWidth / 2, 112, { align: 'center' });
@@ -1028,16 +1045,24 @@ export function SecretariatMatieres({ db }: SectionProps) {
             doc.line(pageWidth / 2, 0, pageWidth / 2, pageHeight);
 
             if (db.config.logo) {
-                const logoW = 50;
-                const logoH = 35;
-                try { doc.addImage(db.config.logo, 'PNG', pageWidth/4 - logoW/2, 10, logoW, logoH); } catch(e){}
-                try { doc.addImage(db.config.logo, 'PNG', pageWidth*0.75 - logoW/2, 10, logoW, logoH); } catch(e){}
+                const logoW = 80;
+                const logoH = 12;
+                try { 
+                    doc.addImage(db.config.logo, 'JPEG', pageWidth/4 - logoW/2, 10, logoW, logoH); 
+                } catch(e){
+                    try { doc.addImage(db.config.logo, 'PNG', pageWidth/4 - logoW/2, 10, logoW, logoH); } catch(e2){}
+                }
+                try { 
+                    doc.addImage(db.config.logo, 'JPEG', pageWidth*0.75 - logoW/2, 10, logoW, logoH); 
+                } catch(e){
+                    try { doc.addImage(db.config.logo, 'PNG', pageWidth*0.75 - logoW/2, 10, logoW, logoH); } catch(e2){}
+                }
             }
 
             // LEFT HALF of BACK: TAF
             doc.setFontSize(18);
             doc.setFont("helvetica", "bold");
-            doc.text("TRAVAIL À FAIRE (TAF)", pageWidth / 4, 55, { align: 'center' });
+            doc.text("TRAVAIL À FAIRE (TAF)", pageWidth / 4, 35, { align: 'center' });
             
             const tafRows = [
                 ["Vérification présence", "Appel Pronote et PV"],
@@ -1048,7 +1073,7 @@ export function SecretariatMatieres({ db }: SectionProps) {
                 ["Fin d'épreuve", "Tri alphabétique, émargement"]
             ];
             autoTable(doc, {
-                startY: 68,
+                startY: 45,
                 head: [['Action', 'Consigne / Détail']],
                 body: tafRows,
                 theme: 'grid',
@@ -1062,7 +1087,7 @@ export function SecretariatMatieres({ db }: SectionProps) {
             doc.setFontSize(18);
             doc.setFont("helvetica", "bold");
             doc.setTextColor(41, 128, 185);
-            doc.text("CONSIGNES SURVEILLANCE", pageWidth * 0.75, 55, { align: 'center' });
+            doc.text("CONSIGNES SURVEILLANCE", pageWidth * 0.75, 35, { align: 'center' });
             doc.setTextColor(0);
             doc.setFontSize(10);
             doc.setFont("helvetica", "normal");
@@ -1078,7 +1103,7 @@ export function SecretariatMatieres({ db }: SectionProps) {
                 "• Brouillons fournis obligatoires.",
                 "• Cartouche interdite (encre effaçable).",
                 "• Téléphones dans les sacs éteints."
-            ], pageWidth / 2 + 20, 75);
+            ], pageWidth / 2 + 20, 50);
 
             if (db.config.signatureImage) {
                 try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 60, pageHeight - 50, 40, 20); } catch(e){}
@@ -1121,16 +1146,20 @@ export function SecretariatLots({ db }: SectionProps) {
      const pageWidth = doc.internal.pageSize.getWidth();
      const pageHeight = doc.internal.pageSize.getHeight();
 
-     // LOGO CENTRÉ ET CLAIR (Taille réelle optimisée)
+     // LOGO CENTRÉ ET CLAIR (Format 604x91 respecté)
      if (db.config.logo) {
-         const logoWidth = 60;
-         const logoHeight = 45;
-         try { doc.addImage(db.config.logo, 'PNG', (pageWidth - logoWidth) / 2, 10, logoWidth, logoHeight); } catch(e){}
+         const logoWidth = 100;
+         const logoHeight = 15;
+         try { 
+             doc.addImage(db.config.logo, 'JPEG', (pageWidth - logoWidth) / 2, 10, logoWidth, logoHeight); 
+         } catch(e){
+             try { doc.addImage(db.config.logo, 'PNG', (pageWidth - logoWidth) / 2, 10, logoWidth, logoHeight); } catch(e2){}
+         }
      }
 
      doc.setFontSize(22);
      doc.setFont("helvetica", "bold");
-     doc.text("LOTS DE COPIES POUR CORRECTION", pageWidth / 2, 65, { align: 'center' });
+     doc.text("LOTS DE COPIES POUR CORRECTION", pageWidth / 2, 40, { align: 'center' });
      
      doc.setFontSize(12);
      doc.setFont("helvetica", "normal");

@@ -20,21 +20,23 @@ export function SecretariatAffichages({ db }: SectionProps) {
       db.rooms.filter(r => db.distribution[r.nom]?.length > 0).forEach((room, rIdx) => {
         doc.addPage();
 
-        // Header - Centered Logo (Taille réelle optimisée)
+        // Header - Centered Logo (Format 604x91 respecté)
         if (db.config.logo) {
-          const logoWidth = 60;
-          const logoHeight = 45;
-          try { doc.addImage(db.config.logo, 'JPEG', (pageWidth - logoWidth) / 2, 8, logoWidth, logoHeight); } catch(e){
-              try { doc.addImage(db.config.logo, 'PNG', (pageWidth - logoWidth) / 2, 8, logoWidth, logoHeight); } catch(e2){}
+          const logoWidth = 100;
+          const logoHeight = 15;
+          try { 
+            doc.addImage(db.config.logo, 'JPEG', (pageWidth - logoWidth) / 2, 10, logoWidth, logoHeight); 
+          } catch(e){
+            try { doc.addImage(db.config.logo, 'PNG', (pageWidth - logoWidth) / 2, 10, logoWidth, logoHeight); } catch(e2){}
           }
         }
 
         doc.setFontSize(14);
         doc.setFont("helvetica", "bold");
-        doc.text(db.config.schoolName, pageWidth / 2, 55, { align: 'center' });
+        doc.text(db.config.schoolName, pageWidth / 2, 35, { align: 'center' });
         doc.setFontSize(10);
         doc.setFont("helvetica", "normal");
-        doc.text(`${db.config.examType} - Session ${db.config.year}`, pageWidth / 2, 62, { align: 'center' });
+        doc.text(`${db.config.examType} - Session ${db.config.year}`, pageWidth / 2, 42, { align: 'center' });
         
         doc.setFontSize(18);
         doc.setFont("helvetica", "bold");
@@ -105,13 +107,17 @@ export function SecretariatAffichages({ db }: SectionProps) {
         doc.addPage();
         pageAdded = true;
 
-        // 1. Header Logos (Centered)
+        // 1. Header Logos (Centered) - Format 604x91 respecté
         if (db.config.logo) {
-          const logoWidth = 50;
-          const logoHeight = logoWidth * 0.8;
+          const logoWidth = 100;
+          const logoHeight = 15;
           try {
-            doc.addImage(db.config.logo, 'PNG', (pageWidth - logoWidth) / 2, 8, logoWidth, logoHeight);
-          } catch (e) {}
+            doc.addImage(db.config.logo, 'JPEG', (pageWidth - logoWidth) / 2, 10, logoWidth, logoHeight);
+          } catch (e) {
+            try {
+                doc.addImage(db.config.logo, 'PNG', (pageWidth - logoWidth) / 2, 10, logoWidth, logoHeight);
+            } catch (e2) {}
+          }
         }
 
         // 2. Main Title Box
@@ -253,17 +259,20 @@ export function SecretariatAffichages({ db }: SectionProps) {
     db.rooms.filter(r => db.distribution[r.nom]?.length > 0).forEach((room) => {
         doc.addPage();
         
+        // Logo - Format 604x91 respecté
         if (db.config.logo) {
-            const logoWidth = 60;
-            const logoHeight = 45;
-            try { doc.addImage(db.config.logo, 'JPEG', pageWidth / 2 - logoWidth / 2, 8, logoWidth, logoHeight); } catch(e){
-                try { doc.addImage(db.config.logo, 'PNG', pageWidth / 2 - logoWidth / 2, 8, logoWidth, logoHeight); } catch(e2){}
+            const logoWidth = 100;
+            const logoHeight = 15;
+            try { 
+                doc.addImage(db.config.logo, 'JPEG', pageWidth / 2 - logoWidth / 2, 10, logoWidth, logoHeight); 
+            } catch(e){
+                try { doc.addImage(db.config.logo, 'PNG', pageWidth / 2 - logoWidth / 2, 10, logoWidth, logoHeight); } catch(e2){}
             }
         }
         
         doc.setFontSize(14);
         doc.setFont("helvetica", "bold");
-        doc.text(db.config.schoolName, pageWidth / 2, 55, { align: 'center' });
+        doc.text(db.config.schoolName, pageWidth / 2, 35, { align: 'center' });
         doc.setFontSize(10);
         doc.setFont("helvetica", "normal");
         doc.text(`${db.config.examType} - Session ${db.config.year}`, pageWidth / 2, 62, { align: 'center' });
@@ -303,16 +312,18 @@ export function SecretariatAffichages({ db }: SectionProps) {
       const pageWidth = doc.internal.pageSize.getWidth();
 
       if (db.config.logo) {
-          const logoWidth = 60;
-          const logoHeight = 45;
-          try { doc.addImage(db.config.logo, 'JPEG', pageWidth / 2 - logoWidth / 2, 8, logoWidth, logoHeight); } catch(e){
-              try { doc.addImage(db.config.logo, 'PNG', pageWidth / 2 - logoWidth / 2, 8, logoWidth, logoHeight); } catch(e2){}
+          const logoWidth = 120;
+          const logoHeight = 18;
+          try { 
+              doc.addImage(db.config.logo, 'JPEG', pageWidth / 2 - logoWidth / 2, 10, logoWidth, logoHeight); 
+          } catch(e){
+              try { doc.addImage(db.config.logo, 'PNG', pageWidth / 2 - logoWidth / 2, 10, logoWidth, logoHeight); } catch(e2){}
           }
       }
 
       doc.setFontSize(22);
       doc.setFont("helvetica", "bold");
-      doc.text("Récapitulatif des Effectifs par Salle", pageWidth / 2, 60, { align: 'center' });
+      doc.text("Récapitulatif des Effectifs par Salle", pageWidth / 2, 45, { align: 'center' });
 
       doc.setFontSize(12);
       doc.setFont("helvetica", "normal");
