@@ -12,12 +12,6 @@ interface SectionProps {
 
 export function ConvocStudents({ db, updateDb }: SectionProps) {
   const [levelFilter, setLevelFilter] = useState<'all' | '3' | '1' | 't'>('all');
-  const [selectedDocs, setSelectedDocs] = useState<Record<string, boolean>>({
-    convocs: true,
-    pochettes: true,
-    pvs: true,
-    consignes: true
-  });
   const [convocInfo, setConvocInfo] = useState(db.config.txtConvocInfo || `- Attention : Les aménagements accordés pour cet examen ne préjugent pas de la décision finale qui sera rendue par les services du Rectorat pour l'examen officiel.
 - Présence obligatoire 15 minutes avant le début des épreuves.
 - Pièce d'identité ou carnet de correspondance obligatoire.
@@ -208,7 +202,7 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
     db.exams.forEach((exam, eIdx) => {
         const finalRooms = exam.forcedRoom ? [exam.forcedRoom] : Object.keys(db.distribution);
 
-        finalRooms.forEach((roomName, rIdx) => {
+        finalRooms.forEach((roomName) => {
             const room = db.rooms.find(r => r.nom === roomName) || { nom: roomName, isTT: false, nbSurv: db.config.nbSurv, isAmen: false };
             
             let examStudents = [];
@@ -221,6 +215,7 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
                     if (studentLevel === 10 && exam.category !== 'DNB') return false;
                     if (studentLevel === 20 && exam.category !== 'EAF') return false;
                     if (studentLevel === 30 && exam.category !== 'BAC') return false;
+                    
                     if (studentLevel === 30 && exam.specialty) {
                         const s1 = (s.specialty1 || "").toUpperCase().trim();
                         const s2 = (s.specialty2 || "").toUpperCase().trim();
@@ -233,6 +228,7 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
 
             if (examStudents.length === 0) return;
 
+            // --- PAGE 1: RECTO (PV & ROADMAP) ---
             doc.addPage();
 
             // Vertical divider line (dotted)
@@ -241,7 +237,7 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
             doc.line(pageWidth / 2, 0, pageWidth / 2, pageHeight);
             doc.setLineDashPattern([], 0);
 
-            // LEFT SIDE: PROCÈS-VERBAL DE SALLE (Format 604x91 respecté)
+            // LEFT SIDE: PROCÈS-VERBAL DE SALLE
             if (db.config.logo) {
                 const logoW = 50;
                 const logoH = 8;
@@ -270,34 +266,38 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
             doc.text("ABSENTS : .......", 75, statsY);
             doc.text("RETARDS : .......", 105, statsY);
 
+            // Detailed student list with Specialty in PV
+            const pvTableBody = examStudents.sort((a,b) => a.nom.localeCompare(b.nom)).map(s => {
+                let identifier = `${s.nom.toUpperCase()} ${s.prenom} (${s.classe})`;
+                if (getLevelRank(s.classe) === 30 && s.specialtyChoice?.[exam.name]) {
+                    identifier += `\nMatière : ${s.specialtyChoice[exam.name]}`;
+                }
+                return [identifier, ''];
+            });
+
+            // FILL WITH EMPTY ROWS IF NECESSARY
+            while (pvTableBody.length < 12) {
+                pvTableBody.push(['', '']);
+            }
+
             autoTable(doc, {
                 startY: 75,
-                head: [['RELEVÉ NOMINATIF (Absences, Retards, Incidents)']],
-                body: [],
-                theme: 'grid',
-                headStyles: { fillColor: [31, 41, 55], halign: 'center', fontSize: 9 },
-                margin: { left: 15, right: pageWidth / 2 + 15 },
-                tableWidth: (pageWidth / 2) - 30
-            });
-            
-            autoTable(doc, {
-                startY: (doc as any).lastAutoTable.finalY,
-                head: [['Nom / Prénom du candidat', 'Nature (Abs, Retard) & Motif']],
-                body: Array.from({ length: 12 }).map(() => ['', '']),
+                head: [['Nom / Prénom du candidat (et Spécialité pour Terminale)', 'Observations (Absence, Retard, Motif)']],
+                body: pvTableBody,
                 theme: 'grid',
                 styles: { fontSize: 7, cellPadding: 2.5 },
-                headStyles: { fillColor: [45, 212, 191], textColor: 0 },
+                headStyles: { fillColor: [45, 212, 191], textColor: 0, halign: 'center', fontSize: 8 },
                 margin: { left: 15, right: pageWidth / 2 + 15 },
                 tableWidth: (pageWidth / 2) - 30
             });
 
-            const nextY = (doc as any).lastAutoTable.finalY + 10;
+            const nextY = Math.min((doc as any).lastAutoTable.finalY + 10, pageHeight - 40);
             doc.setFontSize(9);
             doc.setFont("helvetica", "bold");
             doc.text("Noms et Signatures des Examinateurs / Surveillants :", 15, nextY);
-            doc.rect(15, nextY + 3, (pageWidth / 2) - 30, 25);
+            doc.rect(15, nextY + 3, (pageWidth / 2) - 30, 20);
 
-            // RIGHT SIDE: ROADMAP (Format 604x91 respecté)
+            // RIGHT SIDE: ROADMAP
             const rightStartX = pageWidth / 2 + 15;
             if (db.config.logo) {
                 const logoW = 50;
@@ -326,7 +326,7 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
             doc.setFont("helvetica", "normal");
             doc.text(room.nom, rightStartX + 25, roadmapBoxY + 20);
 
-            if (room.isTT || room.isAmen) {
+            if (room.isTT || (room as any).isAmen) {
                 doc.setFillColor(147, 51, 234);
                 doc.roundedRect(pageWidth - 60, roadmapBoxY + 14, 45, 8, 2, 2, 'F');
                 doc.setTextColor(255);
@@ -386,20 +386,86 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
             });
 
             // Signature Chef
-            const finalY = (doc as any).lastAutoTable.finalY + 12;
-            if (finalY < pageHeight - 40) {
+            const sigFinalY = (doc as any).lastAutoTable.finalY + 12;
+            if (sigFinalY < pageHeight - 40) {
                 doc.setFontSize(9);
                 doc.setFont("helvetica", "bold");
-                doc.text("Le Chef d'Établissement", pageWidth - 45, finalY, { align: 'center' });
+                doc.text("Le Chef d'Établissement", pageWidth - 45, sigFinalY, { align: 'center' });
                 if (db.config.signatureImage) {
-                    try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 60, finalY + 2, 35, 18); } catch(e){}
+                    try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 60, sigFinalY + 2, 35, 18); } catch(e){}
                 }
-                doc.text(db.config.director.name, pageWidth - 45, finalY + 24, { align: 'center' });
+                doc.text(db.config.director.name, pageWidth - 45, sigFinalY + 24, { align: 'center' });
             }
+
+            // --- PAGE 2: VERSO (CONSIGNES) ---
+            doc.addPage();
+            
+            // Re-draw divider
+            doc.setDrawColor(220);
+            doc.setLineDashPattern([2, 2], 0);
+            doc.line(pageWidth / 2, 0, pageWidth / 2, pageHeight);
+            doc.setLineDashPattern([], 0);
+
+            // Left Verso: Consignes Surveillants
+            doc.setFontSize(18);
+            doc.setFont("helvetica", "bold");
+            doc.setTextColor(41, 128, 185);
+            doc.text("CONSIGNES SURVEILLANTS", pageWidth / 4, 30, { align: 'center' });
+            doc.setTextColor(0);
+            doc.setFontSize(11);
+            doc.setFont("helvetica", "normal");
+            const consSurv = [
+                "1. ACCUEIL ET INSTALLATION",
+                "- Les surveillants installent les élèves selon le plan de salle.",
+                "- Appel sur Pronote et note sur le PV.",
+                "- Lecture des consignes candidats (au verso).",
+                "- Vérification des pièces d'identité.",
+                "",
+                "2. PENDANT L'ÉPREUVE",
+                "- Respect strict des horaires convocations.",
+                "- Vigilance constante en salle (fraude, matériel).",
+                "- Les sujets sont distribués par le secrétariat.",
+                "",
+                "3. FIN D'ÉPREUVE ET COPIES",
+                "- Émargement obligatoire par chaque candidat.",
+                "- Tri alphabétique des copies par matière.",
+                "- Retour immédiat du dossier complet au secrétariat."
+            ];
+            doc.text(consSurv, 25, 50);
+
+            // Right Verso: Consignes Candidats
+            doc.setFontSize(18);
+            doc.setFont("helvetica", "bold");
+            doc.setTextColor(211, 84, 0);
+            doc.text("CONSIGNES AUX CANDIDATS", (3 * pageWidth / 4), 30, { align: 'center' });
+            doc.setTextColor(0);
+            doc.setFontSize(10);
+            doc.setFont("helvetica", "italic");
+            doc.text("(À lire à haute voix avant le début de l'épreuve)", (3 * pageWidth / 4), 38, { align: 'center' });
+            doc.setFont("helvetica", "normal");
+            doc.setFontSize(11);
+            const consCand = [
+                "NOTE À LIRE AUX CANDIDATS :",
+                "",
+                "\"La session d'examen est officiellement ouverte.",
+                "Toute communication entre candidats est interdite.",
+                "",
+                "Pendant les épreuves :",
+                "- Vos téléphones doivent être ÉTEINTS et rangés.",
+                "- Les sacs sont déposés à l'endroit désigné par les surveillants.",
+                "- Seul le matériel autorisé sur le sujet est permis.",
+                "- Aucun échange de matériel n'est autorisé.",
+                "",
+                "En cas de fraude ou de tentative de fraude, vous vous",
+                "exposez à des sanctions disciplinaires graves.",
+                "",
+                "Bonne chance à tous.\""
+            ];
+            doc.text(consCand, pageWidth / 2 + 25, 55);
         });
     });
 
-    doc.save(`PV_Salles_Complet_${db.config.examType}.pdf`);
+    doc.save(`PV_Salles_RectoVerso_A3_${db.config.examType}.pdf`);
   };
 
   const generateInstructions = () => {
@@ -631,51 +697,46 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
             </div>
         )}
 
-        <div className="mb-10 p-8 bg-slate-50 rounded-[2.5rem] border border-slate-100">
-            <h4 className="text-xs font-black text-slate-400 uppercase tracking-[0.2em] mb-6 text-center">Choix des documents à générer</h4>
-            <div className="flex flex-wrap justify-center gap-6">
-                {[
-                    { id: 'convocs', label: 'Convocations individuelles', icon: Mail },
-                    { id: 'pochettes', label: 'Étiquettes Pochettes Salle', icon: FileText },
-                    { id: 'pvs', label: 'PV de Salle (Format A3)', icon: ClipboardCheck },
-                    { id: 'consignes', label: 'Consignes Surveillants', icon: AlertTriangle }
-                ].map(doc => (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            {[
+                { id: 'convocs', label: 'Convocations', icon: Mail, color: 'indigo', action: generatePDF, desc: 'Individuelles par élève' },
+                { id: 'pochettes', label: 'Pochettes', icon: FileText, color: 'rose', action: generatePochettes, desc: 'Étiquettes A4 par salle' },
+                { id: 'pvs', label: 'PV Salles', icon: ClipboardCheck, color: 'emerald', action: generatePVs, desc: 'A3 Recto-Verso (Consignes)' },
+                { id: 'consignes', label: 'Consignes', icon: AlertTriangle, color: 'amber', action: generateInstructions, desc: 'Instructions surveillants' }
+            ].map(doc => (
+                <div key={doc.id} className="bg-slate-50 p-6 rounded-[2rem] border border-slate-100 flex flex-col items-center text-center group hover:bg-white hover:shadow-xl hover:shadow-slate-200/50 transition-all duration-300">
+                    <div className={cn(
+                        "p-4 rounded-full shadow-sm mb-6 transition-transform group-hover:scale-110 duration-300",
+                        doc.color === 'indigo' && "bg-white text-indigo-500",
+                        doc.color === 'rose' && "bg-white text-rose-500",
+                        doc.color === 'emerald' && "bg-white text-emerald-500",
+                        doc.color === 'amber' && "bg-white text-amber-500"
+                    )}>
+                        <doc.icon size={32} />
+                    </div>
+                    <h4 className="font-black text-slate-800 uppercase tracking-tighter text-lg mb-2">{doc.label}</h4>
+                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-8">{doc.desc}</p>
                     <button 
-                        key={doc.id}
-                        onClick={() => setSelectedDocs(prev => ({ ...prev, [doc.id]: !prev[doc.id] }))}
+                        onClick={doc.action}
                         className={cn(
-                            "flex items-center gap-3 px-6 py-3 rounded-2xl border-2 transition-all active:scale-95",
-                            selectedDocs[doc.id] 
-                                ? "bg-indigo-600 border-indigo-600 text-white shadow-lg shadow-indigo-100" 
-                                : "bg-white border-slate-100 text-slate-400 hover:border-slate-200"
+                            "w-full flex items-center justify-center gap-3 py-4 text-white rounded-2xl font-black uppercase tracking-widest text-[10px] transition-all shadow-lg active:scale-95",
+                            doc.color === 'indigo' && "bg-indigo-600 hover:bg-indigo-700 shadow-indigo-100",
+                            doc.color === 'rose' && "bg-rose-600 hover:bg-rose-700 shadow-rose-100",
+                            doc.color === 'emerald' && "bg-emerald-600 hover:bg-emerald-700 shadow-emerald-100",
+                            doc.color === 'amber' && "bg-amber-600 hover:bg-amber-700 shadow-amber-100"
                         )}
                     >
-                        <doc.icon size={18} />
-                        <span className="text-[10px] font-black uppercase tracking-widest">{doc.label}</span>
+                        <Printer size={16} />
+                        Générer PDF
                     </button>
-                ))}
-            </div>
+                </div>
+            ))}
         </div>
 
-        <div className="p-10 bg-indigo-50/30 rounded-[3rem] border border-indigo-100/50 text-center">
-            <div className="flex justify-center mb-8">
-                <button 
-                  onClick={() => {
-                      if (selectedDocs.convocs) generatePDF();
-                      if (selectedDocs.pochettes) generatePochettes();
-                      if (selectedDocs.pvs) generatePVs();
-                      if (selectedDocs.consignes) generateInstructions();
-                  }}
-                  className="flex items-center justify-center gap-6 py-6 px-12 bg-indigo-600 text-white rounded-[3rem] font-black uppercase tracking-[0.15em] text-lg hover:bg-indigo-700 hover:shadow-2xl hover:shadow-indigo-500/40 active:scale-95 transition-all shadow-xl shadow-indigo-100 w-full md:w-auto"
-                >
-                  <Printer size={28} />
-                  Lancer l'impression groupée
-                </button>
-            </div>
-            
+        <div className="mt-10 p-6 bg-slate-50 rounded-3xl border border-slate-100 text-center">
             <div className="inline-flex items-center gap-3 text-amber-600 font-black text-[10px] uppercase tracking-widest bg-amber-50 px-6 py-3 rounded-2xl border border-amber-100/50">
                <AlertTriangle size={14} className="animate-pulse" />
-               Impression Recto-Verso (Bords longs) recommandée
+               Impression Recto-Verso (Bords longs) recommandée pour les PV A3
             </div>
         </div>
       </div>

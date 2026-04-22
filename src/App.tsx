@@ -237,6 +237,7 @@ export default function App() {
       db.config.theme === 'slate' ? "bg-slate-50 text-slate-900" :
       db.config.theme === 'azure' ? "bg-sky-50 text-sky-950 theme-azure" :
       db.config.theme === 'midnight' ? "bg-slate-950 text-white theme-midnight" :
+      db.config.theme === 'sepia' ? "bg-[#f4ecd8] text-[#433422] theme-sepia" :
       db.config.theme === 'menthe' ? "bg-[#f0f9f6] text-[#064e3b]" :
       db.config.theme === 'neige' ? "bg-[#f8fafc] text-[#0f172a]" :
       db.config.theme === 'olive' ? "bg-[#fdfbf7] text-[#3f6212]" :

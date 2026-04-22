@@ -31,7 +31,7 @@ export interface Config {
   txtPochetteMatieres?: string;
   txtConvocInfo?: string;
   txtConvocProfsInfo?: string;
-  theme?: 'azure' | 'organic' | 'nordic' | 'soft' | 'slate' | 'midnight' | 'menthe' | 'neige' | 'olive';
+  theme?: 'azure' | 'organic' | 'nordic' | 'soft' | 'slate' | 'midnight' | 'menthe' | 'neige' | 'olive' | 'sepia';
   headTitle?: "Le Principal" | "La Principale" | "Le Proviseur" | "La Proviseure" | "Le Chef d'Établissement" | "La Cheffe d'Établissement";
 }
 
@@ -122,13 +122,14 @@ export interface Jury {
   id: string;
   name: string;
   room: string;
+  specialty?: string;
   teachers: string[]; // Names of teachers
-  slots: { start: string; end: string; studentId?: string }[];
+  slots: { date: string; start: string; end: string; studentId?: string }[];
 }
 
 export interface OralConfig {
   type: 'DNB' | 'Français' | 'Grand Oral';
-  date: string;
+  dates: string[];
   startTime: string;
   endTime: string;
   durationPrep: number; // in minutes
