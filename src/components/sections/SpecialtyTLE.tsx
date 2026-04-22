@@ -1,0 +1,186 @@
+import React from 'react';
+import { DB } from '../../types';
+import { GraduationCap, AlertCircle, CheckCircle2, Search } from 'lucide-react';
+import { cn, getLevelRank } from '../../lib/utils';
+
+interface SectionProps {
+  db: DB;
+  updateDb: (updater: (prev: DB) => DB) => void;
+}
+
+export function SpecialtyTLE({ db, updateDb }: SectionProps) {
+  const terminales = db.students.filter(s => getLevelRank(s.classe) === 30);
+  const bacExams = db.exams.filter(e => e.category === 'BAC' && e.name.toLowerCase().includes('spécialité'));
+  
+  const [searchTerm, setSearchTerm] = React.useState("");
+
+  const filteredStudents = terminales.filter(s => 
+    s.nom.toLowerCase().includes(searchTerm.toLowerCase()) || 
+    s.prenom.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    s.classe.toLowerCase().includes(searchTerm.toLowerCase())
+  ).sort((a,b) => (a.nom + a.prenom).localeCompare(b.nom + b.prenom));
+
+  const handleChoice = (studentId: string, examName: string, specialty: string) => {
+    updateDb(prev => ({
+      ...prev,
+      students: prev.students.map(s => s.id === studentId ? {
+        ...s,
+        specialtyChoice: { ...s.specialtyChoice, [examName]: specialty }
+      } : s)
+    }));
+  };
+
+  const autoAssign = () => {
+    if (!confirm("Voulez-vous affecter automatiquement la Spécialité 1 au Jour 1 et Spécialité 2 au Jour 2 pour tous les élèves ?")) return;
+    
+    updateDb(prev => ({
+      ...prev,
+      students: prev.students.map(s => {
+        if (getLevelRank(s.classe) !== 30) return s;
+        const choices: Record<string, string> = { ...s.specialtyChoice };
+        if (bacExams[0] && s.specialty1) choices[bacExams[0].name] = s.specialty1;
+        if (bacExams[1] && s.specialty2) choices[bacExams[1].name] = s.specialty2;
+        return { ...s, specialtyChoice: choices };
+      })
+    }));
+  };
+
+  return (
+    <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-300 pb-20">
+      <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-100">
+        <div className="flex flex-wrap items-center justify-between gap-4 mb-8 pb-6 border-b border-slate-50">
+          <div className="flex items-center gap-4">
+            <div className="p-3 bg-indigo-50 rounded-2xl text-indigo-600">
+              <GraduationCap size={28} />
+            </div>
+            <div>
+              <h3 className="text-xl font-bold text-slate-800 tracking-tight">Affectation des Spécialités</h3>
+              <p className="text-xs text-slate-400 font-bold uppercase tracking-widest mt-0.5">Terminales - Session {db.config.year}</p>
+            </div>
+          </div>
+          
+          <div className="flex gap-3">
+             <div className="flex bg-slate-100 p-1 rounded-xl">
+               <button 
+                 onClick={autoAssign}
+                 className="px-4 py-2 bg-white text-indigo-600 rounded-lg text-[10px] font-black uppercase tracking-widest shadow-sm hover:bg-slate-50 transition-all active:scale-95"
+               >
+                 Auto S1/S2
+               </button>
+             </div>
+             <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-300" size={16} />
+                <input 
+                  type="text" 
+                  placeholder="Rechercher un élève..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="pl-10 pr-4 py-2.5 bg-slate-50 border-none rounded-xl text-xs focus:ring-2 focus:ring-indigo-500 w-64 outline-none"
+                />
+             </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4">
+          {filteredStudents.length === 0 ? (
+            <div className="py-20 text-center bg-slate-50 rounded-[2rem] border-2 border-dashed border-slate-100">
+              <AlertCircle className="mx-auto text-slate-300 mb-4" size={48} />
+              <p className="text-slate-400 font-bold uppercase tracking-widest text-xs">Aucun élève de Terminale trouvé</p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left">
+                <thead>
+                  <tr className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">
+                    <th className="pb-4 px-4 w-64">Élève & Classe</th>
+                    {bacExams.map(exam => (
+                      <th key={exam.name} className="pb-4 px-4 text-center">
+                        {exam.name}
+                        <div className="text-[8px] font-bold text-indigo-400 normal-case mt-1">{new Date(exam.date).toLocaleDateString()}</div>
+                      </th>
+                    ))}
+                    <th className="pb-4 px-4 text-right">Statut</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-50">
+                  {filteredStudents.map(student => {
+                    const isComplete = bacExams.every(e => student.specialtyChoice?.[e.name]);
+                    return (
+                      <tr key={student.id} className="group hover:bg-slate-50/50 transition-colors">
+                        <td className="py-4 px-4">
+                          <div className="font-bold text-slate-700 text-sm">{student.nom.toUpperCase()} {student.prenom}</div>
+                          <div className="text-[10px] font-black text-slate-400 uppercase tracking-tighter">{student.classe}</div>
+                        </td>
+                        {bacExams.map(exam => (
+                          <td key={exam.name} className="py-4 px-4">
+                            <select 
+                              value={student.specialtyChoice?.[exam.name] || ""}
+                              onChange={(e) => handleChoice(student.id, exam.name, e.target.value)}
+                              className={cn(
+                                "w-full py-2 px-3 rounded-xl text-xs font-bold border-2 transition-all appearance-none cursor-pointer text-center",
+                                student.specialtyChoice?.[exam.name] 
+                                  ? "bg-white border-emerald-100 text-emerald-700 hover:border-emerald-200" 
+                                  : "bg-amber-50 border-amber-100 text-amber-700 hover:border-amber-200"
+                              )}
+                            >
+                              <option value="">Sélectionner...</option>
+                              {[student.specialty1, student.specialty2].filter(Boolean).map(spec => (
+                                <option key={spec} value={spec}>{spec}</option>
+                              ))}
+                            </select>
+                          </td>
+                        ))}
+                        <td className="py-4 px-4 text-right">
+                          {isComplete ? (
+                            <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-50 text-emerald-600 rounded-full text-[10px] font-black uppercase tracking-tighter">
+                              <CheckCircle2 size={12} />
+                              Prêt
+                            </div>
+                          ) : (
+                            <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-50 text-amber-600 rounded-full text-[10px] font-black uppercase tracking-tighter">
+                              <AlertCircle size={12} />
+                              Incomplet
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </div>
+      
+      <div className="p-8 bg-indigo-900 rounded-[2.5rem] text-white shadow-xl relative overflow-hidden group">
+          <div className="absolute top-0 right-0 p-8 opacity-10 group-hover:opacity-20 transition-opacity">
+            <GraduationCap size={120} />
+          </div>
+          <h4 className="text-lg font-bold mb-4 tracking-tight">Utilisation du paramétrage</h4>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 relative z-10">
+              <div className="space-y-4">
+                  <div className="flex gap-4">
+                      <div className="h-8 w-8 rounded-full bg-white/10 flex items-center justify-center font-bold text-sm shrink-0">1</div>
+                      <p className="text-sm text-indigo-100 leading-relaxed">Affectez manuellement ou automatiquement les spécialités aux journées d'examen (Jour 1 / Jour 2).</p>
+                  </div>
+                  <div className="flex gap-4">
+                      <div className="h-8 w-8 rounded-full bg-white/10 flex items-center justify-center font-bold text-sm shrink-0">2</div>
+                      <p className="text-sm text-indigo-100 leading-relaxed">Le système mettra à jour automatiquement les <b>Plans de salle</b> pour inclure la matière de chaque élève.</p>
+                  </div>
+              </div>
+              <div className="space-y-4">
+                  <div className="flex gap-4">
+                      <div className="h-8 w-8 rounded-full bg-white/10 flex items-center justify-center font-bold text-sm shrink-0">3</div>
+                      <p className="text-sm text-indigo-100 leading-relaxed">Les <b>Convocations</b> afficheront le nom exact de la spécialité pour chaque créneau horaire.</p>
+                  </div>
+                  <div className="flex gap-4">
+                      <div className="h-8 w-8 rounded-full bg-white/10 flex items-center justify-center font-bold text-sm shrink-0">4</div>
+                      <p className="text-sm text-indigo-100 leading-relaxed">Cela permet aux surveillants de distribuer les bons sujets sans erreur lors du passage simultané de plusieurs matières.</p>
+                  </div>
+              </div>
+          </div>
+      </div>
+    </div>
+  );
+}

@@ -152,9 +152,16 @@ export function SecretariatAffichages({ db }: SectionProps) {
         doc.text(`Horaire : ${exam.time} (Std) / ${exam.timeTT} (TT)`, 120, 67);
 
         // 3. Table of Students (LARGER COLUMNS)
+        const getStudentSpecialty = (s: any) => {
+            if (getLevelRank(s.classe) === 30 && s.specialtyChoice && s.specialtyChoice[exam.name]) {
+                return s.specialtyChoice[exam.name];
+            }
+            return s.specialty || "Sans Spé";
+        };
+
         const students = [...(db.distribution[roomName] || [])].sort((a,b) => {
-            const specA = a.specialty || "Sans Spé";
-            const specB = b.specialty || "Sans Spé";
+            const specA = getStudentSpecialty(a);
+            const specB = getStudentSpecialty(b);
             return specA.localeCompare(specB) || a.nom.localeCompare(b.nom);
         });
 
@@ -163,7 +170,7 @@ export function SecretariatAffichages({ db }: SectionProps) {
             `${s.nom.toUpperCase()} ${s.prenom}`,
             s.tt ? (s.profRepetiteur ? `OUI (${s.profRepetiteur})` : 'OUI') : 'NON',
             "", // Empty for signature
-            s.specialty || "-"
+            getStudentSpecialty(s)
         ]);
 
         autoTable(doc, {
@@ -195,9 +202,9 @@ export function SecretariatAffichages({ db }: SectionProps) {
             didParseCell: (data) => {
                 if (data.section === 'body' && data.column.index === 3) {
                     const rowIndex = data.row.index;
-                    const specialty = students[rowIndex].specialty || "-";
-                    const count = students.filter(st => (st.specialty || "-") === specialty).length;
-                    const firstIndex = students.findIndex(st => (st.specialty || "-") === specialty);
+                    const specialty = getStudentSpecialty(students[rowIndex]);
+                    const count = students.filter(st => getStudentSpecialty(st) === specialty).length;
+                    const firstIndex = students.findIndex(st => getStudentSpecialty(st) === specialty);
 
                     if (rowIndex === firstIndex) {
                         data.cell.rowSpan = count;
@@ -210,7 +217,7 @@ export function SecretariatAffichages({ db }: SectionProps) {
                 // Vertical text for Specialty
                 if (data.section === 'body' && data.column.index === 3 && (data.cell as any).rowSpan > 0) {
                     const cell = data.cell;
-                    const specialty = students[data.row.index].specialty || "N/A";
+                    const specialty = getStudentSpecialty(students[data.row.index]);
                     
                     doc.setFontSize(12);
                     doc.setFont("helvetica", "bold");

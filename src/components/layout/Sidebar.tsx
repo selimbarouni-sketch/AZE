@@ -138,6 +138,7 @@ export function Sidebar({ activeSection, setActiveSection, examType, year, logo,
                   <SubmenuItem id="data-salles" label="Salles" />
                   <SubmenuItem id="data-profs" label="Équipe" />
                   <SubmenuItem id="data-amenagements" label="Aménagements" />
+                  <SubmenuItem id="data-specialties" label="Spécialités Tle" />
                 </div>
               )}
             </div>

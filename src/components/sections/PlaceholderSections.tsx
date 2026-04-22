@@ -342,7 +342,11 @@ export function SecretariatSeatingPlans({ db }: SectionProps) {
                     
                     doc.setFontSize(fontSize - 2);
                     doc.setFont("helvetica", "normal");
-                    doc.text(`${student.prenom} (${student.classe})`, x + cellWidth/2, y + (cellHeight/2) + (fontSize/1.5), { align: 'center' });
+                    let subText = `${student.prenom} (${student.classe})`;
+                    if (getLevelRank(student.classe) === 30 && student.specialtyChoice && student.specialtyChoice[exam.name]) {
+                        subText += ` - ${student.specialtyChoice[exam.name]}`;
+                    }
+                    doc.text(subText, x + cellWidth/2, y + (cellHeight/2) + (fontSize/1.5), { align: 'center' });
                 });
 
                 // Signature

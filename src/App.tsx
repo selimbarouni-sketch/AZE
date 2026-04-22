@@ -11,6 +11,7 @@ import { Students } from './components/sections/Students';
 import { Rooms } from './components/sections/Rooms';
 import { Teachers } from './components/sections/Teachers';
 import { SpecialArrangements } from './components/sections/SpecialArrangements';
+import { SpecialtyTLE } from './components/sections/SpecialtyTLE';
 import { Organization } from './components/sections/Organization';
 import { PlanningRooms } from './components/sections/PlanningRooms';
 import { PlanningProfs } from './components/sections/PlanningProfs';
@@ -202,6 +203,7 @@ export default function App() {
       case 'data-salles': return <Rooms db={db} updateDb={updateDb} />;
       case 'data-profs': return <Teachers db={db} updateDb={updateDb} />;
       case 'data-amenagements': return <SpecialArrangements db={db} updateDb={updateDb} />;
+      case 'data-specialties': return <SpecialtyTLE db={db} updateDb={updateDb} />;
       case 'organization': return <Organization db={db} updateDb={updateDb} />;
       case 'planning-rooms': return <PlanningRooms db={db} updateDb={updateDb} />;
       case 'planning-profs': return <PlanningProfs db={db} updateDb={updateDb} />;
