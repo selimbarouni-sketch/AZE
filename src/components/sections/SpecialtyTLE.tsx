@@ -1,6 +1,6 @@
 import React from 'react';
 import { DB } from '../../types';
-import { GraduationCap, AlertCircle, CheckCircle2, Search } from 'lucide-react';
+import { GraduationCap, AlertCircle, CheckCircle2, Search, Download } from 'lucide-react';
 import { cn, getLevelRank } from '../../lib/utils';
 
 interface SectionProps {
@@ -45,6 +45,37 @@ export function SpecialtyTLE({ db, updateDb }: SectionProps) {
     }));
   };
 
+  const exportToCSV = () => {
+    const headers = ["Nom", "Prénom", "Classe", "Spécialité 1", "Spécialité 2"];
+    bacExams.forEach(exam => {
+        headers.push(`Choix ${exam.name}`);
+    });
+
+    const rows = filteredStudents.map(s => {
+        const row = [
+            s.nom,
+            s.prenom,
+            s.classe,
+            s.specialty1 || "",
+            s.specialty2 || ""
+        ];
+        bacExams.forEach(exam => {
+            row.push(s.specialtyChoice?.[exam.name] || "");
+        });
+        return row.join(";"); // Semi-colon for European Excel compatibility
+    });
+
+    const csvContent = [headers.join(";"), ...rows].join("\n");
+    const blob = new Blob(["\ufeff" + csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.setAttribute("href", url);
+    link.setAttribute("download", `Affectations_Specialites_TLE_${db.config.year}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-300 pb-20">
       <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-100">
@@ -60,6 +91,13 @@ export function SpecialtyTLE({ db, updateDb }: SectionProps) {
           </div>
           
           <div className="flex gap-3">
+             <button 
+               onClick={exportToCSV}
+               className="flex items-center gap-2 px-4 py-2 bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-emerald-100 transition-all active:scale-95"
+             >
+               <Download size={14} />
+               Exporter CSV
+             </button>
              <div className="flex bg-slate-100 p-1 rounded-xl">
                <button 
                  onClick={autoAssign}

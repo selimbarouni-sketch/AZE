@@ -32,7 +32,7 @@ export interface Config {
   txtConvocInfo?: string;
   txtConvocProfsInfo?: string;
   theme?: 'azure' | 'organic' | 'nordic' | 'soft' | 'slate' | 'midnight' | 'menthe' | 'neige' | 'olive';
-  headTitle?: 'Le Principal' | 'La Principale' | 'Le Provenseur' | 'La Proviseure' | 'Le Chef d'Établissement' | 'La Cheffe d'Établissement';
+  headTitle?: "Le Principal" | "La Principale" | "Le Proviseur" | "La Proviseure" | "Le Chef d'Établissement" | "La Cheffe d'Établissement";
 }
 
 export interface Slot {

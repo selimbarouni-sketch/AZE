@@ -269,6 +269,92 @@ export function SecretariatAffichages({ db }: SectionProps) {
     }
   };
 
+  const generateEtiquettesSalles = () => {
+    const doc = new jsPDF({ orientation: 'portrait', format: 'a4' });
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+
+    // Configuration des étiquettes (ex: 2 colonnes x 4 lignes = 8 par page)
+    const cols = 2;
+    const rows = 4;
+    const labelWidth = pageWidth / cols;
+    const labelHeight = pageHeight / rows;
+
+    db.exams.forEach((exam) => {
+        const activeRooms = Object.keys(db.distribution).filter(rName => db.distribution[rName]?.length > 0);
+        
+        activeRooms.forEach((roomName) => {
+            const students = [...(db.distribution[roomName] || [])].sort((a, b) => a.nom.localeCompare(b.nom));
+            
+            let currentLabel = 0;
+            students.forEach((student) => {
+                if (currentLabel % (cols * rows) === 0) {
+                    doc.addPage();
+                }
+
+                const colIdx = currentLabel % cols;
+                const rowIdx = Math.floor(currentLabel / cols) % rows;
+                const x = colIdx * labelWidth;
+                const y = rowIdx * labelHeight;
+
+                // Border for cutting
+                doc.setDrawColor(220);
+                doc.setLineWidth(0.1);
+                doc.rect(x, y, labelWidth, labelHeight);
+
+                // Logo small
+                if (db.config.logo) {
+                    try {
+                        doc.addImage(db.config.logo, 'PNG', x + 5, y + 5, 40, 6);
+                    } catch (e) {}
+                }
+
+                // School Name
+                doc.setFontSize(8);
+                doc.setFont("helvetica", "normal");
+                doc.text(db.config.schoolName, x + labelWidth - 5, y + 10, { align: 'right' });
+
+                // Student Info
+                doc.setFontSize(14);
+                doc.setFont("helvetica", "bold");
+                doc.text(student.nom.toUpperCase(), x + labelWidth / 2, y + labelHeight / 2 - 8, { align: 'center' });
+                doc.text(student.prenom, x + labelWidth / 2, y + labelHeight / 2, { align: 'center' });
+
+                doc.setFontSize(10);
+                doc.setFont("helvetica", "normal");
+                doc.text(`Classe : ${student.classe}`, x + labelWidth / 2, y + labelHeight / 2 + 10, { align: 'center' });
+
+                // Specialty
+                let spec = student.specialty || "";
+                if (getLevelRank(student.classe) === 30 && student.specialtyChoice && student.specialtyChoice[exam.name]) {
+                    spec = student.specialtyChoice[exam.name];
+                }
+                
+                if (spec) {
+                    doc.setFont("helvetica", "bold");
+                    doc.setFontSize(11);
+                    doc.text(spec, x + labelWidth / 2, y + labelHeight / 2 + 18, { align: 'center' });
+                }
+
+                // Room info bottom
+                doc.setFontSize(8);
+                doc.setFont("helvetica", "normal");
+                doc.text(`Salle : ${roomName} - ${exam.name}`, x + labelWidth / 2, y + labelHeight - 8, { align: 'center' });
+
+                currentLabel++;
+            });
+        });
+    });
+
+    const pageCount = doc.internal.pages.length;
+    if (pageCount > 1) {
+        doc.deletePage(1);
+        doc.save(`Etiquettes_Salles_${db.config.year}.pdf`);
+    } else {
+        alert("Aucune donnée disponible pour générer ce document.");
+    }
+  };
+
   const generateCorridorLists = () => {
     const doc = new jsPDF({ orientation: 'portrait', format: 'a4' });
     const pageWidth = doc.internal.pageSize.getWidth();
@@ -445,6 +531,23 @@ export function SecretariatAffichages({ db }: SectionProps) {
                 >
                     <Printer size={16} />
                     Imprimer Synthèse
+                </button>
+            </div>
+
+            <div className="p-8 bg-slate-50 rounded-[2.5rem] border border-slate-100 flex flex-col items-center text-center">
+                <div className="p-4 bg-white rounded-full shadow-sm text-sky-500 mb-6">
+                    <Users size={32} />
+                </div>
+                <h4 className="font-black text-slate-800 uppercase tracking-tighter text-lg mb-2">Étiquettes Tables</h4>
+                <p className="text-sm text-slate-500 mb-8 max-w-xs">
+                    Étiquettes individuelles par élève (Nom, Classe, Spécialité) pour placement sur les tables.
+                </p>
+                <button 
+                   onClick={generateEtiquettesSalles}
+                   className="w-full flex items-center justify-center gap-3 py-4 bg-sky-600 text-white rounded-2xl font-black uppercase tracking-widest text-[10px] hover:bg-sky-700 transition-all shadow-lg shadow-sky-100 active:scale-95"
+                >
+                    <Printer size={16} />
+                    Imprimer Étiquettes
                 </button>
             </div>
 
