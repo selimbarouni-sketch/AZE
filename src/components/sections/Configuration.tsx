@@ -114,15 +114,15 @@ export function Configuration({ db, updateDb }: SectionProps) {
           <h3 className="text-xl font-bold text-slate-800 tracking-tight">Paramètres Établissement</h3>
         </div>
         
-        <div className="grid grid-cols-1 md:grid-cols-5 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-6 gap-6">
           <div className="md:col-span-1">
-             <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">Logo Établissement</label>
+             <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">Logo</label>
              <div className="flex flex-col gap-3">
                <div className="h-20 w-20 bg-slate-50 rounded-2xl border-2 border-dashed border-slate-200 flex items-center justify-center overflow-hidden">
                  {db.config.logo ? (
                    <img src={db.config.logo} alt="Logo" className="w-full h-full object-contain" />
                  ) : (
-                   <div className="text-slate-300 text-xs text-center p-2 font-bold uppercase tracking-tighter">Pas de logo</div>
+                   <div className="text-slate-300 text-xs text-center p-2 font-bold uppercase tracking-tighter">Logo</div>
                  )}
                </div>
                <input 
@@ -136,12 +136,29 @@ export function Configuration({ db, updateDb }: SectionProps) {
                      reader.readAsDataURL(file);
                    }
                  }}
-                 className="text-[10px] text-slate-400 file:mr-2 file:py-1 file:px-2 file:rounded-md file:border-0 file:text-[10px] file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer"
+                 className="text-[10px] text-slate-400 file:mr-2 file:py-1 file:px-2 file:rounded-md file:border-0 file:text-[10px] file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer w-24"
                />
              </div>
           </div>
           <div className="md:col-span-1">
-            <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">Nom Établissement</label>
+            <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">Accès</label>
+            <button 
+              onClick={() => updateDb(prev => ({ ...prev, uiState: { ...prev.uiState, isAdmin: !prev.uiState.isAdmin } }))}
+              className={cn(
+                "w-full py-3 px-4 rounded-xl text-xs font-black uppercase tracking-widest transition-all",
+                db.uiState.isAdmin 
+                  ? "bg-rose-600 text-white shadow-lg shadow-rose-100" 
+                  : "bg-emerald-600 text-white shadow-lg shadow-emerald-100"
+              )}
+            >
+              {db.uiState.isAdmin ? "Mode Admin" : "Mode Consultation"}
+            </button>
+            <p className="text-[9px] text-slate-400 mt-2 font-bold uppercase text-center tracking-tighter">
+              {db.uiState.isAdmin ? "Modification autorisée" : "Lecture seule active"}
+            </p>
+          </div>
+          <div className="md:col-span-1">
+            <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">Établissement</label>
             <input 
               type="text" 
               value={db.config.schoolName}
@@ -199,10 +216,12 @@ export function Configuration({ db, updateDb }: SectionProps) {
               {[
                 { id: 'slate', color: 'bg-slate-600', name: 'Gris Industriel' },
                 { id: 'azure', color: 'bg-sky-400', name: 'Bleu Azur' },
-                { id: 'organic', color: 'bg-[#5A5A40]', name: 'Écru & Olive' },
-                { id: 'nordic', color: 'bg-slate-100', name: 'Neige Nordique' },
-                { id: 'soft', color: 'bg-emerald-200', name: 'Menthe Douce' },
-                { id: 'midnight', color: 'bg-slate-900', name: 'Minuit Profond' }
+                { id: 'soft', color: 'bg-emerald-200', name: 'Soft' },
+                { id: 'nordic', color: 'bg-slate-100', name: 'Nordic Snow' },
+                { id: 'menthe', color: 'bg-[#a7f3d0]', name: 'Menthe Douce' },
+                { id: 'neige', color: 'bg-[#f1f5f9]', name: 'Neige Nordique' },
+                { id: 'olive', color: 'bg-[#d9f99d]', name: 'Écru & Olive' },
+                { id: 'midnight', color: 'bg-slate-900', name: 'Minuit' }
               ].map(t => (
                 <button
                   key={t.id}
@@ -227,14 +246,21 @@ export function Configuration({ db, updateDb }: SectionProps) {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-10">
             <div className="grid grid-cols-2 gap-3">
               {[
-                'Le proviseur',
-                "Le chef d'établissement"
+                'Le Principal',
+                'La Principale',
+                'Le Provenseur',
+                'La Proviseure',
+                "Le Chef d'Établissement",
+                "La Cheffe d'Établissement"
               ].map(civ => (
               <button
                 key={civ}
-                onClick={() => handleDirectorChange('civ', civ)}
+                onClick={() => {
+                  handleDirectorChange('civ', civ);
+                  handleConfigChange('headTitle', civ);
+                }}
                 className={cn(
-                  "p-3 rounded-xl text-center transition-all text-xs font-semibold border-2",
+                  "p-3 rounded-xl text-center transition-all text-[10px] font-black uppercase tracking-widest border-2",
                   db.config.director.civ === civ 
                     ? "border-indigo-600 bg-indigo-50 text-indigo-700 shadow-sm" 
                     : "border-slate-50 bg-slate-50 text-slate-500 hover:bg-slate-100"

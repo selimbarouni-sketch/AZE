@@ -12,6 +12,12 @@ interface SectionProps {
 
 export function ConvocStudents({ db, updateDb }: SectionProps) {
   const [levelFilter, setLevelFilter] = useState<'all' | '3' | '1' | 't'>('all');
+  const [selectedDocs, setSelectedDocs] = useState<Record<string, boolean>>({
+    convocs: true,
+    pochettes: true,
+    pvs: true,
+    consignes: true
+  });
   const [convocInfo, setConvocInfo] = useState(db.config.txtConvocInfo || `- Attention : Les aménagements accordés pour cet examen ne préjugent pas de la décision finale qui sera rendue par les services du Rectorat pour l'examen officiel.
 - Présence obligatoire 15 minutes avant le début des épreuves.
 - Pièce d'identité ou carnet de correspondance obligatoire.
@@ -99,6 +105,11 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
         if (studentLevel === 20 && exam.category !== 'EAF') return false;
         if (studentLevel === 30 && exam.category !== 'BAC') return false;
         
+        // Custom choice for Terminales
+        if (studentLevel === 30 && student.specialtyChoice && student.specialtyChoice[exam.name]) {
+             return true; 
+        }
+
         if (studentLevel === 30 && exam.specialty) {
             const s1 = (student.specialty1 || "").toUpperCase().trim();
             const s2 = (student.specialty2 || "").toUpperCase().trim();
@@ -113,9 +124,17 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
         const slots = getComputedSlots(exam, type);
         const startTime = slots[0].start;
         const endTime = slots[0].end;
+        
+        let examDisplayName = exam.name;
+        if (studentLevel === 30 && student.specialtyChoice && student.specialtyChoice[exam.name]) {
+            examDisplayName = `${exam.name} : ${student.specialtyChoice[exam.name]}`;
+        } else if (exam.specialty) {
+            examDisplayName = `${exam.name} (${exam.specialty})`;
+        }
+
         return [
           new Date(exam.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }),
-          exam.name + (exam.specialty ? ` (${exam.specialty})` : ""),
+          examDisplayName,
           exam.forcedRoom || studentRoom,
           startTime,
           endTime
@@ -365,6 +384,18 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
                 columnStyles: { 0: { cellWidth: 10, halign: 'center' } },
                 margin: { left: rightStartX }
             });
+
+            // Signature Chef
+            const finalY = (doc as any).lastAutoTable.finalY + 12;
+            if (finalY < pageHeight - 40) {
+                doc.setFontSize(9);
+                doc.setFont("helvetica", "bold");
+                doc.text("Le Chef d'Établissement", pageWidth - 45, finalY, { align: 'center' });
+                if (db.config.signatureImage) {
+                    try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 60, finalY + 2, 35, 18); } catch(e){}
+                }
+                doc.text(db.config.director.name, pageWidth - 45, finalY + 24, { align: 'center' });
+            }
         });
     });
 
@@ -561,52 +592,90 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
             ))}
         </div>
 
+        {levelFilter === 't' && (
+            <div className="mb-10 p-8 bg-amber-50/50 rounded-[2.5rem] border border-amber-100/50 animate-in zoom-in-95 duration-500">
+                <div className="flex items-center gap-3 mb-6">
+                    <AlertTriangle className="text-amber-600" size={20} />
+                    <h4 className="text-sm font-black text-amber-900 uppercase tracking-widest">Paramétrage des Spécialités (Terminales)</h4>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {db.students.filter(s => getLevelRank(s.classe) === 30).sort((a,b) => (a.nom+a.prenom).localeCompare(b.nom+b.prenom)).map(s => (
+                        <div key={s.id} className="bg-white p-4 rounded-2xl shadow-sm border border-amber-100">
+                            <p className="font-bold text-slate-800 text-xs mb-3 truncate">{s.nom} {s.prenom} <span className="text-slate-400 font-normal italic">({s.classe})</span></p>
+                            <div className="space-y-3">
+                                {db.exams.filter(e => e.category === 'BAC' && e.name.toLowerCase().includes('spécialité')).map(e => (
+                                    <div key={e.name} className="flex flex-col gap-1">
+                                        <label className="text-[9px] font-bold text-slate-400 uppercase tracking-tighter">{e.name} ({new Date(e.date).toLocaleDateString()})</label>
+                                        <select 
+                                            value={s.specialtyChoice?.[e.name] || ""}
+                                            onChange={(ev) => updateDb(prev => ({
+                                                ...prev,
+                                                students: prev.students.map(std => std.id === s.id ? {
+                                                    ...std,
+                                                    specialtyChoice: { ...std.specialtyChoice, [e.name]: ev.target.value }
+                                                } : std)
+                                            }))}
+                                            className="w-full bg-slate-50 border-none rounded-lg py-1.5 px-3 text-[10px] font-bold focus:ring-2 focus:ring-amber-500 outline-none appearance-none cursor-pointer"
+                                        >
+                                            <option value="">Choisir la matière...</option>
+                                            {[s.specialty1, s.specialty2].filter(Boolean).map(spec => (
+                                                <option key={spec} value={spec}>{spec}</option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            </div>
+        )}
+
+        <div className="mb-10 p-8 bg-slate-50 rounded-[2.5rem] border border-slate-100">
+            <h4 className="text-xs font-black text-slate-400 uppercase tracking-[0.2em] mb-6 text-center">Choix des documents à générer</h4>
+            <div className="flex flex-wrap justify-center gap-6">
+                {[
+                    { id: 'convocs', label: 'Convocations individuelles', icon: Mail },
+                    { id: 'pochettes', label: 'Étiquettes Pochettes Salle', icon: FileText },
+                    { id: 'pvs', label: 'PV de Salle (Format A3)', icon: ClipboardCheck },
+                    { id: 'consignes', label: 'Consignes Surveillants', icon: AlertTriangle }
+                ].map(doc => (
+                    <button 
+                        key={doc.id}
+                        onClick={() => setSelectedDocs(prev => ({ ...prev, [doc.id]: !prev[doc.id] }))}
+                        className={cn(
+                            "flex items-center gap-3 px-6 py-3 rounded-2xl border-2 transition-all active:scale-95",
+                            selectedDocs[doc.id] 
+                                ? "bg-indigo-600 border-indigo-600 text-white shadow-lg shadow-indigo-100" 
+                                : "bg-white border-slate-100 text-slate-400 hover:border-slate-200"
+                        )}
+                    >
+                        <doc.icon size={18} />
+                        <span className="text-[10px] font-black uppercase tracking-widest">{doc.label}</span>
+                    </button>
+                ))}
+            </div>
+        </div>
+
         <div className="p-10 bg-indigo-50/30 rounded-[3rem] border border-indigo-100/50 text-center">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl mx-auto mb-8">
+            <div className="flex justify-center mb-8">
                 <button 
-                  onClick={generatePochettes}
-                  className="flex items-center justify-center gap-4 py-5 bg-white text-slate-800 border border-slate-200 rounded-[2rem] font-black uppercase tracking-tighter text-sm hover:shadow-xl hover:shadow-indigo-200/40 hover:border-indigo-200 active:scale-95 transition-all group"
+                  onClick={() => {
+                      if (selectedDocs.convocs) generatePDF();
+                      if (selectedDocs.pochettes) generatePochettes();
+                      if (selectedDocs.pvs) generatePVs();
+                      if (selectedDocs.consignes) generateInstructions();
+                  }}
+                  className="flex items-center justify-center gap-6 py-6 px-12 bg-indigo-600 text-white rounded-[3rem] font-black uppercase tracking-[0.15em] text-lg hover:bg-indigo-700 hover:shadow-2xl hover:shadow-indigo-500/40 active:scale-95 transition-all shadow-xl shadow-indigo-100 w-full md:w-auto"
                 >
-                  <div className="p-2 bg-slate-100 rounded-xl text-slate-400 group-hover:text-indigo-600 group-hover:bg-indigo-50 transition-colors">
-                      <FileText size={20} />
-                  </div>
-                  Impression Pochettes
-                </button>
-
-                <button 
-                  onClick={generatePVs}
-                  className="flex items-center justify-center gap-4 py-5 bg-white text-slate-800 border border-slate-200 rounded-[2rem] font-black uppercase tracking-tighter text-sm hover:shadow-xl hover:shadow-indigo-200/40 hover:border-indigo-200 active:scale-95 transition-all group"
-                >
-                  <div className="p-2 bg-slate-100 rounded-xl text-slate-400 group-hover:text-rose-600 group-hover:bg-rose-50 transition-colors">
-                      <ClipboardCheck size={20} />
-                  </div>
-                  Générer PV de Salle (A3)
-                </button>
-
-                <button 
-                  onClick={generateInstructions}
-                  className="flex items-center justify-center gap-4 py-5 bg-white text-slate-800 border border-slate-200 rounded-[2rem] font-black uppercase tracking-tighter text-sm hover:shadow-xl hover:shadow-indigo-200/40 hover:border-indigo-200 active:scale-95 transition-all group"
-                >
-                  <div className="p-2 bg-slate-100 rounded-xl text-slate-400 group-hover:text-amber-600 group-hover:bg-amber-50 transition-colors">
-                      <FileText size={20} />
-                  </div>
-                  Imprimer Consignes
-                </button>
-                
-                <button 
-                  onClick={generatePDF}
-                  className="flex items-center justify-center gap-4 py-5 bg-indigo-600 text-white rounded-[2rem] font-black uppercase tracking-tighter text-sm hover:bg-indigo-700 hover:shadow-xl hover:shadow-indigo-500/30 active:scale-95 transition-all group shadow-lg shadow-indigo-100"
-                >
-                  <div className="p-2 bg-white/10 rounded-xl group-hover:scale-110 transition-transform">
-                      <Printer size={20} />
-                  </div>
-                  Générer Convocations
+                  <Printer size={28} />
+                  Lancer l'impression groupée
                 </button>
             </div>
             
             <div className="inline-flex items-center gap-3 text-amber-600 font-black text-[10px] uppercase tracking-widest bg-amber-50 px-6 py-3 rounded-2xl border border-amber-100/50">
-              <AlertTriangle size={14} className="animate-pulse" />
-              Impression Recto-Verso (Bords longs) recommandée
+               <AlertTriangle size={14} className="animate-pulse" />
+               Impression Recto-Verso (Bords longs) recommandée
             </div>
         </div>
       </div>

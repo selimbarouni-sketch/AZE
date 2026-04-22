@@ -997,7 +997,17 @@ export function SecretariatMatieres({ db }: SectionProps) {
             doc.setFont("helvetica", "bold");
             doc.text("SIGNATURE(S) DES SURVEILLANT(S) :", leftX, signaturesY);
             doc.setFont("helvetica", "normal");
-            doc.rect(leftX, signaturesY + 4, (pageWidth / 2) - 30, 15);
+            doc.rect(leftX, signaturesY + 4, (pageWidth / 4) - 20, 15);
+
+            // VISA DU CHEF - User requested Chef Signature on A3 Pouches
+            const visaX = leftX + (pageWidth / 4);
+            doc.setFont("helvetica", "bold");
+            doc.text("VISA DU CHEF D'ÉTABLISSEMENT :", visaX, signaturesY);
+            if (db.config.signatureImage) {
+                try { doc.addImage(db.config.signatureImage, 'PNG', visaX, signaturesY + 2, 35, 18); } catch(e){}
+            }
+            doc.setFontSize(10);
+            doc.text(db.config.director.name, visaX + 17.5, signaturesY + 22, { align: 'center' });
 
             // RIGHT HALF: COVER / ROOM INFO
             const rightX = pageWidth / 2 + 15;
@@ -1121,7 +1131,7 @@ export function SecretariatMatieres({ db }: SectionProps) {
             ], pageWidth / 2 + 20, 50);
 
             if (db.config.signatureImage) {
-                // Signature image removed from BACK page as per user request (signatures unique to first page)
+                try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 60, pageHeight - 50, 40, 20); } catch(e){}
             }
             doc.setFontSize(10);
             doc.setFont("helvetica", "bold");

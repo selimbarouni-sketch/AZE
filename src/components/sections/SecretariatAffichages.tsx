@@ -240,6 +240,16 @@ export function SecretariatAffichages({ db }: SectionProps) {
                 margin: { left: 15 },
                 tableWidth: 100
             });
+
+            // Visa du Chef
+            const visaX = 135;
+            doc.setFontSize(10);
+            doc.setFont("helvetica", "bold");
+            doc.text("VISA DU CHEF D'ÉTABLISSEMENT :", visaX, finalY + 4);
+            if (db.config.signatureImage) {
+                try { doc.addImage(db.config.signatureImage, 'PNG', visaX, finalY + 8, 40, 20); } catch(e){}
+            }
+            doc.text(db.config.director.name, visaX + 20, finalY + 32, { align: 'center' });
         }
       });
     });
@@ -301,6 +311,20 @@ export function SecretariatAffichages({ db }: SectionProps) {
             headStyles: { fillColor: [31, 41, 55], textColor: 255 },
             styles: { fontSize: 10, cellPadding: 3, fontStyle: 'bold' }
         });
+
+        // Chef Signature
+        const finalY = (doc as any).lastAutoTable.finalY + 15;
+        const pageHeight = doc.internal.pageSize.getHeight();
+        if (finalY < pageHeight - 40) {
+            const visaX = pageWidth - 60;
+            doc.setFontSize(10);
+            doc.setFont("helvetica", "bold");
+            doc.text("Le Chef d'Établissement", visaX, finalY);
+            if (db.config.signatureImage) {
+                try { doc.addImage(db.config.signatureImage, 'PNG', visaX - 10, finalY + 2, 35, 18); } catch(e){}
+            }
+            doc.text(db.config.director.name, visaX + 10, finalY + 25, { align: 'center' });
+        }
     });
 
     doc.deletePage(1);
@@ -350,8 +374,19 @@ export function SecretariatAffichages({ db }: SectionProps) {
           footStyles: { fillColor: [239, 68, 68], textColor: 255, fontStyle: 'bold' }
       });
 
+      const finalY = (doc as any).lastAutoTable.finalY + 20;
       doc.setFontSize(10);
-      doc.text(`Document généré le ${new Date().toLocaleDateString('fr-FR')}`, 20, (doc as any).lastAutoTable.finalY + 20);
+      doc.setFont("helvetica", "normal");
+      doc.text(`Document généré le ${new Date().toLocaleDateString('fr-FR')}`, 20, finalY);
+
+      // Signature Chef
+      const visaX = pageWidth - 60;
+      doc.setFont("helvetica", "bold");
+      doc.text("Le Chef d'Établissement", visaX, finalY);
+      if (db.config.signatureImage) {
+          try { doc.addImage(db.config.signatureImage, 'PNG', visaX - 10, finalY + 5, 40, 20); } catch(e){}
+      }
+      doc.text(db.config.director.name, visaX + 10, finalY + 30, { align: 'center' });
 
       doc.save(`Recapitulatif_Effectifs_${db.config.examType}.pdf`);
   };

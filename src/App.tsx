@@ -80,7 +80,8 @@ const INITIAL_DB: DB = {
   },
   uiState: {
     activeDataset: "DNB Blanc",
-    locked: { teachers: false, rooms: false }
+    locked: { teachers: false, rooms: false },
+    isAdmin: true
   },
   ...createEmptyDataset("DNB Blanc")
 };
@@ -234,6 +235,9 @@ export default function App() {
       db.config.theme === 'slate' ? "bg-slate-50 text-slate-900" :
       db.config.theme === 'azure' ? "bg-sky-50 text-sky-950 theme-azure" :
       db.config.theme === 'midnight' ? "bg-slate-950 text-white theme-midnight" :
+      db.config.theme === 'menthe' ? "bg-[#f0f9f6] text-[#064e3b]" :
+      db.config.theme === 'neige' ? "bg-[#f8fafc] text-[#0f172a]" :
+      db.config.theme === 'olive' ? "bg-[#fdfbf7] text-[#3f6212]" :
       "bg-slate-50 text-slate-900"
     )}>
       <Sidebar 
@@ -243,6 +247,7 @@ export default function App() {
         year={db.config.year}
         logo={db.config.logo}
         theme={db.config.theme}
+        isAdmin={db.uiState.isAdmin}
       />
       
       <main className="flex-1 flex flex-col overflow-hidden">

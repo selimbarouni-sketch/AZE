@@ -27,9 +27,10 @@ interface SidebarProps {
   year: string;
   logo?: string;
   theme?: string;
+  isAdmin?: boolean;
 }
 
-export function Sidebar({ activeSection, setActiveSection, examType, year, logo, theme }: SidebarProps) {
+export function Sidebar({ activeSection, setActiveSection, examType, year, logo, theme, isAdmin = true }: SidebarProps) {
   const [openSubmenus, setOpenSubmenus] = useState<Record<string, boolean>>({
     data: false,
     planning: false,
@@ -124,35 +125,39 @@ export function Sidebar({ activeSection, setActiveSection, examType, year, logo,
       <nav className="flex-1 px-4 py-2 space-y-1 pb-10">
         <MenuItem id="config" label="Configuration" icon={Settings} />
         
-        <div className="py-2">
-          <SubmenuHeader label="Données" icon={Box} menuKey="data" />
-          {openSubmenus.data && (
-            <div className={cn(
-                "mt-1 space-y-1 ml-1 border-l-2",
-                isMidnight ? "border-slate-800" : "border-slate-100"
-            )}>
-              <SubmenuItem id="data-eleves" label="Personnes" />
-              <SubmenuItem id="data-salles" label="Salles" />
-              <SubmenuItem id="data-profs" label="Équipe" />
-              <SubmenuItem id="data-amenagements" label="Aménagements" />
+        {isAdmin && (
+          <>
+            <div className="py-2">
+              <SubmenuHeader label="Données" icon={Box} menuKey="data" />
+              {openSubmenus.data && (
+                <div className={cn(
+                    "mt-1 space-y-1 ml-1 border-l-2",
+                    isMidnight ? "border-slate-800" : "border-slate-100"
+                )}>
+                  <SubmenuItem id="data-eleves" label="Personnes" />
+                  <SubmenuItem id="data-salles" label="Salles" />
+                  <SubmenuItem id="data-profs" label="Équipe" />
+                  <SubmenuItem id="data-amenagements" label="Aménagements" />
+                </div>
+              )}
             </div>
-          )}
-        </div>
 
-        <MenuItem id="organization" label="Répartition" icon={Puzzle} />
+            <MenuItem id="organization" label="Répartition" icon={Puzzle} />
 
-        <div className="py-2">
-          <SubmenuHeader label="Planning" icon={Calendar} menuKey="planning" />
-          {openSubmenus.planning && (
-            <div className={cn(
-                "mt-1 space-y-1 ml-1 border-l-2",
-                isMidnight ? "border-slate-800" : "border-slate-100"
-            )}>
-              <SubmenuItem id="planning-rooms" label="Par Salles" />
-              <SubmenuItem id="planning-profs" label="Par Profs" />
+            <div className="py-2">
+              <SubmenuHeader label="Planning" icon={Calendar} menuKey="planning" />
+              {openSubmenus.planning && (
+                <div className={cn(
+                    "mt-1 space-y-1 ml-1 border-l-2",
+                    isMidnight ? "border-slate-800" : "border-slate-100"
+                )}>
+                  <SubmenuItem id="planning-rooms" label="Par Salles" />
+                  <SubmenuItem id="planning-profs" label="Par Profs" />
+                </div>
+              )}
             </div>
-          )}
-        </div>
+          </>
+        )}
 
         <div className="py-2">
           <SubmenuHeader label="Convocations" icon={Mail} menuKey="convoc" />
@@ -233,8 +238,8 @@ export function Sidebar({ activeSection, setActiveSection, examType, year, logo,
             <p className={cn(
                 "text-sm font-semibold truncate",
                 isMidnight ? "text-slate-100" : "text-slate-800"
-            )}>Admin</p>
-            <p className="text-xs text-slate-400">College Premium</p>
+            )}>{isAdmin ? "Administrateur" : "Consultation"}</p>
+            <p className="text-xs text-slate-400">{isAdmin ? "Accès Complet" : "Lecture Seule"}</p>
           </div>
         </div>
       </div>

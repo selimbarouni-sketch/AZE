@@ -31,7 +31,8 @@ export interface Config {
   txtPochetteMatieres?: string;
   txtConvocInfo?: string;
   txtConvocProfsInfo?: string;
-  theme?: 'azure' | 'organic' | 'nordic' | 'soft' | 'slate' | 'midnight';
+  theme?: 'azure' | 'organic' | 'nordic' | 'soft' | 'slate' | 'midnight' | 'menthe' | 'neige' | 'olive';
+  headTitle?: 'Le Principal' | 'La Principale' | 'Le Provenseur' | 'La Proviseure' | 'Le Chef d'Établissement' | 'La Cheffe d'Établissement';
 }
 
 export interface Slot {
@@ -73,6 +74,7 @@ export interface Student {
   specialty?: string;
   specialty1?: string;
   specialty2?: string;
+  specialtyChoice?: Record<string, string>; // Maps date string or exam index to specialty name
   profRepetiteur?: string;
 }
 
@@ -157,5 +159,6 @@ export interface DB extends ExamDataset {
   uiState: {
     activeDataset: string;
     locked: Record<string, boolean>; // Global locks if needed
+    isAdmin: boolean;
   };
 }
