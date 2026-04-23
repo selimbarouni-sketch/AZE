@@ -146,26 +146,65 @@ export function SecretariatAffichages({ db }: SectionProps) {
     const pageHeight = doc.internal.pageSize.getHeight();
 
     let pageAdded = false;
+    const dates = Array.from(new Set(db.exams.map(e => e.date))).sort();
 
     db.exams.forEach((exam, eIdx) => {
-      // Improved robust room iteration
+      if (examFilter !== 'ALL' && exam.name !== examFilter) return;
+
+      const dayIdx = dates.indexOf(exam.date);
       const activeRooms = Object.keys(db.distribution).filter(rName => db.distribution[rName]?.length > 0);
       
       activeRooms.forEach((roomName) => {
         const room = db.rooms.find(r => r.nom === roomName) || { nom: roomName, isTT: false } as any;
+        
+        let studentsInRoom = [...(db.distribution[roomName] || [])];
+        if (classFilter !== 'ALL') {
+          studentsInRoom = studentsInRoom.filter(s => s.classe === classFilter);
+        }
+
+        const getStudentSpec = (s: any) => {
+            const choice = s.specialtyChoice?.[exam.name] || 
+                           Object.entries(s.specialtyChoice || {}).find(([k]) => k.toLowerCase() === exam.name.toLowerCase())?.[1];
+            if (choice) return choice;
+            if (exam.specialty) return exam.specialty;
+            if (dayIdx === 0 && s.specialty1) return s.specialty1;
+            if (dayIdx === 1 && s.specialty2) return s.specialty2;
+            return s.specialty || s.mef || "-";
+        };
+
+        // Filter students for THIS exam if exam filter is on
+        // Actually, for specialty emargement, we usually want everyone in the room who takes an EDS
+        const relevantStudents = studentsInRoom.filter(student => {
+            if (examFilter === 'ALL') return true;
+            if (getLevelRank(student.classe) < 30) return true;
+            
+            const spec = getStudentSpec(student);
+            // If the exam has a specific specialty, only show matching students
+            if (exam.specialty && spec.toUpperCase() !== exam.specialty.toUpperCase()) return false;
+            
+            // If the student has a choice for this exam, they should be here
+            if (student.specialtyChoice?.[exam.name]) return true;
+            
+            return true;
+        }).sort((a,b) => {
+            const specA = getStudentSpec(a);
+            const specB = getStudentSpec(b);
+            return specA.localeCompare(specB) || a.nom.localeCompare(b.nom);
+        });
+
+        if (relevantStudents.length === 0) return;
+
         doc.addPage();
         pageAdded = true;
 
-        // 1. Header Logos (Centered) - Format 604x91 respecté
+        // 1. Header Logos (Centered)
         if (db.config.logo) {
           const logoWidth = 100;
           const logoHeight = 15;
           try {
             doc.addImage(db.config.logo, 'JPEG', (pageWidth - logoWidth) / 2, 10, logoWidth, logoHeight);
           } catch (e) {
-            try {
-                doc.addImage(db.config.logo, 'PNG', (pageWidth - logoWidth) / 2, 10, logoWidth, logoHeight);
-            } catch (e2) {}
+            try { doc.addImage(db.config.logo, 'PNG', (pageWidth - logoWidth) / 2, 10, logoWidth, logoHeight); } catch (e2) {}
           }
         }
 
@@ -200,37 +239,17 @@ export function SecretariatAffichages({ db }: SectionProps) {
         doc.text(`Date : ${new Date(exam.date).toLocaleDateString('fr-FR')}`, 120, 62);
         doc.text(`Horaire : ${exam.time} (Std) / ${exam.timeTT} (TT)`, 120, 67);
 
-        // 3. Table of Students (LARGER COLUMNS)
-        const getStudentSpecialty = (s: any) => {
-            const dates = Array.from(new Set(db.exams.map(e => e.date))).sort();
-            const dayIdx = dates.indexOf(exam.date);
-
-            const choice = s.specialtyChoice?.[exam.name] || 
-                           Object.entries(s.specialtyChoice || {}).find(([k]) => k.toLowerCase() === exam.name.toLowerCase())?.[1];
-            if (choice) return choice;
-            if (exam.specialty) return exam.specialty;
-            if (dayIdx === 0 && s.specialty1) return s.specialty1;
-            if (dayIdx === 1 && s.specialty2) return s.specialty2;
-            return s.specialty || s.mef || "-";
-        };
-
-        const students = [...(db.distribution[roomName] || [])].sort((a,b) => {
-            const specA = getStudentSpecialty(a);
-            const specB = getStudentSpecialty(b);
-            return specA.localeCompare(specB) || a.nom.localeCompare(b.nom);
-        });
-
-        // Prepare table data
-        const tableBody: any[] = students.map(s => [
+        // 3. Table of Students
+        const tableBody: any[] = relevantStudents.map(s => [
             `${s.nom.toUpperCase()} ${s.prenom}`,
-            s.tt ? (s.profRepetiteur ? `OUI (${s.profRepetiteur})` : 'OUI') : 'NON',
+            s.tt ?'OUI' : 'NON',
             "", // Empty for signature
-            getStudentSpecialty(s)
+            getStudentSpec(s).toUpperCase()
         ]);
 
         autoTable(doc, {
             startY: 75,
-            head: [['NOM ET PRÉNOM DU CANDIDAT', 'AMÉNAGEMENT', 'SIGNATURE', 'EDS']],
+            head: [['NOM ET PRÉNOM DU CANDIDAT', 'AMÉN.', 'SIGNATURE', 'EDS']],
             body: tableBody,
             theme: 'grid',
             headStyles: { 
@@ -242,24 +261,24 @@ export function SecretariatAffichages({ db }: SectionProps) {
             },
             styles: { 
                 fontSize: 10, 
-                cellPadding: 7, 
+                cellPadding: 6, 
                 lineColor: [0, 0, 0], 
                 lineWidth: 0.3,
                 valign: 'middle'
             },
             columnStyles: {
-                0: { cellWidth: 70 }, // Wide name column
-                1: { cellWidth: 35, fontSize: 8, halign: 'center' },
-                2: { cellWidth: 45 }, // Large signature column
-                3: { cellWidth: 25, halign: 'center', fontStyle: 'bold', fillColor: [240, 255, 240] } 
+                0: { cellWidth: 75 }, 
+                1: { cellWidth: 15, fontSize: 8, halign: 'center' },
+                2: { cellWidth: 55 }, 
+                3: { cellWidth: 35, halign: 'center', fontStyle: 'bold', fillColor: [240, 255, 240] } 
             },
             margin: { left: 15, right: 15 },
             didParseCell: (data) => {
                 if (data.section === 'body' && data.column.index === 3) {
                     const rowIndex = data.row.index;
-                    const specialty = getStudentSpecialty(students[rowIndex]);
-                    const count = students.filter(st => getStudentSpecialty(st) === specialty).length;
-                    const firstIndex = students.findIndex(st => getStudentSpecialty(st) === specialty);
+                    const specialty = tableBody[rowIndex][3];
+                    const count = tableBody.filter(row => row[3] === specialty).length;
+                    const firstIndex = tableBody.findIndex(row => row[3] === specialty);
 
                     if (rowIndex === firstIndex) {
                         data.cell.rowSpan = count;
@@ -267,51 +286,34 @@ export function SecretariatAffichages({ db }: SectionProps) {
                         data.cell.text = [];
                     }
                 }
-            },
-            didDrawCell: (data) => {
-                // Vertical text for Specialty
-                if (data.section === 'body' && data.column.index === 3 && (data.cell as any).rowSpan > 0) {
-                    const cell = data.cell;
-                    const specialty = getStudentSpecialty(students[data.row.index]);
-                    
-                    doc.setFontSize(12);
-                    doc.setFont("helvetica", "bold");
-                    doc.setTextColor(0);
-                    
-                    const charList = specialty.substring(0, 12).split('');
-                    const spacing = 6;
-                    const startY = cell.y + (cell.height / 2) - ((charList.length * spacing) / 2) + 3;
-                    
-                    charList.forEach((char, i) => {
-                        doc.text(char, cell.x + cell.width / 2, startY + (i * spacing), { align: 'center' });
-                    });
-                }
             }
         });
 
         // 4. Professor Signature Block
-        const finalY = (doc as any).lastAutoTable.finalY + 15;
-        if (finalY < pageHeight - 50) {
+        const finalTableY = (doc as any).lastAutoTable.finalY;
+        const footerY = Math.max(finalTableY + 10, pageHeight - 60);
+
+        if (footerY < pageHeight - 20) {
             autoTable(doc, {
-                startY: finalY,
+                startY: footerY,
                 head: [['Professeurs surveillants', 'Émargement']],
                 body: [['', ''], ['', '']],
                 theme: 'grid',
                 headStyles: { fillColor: [230, 230, 230], textColor: 0, halign: 'center' },
                 styles: { cellPadding: 8, lineColor: [0, 0, 0], lineWidth: 0.5 },
                 margin: { left: 15 },
-                tableWidth: 100
+                tableWidth: 90
             });
 
             // Visa du Chef
-            const visaX = 135;
+            const visaX = pageWidth - 70;
             doc.setFontSize(10);
             doc.setFont("helvetica", "bold");
-            doc.text(`${db.config.director.civ.toUpperCase()} :`, visaX, finalY + 4);
+            doc.text(`${db.config.director.civ.toUpperCase()} :`, visaX, footerY + 5);
             if (db.config.signatureImage) {
-                try { doc.addImage(db.config.signatureImage, 'PNG', visaX, finalY + 8, 40, 20); } catch(e){}
+                try { doc.addImage(db.config.signatureImage, 'PNG', visaX - 5, footerY + 8, 40, 20); } catch(e){}
             }
-            doc.text(db.config.director.name, visaX + 20, finalY + 32, { align: 'center' });
+            doc.text(db.config.director.name, visaX + 20, footerY + 35, { align: 'center' });
         }
       });
     });
@@ -320,7 +322,7 @@ export function SecretariatAffichages({ db }: SectionProps) {
         doc.deletePage(1);
         doc.save(`Emargement_Specialites_${db.config.year}.pdf`);
     } else {
-        alert("Aucune donnée disponible pour générer ce document.");
+        alert("Aucune donnée disponible pour générer ce document. Vérifiez vos filtres (Classe / Matière) et assurez-vous que les élèves sont répartis.");
     }
   };
 
