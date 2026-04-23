@@ -305,7 +305,7 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
 
             autoTable(doc, {
                 startY: 75,
-                head: [['Nom / Prénom du candidat', 'Spécialité / Classe', 'Observations (Absence, Retard, Motif)']],
+                head: [['Nom / Prénom du candidat', 'Spécialité', 'Observations (Absence, Retard, Motif)']],
                 body: pvTableBody,
                 theme: 'grid',
                 styles: { fontSize: 7, cellPadding: 2 },

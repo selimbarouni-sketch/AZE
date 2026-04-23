@@ -110,7 +110,7 @@ export function SecretariatDailyRecap({ db }: SectionProps) {
           doc.setTextColor(0);
           doc.text(db.config.director.name, pageWidth - 40, pageHeight - 20, { align: 'center' });
           doc.setFont("helvetica", "normal");
-          doc.text("Le Chef d'Établissement", pageWidth - 40, pageHeight - 15, { align: 'center' });
+          doc.text(db.config.director.civ, pageWidth - 40, pageHeight - 15, { align: 'center' });
       });
 
       doc.save(`Recap_Journalier_Surveillants_${db.config.examType}.pdf`);
@@ -195,7 +195,9 @@ export function SecretariatDailyRooms({ db }: SectionProps) {
                         const specialtiesCount: Record<string, number> = {};
                         roomStudents.forEach(s => {
                             if (getLevelRank(s.classe) === 30) {
-                                const spec = (s.specialtyChoice && s.specialtyChoice[exam.name]) || s.specialty || "Sans Spé";
+                                const spec = (s.specialtyChoice?.[exam.name] || 
+                                               Object.entries(s.specialtyChoice || {}).find(([k]) => k.toLowerCase() === exam.name.toLowerCase())?.[1] || 
+                                               s.specialty || s.mef || "-").toUpperCase();
                                 specialtiesCount[spec] = (specialtiesCount[spec] || 0) + 1;
                             }
                         });
@@ -238,7 +240,7 @@ export function SecretariatDailyRooms({ db }: SectionProps) {
             doc.setTextColor(0);
             doc.text(db.config.director.name, pageWidth - 40, pageHeight - 20, { align: 'center' });
             doc.setFont("helvetica", "normal");
-            doc.text("Le Chef d'Établissement", pageWidth - 40, pageHeight - 15, { align: 'center' });
+            doc.text(db.config.director.civ, pageWidth - 40, pageHeight - 15, { align: 'center' });
         });
   
         doc.save(`Recap_Journalier_Salles_${db.config.examType}.pdf`);
@@ -370,7 +372,7 @@ export function SecretariatSeatingPlans({ db }: SectionProps) {
                 doc.setFont("helvetica", "bold");
                 doc.text(db.config.director.name, pageWidth - 40, pageHeight - 20, { align: 'center' });
                 doc.setFont("helvetica", "normal");
-                doc.text("Le Chef d'Établissement", pageWidth - 40, pageHeight - 15, { align: 'center' });
+                doc.text(db.config.director.civ, pageWidth - 40, pageHeight - 15, { align: 'center' });
             });
         });
 
@@ -600,7 +602,7 @@ export function StudentConvocations({ db }: SectionProps) {
         doc.setTextColor(0);
         doc.text(db.config.director.name, pageWidth - 40, pageHeight - 20, { align: 'center' });
         doc.setFont("helvetica", "normal");
-        doc.text("Le Chef d'Établissement", pageWidth - 40, pageHeight - 15, { align: 'center' });
+        doc.text(db.config.director.civ, pageWidth - 40, pageHeight - 15, { align: 'center' });
     });
 
     const levelName = levelFilter === '3' ? 'DNB' : levelFilter === '1' ? 'EAF' : levelFilter === 't' ? 'BAC' : 'TOUS';
@@ -1013,7 +1015,7 @@ export function SecretariatMatieres({ db }: SectionProps) {
 
             autoTable(doc, {
                 startY: 85,
-                head: [['#', 'Nom & Prénom', 'Classe', 'Spécialités', 'T.T.', 'Émargement']],
+                head: [['#', 'Nom & Prénom', 'Classe', 'Spécialité', 'T.T.', 'Émargement']],
                 body: examStudents.sort((a, b) => {
                     const rankA = getLevelRank(a.classe);
                     const rankB = getLevelRank(b.classe);
@@ -1082,7 +1084,7 @@ export function SecretariatMatieres({ db }: SectionProps) {
             // VISA DU CHEF - User requested Chef Signature on A3 Pouches
             const visaX = leftX + (pageWidth / 4);
             doc.setFont("helvetica", "bold");
-            doc.text("VISA DU CHEF D'ÉTABLISSEMENT :", visaX, signaturesY);
+            doc.text(`VISA DE/DU ${db.config.director.civ.toUpperCase()} :`, visaX, signaturesY);
             if (db.config.signatureImage) {
                 try { doc.addImage(db.config.signatureImage, 'PNG', visaX, signaturesY + 2, 35, 18); } catch(e){}
             }
@@ -1194,21 +1196,40 @@ export function SecretariatMatieres({ db }: SectionProps) {
             doc.setTextColor(41, 128, 185);
             doc.text("CONSIGNES SURVEILLANCE", pageWidth * 0.75, 35, { align: 'center' });
             doc.setTextColor(0);
-            doc.setFontSize(10);
+            doc.setFontSize(9);
             doc.setFont("helvetica", "normal");
-            doc.text([
-                "1. Arriver 15 minutes avant le début de l'épreuve.",
-                "2. Vérifier l'identité de chaque candidat.",
-                "3. Faire émarger les candidats sur la liste.",
-                "4. Ne jamais laisser les élèves seuls en salle.",
-                "5. Rapporter la pochette au secrétariat dès la fin.",
-                "",
-                "CONSIGNES CANDIDATS :",
-                "• Silence absolu dès l'entrée.",
-                "• Brouillons fournis obligatoires.",
-                "• Cartouche interdite (encre effaçable).",
-                "• Téléphones dans les sacs éteints."
-            ], pageWidth / 2 + 20, 50);
+            
+            const consSurv = [
+                "- Se présenter en salle au moins 15 minutes avant le début de l’épreuve.",
+                "- Vérifier l’identité de chaque candidat.",
+                "- Accompagner les élèves dans le remplissage de la cartouche.",
+                "- Faire signer la feuille d’émargement à tous les candidats.",
+                "- Déposer la pochette d’examen au secrétariat des examens immédiatement après l’épreuve."
+            ];
+            doc.text(consSurv, pageWidth / 2 + 20, 45);
+
+            doc.setFontSize(14);
+            doc.setFont("helvetica", "bold");
+            doc.setTextColor(211, 84, 0);
+            doc.text("CONSIGNES CANDIDATS", pageWidth * 0.75, 85, { align: 'center' });
+            doc.setTextColor(0);
+            doc.setFontSize(8);
+            doc.setFont("helvetica", "normal");
+
+            const consCandRaw = [
+                "1. Observer un silence strict dès l’entrée dans la salle.",
+                "2. Utiliser exclusivement les brouillons fournis par l’établissement.",
+                "3. Aucun échange de matériel n’est autorisé.",
+                "4. Les téléphones doivent être éteints et rangés dans les sacs, déposés au fond de la salle.",
+                "5. Aucune sortie anticipée n’est autorisée : les candidats doivent rester en salle, dans le calme, jusqu’à 10 minutes avant la fin de l’épreuve pour les élèves de 3è, et 30 minutes pour les élèves de 1re et de terminale."
+            ];
+
+            let candY = 95;
+            consCandRaw.forEach(line => {
+                const splitLine = doc.splitTextToSize(line, (pageWidth / 2) - 40);
+                doc.text(splitLine, pageWidth / 2 + 20, candY);
+                candY += (splitLine.length * 4) + 2;
+            });
 
             if (db.config.signatureImage) {
                 try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 60, pageHeight - 50, 40, 20); } catch(e){}
@@ -1217,7 +1238,7 @@ export function SecretariatMatieres({ db }: SectionProps) {
             doc.setFont("helvetica", "bold");
             doc.text(db.config.director.name, pageWidth - 40, pageHeight - 25, { align: 'center' });
             doc.setFont("helvetica", "normal");
-            doc.text("Le Chef d'Établissement", pageWidth - 40, pageHeight - 20, { align: 'center' });
+            doc.text(db.config.director.civ, pageWidth - 40, pageHeight - 20, { align: 'center' });
         });
     });
 
@@ -1290,7 +1311,7 @@ export function SecretariatLots({ db }: SectionProps) {
      doc.setFont("helvetica", "bold");
      doc.text(db.config.director.name, pageWidth - 40, pageHeight - 25, { align: 'center' });
      doc.setFont("helvetica", "normal");
-     doc.text("Le Chef d'Établissement", pageWidth - 40, pageHeight - 20, { align: 'center' });
+     doc.text(db.config.director.civ, pageWidth - 40, pageHeight - 20, { align: 'center' });
 
      doc.save(`Lots_Copies_${db.config.examType}.pdf`);
   };

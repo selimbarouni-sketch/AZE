@@ -150,7 +150,7 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
       doc.setTextColor(0);
       doc.text(db.config.director.name, pageWidth - 35, pageHeight - 20, { align: 'center' });
       doc.setFont("helvetica", "normal");
-      doc.text("Le Chef d'Établissement", pageWidth - 35, pageHeight - 15, { align: 'center' });
+      doc.text(db.config.director.civ, pageWidth - 35, pageHeight - 15, { align: 'center' });
     });
 
     doc.save(`Planning_Surveillance_${db.config.examType}.pdf`);
@@ -230,7 +230,7 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
     doc.setFont("helvetica", "bold");
     doc.text(db.config.director.name, pageWidth - 40, pageHeight - 25, { align: 'center' });
     doc.setFont("helvetica", "normal");
-    doc.text("Le Chef d'Établissement", pageWidth - 40, pageHeight - 20, { align: 'center' });
+    doc.text(db.config.director.civ, pageWidth - 40, pageHeight - 20, { align: 'center' });
 
     doc.save(`Synthese_Heures_Professeurs_${db.config.examType}.pdf`);
   };
@@ -310,7 +310,7 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
           doc.setTextColor(0);
           doc.text(db.config.director.name, pageWidth - 35, pageHeight - 20, { align: 'center' });
           doc.setFont("helvetica", "normal");
-          doc.text("Le Chef d'Établissement", pageWidth - 35, pageHeight - 15, { align: 'center' });
+          doc.text(db.config.director.civ, pageWidth - 35, pageHeight - 15, { align: 'center' });
       });
 
       doc.deletePage(1);

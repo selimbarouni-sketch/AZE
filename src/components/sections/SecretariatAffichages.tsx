@@ -121,7 +121,7 @@ export function SecretariatAffichages({ db }: SectionProps) {
             const finalY = (doc as any).lastAutoTable.finalY + 10;
             if (finalY < doc.internal.pageSize.getHeight() - 40) {
                 doc.setFontSize(8);
-                doc.text("Le Chef d'Établissement", pageWidth - 50, finalY + 10);
+                doc.text(db.config.director.civ, pageWidth - 50, finalY + 10);
                 if (db.config.signatureImage) {
                     try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 60, finalY + 12, 30, 15); } catch(e){}
                 }
@@ -391,9 +391,11 @@ export function SecretariatAffichages({ db }: SectionProps) {
                     }
                 }
                 
-                // Fix for the user request: Terminales don't pass Français (grammaire)
-                if (getLevelRank(student.classe) === 30 && exam.name.toLowerCase().includes("français")) {
-                    spec = "SPÉCIALITÉ"; // Or leave blank if it's really wrong
+                // Fix for the user request: Use the resolved specialty choice for Terminales
+                if (getLevelRank(student.classe) === 30) {
+                    const choice = student.specialtyChoice?.[exam.name] || 
+                                   Object.entries(student.specialtyChoice || {}).find(([k]) => k.toLowerCase() === exam.name.toLowerCase())?.[1];
+                    if (choice) spec = choice;
                 }
                 
                 if (spec) {
