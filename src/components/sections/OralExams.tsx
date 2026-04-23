@@ -276,10 +276,17 @@ export function OralExams({ db, updateDb }: SectionProps) {
 
       doc.setTextColor(0);
       doc.setFont("helvetica", "normal");
-      const sigY = pageHeight - 40;
+      const sigY = pageHeight - 45;
       doc.text(`Fait à ${db.config.city || "Djerba"}, le ${new Date().toLocaleDateString('fr-FR')}`, pageWidth - 15, sigY, { align: 'right' });
+      
+      const sigBlockY = sigY + 5;
+      if (db.config.signatureImage) {
+          try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 50, sigBlockY, 35, 18); } catch(e){}
+      }
       doc.setFont("helvetica", "bold");
-      doc.text(db.config.director.name, pageWidth - 15, sigY + 20, { align: 'right' });
+      doc.text(db.config.director.name, pageWidth - 15, sigBlockY + 24, { align: 'right' });
+      doc.setFont("helvetica", "normal");
+      doc.text(db.config.director.civ, pageWidth - 15, sigBlockY + 29, { align: 'right' });
     });
 
     doc.save(`Convocations_Eleves_${oralConfig.type}.pdf`);
@@ -343,10 +350,17 @@ export function OralExams({ db, updateDb }: SectionProps) {
       doc.setFontSize(11);
       doc.text("Nous vous remercions de bien vouloir vous présenter 15 minutes avant le début des épreuves pour la mise en place et d'éventuelles consignes de dernière minute.", 15, currentY + 10, { maxWidth: pageWidth - 30 });
 
-      const sigY = pageHeight - 40;
+      const sigY = pageHeight - 45;
       doc.text(`Fait à ${db.config.city || "Djerba"}, le ${new Date().toLocaleDateString('fr-FR')}`, pageWidth - 15, sigY, { align: 'right' });
+      
+      const sigBlockY = sigY + 5;
+      if (db.config.signatureImage) {
+          try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 50, sigBlockY, 35, 18); } catch(e){}
+      }
       doc.setFont("helvetica", "bold");
-      doc.text(db.config.director.name, pageWidth - 15, sigY + 20, { align: 'right' });
+      doc.text(db.config.director.name, pageWidth - 15, sigBlockY + 24, { align: 'right' });
+      doc.setFont("helvetica", "normal");
+      doc.text(db.config.director.civ, pageWidth - 15, sigBlockY + 29, { align: 'right' });
     });
 
     doc.save(`Convocations_Profs_${oralConfig.type}.pdf`);
@@ -394,6 +408,24 @@ export function OralExams({ db, updateDb }: SectionProps) {
           styles: { fontSize: 8, cellPadding: 2 },
           columnStyles: { 0: { fontStyle: 'bold', halign: 'center', cellWidth: 20 } }
        });
+
+       // Signature block
+       const finalY = (doc as any).lastAutoTable.finalY + 15;
+       const pageHeight = doc.internal.pageSize.getHeight();
+       if (finalY < pageHeight - 50) {
+         doc.setFontSize(10);
+         doc.setFont("helvetica", "normal");
+         doc.text(`Fait à ${db.config.city || "Djerba"}, le ${new Date().toLocaleDateString('fr-FR')}`, pageWidth - 15, finalY, { align: 'right' });
+         
+         const sigBlockY = finalY + 5;
+         if (db.config.signatureImage) {
+             try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 55, sigBlockY, 35, 18); } catch(e){}
+         }
+         doc.setFont("helvetica", "bold");
+         doc.text(db.config.director.name, pageWidth - 15, sigBlockY + 24, { align: 'right' });
+         doc.setFont("helvetica", "normal");
+         doc.text(db.config.director.civ, pageWidth - 15, sigBlockY + 29, { align: 'right' });
+       }
     });
 
     doc.save(`Planning_Global_${oralConfig.type}.pdf`);

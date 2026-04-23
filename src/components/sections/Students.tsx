@@ -1,6 +1,6 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import { DB, Student } from '../../types';
-import { Lock, Unlock, Upload, Plus, Trash2, Tag, FileSpreadsheet, Download, Users } from 'lucide-react';
+import { Lock, Unlock, Upload, Plus, Trash2, Tag, FileSpreadsheet, Download, Users, Search, Filter } from 'lucide-react';
 import { cn, DEFAULT_LABELS, getLevelRank } from '../../lib/utils';
 import * as XLSX from 'xlsx';
 
@@ -11,6 +11,9 @@ interface SectionProps {
 
 export function Students({ db, updateDb }: SectionProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [filterSpec, setFilterSpec] = useState('ALL');
+  const [filterClasse, setFilterClasse] = useState('ALL');
   const isLocked = db.uiState.locked.students;
 
   const toggleLock = () => {
@@ -124,6 +127,22 @@ export function Students({ db, updateDb }: SectionProps) {
     }));
   };
 
+  // Get unique lists for filters
+  const classesList = Array.from(new Set(db.students.map(s => s.classe))).sort();
+  const specialtiesList = Array.from(new Set(db.students.flatMap(s => [s.specialty, s.specialty1, s.specialty2]).filter(Boolean))).sort();
+
+  const filteredStudents = db.students.filter(student => {
+    const matchesSearch = student.nom.toLowerCase().includes(searchTerm.toLowerCase()) || 
+                          student.prenom.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesClasse = filterClasse === 'ALL' || student.classe === filterClasse;
+    const matchesSpec = filterSpec === 'ALL' || 
+                        student.specialty === filterSpec || 
+                        student.specialty1 === filterSpec || 
+                        student.specialty2 === filterSpec;
+    
+    return matchesSearch && matchesClasse && matchesSpec;
+  });
+
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-300">
       <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-100">
@@ -181,30 +200,88 @@ export function Students({ db, updateDb }: SectionProps) {
           </div>
         )}
 
+        <div className="mb-6 flex flex-wrap gap-4 items-end">
+          {/* Search Bar */}
+          <div className="flex-1 min-w-[300px]">
+            <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 ml-1">Rechercher</label>
+            <div className="relative group">
+              <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400 group-focus-within:text-indigo-500 transition-colors">
+                <Search size={16} />
+              </div>
+              <input 
+                type="text"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Nom ou prénom..."
+                className="w-full bg-slate-50 border border-slate-100 rounded-2xl py-3 pl-11 pr-4 text-sm font-bold focus:ring-2 focus:ring-indigo-500 outline-none transition-all placeholder:text-slate-300"
+              />
+            </div>
+          </div>
+
+          {/* Class Filter */}
+          <div className="w-32">
+            <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 ml-1">Classe</label>
+            <div className="relative">
+              <select 
+                value={filterClasse}
+                onChange={(e) => setFilterClasse(e.target.value)}
+                className="w-full bg-slate-50 border border-slate-100 rounded-2xl py-3 px-4 text-sm font-bold focus:ring-2 focus:ring-indigo-500 outline-none appearance-none cursor-pointer transition-all"
+              >
+                <option value="ALL">TOUTES</option>
+                {classesList.map(c => <option key={c} value={c}>{c}</option>)}
+              </select>
+              <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
+                <Filter size={12} />
+              </div>
+            </div>
+          </div>
+
+          {/* Specialty Filter */}
+          <div className="w-48">
+            <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 ml-1">Spécialité</label>
+            <div className="relative">
+              <select 
+                value={filterSpec}
+                onChange={(e) => setFilterSpec(e.target.value)}
+                className="w-full bg-slate-50 border border-slate-100 rounded-2xl py-3 px-4 text-sm font-bold focus:ring-2 focus:ring-indigo-500 outline-none appearance-none cursor-pointer transition-all"
+              >
+                <option value="ALL">TOUTES</option>
+                {specialtiesList.map(s => <option key={s} value={s}>{s}</option>)}
+              </select>
+              <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
+                <Filter size={12} />
+              </div>
+            </div>
+          </div>
+
+          <div className="flex gap-2 ml-auto">
+            {!isLocked && (
+              <button 
+                onClick={addStudent}
+                className="flex items-center gap-2 bg-emerald-500 text-white px-6 py-3 rounded-2xl font-bold hover:bg-emerald-600 transition-all shadow-lg shadow-emerald-100 active:scale-95"
+              >
+                <Plus size={20} />
+                Nouveau
+              </button>
+            )}
+          </div>
+        </div>
+
         <div className="mb-6 flex flex-wrap gap-3">
-          {!isLocked && (
-            <button 
-              onClick={addStudent}
-              className="flex items-center gap-2 bg-emerald-500 text-white px-5 py-2.5 rounded-xl font-bold hover:bg-emerald-600 transition-all shadow-md shadow-emerald-100 active:scale-95"
-            >
-              <Plus size={18} />
-              Nouvel élève
-            </button>
-          )}
           <button 
-            className="flex items-center gap-2 bg-indigo-50 text-indigo-600 px-5 py-2.5 rounded-xl font-bold hover:bg-indigo-100 transition-all"
+            className="flex items-center gap-2 bg-indigo-50 text-indigo-600 px-5 py-2.5 rounded-xl font-bold hover:bg-indigo-100 transition-all text-xs"
             onClick={() => alert("Fonctionnalité en cours d'intégration")}
           >
-            <Tag size={18} />
+            <Tag size={14} />
             Étiquettes MEF
           </button>
           {!isLocked && db.students.length > 0 && (
             <button 
               onClick={() => { if(confirm("Vider toute la liste ?")) updateDb(prev => ({...prev, students: []})) }}
-              className="flex items-center gap-2 text-slate-400 px-5 py-2.5 h-full rounded-xl font-bold hover:text-rose-600 hover:bg-rose-50 transition-all ml-auto"
+              className="flex items-center gap-2 text-slate-400 px-5 py-2.5 rounded-xl font-bold hover:text-rose-600 hover:bg-rose-50 transition-all text-xs ml-auto"
             >
-              <Trash2 size={18} />
-              Tout supprimer
+              <Trash2 size={14} />
+              Vider la liste
             </button>
           )}
         </div>
@@ -225,7 +302,7 @@ export function Students({ db, updateDb }: SectionProps) {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-50">
-              {db.students.map((student) => (
+              {filteredStudents.map((student) => (
                 <tr key={student.id} className="group hover:bg-slate-50/50 transition-all duration-200">
                   <td className="py-4 px-6">
                     <input 

@@ -151,6 +151,7 @@ export interface ExamDataset {
     lots: Record<string, Lot[]>;
   };
   locked: Record<string, boolean>;
+  specialtyTLE?: Record<string, string[]>;
 }
 
 export interface DB extends ExamDataset {

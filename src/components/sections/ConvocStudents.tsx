@@ -131,16 +131,12 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
         const startTime = slots[0].start;
         const endTime = slots[0].end;
         
-        let examDisplayName = exam.name;
-        if (studentLevel === 30 && student.specialtyChoice && student.specialtyChoice[exam.name]) {
-            examDisplayName = `${exam.name} : ${student.specialtyChoice[exam.name]}`;
-        } else if (exam.specialty) {
-            examDisplayName = `${exam.name} (${exam.specialty})`;
-        }
+        const spec = student.specialtyChoice?.[exam.name] || student.specialty || "-";
 
         return [
           new Date(exam.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }),
-          examDisplayName,
+          exam.name,
+          spec.toUpperCase(),
           exam.forcedRoom || studentRoom,
           startTime,
           endTime
@@ -149,13 +145,14 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
 
       autoTable(doc, {
         startY: 110,
-        head: [['Date', 'Épreuve', 'Salle', 'Début', 'Fin']],
+        head: [['Date', 'Épreuve', 'Spécialité', 'Salle', 'Début', 'Fin']],
         body: tableData,
         theme: 'striped',
         headStyles: { fillColor: [51, 65, 85], textColor: 255 },
-        styles: { fontSize: 10, cellPadding: 4 },
+        styles: { fontSize: 9, cellPadding: 3 },
         columnStyles: {
-            2: { halign: 'center', fontStyle: 'bold' }
+            2: { halign: 'center', fontStyle: 'bold' },
+            3: { halign: 'center' }
         }
       });
 
@@ -284,15 +281,9 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
                 const pvTableBody = examStudents.sort((a,b) => a.nom.localeCompare(b.nom)).map(s => {
                     let spec = "";
                     if (getLevelRank(s.classe) === 30) {
-                        const choice = s.specialtyChoice?.[exam.name] || 
-                                       Object.entries(s.specialtyChoice || {}).find(([k]) => k.toLowerCase() === exam.name.toLowerCase())?.[1];
-                        if (choice) {
-                            spec = choice;
-                        } else if (exam.specialty) {
-                            spec = exam.specialty;
-                        } else {
-                            spec = (dayIdx === 0 ? s.specialty1 : (dayIdx === 1 ? s.specialty2 : s.specialty)) || "-";
-                        }
+                        spec = s.specialtyChoice?.[exam.name] || 
+                               Object.entries(s.specialtyChoice || {}).find(([k]) => k.toLowerCase() === exam.name.toLowerCase())?.[1] ||
+                               s.specialty || "-";
                     } else {
                         spec = s.classe || "-";
                     }
@@ -589,21 +580,41 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
       doc.text(`LISTE D'ÉMARGEMENT - SALLE ${room.nom}`, pageWidth / 2, 25, { align: 'center' });
 
       const students = [...(db.distribution[room.nom] || [])].sort((a,b) => a.nom.localeCompare(b.nom));
-      const studentData = students.map((s, i) => [i + 1, s.nom.toUpperCase(), s.prenom, s.classe, '']);
+      const studentData = students.map((s, i) => {
+          let spec = s.classe;
+          if (getLevelRank(s.classe) === 30) {
+              // Note: Pochettes Salle are per-room, but may cover multiple exams. 
+              // We'll take the student's main specialty as default or generic.
+              spec = s.specialty || s.classe;
+          }
+          return [i + 1, s.nom.toUpperCase(), s.prenom, spec, ''];
+      });
       
       autoTable(doc, {
         startY: 35,
-        head: [['N°', 'NOM', 'PRÉNOM', 'CLASSE', 'ÉMARGEMENT']],
+        head: [['N°', 'NOM', 'PRÉNOM', 'SPÉCIALITÉ / CLASSE', 'ÉMARGEMENT']],
         body: studentData,
         theme: 'grid',
         headStyles: { fillColor: [31, 41, 55], fontSize: 11, halign: 'center' },
         styles: { fontSize: 9, cellPadding: 3, fontStyle: 'bold' },
         columnStyles: {
           0: { cellWidth: 10, halign: 'center' },
+          3: { cellWidth: 35, halign: 'center' },
           4: { cellWidth: 50, minCellHeight: 12 }
         },
         margin: { left: 15, right: 15 }
       });
+
+      // Signature Chef
+      const finalY = (doc as any).lastAutoTable.finalY + 15;
+      const visaX = pageWidth - 60;
+      doc.setFontSize(10);
+      doc.setFont("helvetica", "bold");
+      doc.text(db.config.director.civ, visaX, finalY, { align: 'center' });
+      if (db.config.signatureImage) {
+          try { doc.addImage(db.config.signatureImage, 'PNG', visaX - 15, finalY + 2, 35, 18); } catch(e){}
+      }
+      doc.text(db.config.director.name, visaX, finalY + 25, { align: 'center' });
     });
     
     // Remove initial empty page
@@ -653,9 +664,17 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
 
     // Signature
     doc.setFontSize(11);
-    doc.text(`Fait à ${db.config.city || "Djerba"}`, pageWidth - 30, pageHeight - 40, { align: 'right' });
+    doc.text(`Fait à ${db.config.city || "Djerba"}`, pageWidth - 30, pageHeight - 45, { align: 'right' });
+    
+    const sigY = pageHeight - 40;
+    if (db.config.signatureImage) {
+        try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 55, sigY, 35, 18); } catch(e){}
+    }
+    
     doc.setFont("helvetica", "bold");
-    doc.text(db.config.director.name, pageWidth - 30, pageHeight - 30, { align: 'right' });
+    doc.text(db.config.director.name, pageWidth - 30, sigY + 24, { align: 'right' });
+    doc.setFont("helvetica", "normal");
+    doc.text(db.config.director.civ, pageWidth - 30, sigY + 29, { align: 'right' });
 
     doc.save(`Pochette_Orga_Globale_${db.config.year}.pdf`);
   };

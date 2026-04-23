@@ -89,6 +89,19 @@ export function Corrections({ db, updateDb }: SectionProps) {
       const finalY = (doc as any).lastAutoTable.finalY + 20;
       doc.setFont("helvetica", "italic");
       doc.text("Signature du correcteur pour réception : ...............................................", 20, finalY);
+
+      // Signature Chef
+      const sigY = finalY + 15;
+      if (sigY < doc.internal.pageSize.getHeight() - 40) {
+          const visaX = pageWidth - 60;
+          doc.setFontSize(10);
+          doc.setFont("helvetica", "bold");
+          doc.text(db.config.director.civ, visaX, sigY);
+          if (db.config.signatureImage) {
+              try { doc.addImage(db.config.signatureImage, 'PNG', visaX - 10, sigY + 5, 35, 18); } catch(e){}
+          }
+          doc.text(db.config.director.name, visaX + 10, sigY + 30, { align: 'center' });
+      }
     });
 
     doc.save(`Bordereaux_Correction_${selectedSubject}.pdf`);

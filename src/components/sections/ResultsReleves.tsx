@@ -129,11 +129,14 @@ export function ResultsReleves({ db }: SectionProps) {
       doc.setFont("helvetica", "normal");
       doc.text(`Fait à ${db.config.city || "Djerba"}, le ${new Date().toLocaleDateString('fr-FR')}`, pageWidth - 20, pageHeight - 40, { align: 'right' });
       
+      const sigY = pageHeight - 35;
       if (db.config.signatureImage) {
-          try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 50, pageHeight - 35, 30, 15); } catch(e){}
+          try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 50, sigY, 30, 15); } catch(e){}
       }
       doc.setFont("helvetica", "bold");
-      doc.text(db.config.director.name, pageWidth - 20, pageHeight - 15, { align: 'right' });
+      doc.text(db.config.director.name, pageWidth - 20, sigY + 20, { align: 'right' });
+      doc.setFont("helvetica", "normal");
+      doc.text(db.config.director.civ, pageWidth - 20, sigY + 25, { align: 'right' });
     });
 
     doc.save(`Releves_Notes_${db.config.examType}.pdf`);
@@ -182,6 +185,17 @@ export function ResultsReleves({ db }: SectionProps) {
       doc.setFontSize(12);
       doc.setFont("helvetica", "italic");
       doc.text("À l'attention du Professeur Principal", pageWidth / 2, 240, { align: 'center' });
+
+      // Signature
+      const sigY = pageHeight - 40;
+      if (db.config.signatureImage) {
+          try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth/2 - 20, sigY - 20, 40, 20); } catch(e){}
+      }
+      doc.setFontSize(11);
+      doc.setFont("helvetica", "bold");
+      doc.text(db.config.director.name, pageWidth / 2, sigY + 5, { align: 'center' });
+      doc.setFont("helvetica", "normal");
+      doc.text(db.config.director.civ, pageWidth / 2, sigY + 10, { align: 'center' });
     });
 
     doc.save(`Pochettes_Divisionnelles_${db.config.examType}.pdf`);

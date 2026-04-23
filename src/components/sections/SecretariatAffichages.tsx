@@ -12,8 +12,10 @@ interface SectionProps {
 
 export function SecretariatAffichages({ db }: SectionProps) {
   const [classFilter, setClassFilter] = React.useState<string>('ALL');
+  const [examFilter, setExamFilter] = React.useState<string>('ALL');
 
   const classes = Array.from(new Set(db.students.map(s => s.classe).filter(Boolean))).sort();
+  const examNames = Array.from(new Set(db.exams.map(e => e.name).filter(Boolean))).sort();
   
   const generateListesEmargement = () => {
     const doc = new jsPDF({ orientation: 'portrait', format: 'a4' });
@@ -77,9 +79,7 @@ export function SecretariatAffichages({ db }: SectionProps) {
             doc.text(`Effectif Classe : ${classStudents.length} élèves`, pageWidth - 20, 93, { align: 'right' });
 
             const isTerminale = getLevelRank(classe) === 30;
-            const head = isTerminale 
-                ? [['Nom', 'Prénom', 'Spécialité', 'Anonymat', 'Signature']]
-                : [['Nom', 'Prénom', 'Anonymat', 'Signature']];
+            const head = [['#', 'Nom & Prénom', 'Classe', 'Spécialité', 'T.T.', 'Émargement']];
 
             const dates = Array.from(new Set(db.exams.map(e => e.date))).sort();
             const dayIdx = dates.indexOf(exam.date);
@@ -91,17 +91,18 @@ export function SecretariatAffichages({ db }: SectionProps) {
                 if (exam.specialty) return exam.specialty;
                 if (dayIdx === 0 && s.specialty1) return s.specialty1;
                 if (dayIdx === 1 && s.specialty2) return s.specialty2;
-                return s.specialty || s.mef || s.classe || "-";
+                return s.specialty || "-";
             };
 
             const body = classStudents.map((s, i) => {
-                const row = [s.nom.toUpperCase(), s.prenom];
-                if (isTerminale) {
-                    row.push(getResolutionSpec(s).toUpperCase());
-                }
-                row.push(s.anonymat || '');
-                row.push('');
-                return row;
+                return [
+                  i + 1,
+                  `${s.nom.toUpperCase()} ${s.prenom}`,
+                  s.classe.replace('2nde', '2nd').replace('1ere', '1ère').replace('Terminale', 'Term'),
+                  getResolutionSpec(s),
+                  s.tt ? 'OUI' : 'NON',
+                  ''
+                ];
             });
 
             autoTable(doc, {
@@ -109,13 +110,14 @@ export function SecretariatAffichages({ db }: SectionProps) {
                 head: head,
                 body: body,
                 theme: 'grid',
-                headStyles: { fillColor: [31, 41, 55], textColor: 255, fontStyle: 'bold' },
-                styles: { fontSize: 10, cellPadding: 5 },
-                columnStyles: isTerminale ? {
-                    2: { cellWidth: 35 },
-                    4: { cellWidth: 40, minCellHeight: 12 }
-                } : {
-                    3: { cellWidth: 50, minCellHeight: 12 }
+                headStyles: { fillColor: [31, 41, 55], textColor: 255, fontStyle: 'bold', halign: 'center' },
+                styles: { fontSize: 9, cellPadding: 4, valign: 'middle' },
+                columnStyles: {
+                    0: { cellWidth: 10, halign: 'center' },
+                    2: { cellWidth: 20, halign: 'center' },
+                    3: { cellWidth: 35 },
+                    4: { cellWidth: 15, halign: 'center' },
+                    5: { cellWidth: 40, minCellHeight: 12 }
                 }
             });
 
@@ -123,10 +125,12 @@ export function SecretariatAffichages({ db }: SectionProps) {
             const finalY = (doc as any).lastAutoTable.finalY + 10;
             if (finalY < doc.internal.pageSize.getHeight() - 40) {
                 doc.setFontSize(8);
-                doc.text(db.config.director.civ, pageWidth - 50, finalY + 10);
+                doc.text(db.config.director.civ, pageWidth - 50, finalY + 10, { align: 'center' });
                 if (db.config.signatureImage) {
-                    try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 60, finalY + 12, 30, 15); } catch(e){}
+                    try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 65, finalY + 12, 30, 15); } catch(e){}
                 }
+                doc.setFont("helvetica", "bold");
+                doc.text(db.config.director.name, pageWidth - 50, finalY + 32, { align: 'center' });
             }
         });
       });
@@ -303,7 +307,7 @@ export function SecretariatAffichages({ db }: SectionProps) {
             const visaX = 135;
             doc.setFontSize(10);
             doc.setFont("helvetica", "bold");
-            doc.text("VISA DU CHEF D'ÉTABLISSEMENT :", visaX, finalY + 4);
+            doc.text(`${db.config.director.civ.toUpperCase()} :`, visaX, finalY + 4);
             if (db.config.signatureImage) {
                 try { doc.addImage(db.config.signatureImage, 'PNG', visaX, finalY + 8, 40, 20); } catch(e){}
             }
@@ -332,6 +336,8 @@ export function SecretariatAffichages({ db }: SectionProps) {
     const labelHeight = pageHeight / rows;
 
     db.exams.forEach((exam) => {
+        if (examFilter !== 'ALL' && exam.name !== examFilter) return;
+
         const activeRooms = Object.keys(db.distribution).filter(rName => db.distribution[rName]?.length > 0);
         
         activeRooms.forEach((roomName) => {
@@ -339,6 +345,28 @@ export function SecretariatAffichages({ db }: SectionProps) {
             
             if (classFilter !== 'ALL') {
                 students = students.filter(s => s.classe === classFilter);
+            }
+
+            // If an exam filter is set, we must check if students in this room are actually taking this exam
+            // especially for specialty exams where only some students from a generic class might be present.
+            if (examFilter !== 'ALL') {
+                students = students.filter(student => {
+                    if (getLevelRank(student.classe) === 30) {
+                        const choice = student.specialtyChoice?.[exam.name] || 
+                                       Object.entries(student.specialtyChoice || {}).find(([k]) => k.toLowerCase() === exam.name.toLowerCase())?.[1];
+                        if (choice) return true;
+                        
+                        // Fallback session-based check
+                        const dates = Array.from(new Set(db.exams.map(e => e.date))).sort();
+                        const dayIdx = dates.indexOf(exam.date);
+                        const expectedSpec = exam.specialty?.toUpperCase();
+                        if (!expectedSpec) return true; // if exam has no specific specialty set, we keep everyone
+
+                        const sSpec = (dayIdx === 0 ? student.specialty1 : (dayIdx === 1 ? student.specialty2 : student.specialty))?.toUpperCase();
+                        return sSpec === expectedSpec;
+                    }
+                    return true; // For other levels, we assume they take all exams
+                });
             }
 
             if (students.length === 0) return;
@@ -542,16 +570,16 @@ export function SecretariatAffichages({ db }: SectionProps) {
       const finalY = (doc as any).lastAutoTable.finalY + 20;
       doc.setFontSize(10);
       doc.setFont("helvetica", "normal");
-      doc.text(`Document généré le ${new Date().toLocaleDateString('fr-FR')}`, 20, finalY);
+      doc.text(`Fait à ${db.config.city || "Djerba"}, le ${new Date().toLocaleDateString('fr-FR')}`, 20, finalY);
 
       // Signature Chef
       const visaX = pageWidth - 60;
       doc.setFont("helvetica", "bold");
-      doc.text(db.config.director.civ, visaX, finalY);
+      doc.text(db.config.director.civ, visaX, finalY + 5);
       if (db.config.signatureImage) {
-          try { doc.addImage(db.config.signatureImage, 'PNG', visaX - 10, finalY + 5, 40, 20); } catch(e){}
+          try { doc.addImage(db.config.signatureImage, 'PNG', visaX - 10, finalY + 10, 40, 20); } catch(e){}
       }
-      doc.text(db.config.director.name, visaX + 10, finalY + 30, { align: 'center' });
+      doc.text(db.config.director.name, visaX + 10, finalY + 35, { align: 'center' });
 
       doc.save(`Recapitulatif_Effectifs_${db.config.examType}.pdf`);
   };
@@ -612,18 +640,33 @@ export function SecretariatAffichages({ db }: SectionProps) {
                 </div>
                 <h4 className="font-black text-slate-800 uppercase tracking-tighter text-lg mb-2">Étiquettes Tables</h4>
                 
-                <div className="mb-4 w-full px-4">
-                  <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 text-left">Classe (Filtre)</label>
-                  <select 
-                    value={classFilter}
-                    onChange={(e) => setClassFilter(e.target.value)}
-                    className="w-full bg-white border border-slate-200 rounded-xl py-2 px-3 text-xs font-bold focus:ring-2 focus:ring-sky-500 outline-none"
-                  >
-                    <option value="ALL">Toutes les classes</option>
-                    {classes.map(c => (
-                      <option key={c} value={c}>{c}</option>
-                    ))}
-                  </select>
+                <div className="grid grid-cols-2 gap-4 mb-4 w-full px-4">
+                  <div>
+                    <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 text-left">Classe</label>
+                    <select 
+                      value={classFilter}
+                      onChange={(e) => setClassFilter(e.target.value)}
+                      className="w-full bg-white border border-slate-200 rounded-xl py-2 px-3 text-xs font-bold focus:ring-2 focus:ring-sky-500 outline-none"
+                    >
+                      <option value="ALL">TOUTES</option>
+                      {classes.map(c => (
+                        <option key={c} value={c}>{c}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 text-left">Matière</label>
+                    <select 
+                      value={examFilter}
+                      onChange={(e) => setExamFilter(e.target.value)}
+                      className="w-full bg-white border border-slate-200 rounded-xl py-2 px-3 text-xs font-bold focus:ring-2 focus:ring-sky-500 outline-none"
+                    >
+                      <option value="ALL">TOUTES</option>
+                      {examNames.map(ex => (
+                        <option key={ex} value={ex}>{ex}</option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
 
                 <p className="text-sm text-slate-500 mb-8 max-w-xs">

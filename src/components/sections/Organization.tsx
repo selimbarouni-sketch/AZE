@@ -18,7 +18,7 @@ export function Organization({ db, updateDb }: SectionProps) {
   const isLocked = db.uiState.locked.distrib;
 
   // Get unique specialties
-  const specialties = Array.from(new Set(db.students.map(s => s.specialty).filter(Boolean)));
+  const specialties = Array.from(new Set(db.students.flatMap(s => [s.specialty, s.specialty1, s.specialty2]).filter(Boolean))).sort();
 
   const toggleLock = () => {
     updateDb(prev => ({
@@ -136,7 +136,11 @@ export function Organization({ db, updateDb }: SectionProps) {
     Object.values(db.distribution).forEach(list => list.forEach(s => assignedIds.add(s.id)));
     let students = db.students.filter(s => !assignedIds.has(s.id));
     if (filterSpec !== 'ALL') {
-      students = students.filter(s => s.specialty === filterSpec);
+      students = students.filter(s => 
+        s.specialty === filterSpec || 
+        s.specialty1 === filterSpec || 
+        s.specialty2 === filterSpec
+      );
     }
     return students;
   };
@@ -261,8 +265,12 @@ export function Organization({ db, updateDb }: SectionProps) {
 
         {/* Room Containers */}
         {db.rooms.map(room => {
-          const roomStudents = db.distribution[room.nom] || [];
-          const isOverCapacity = roomStudents.length > room.capacite;
+          const allRoomStudents = db.distribution[room.nom] || [];
+          const roomStudents = filterSpec === 'ALL' 
+            ? allRoomStudents 
+            : allRoomStudents.filter(s => s.specialty === filterSpec || s.specialty1 === filterSpec || s.specialty2 === filterSpec);
+          
+          const isOverCapacity = allRoomStudents.length > room.capacite;
 
           return (
             <div 
