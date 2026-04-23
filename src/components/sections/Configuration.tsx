@@ -32,7 +32,7 @@ export function Configuration({ db, updateDb }: SectionProps) {
               // BAC
               { name: "Spécialité 1", date: "2026-05-11", time: "08:00", timeTT: "08:00", durStd: 210, durTT: 280, slots: { std: [], tt: [] }, category: 'BAC' },
               { name: "Spécialité 2", date: "2026-05-12", time: "08:00", timeTT: "08:00", durStd: 210, durTT: 280, slots: { std: [], tt: [] }, category: 'BAC' },
-              { name: "Philosophie", date: "2026-05-16", time: "08:00", timeTT: "08:00", durStd: 240, durTT: 320, slots: { std: [], tt: [] }, category: 'BAC' },
+              { name: "Philosophie", date: "2026-05-23", time: "08:00", timeTT: "08:00", durStd: 240, durTT: 320, slots: { std: [], tt: [] }, category: 'BAC', forcedRoom: "Salle Polyvalente" },
               // EAF
               { name: "Français écrit", date: "2026-05-11", time: "08:00", timeTT: "08:00", durStd: 240, durTT: 320, slots: { std: [], tt: [] }, category: 'EAF' },
               { name: "Mathématiques", date: "2026-05-12", time: "14:00", timeTT: "14:00", durStd: 120, durTT: 160, slots: { std: [], tt: [] }, category: 'EAF' }
@@ -361,6 +361,32 @@ export function Configuration({ db, updateDb }: SectionProps) {
             <h3 className="text-xl font-bold text-slate-800 tracking-tight">Horaires des Épreuves</h3>
           </div>
           <div className="flex flex-wrap gap-2">
+            <button 
+              onClick={() => {
+                updateDb(prev => ({
+                  ...prev,
+                  exams: prev.exams.map(e => {
+                    const name = (e.name || "").toLowerCase();
+                    const spec = (e.specialty || "").toLowerCase();
+                    if (name.includes('svt') || spec.includes('svt') || name.includes('pc') || spec.includes('pc') || name.includes('nsi') || spec.includes('nsi')) {
+                      return { ...e, durStd: 210, durTT: 280 };
+                    }
+                    if (name.includes('math') || spec.includes('math') || name.includes('philo') || spec.includes('philo') || name.includes('hggsp') || spec.includes('hggsp')) {
+                      return { 
+                        ...e, 
+                        durStd: 240, 
+                        durTT: 320,
+                        ...( (name.includes('philo') || spec.includes('philo')) ? { forcedRoom: "Salle Polyvalente", date: "2026-05-23" } : {})
+                      };
+                    }
+                    return e;
+                  })
+                }));
+              }}
+              className="flex items-center gap-2 bg-rose-50 text-rose-700 px-4 py-2.5 rounded-xl font-black uppercase tracking-widest text-[10px] hover:bg-rose-100 transition-all border border-rose-200 shadow-sm"
+            >
+              Appliquer Règles Durée SP
+            </button>
             <button 
               onClick={() => applySpecialtyDurations(210)}
               className="flex items-center gap-2 bg-amber-50 text-amber-700 px-4 py-2.5 rounded-xl font-black uppercase tracking-widest text-[10px] hover:bg-amber-100 transition-all border border-amber-200 shadow-sm"
