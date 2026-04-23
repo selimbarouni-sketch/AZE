@@ -81,15 +81,17 @@ export function SecretariatAffichages({ db }: SectionProps) {
                 ? [['Nom', 'Prénom', 'Spécialité', 'Anonymat', 'Signature']]
                 : [['Nom', 'Prénom', 'Anonymat', 'Signature']];
 
+            const dates = Array.from(new Set(db.exams.map(e => e.date))).sort();
+            const dayIdx = dates.indexOf(exam.date);
+
             const getResolutionSpec = (s: any) => {
                 const choice = s.specialtyChoice?.[exam.name] || 
                                Object.entries(s.specialtyChoice || {}).find(([k]) => k.toLowerCase() === exam.name.toLowerCase())?.[1];
                 if (choice) return choice;
-                if (s.specialty) return s.specialty;
-                const isDay1 = db.exams.length > 0 && new Date(db.exams[0].date).toDateString() === new Date(exam.date).toDateString();
-                if (isDay1 && s.specialty1) return s.specialty1;
-                if (!isDay1 && s.specialty2) return s.specialty2;
-                return s.mef || s.classe || "-";
+                if (exam.specialty) return exam.specialty;
+                if (dayIdx === 0 && s.specialty1) return s.specialty1;
+                if (dayIdx === 1 && s.specialty2) return s.specialty2;
+                return s.specialty || s.mef || s.classe || "-";
             };
 
             const body = classStudents.map((s, i) => {
@@ -196,14 +198,16 @@ export function SecretariatAffichages({ db }: SectionProps) {
 
         // 3. Table of Students (LARGER COLUMNS)
         const getStudentSpecialty = (s: any) => {
+            const dates = Array.from(new Set(db.exams.map(e => e.date))).sort();
+            const dayIdx = dates.indexOf(exam.date);
+
             const choice = s.specialtyChoice?.[exam.name] || 
                            Object.entries(s.specialtyChoice || {}).find(([k]) => k.toLowerCase() === exam.name.toLowerCase())?.[1];
             if (choice) return choice;
-            if (s.specialty) return s.specialty;
-            const isDay1 = db.exams.length > 0 && new Date(db.exams[0].date).toDateString() === new Date(exam.date).toDateString();
-            if (isDay1 && s.specialty1) return s.specialty1;
-            if (!isDay1 && s.specialty2) return s.specialty2;
-            return s.mef || "-";
+            if (exam.specialty) return exam.specialty;
+            if (dayIdx === 0 && s.specialty1) return s.specialty1;
+            if (dayIdx === 1 && s.specialty2) return s.specialty2;
+            return s.specialty || s.mef || "-";
         };
 
         const students = [...(db.distribution[roomName] || [])].sort((a,b) => {
@@ -381,21 +385,21 @@ export function SecretariatAffichages({ db }: SectionProps) {
                 // Specialty
                 let spec = student.specialty || "";
                 if (getLevelRank(student.classe) === 30) {
-                    if (student.specialtyChoice && student.specialtyChoice[exam.name]) {
-                        spec = student.specialtyChoice[exam.name];
-                    } else {
-                        // Fallback to day-based heuristics if no specific choice map
-                        const examDate = exam.date;
-                        const day1 = db.exams[0]?.date === examDate;
-                        spec = day1 ? (student.specialty1 || "") : (student.specialty2 || "");
-                    }
-                }
-                
-                // Fix for the user request: Use the resolved specialty choice for Terminales
-                if (getLevelRank(student.classe) === 30) {
+                    const dates = Array.from(new Set(db.exams.map(e => e.date))).sort();
+                    const dayIdx = dates.indexOf(exam.date);
                     const choice = student.specialtyChoice?.[exam.name] || 
                                    Object.entries(student.specialtyChoice || {}).find(([k]) => k.toLowerCase() === exam.name.toLowerCase())?.[1];
-                    if (choice) spec = choice;
+                    if (choice) {
+                        spec = choice;
+                    } else if (exam.specialty) {
+                        spec = exam.specialty;
+                    } else if (dayIdx === 0) {
+                        spec = student.specialty1 || "";
+                    } else if (dayIdx === 1) {
+                        spec = student.specialty2 || "";
+                    } else {
+                        spec = student.specialty || "";
+                    }
                 }
                 
                 if (spec) {

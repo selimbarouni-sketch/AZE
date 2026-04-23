@@ -193,11 +193,16 @@ export function SecretariatDailyRooms({ db }: SectionProps) {
                         // Specialty details
                         const roomStudents = (db.distribution[roomName] || []);
                         const specialtiesCount: Record<string, number> = {};
+                        const dates = Array.from(new Set(db.exams.map(e => e.date))).sort();
+                        const dayIdx = dates.indexOf(exam.date);
+
                         roomStudents.forEach(s => {
                             if (getLevelRank(s.classe) === 30) {
                                 const spec = (s.specialtyChoice?.[exam.name] || 
                                                Object.entries(s.specialtyChoice || {}).find(([k]) => k.toLowerCase() === exam.name.toLowerCase())?.[1] || 
-                                               s.specialty || s.mef || "-").toUpperCase();
+                                               exam.specialty ||
+                                               (dayIdx === 0 ? s.specialty1 : (dayIdx === 1 ? s.specialty2 : s.specialty)) ||
+                                               "-").toUpperCase();
                                 specialtiesCount[spec] = (specialtiesCount[spec] || 0) + 1;
                             }
                         });
@@ -1022,17 +1027,19 @@ export function SecretariatMatieres({ db }: SectionProps) {
                     if (rankA !== rankB) return rankA - rankB;
                     return a.nom.localeCompare(b.nom);
                 }).map((s, i) => {
-                    let specStr = (s.specialty || s.mef || "").toUpperCase();
+                    const dates = Array.from(new Set(db.exams.map(e => e.date))).sort();
+                    const dayIdx = dates.indexOf(exam.date);
+                    
+                    let specStr = (s.specialty || s.mef || "-").toUpperCase();
                     if (getLevelRank(s.classe) === 30) {
                         const choice = s.specialtyChoice?.[exam.name] || 
                                        Object.entries(s.specialtyChoice || {}).find(([k]) => k.toLowerCase() === exam.name.toLowerCase())?.[1];
                         if (choice) {
                             specStr = choice.toUpperCase();
-                        } else if (s.specialty) {
-                            specStr = s.specialty.toUpperCase();
+                        } else if (exam.specialty) {
+                            specStr = exam.specialty.toUpperCase();
                         } else {
-                            const isDay1 = db.exams.length > 0 && new Date(db.exams[0].date).toDateString() === new Date(exam.date).toDateString();
-                            specStr = (isDay1 ? (s.specialty1 || "") : (s.specialty2 || "")).toUpperCase() || "-";
+                            specStr = (dayIdx === 0 ? (s.specialty1 || "") : (dayIdx === 1 ? (s.specialty2 || "") : (s.specialty || ""))).toUpperCase() || "-";
                         }
                     }
                     return [

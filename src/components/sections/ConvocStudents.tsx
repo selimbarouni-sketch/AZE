@@ -278,25 +278,26 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
             doc.text("ABSENTS : .......", 75, statsY);
             doc.text("RETARDS : .......", 105, statsY);
 
-            // Detailed student list with Specialty in PV
-            const pvTableBody = examStudents.sort((a,b) => a.nom.localeCompare(b.nom)).map(s => {
-                let spec = "";
-                if (getLevelRank(s.classe) === 30) {
-                    const choice = s.specialtyChoice?.[exam.name] || 
-                                   Object.entries(s.specialtyChoice || {}).find(([k]) => k.toLowerCase() === exam.name.toLowerCase())?.[1];
-                    if (choice) {
-                        spec = choice;
-                    } else if (s.specialty) {
-                        spec = s.specialty;
+                const dates = Array.from(new Set(db.exams.map(e => e.date))).sort();
+                const dayIdx = dates.indexOf(exam.date);
+
+                const pvTableBody = examStudents.sort((a,b) => a.nom.localeCompare(b.nom)).map(s => {
+                    let spec = "";
+                    if (getLevelRank(s.classe) === 30) {
+                        const choice = s.specialtyChoice?.[exam.name] || 
+                                       Object.entries(s.specialtyChoice || {}).find(([k]) => k.toLowerCase() === exam.name.toLowerCase())?.[1];
+                        if (choice) {
+                            spec = choice;
+                        } else if (exam.specialty) {
+                            spec = exam.specialty;
+                        } else {
+                            spec = (dayIdx === 0 ? s.specialty1 : (dayIdx === 1 ? s.specialty2 : s.specialty)) || "-";
+                        }
                     } else {
-                        const isDay1 = db.exams.length > 0 && new Date(db.exams[0].date).toDateString() === new Date(exam.date).toDateString();
-                        spec = (isDay1 ? s.specialty1 : s.specialty2) || "-";
+                        spec = s.classe || "-";
                     }
-                } else {
-                    spec = s.classe;
-                }
-                return [`${s.nom.toUpperCase()} ${s.prenom}`, spec.toUpperCase(), ''];
-            });
+                    return [`${s.nom.toUpperCase()} ${s.prenom}`, spec.toUpperCase(), ''];
+                });
 
             // FILL WITH EMPTY ROWS IF NECESSARY
             while (pvTableBody.length < 12) {
