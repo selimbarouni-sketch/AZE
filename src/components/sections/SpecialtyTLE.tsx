@@ -10,15 +10,30 @@ interface SectionProps {
 
 export function SpecialtyTLE({ db, updateDb }: SectionProps) {
   const terminales = db.students.filter(s => getLevelRank(s.classe) === 30);
-  const bacExams = db.exams.filter(e => e.category === 'BAC' && e.name.toLowerCase().includes('spécialité'));
+  
+  // Inclure toutes les épreuves de catégorie BAC pour permettre une affectation précise
+  const bacExams = db.exams.filter(e => e.category === 'BAC').sort((a,b) => new Date(a.date).getTime() - new Date(b.date).getTime());
   
   const [searchTerm, setSearchTerm] = React.useState("");
+  const [roomFilter, setRoomFilter] = React.useState("ALL");
 
-  const filteredStudents = terminales.filter(s => 
-    s.nom.toLowerCase().includes(searchTerm.toLowerCase()) || 
-    s.prenom.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    s.classe.toLowerCase().includes(searchTerm.toLowerCase())
-  ).sort((a,b) => (a.nom + a.prenom).localeCompare(b.nom + b.prenom));
+  const getStudentRoom = (studentId: string) => {
+    for (const [roomName, students] of Object.entries(db.distribution)) {
+      if (students.find(s => s.id === studentId)) return roomName;
+    }
+    return "-";
+  };
+
+  const filteredStudents = terminales.filter(s => {
+    const matchesSearch = s.nom.toLowerCase().includes(searchTerm.toLowerCase()) || 
+                         s.prenom.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                         s.classe.toLowerCase().includes(searchTerm.toLowerCase());
+    
+    if (roomFilter === "ALL") return matchesSearch;
+    return matchesSearch && getStudentRoom(s.id) === roomFilter;
+  }).sort((a,b) => (a.nom + a.prenom).localeCompare(b.nom + b.prenom));
+
+  const rooms = Array.from(new Set(Object.keys(db.distribution))).sort();
 
   const handleChoice = (studentId: string, examName: string, specialty: string) => {
     updateDb(prev => ({
@@ -99,6 +114,16 @@ export function SpecialtyTLE({ db, updateDb }: SectionProps) {
                Exporter CSV
              </button>
              <div className="flex bg-slate-100 p-1 rounded-xl">
+                 <select 
+                   value={roomFilter}
+                   onChange={(e) => setRoomFilter(e.target.value)}
+                   className="bg-transparent border-none text-[10px] font-black uppercase tracking-widest text-slate-500 focus:ring-0 outline-none px-2"
+                 >
+                   <option value="ALL">TOUTES LES SALLES</option>
+                   {rooms.map(r => <option key={r} value={r}>{r}</option>)}
+                 </select>
+              </div>
+              <div className="flex bg-slate-100 p-1 rounded-xl">
                <button 
                  onClick={autoAssign}
                  className="px-4 py-2 bg-white text-indigo-600 rounded-lg text-[10px] font-black uppercase tracking-widest shadow-sm hover:bg-slate-50 transition-all active:scale-95"
@@ -130,11 +155,15 @@ export function SpecialtyTLE({ db, updateDb }: SectionProps) {
               <table className="w-full text-left">
                 <thead>
                   <tr className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">
-                    <th className="pb-4 px-4 w-64">Élève & Classe</th>
+                    <th className="pb-4 px-4 w-48">Élève & Classe</th>
+                    <th className="pb-4 px-4 w-16 text-center">Salle</th>
+                    <th className="pb-4 px-4 w-40 text-center">Spécialités (Base)</th>
                     {bacExams.map(exam => (
-                      <th key={exam.name} className="pb-4 px-4 text-center">
+                      <th key={exam.name} className="pb-4 px-4 text-center border-l border-slate-50">
                         {exam.name}
-                        <div className="text-[8px] font-bold text-indigo-400 normal-case mt-1">{new Date(exam.date).toLocaleDateString()}</div>
+                        <div className="text-[8px] font-bold text-indigo-400 normal-case mt-1">
+                          {new Date(exam.date).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })} à {exam.time}
+                        </div>
                       </th>
                     ))}
                     <th className="pb-4 px-4 text-right">Statut</th>
@@ -143,25 +172,40 @@ export function SpecialtyTLE({ db, updateDb }: SectionProps) {
                 <tbody className="divide-y divide-slate-50">
                   {filteredStudents.map(student => {
                     const isComplete = bacExams.every(e => student.specialtyChoice?.[e.name]);
+                    const roomName = getStudentRoom(student.id);
                     return (
                       <tr key={student.id} className="group hover:bg-slate-50/50 transition-colors">
                         <td className="py-4 px-4">
-                          <div className="font-bold text-slate-700 text-sm">{student.nom.toUpperCase()} {student.prenom}</div>
+                          <div className="font-bold text-slate-700 text-sm whitespace-nowrap">{student.nom.toUpperCase()} {student.prenom}</div>
                           <div className="text-[10px] font-black text-slate-400 uppercase tracking-tighter">{student.classe}</div>
                         </td>
+                        <td className="py-4 px-4 text-center">
+                          <span className={cn(
+                            "text-[10px] font-black px-2 py-0.5 rounded border",
+                            roomName !== "-" ? "bg-indigo-50 border-indigo-100 text-indigo-600" : "bg-slate-50 border-slate-100 text-slate-400"
+                          )}>
+                            {roomName}
+                          </span>
+                        </td>
+                        <td className="py-4 px-4">
+                          <div className="flex flex-col gap-1">
+                            <div className="text-[9px] font-bold text-slate-500 uppercase bg-slate-100 px-2 rounded truncate" title={student.specialty1}>{student.specialty1 || "-"}</div>
+                            <div className="text-[9px] font-bold text-slate-500 uppercase bg-slate-100 px-2 rounded truncate" title={student.specialty2}>{student.specialty2 || "-"}</div>
+                          </div>
+                        </td>
                         {bacExams.map(exam => (
-                          <td key={exam.name} className="py-4 px-4">
+                          <td key={exam.name} className="py-4 px-4 border-l border-slate-50">
                             <select 
                               value={student.specialtyChoice?.[exam.name] || ""}
                               onChange={(e) => handleChoice(student.id, exam.name, e.target.value)}
                               className={cn(
-                                "w-full py-2 px-3 rounded-xl text-xs font-bold border-2 transition-all appearance-none cursor-pointer text-center",
+                                "w-full py-2 px-3 rounded-xl text-xs font-bold border-2 transition-all appearance-none cursor-pointer text-center whitespace-nowrap overflow-hidden text-ellipsis",
                                 student.specialtyChoice?.[exam.name] 
                                   ? "bg-white border-emerald-100 text-emerald-700 hover:border-emerald-200" 
                                   : "bg-amber-50 border-amber-100 text-amber-700 hover:border-amber-200"
                               )}
                             >
-                              <option value="">Sélectionner...</option>
+                              <option value="">Sélection...</option>
                               {[student.specialty1, student.specialty2].filter(Boolean).map(spec => (
                                 <option key={spec} value={spec}>{spec}</option>
                               ))}
