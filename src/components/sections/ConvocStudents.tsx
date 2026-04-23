@@ -293,41 +293,34 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
                 const dayIdx = dates.indexOf(exam.date);
 
                 const pvTableBody = examStudents.sort((a,b) => a.nom.localeCompare(b.nom)).map(s => {
-                    let spec = "";
-                    if (getLevelRank(s.classe) === 30) {
-                        const choice = s.specialtyChoice?.[exam.name] || 
-                                       Object.entries(s.specialtyChoice || {}).find(([k]) => k.toLowerCase() === exam.name.toLowerCase())?.[1];
-                        
-                        if (choice) {
-                            spec = choice;
-                        } else if (exam.specialty) {
-                            spec = exam.specialty;
-                        } else {
-                            // Fallback to day-based choice for BAC
-                            spec = (dayIdx === 0 ? s.specialty1 : (dayIdx === 1 ? s.specialty2 : s.specialty)) || s.specialty || "-";
-                        }
-                    } else {
-                        spec = s.classe || "-";
-                    }
-                    return [`${s.nom.toUpperCase()} ${s.prenom}`, spec.toUpperCase(), ''];
+                    const specialty = (getLevelRank(s.classe) === 30) 
+                        ? (s.specialtyChoice?.[exam.name] || exam.specialty || s.specialty || "-")
+                        : "-";
+                    return [
+                        `${s.nom.toUpperCase()} ${s.prenom}`, 
+                        s.classe || "-", 
+                        specialty.toUpperCase(), 
+                        ''
+                    ];
                 });
 
             // FILL WITH EMPTY ROWS IF NECESSARY
             while (pvTableBody.length < 12) {
-                pvTableBody.push(['', '', '']);
+                pvTableBody.push(['', '', '', '']);
             }
 
             autoTable(doc, {
                 startY: 75,
-                head: [['Nom / Prénom du candidat', 'Spécialité', 'Observations (Absence, Retard, Motif)']],
+                head: [['Nom / Prénom du candidat', 'Classe', 'Spécialité', 'Observations']],
                 body: pvTableBody,
                 theme: 'grid',
                 styles: { fontSize: 7, cellPadding: 2 },
                 headStyles: { fillColor: [45, 212, 191], textColor: 0, halign: 'center', fontSize: 7 },
                 columnStyles: {
-                    0: { cellWidth: 45 },
-                    1: { cellWidth: 25 },
-                    2: { cellWidth: 35 }
+                    0: { cellWidth: 40 },
+                    1: { cellWidth: 20 },
+                    2: { cellWidth: 25 },
+                    3: { cellWidth: 25 }
                 },
                 margin: { left: 15, right: pageWidth / 2 + 15 },
                 tableWidth: (pageWidth / 2) - 30
