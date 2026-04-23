@@ -81,10 +81,21 @@ export function SecretariatAffichages({ db }: SectionProps) {
                 ? [['Nom', 'Prénom', 'Spécialité', 'Anonymat', 'Signature']]
                 : [['Nom', 'Prénom', 'Anonymat', 'Signature']];
 
+            const getResolutionSpec = (s: any) => {
+                const choice = s.specialtyChoice?.[exam.name] || 
+                               Object.entries(s.specialtyChoice || {}).find(([k]) => k.toLowerCase() === exam.name.toLowerCase())?.[1];
+                if (choice) return choice;
+                if (s.specialty) return s.specialty;
+                const isDay1 = db.exams.length > 0 && new Date(db.exams[0].date).toDateString() === new Date(exam.date).toDateString();
+                if (isDay1 && s.specialty1) return s.specialty1;
+                if (!isDay1 && s.specialty2) return s.specialty2;
+                return s.mef || s.classe || "-";
+            };
+
             const body = classStudents.map((s, i) => {
                 const row = [s.nom.toUpperCase(), s.prenom];
                 if (isTerminale) {
-                    row.push((s.specialtyChoice?.[exam.name] || s.specialty || "SPÉ").toUpperCase());
+                    row.push(getResolutionSpec(s).toUpperCase());
                 }
                 row.push(s.anonymat || '');
                 row.push('');
@@ -185,10 +196,14 @@ export function SecretariatAffichages({ db }: SectionProps) {
 
         // 3. Table of Students (LARGER COLUMNS)
         const getStudentSpecialty = (s: any) => {
-            if (getLevelRank(s.classe) === 30 && s.specialtyChoice && s.specialtyChoice[exam.name]) {
-                return s.specialtyChoice[exam.name];
-            }
-            return s.specialty || "Sans Spé";
+            const choice = s.specialtyChoice?.[exam.name] || 
+                           Object.entries(s.specialtyChoice || {}).find(([k]) => k.toLowerCase() === exam.name.toLowerCase())?.[1];
+            if (choice) return choice;
+            if (s.specialty) return s.specialty;
+            const isDay1 = db.exams.length > 0 && new Date(db.exams[0].date).toDateString() === new Date(exam.date).toDateString();
+            if (isDay1 && s.specialty1) return s.specialty1;
+            if (!isDay1 && s.specialty2) return s.specialty2;
+            return s.mef || "-";
         };
 
         const students = [...(db.distribution[roomName] || [])].sort((a,b) => {

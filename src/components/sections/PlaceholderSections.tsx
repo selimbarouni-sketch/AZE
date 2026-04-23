@@ -1022,13 +1022,15 @@ export function SecretariatMatieres({ db }: SectionProps) {
                 }).map((s, i) => {
                     let specStr = (s.specialty || s.mef || "").toUpperCase();
                     if (getLevelRank(s.classe) === 30) {
-                        const currentSpec = s.specialtyChoice?.[exam.name];
-                        if (currentSpec) {
-                            specStr = currentSpec.toUpperCase();
+                        const choice = s.specialtyChoice?.[exam.name] || 
+                                       Object.entries(s.specialtyChoice || {}).find(([k]) => k.toLowerCase() === exam.name.toLowerCase())?.[1];
+                        if (choice) {
+                            specStr = choice.toUpperCase();
+                        } else if (s.specialty) {
+                            specStr = s.specialty.toUpperCase();
                         } else {
-                            // Fallback to day-based if choice map is missing
-                            const isDay1 = db.exams[0]?.date === exam.date;
-                            specStr = (isDay1 ? (s.specialty1 || "") : (s.specialty2 || "")).toUpperCase() || "SPÉ";
+                            const isDay1 = db.exams.length > 0 && new Date(db.exams[0].date).toDateString() === new Date(exam.date).toDateString();
+                            specStr = (isDay1 ? (s.specialty1 || "") : (s.specialty2 || "")).toUpperCase() || "-";
                         }
                     }
                     return [
@@ -1168,12 +1170,12 @@ export function SecretariatMatieres({ db }: SectionProps) {
             doc.text("TRAVAIL À FAIRE (TAF)", pageWidth / 4, 35, { align: 'center' });
             
             const tafRows = [
-                ["Vérification présence", "Appel Pronote et PV"],
-                ["Installation", "Candidats espacés (1m)"],
-                ["Consignes", "Sacs fermés, portables éteints"],
-                ["Sujets", "Ne pas retourner avant le signal"],
-                ["Sorties", "Interdites avant 1 heure"],
-                ["Fin d'épreuve", "Tri alphabétique, émargement"]
+                ["Arrivée", "Se présenter 15 min avant"],
+                ["Présence", "Vérifier identité & Appel PV"],
+                ["Aide", "Aider au remplissage cartouche"],
+                ["Sorties", "Interdites sauf 10min(3e) / 30min(Lycée) avant fin"],
+                ["Émargement", "Faire signer tous les candidats"],
+                ["Fin d'épreuve", "Déposer pochette au secrétariat"]
             ];
             autoTable(doc, {
                 startY: 45,

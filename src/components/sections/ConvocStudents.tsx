@@ -282,7 +282,16 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
             const pvTableBody = examStudents.sort((a,b) => a.nom.localeCompare(b.nom)).map(s => {
                 let spec = "";
                 if (getLevelRank(s.classe) === 30) {
-                    spec = s.specialtyChoice?.[exam.name] || s.specialty || "-";
+                    const choice = s.specialtyChoice?.[exam.name] || 
+                                   Object.entries(s.specialtyChoice || {}).find(([k]) => k.toLowerCase() === exam.name.toLowerCase())?.[1];
+                    if (choice) {
+                        spec = choice;
+                    } else if (s.specialty) {
+                        spec = s.specialty;
+                    } else {
+                        const isDay1 = db.exams.length > 0 && new Date(db.exams[0].date).toDateString() === new Date(exam.date).toDateString();
+                        spec = (isDay1 ? s.specialty1 : s.specialty2) || "-";
+                    }
                 } else {
                     spec = s.classe;
                 }
@@ -434,21 +443,11 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
             doc.setFontSize(11);
             doc.setFont("helvetica", "normal");
             const consSurv = [
-                "1. ACCUEIL ET INSTALLATION",
-                "- Les surveillants installent les élèves selon le plan de salle.",
-                "- Appel sur Pronote et note sur le PV.",
-                "- Lecture des consignes candidats (au verso).",
-                "- Vérification des pièces d'identité.",
-                "",
-                "2. PENDANT L'ÉPREUVE",
-                "- Respect strict des horaires convocations.",
-                "- Vigilance constante en salle (fraude, matériel).",
-                "- Les sujets sont distribués par le secrétariat.",
-                "",
-                "3. FIN D'ÉPREUVE ET COPIES",
-                "- Émargement obligatoire par chaque candidat.",
-                "- Tri alphabétique des copies par matière.",
-                "- Retour immédiat du dossier complet au secrétariat."
+                "- Se présenter en salle au moins 15 minutes avant le début de l’épreuve.",
+                "- Vérifier l’identité de chaque candidat.",
+                "- Accompagner les élèves dans le remplissage de la cartouche.",
+                "- Faire signer la feuille d’émargement à tous les candidats.",
+                "- Déposer la pochette d’examen au secrétariat des examens immédiatement après l’épreuve."
             ];
             doc.text(consSurv, 25, 50);
 
@@ -463,24 +462,20 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
             doc.text("(À lire à haute voix avant le début de l'épreuve)", (3 * pageWidth / 4), 38, { align: 'center' });
             doc.setFont("helvetica", "normal");
             doc.setFontSize(11);
-            const consCand = [
-                "NOTE À LIRE AUX CANDIDATS :",
-                "",
-                "\"La session d'examen est officiellement ouverte.",
-                "Toute communication entre candidats est interdite.",
-                "",
-                "Pendant les épreuves :",
-                "- Vos téléphones doivent être ÉTEINTS et rangés.",
-                "- Les sacs sont déposés à l'endroit désigné par les surveillants.",
-                "- Seul le matériel autorisé sur le sujet est permis.",
-                "- Aucun échange de matériel n'est autorisé.",
-                "",
-                "En cas de fraude ou de tentative de fraude, vous vous",
-                "exposez à des sanctions disciplinaires graves.",
-                "",
-                "Bonne chance à tous.\""
+            const consCandRaw = [
+                "1. Observer un silence strict dès l’entrée dans la salle.",
+                "2. Utiliser exclusivement les brouillons fournis par l’établissement.",
+                "3. Aucun échange de matériel n’est autorisé.",
+                "4. Les téléphones doivent être éteints et rangés dans les sacs, déposés au fond de la salle.",
+                "5. Aucune sortie anticipée n’est autorisée : les candidats doivent rester en salle, dans le calme, jusqu’à 10 minutes avant la fin de l’épreuve pour les élèves de 3è, et 30 minutes pour les élèves de 1re et de terminale."
             ];
-            doc.text(consCand, pageWidth / 2 + 25, 55);
+            
+            let candY = 50;
+            consCandRaw.forEach(line => {
+                const splitLine = doc.splitTextToSize(line, (pageWidth / 2) - 40);
+                doc.text(splitLine, pageWidth / 2 + 20, candY);
+                candY += (splitLine.length * 6) + 2;
+            });
         });
     });
 
@@ -503,21 +498,11 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
     doc.setFontSize(8);
     doc.setFont("helvetica", "normal");
     const consSurv = [
-        "1. ACCUEIL ET INSTALLATION",
-        "- Les surveillants installent les élèves.",
-        "- Appel sur Pronote et note sur le PV.",
-        "- Lecture des consignes candidats.",
-        "- Vérification des pièces d'identité.",
-        "",
-        "2. PENDANT L'ÉPREUVE",
-        "- Respect strict des horaires convocations.",
-        "- Présence 5 min avant.",
-        "- Sujets distribués par le secrétariat.",
-        "",
-        "3. FIN D'ÉPREUVE ET COPIES",
-        "- Émargement obligatoire.",
-        "- Tri alphabétique des copies.",
-        "- Retour immédiat au secrétariat."
+        "- Se présenter en salle au moins 15 minutes avant le début de l’épreuve.",
+        "- Vérifier l’identité de chaque candidat.",
+        "- Accompagner les élèves dans le remplissage de la cartouche.",
+        "- Faire signer la feuille d’émargement à tous les candidats.",
+        "- Déposer la pochette d’examen au secrétariat des examens immédiatement après l’épreuve."
     ];
     doc.text(consSurv, 15, 30);
 
@@ -530,20 +515,20 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
     doc.setFont("helvetica", "italic");
     doc.text("(À lire à haute voix)", (3 * pageWidth / 4), 22, { align: 'center' });
     doc.setFont("helvetica", "normal");
-    const consCand = [
-        "NOTE À LIRE AUX CANDIDATS :",
-        "",
-        "\"Toute communication est interdite.",
-        "Identité vérifiée avant le début.",
-        "",
-        "Pendant les épreuves :",
-        "- Téléphones ÉTEINTS dans les sacs.",
-        "- Sacs à l'endroit désigné.",
-        "- Aucun échange de matériel.",
-        "",
-        "Sortie autorisée après la fin de l'épreuve.\""
+    const consCandRaw = [
+        "1. Observer un silence strict dès l’entrée dans la salle.",
+        "2. Utiliser exclusivement les brouillons fournis par l’établissement.",
+        "3. Aucun échange de matériel n’est autorisé.",
+        "4. Les téléphones doivent être éteints et rangés dans les sacs, déposés au fond de la salle.",
+        "5. Aucune sortie anticipée n’est autorisée : les candidats doivent rester en salle, dans le calme, jusqu’à 10 minutes avant la fin de l’épreuve pour les élèves de 3è, et 30 minutes pour les élèves de 1re et de terminale."
     ];
-    doc.text(consCand, pageWidth / 2 + 15, 35);
+    
+    let candY = 30;
+    consCandRaw.forEach(line => {
+        const splitLine = doc.splitTextToSize(line, (pageWidth / 2) - 30);
+        doc.text(splitLine, pageWidth / 2 + 15, candY);
+        candY += (splitLine.length * 5) + 2;
+    });
     doc.save(`Consignes_Impression_${db.config.examType}.pdf`);
   };
 
