@@ -293,13 +293,23 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
                 const dayIdx = dates.indexOf(exam.date);
 
                 const pvTableBody = examStudents.sort((a,b) => a.nom.localeCompare(b.nom)).map(s => {
-                    const specialty = (getLevelRank(s.classe) === 30) 
-                        ? (s.specialtyChoice?.[exam.name] || exam.specialty || s.specialty || "-")
-                        : "-";
+                    let specialty = "-";
+                    if (getLevelRank(s.classe) === 30) {
+                        // Advanced specialty detection
+                        const choice = s.specialtyChoice?.[exam.name];
+                        const looseChoice = !choice ? Object.entries(s.specialtyChoice || {}).find(([k]) => k.toLowerCase().includes(exam.name.toLowerCase()))?.[1] : null;
+                        
+                        if (choice) specialty = choice;
+                        else if (looseChoice) specialty = looseChoice;
+                        else if (exam.name.toLowerCase().includes('spécialité 1') || exam.name.toLowerCase().includes('spé 1')) specialty = s.specialty1 || s.specialty || "-";
+                        else if (exam.name.toLowerCase().includes('spécialité 2') || exam.name.toLowerCase().includes('spé 2')) specialty = s.specialty2 || "-";
+                        else specialty = exam.specialty || s.specialty || "-";
+                    }
+                    
                     return [
                         `${s.nom.toUpperCase()} ${s.prenom}`, 
-                        s.classe || "-", 
                         specialty.toUpperCase(), 
+                        s.classe || "-", 
                         ''
                     ];
                 });
@@ -311,15 +321,15 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
 
             autoTable(doc, {
                 startY: 75,
-                head: [['Nom / Prénom du candidat', 'Classe', 'Spécialité', 'Observations']],
+                head: [['Nom / Prénom du candidat', 'Spécialité', 'Classe', 'Observations']],
                 body: pvTableBody,
                 theme: 'grid',
                 styles: { fontSize: 7, cellPadding: 2 },
                 headStyles: { fillColor: [45, 212, 191], textColor: 0, halign: 'center', fontSize: 7 },
                 columnStyles: {
                     0: { cellWidth: 40 },
-                    1: { cellWidth: 20 },
-                    2: { cellWidth: 25 },
+                    1: { cellWidth: 25, fontStyle: 'bold' },
+                    2: { cellWidth: 20 },
                     3: { cellWidth: 25 }
                 },
                 margin: { left: 15, right: pageWidth / 2 + 15 },
@@ -422,10 +432,11 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
 
             // Signature Chef
             const sigFinalY = (doc as any).lastAutoTable.finalY + 12;
-            if (sigFinalY < pageHeight - 40) {
+            if (!db.config.hideVisa && sigFinalY < pageHeight - 40) {
+                const visaLabel = db.config.visaLabel || `VISA DE/DU ${db.config.director.civ.toUpperCase()} :`;
                 doc.setFontSize(9);
                 doc.setFont("helvetica", "bold");
-                doc.text(`VISA DE/DU ${db.config.director.civ.toUpperCase()} :`, pageWidth - 45, sigFinalY, { align: 'center' });
+                doc.text(visaLabel, pageWidth - 45, sigFinalY, { align: 'center' });
                 if (db.config.signatureImage) {
                     try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 65, sigFinalY + 2, 40, 20); } catch(e){}
                 }

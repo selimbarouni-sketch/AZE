@@ -24,6 +24,8 @@ export interface Config {
   customExamName?: string;
   splitHGEMC?: boolean;
   labels?: Label[];
+  visaLabel?: string;
+  hideVisa?: boolean;
   txtPochetteActions?: string;
   txtPochetteProfs?: string;
   txtPochetteEleves?: string;

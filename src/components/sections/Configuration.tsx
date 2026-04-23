@@ -1,6 +1,6 @@
 import React from 'react';
 import { DB, Exam } from '../../types';
-import { Settings, Save, Clock, Scissors, Plus, Trash2, Download, CheckCircle, Upload } from 'lucide-react';
+import { Settings, Save, Clock, Scissors, Plus, Trash2, Download, CheckCircle, Upload, Users } from 'lucide-react';
 import { cn } from '../../lib/utils';
 
 interface SectionProps {
@@ -121,6 +121,64 @@ export function Configuration({ db, updateDb }: SectionProps) {
     }));
   };  return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-300">
+      <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-100">
+        <div className="flex items-center justify-between mb-6">
+          <div className="flex items-center gap-3">
+            <Plus className="text-emerald-600" size={24} />
+            <h3 className="text-xl font-bold text-slate-800 tracking-tight">Installation Rapide</h3>
+          </div>
+          <button 
+            onClick={() => {
+              if(!confirm("Cela va ajouter des élèves et professeurs de test. Continuer ?")) return;
+              updateDb(prev => ({
+                ...prev,
+                students: [
+                  ...prev.students,
+                  { id: 't1', nom: 'DUBOIS', prenom: 'Lucas', classe: 'Terminale A', sexe: 'M', tt: false, specialty1: 'Mathématiques', specialty2: 'NSI', specialty: 'Mathématiques', grades: {} },
+                  { id: 't2', nom: 'MARTIN', prenom: 'Emma', classe: 'Terminale A', sexe: 'F', tt: true, specialty1: 'Mathématiques', specialty2: 'SVT', specialty: 'Mathématiques', grades: {} },
+                  { id: 't3', nom: 'LEFEBVRE', prenom: 'Hugo', classe: 'Terminale B', sexe: 'M', tt: false, specialty1: 'HGGSP', specialty2: 'SES', specialty: 'HGGSP', grades: {} },
+                  { id: 't4', nom: 'MOREAU', prenom: 'Léa', classe: 'Terminale B', sexe: 'F', tt: false, specialty1: 'HLP', specialty2: 'LLCE', specialty: 'HLP', grades: {} },
+                  { id: 't5', nom: 'PETIT', prenom: 'Arthur', classe: 'Terminale C', sexe: 'M', tt: false, specialty1: 'PC', specialty2: 'Mathématiques', specialty: 'PC', grades: {} },
+                  { id: 's1', nom: 'GARCIA', prenom: 'Chloé', classe: '1ère 1', sexe: 'F', tt: false, grades: {} },
+                  { id: 's2', nom: 'ROUX', prenom: 'Nathan', classe: '1ère 1', sexe: 'M', tt: false, grades: {} },
+                  { id: 's3', nom: 'VINCENT', prenom: 'Zoe', classe: '1ère 2', sexe: 'F', tt: true, grades: {} },
+                  { id: 's4', nom: 'FOURNIER', prenom: 'Louis', classe: '1ère 2', sexe: 'M', tt: false, grades: {} },
+                  { id: 's5', nom: 'DURAND', prenom: 'Jade', classe: '1ère 3', sexe: 'F', tt: false, grades: {} },
+                  { id: 's6', nom: 'MULLER', prenom: 'Enzo', classe: '1ère 3', sexe: 'M', tt: false, grades: {} },
+                  { id: 'f1', nom: 'LAMBERT', prenom: 'Manon', classe: '2nde 1', sexe: 'F', tt: false, grades: {} },
+                  { id: 'f2', nom: 'BERNARD', prenom: 'Axel', classe: '2nde 1', sexe: 'M', tt: false, grades: {} },
+                  { id: 'f3', nom: 'THOMAS', prenom: 'Sarah', classe: '2nde 2', sexe: 'F', tt: false, grades: {} },
+                  { id: 'f4', nom: 'BONNET', prenom: 'Tom', classe: '2nde 2', sexe: 'M', tt: true, grades: {} },
+                  { id: 'f5', nom: 'MICHEL', prenom: 'Louna', classe: '2nde 3', sexe: 'F', tt: false, grades: {} },
+                  { id: 'f6', nom: 'RICHARD', prenom: 'Rayan', classe: '2nde 3', sexe: 'M', tt: false, grades: {} },
+                  { id: 'f7', nom: 'HENRY', prenom: 'Inès', classe: '2nde 4', sexe: 'F', tt: false, grades: {} },
+                  { id: 'f8', nom: 'BOUTIN', prenom: 'Marius', classe: '2nde 4', sexe: 'M', tt: false, grades: {} },
+                  { id: 'f9', nom: 'FONTAINE', prenom: 'Alice', classe: '2nde 5', sexe: 'F', tt: false, grades: {} }
+                ],
+                teachers: [
+                  ...prev.teachers,
+                  { id: 'p1', nom: 'BAROUNI', prenom: 'Selim', civ: 'M.', matiere: 'Mathématiques', availability: 'full', availabilitySlots: [] },
+                  { id: 'p2', nom: 'ZIDANE', prenom: 'Zinedine', civ: 'M.', matiere: 'EPS', availability: 'full', availabilitySlots: [] },
+                  { id: 'p3', nom: 'CURIE', prenom: 'Marie', civ: 'Mme', matiere: 'PC', availability: 'full', availabilitySlots: [] },
+                  { id: 'p4', nom: 'MOLIERE', prenom: 'Jean-Baptiste', civ: 'M.', matiere: 'Français', availability: 'full', availabilitySlots: [] },
+                  { id: 'p5', nom: 'NAPOLEON', prenom: 'Bonaparte', civ: 'M.', matiere: 'Histoire-Géo', availability: 'full', availabilitySlots: [] },
+                  { id: 'p6', nom: 'DA VINCI', prenom: 'Leonardo', civ: 'M.', matiere: 'Arts Plastiques', availability: 'full', availabilitySlots: [] },
+                  { id: 'p7', nom: 'LOVELACE', prenom: 'Ada', civ: 'Mme', matiere: 'NSI', availability: 'full', availabilitySlots: [] },
+                  { id: 'p8', nom: 'VOLTAIRE', prenom: 'François', civ: 'M.', matiere: 'Philosophie', availability: 'full', availabilitySlots: [] },
+                  { id: 'p9', nom: 'PASTEUR', prenom: 'Louis', civ: 'M.', matiere: 'SVT', availability: 'full', availabilitySlots: [] },
+                  { id: 'p10', nom: 'HUGO', prenom: 'Victor', civ: 'M.', matiere: 'Français', availability: 'full', availabilitySlots: [] }
+                ]
+              }));
+              alert("20 élèves et 10 professeurs de test ajoutés avec succès !");
+            }}
+            className="flex items-center gap-2 px-4 py-2 bg-emerald-600 text-white rounded-xl text-xs font-bold hover:bg-emerald-700 transition-all shadow-lg shadow-emerald-100"
+          >
+            <Users size={16} />
+            Générer données de test (Élèves & Profs)
+          </button>
+        </div>
+      </div>
+
       <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-100">
         <div className="flex items-center gap-3 mb-6">
           <Settings className="text-indigo-600" size={24} />
@@ -279,6 +337,28 @@ export function Configuration({ db, updateDb }: SectionProps) {
             ))}
           </div>
           <div className="space-y-6">
+            <div>
+              <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">Libellé du Visa (ex: VISA DU CHEF D'ÉTABLISSEMENT)</label>
+              <div className="flex gap-3">
+                <input 
+                  type="text" 
+                  value={db.config.visaLabel || `VISA DE/DU ${db.config.director.civ.toUpperCase()}`}
+                  onChange={(e) => handleConfigChange('visaLabel', e.target.value)}
+                  placeholder="VISA DU CHEF D'ÉTABLISSEMENT"
+                  className="flex-1 bg-slate-50 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-indigo-500 outline-none transition-all shadow-inner"
+                />
+                <button 
+                  onClick={() => handleConfigChange('hideVisa', !db.config.hideVisa)}
+                  className={cn(
+                    "px-4 rounded-xl text-[10px] font-black uppercase tracking-widest border-2 transition-all",
+                    db.config.hideVisa ? "bg-rose-50 border-rose-200 text-rose-600" : "bg-emerald-50 border-emerald-200 text-emerald-600"
+                  )}
+                >
+                  {db.config.hideVisa ? "Masqué" : "Affiché"}
+                </button>
+              </div>
+            </div>
+
             <div>
               <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">Nom du Chef d'établissement</label>
               <input 
