@@ -13,9 +13,11 @@ interface SectionProps {
 export function SecretariatAffichages({ db }: SectionProps) {
   const [classFilter, setClassFilter] = React.useState<string>('ALL');
   const [examFilter, setExamFilter] = React.useState<string>('ALL');
+  const [roomFilter, setRoomFilter] = React.useState<string>('ALL');
 
   const classes = Array.from(new Set(db.students.map(s => s.classe).filter(Boolean))).sort();
   const examNames = Array.from(new Set(db.exams.map(e => e.name).filter(Boolean))).sort();
+  const rooms = Array.from(new Set(db.rooms.map(r => r.nom).filter(Boolean))).sort();
   
   const generateListesEmargement = () => {
     const doc = new jsPDF({ orientation: 'portrait', format: 'a4' });
@@ -357,6 +359,8 @@ export function SecretariatAffichages({ db }: SectionProps) {
         const activeRooms = Object.keys(db.distribution).filter(rName => db.distribution[rName]?.length > 0);
         
         activeRooms.forEach((roomName) => {
+            if (roomFilter !== 'ALL' && roomName !== roomFilter) return;
+            
             let students = [...(db.distribution[roomName] || [])].sort((a, b) => a.nom.localeCompare(b.nom));
             
             if (classFilter !== 'ALL') {
@@ -656,30 +660,45 @@ export function SecretariatAffichages({ db }: SectionProps) {
                 </div>
                 <h4 className="font-black text-slate-800 uppercase tracking-tighter text-lg mb-2">Étiquettes Tables</h4>
                 
-                <div className="grid grid-cols-2 gap-4 mb-4 w-full px-4">
-                  <div>
-                    <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 text-left">Classe</label>
-                    <select 
-                      value={classFilter}
-                      onChange={(e) => setClassFilter(e.target.value)}
-                      className="w-full bg-white border border-slate-200 rounded-xl py-2 px-3 text-xs font-bold focus:ring-2 focus:ring-sky-500 outline-none"
-                    >
-                      <option value="ALL">TOUTES</option>
-                      {classes.map(c => (
-                        <option key={c} value={c}>{c}</option>
-                      ))}
-                    </select>
+                <div className="grid grid-cols-1 gap-4 mb-4 w-full px-4">
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 text-left">Classe</label>
+                      <select 
+                        value={classFilter}
+                        onChange={(e) => setClassFilter(e.target.value)}
+                        className="w-full bg-white border border-slate-200 rounded-xl py-2 px-3 text-xs font-bold focus:ring-2 focus:ring-sky-500 outline-none"
+                      >
+                        <option value="ALL">TOUTES</option>
+                        {classes.map(c => (
+                          <option key={c} value={c}>{c}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 text-left">Matière</label>
+                      <select 
+                        value={examFilter}
+                        onChange={(e) => setExamFilter(e.target.value)}
+                        className="w-full bg-white border border-slate-200 rounded-xl py-2 px-3 text-xs font-bold focus:ring-2 focus:ring-sky-500 outline-none"
+                      >
+                        <option value="ALL">TOUTES</option>
+                        {examNames.map(ex => (
+                          <option key={ex} value={ex}>{ex}</option>
+                        ))}
+                      </select>
+                    </div>
                   </div>
                   <div>
-                    <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 text-left">Matière</label>
+                    <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 text-left">Salle d'examen</label>
                     <select 
-                      value={examFilter}
-                      onChange={(e) => setExamFilter(e.target.value)}
+                      value={roomFilter}
+                      onChange={(e) => setRoomFilter(e.target.value)}
                       className="w-full bg-white border border-slate-200 rounded-xl py-2 px-3 text-xs font-bold focus:ring-2 focus:ring-sky-500 outline-none"
                     >
-                      <option value="ALL">TOUTES</option>
-                      {examNames.map(ex => (
-                        <option key={ex} value={ex}>{ex}</option>
+                      <option value="ALL">TOUTES LES SALLES</option>
+                      {rooms.map(r => (
+                        <option key={r} value={r}>{r}</option>
                       ))}
                     </select>
                   </div>

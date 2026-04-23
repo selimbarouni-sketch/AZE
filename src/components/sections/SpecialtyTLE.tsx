@@ -12,7 +12,10 @@ export function SpecialtyTLE({ db, updateDb }: SectionProps) {
   const terminales = db.students.filter(s => getLevelRank(s.classe) === 30);
   
   // Inclure toutes les épreuves de catégorie BAC pour permettre une affectation précise
-  const bacExams = db.exams.filter(e => e.category === 'BAC').sort((a,b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+  // Exclure PHILOSOPHIE car c'est une matière commune (tout le monde passe la même chose)
+  const bacExams = db.exams
+    .filter(e => e.category === 'BAC' && !e.name.toUpperCase().includes('PHILOSOPHIE'))
+    .sort((a,b) => new Date(a.date).getTime() - new Date(b.date).getTime());
   
   const [searchTerm, setSearchTerm] = React.useState("");
   const [roomFilter, setRoomFilter] = React.useState("ALL");
