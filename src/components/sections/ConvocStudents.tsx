@@ -19,7 +19,7 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
 - Toute tentative de fraude sera sanctionnée.
 - Le silence est exigé dès l'entrée en salle d'examen.
 - La calculatrice est autorisée sauf mention contraire sur le sujet.
-- Les sorties anticipées ne sont pas autorisées.`);
+- Sortie autorisée après 1h d'épreuve et jusqu'à 30 minutes avant la fin de l'examen.`);
 
   const handleInfoChange = (val: string) => {
     setConvocInfo(val);
@@ -61,12 +61,12 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
 
       doc.setFontSize(14);
       doc.setFont("helvetica", "bold");
-      doc.text(db.config.schoolName || "", pageWidth / 2, 38, { align: 'center' });
+      doc.text(db.config.schoolName || "", pageWidth / 2, 42, { align: 'center' });
       
-      doc.setFontSize(10);
+      doc.setFontSize(9);
       doc.setFont("helvetica", "normal");
-      doc.text(db.config.examType || "EXAMEN", pageWidth - 15, 15, { align: 'right' });
-      doc.text(`Session ${db.config.year}`, pageWidth - 15, 20, { align: 'right' });
+      doc.text(db.config.examType || "EXAMEN", pageWidth - 15, 30, { align: 'right' });
+      doc.text(`Session ${db.config.year}`, pageWidth - 15, 34, { align: 'right' });
 
       doc.setFontSize(22);
       doc.setFont("helvetica", "bold");
@@ -606,6 +606,55 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
     doc.save(`Pochettes_Salle_${db.config.examType}.pdf`);
   };
 
+  const generateGlobalOrgaPochette = () => {
+    const doc = new jsPDF({ orientation: 'portrait', format: 'a4' });
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+
+    doc.setLineWidth(1.5);
+    doc.setDrawColor(51, 65, 85);
+    doc.rect(10, 10, pageWidth - 20, pageHeight - 20);
+
+    if (db.config.logo) {
+      const logoW = 80;
+      const logoH = 12;
+      try { doc.addImage(db.config.logo, 'PNG', pageWidth/2 - logoW/2, 25, logoW, logoH); } catch(e){}
+    }
+
+    doc.setFontSize(14);
+    doc.setFont("helvetica", "bold");
+    doc.text(db.config.schoolName, pageWidth / 2, 65, { align: 'center' });
+    
+    doc.setFontSize(28);
+    doc.text("POCHETTE D'ORGANISATION", pageWidth / 2, 95, { align: 'center' });
+    doc.setFontSize(22);
+    doc.text(db.config.examType, pageWidth / 2, 110, { align: 'center' });
+    doc.setFontSize(18);
+    doc.text(`SESSION ${db.config.year}`, pageWidth / 2, 120, { align: 'center' });
+
+    doc.setFontSize(12);
+    doc.setFont("helvetica", "normal");
+    doc.text(`Nombre de candidats : ${db.students.length}`, 30, 145);
+    doc.text(`Nombre de salles : ${db.rooms.filter(r => db.distribution[r.nom]?.length > 0).length}`, 30, 155);
+    doc.text(`Date : ${new Date().toLocaleDateString('fr-FR')}`, 30, 165);
+
+    doc.setFontSize(14);
+    doc.setFont("helvetica", "bold");
+    doc.text("CONSIGNES GÉNÉRALES :", 30, 185);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(10);
+    const splitText = doc.splitTextToSize(db.config.txtPochetteOrga || "Aucune consigne spécifique.", pageWidth - 60);
+    doc.text(splitText, 30, 195);
+
+    // Signature
+    doc.setFontSize(11);
+    doc.text(`Fait à ${db.config.city || "Djerba"}`, pageWidth - 30, pageHeight - 40, { align: 'right' });
+    doc.setFont("helvetica", "bold");
+    doc.text(db.config.director.name, pageWidth - 30, pageHeight - 30, { align: 'right' });
+
+    doc.save(`Pochette_Orga_Globale_${db.config.year}.pdf`);
+  };
+
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-300">
       <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-100">
@@ -700,15 +749,16 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
             {[
                 { id: 'convocs', label: 'Convocations', icon: Mail, color: 'indigo', action: generatePDF, desc: 'Individuelles par élève' },
-                { id: 'pochettes', label: 'Pochettes', icon: FileText, color: 'rose', action: generatePochettes, desc: 'Étiquettes A4 par salle' },
-                { id: 'pvs', label: 'PV Salles', icon: ClipboardCheck, color: 'emerald', action: generatePVs, desc: 'A3 Recto-Verso (Consignes)' },
-                { id: 'consignes', label: 'Consignes', icon: AlertTriangle, color: 'amber', action: generateInstructions, desc: 'Instructions surveillants' }
+                { id: 'pochettes', label: 'Pochettes Salles', icon: FileText, color: 'rose', action: generatePochettes, desc: 'Format A4 par salle' },
+                { id: 'pochette_orga', label: 'Pochette Orga', icon: ClipboardCheck, color: 'sky', action: generateGlobalOrgaPochette, desc: 'Format A4 Global' },
+                { id: 'pvs', label: 'PV Salles', icon: ClipboardCheck, color: 'emerald', action: generatePVs, desc: 'A3 Recto-Verso (Consignes)' }
             ].map(doc => (
                 <div key={doc.id} className="bg-slate-50 p-6 rounded-[2rem] border border-slate-100 flex flex-col items-center text-center group hover:bg-white hover:shadow-xl hover:shadow-slate-200/50 transition-all duration-300">
                     <div className={cn(
                         "p-4 rounded-full shadow-sm mb-6 transition-transform group-hover:scale-110 duration-300",
                         doc.color === 'indigo' && "bg-white text-indigo-500",
                         doc.color === 'rose' && "bg-white text-rose-500",
+                        doc.color === 'sky' && "bg-white text-sky-500",
                         doc.color === 'emerald' && "bg-white text-emerald-500",
                         doc.color === 'amber' && "bg-white text-amber-500"
                     )}>
@@ -722,6 +772,7 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
                             "w-full flex items-center justify-center gap-3 py-4 text-white rounded-2xl font-black uppercase tracking-widest text-[10px] transition-all shadow-lg active:scale-95",
                             doc.color === 'indigo' && "bg-indigo-600 hover:bg-indigo-700 shadow-indigo-100",
                             doc.color === 'rose' && "bg-rose-600 hover:bg-rose-700 shadow-rose-100",
+                            doc.color === 'sky' && "bg-sky-600 hover:bg-sky-700 shadow-sky-100",
                             doc.color === 'emerald' && "bg-emerald-600 hover:bg-emerald-700 shadow-emerald-100",
                             doc.color === 'amber' && "bg-amber-600 hover:bg-amber-700 shadow-amber-100"
                         )}

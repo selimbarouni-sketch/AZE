@@ -11,6 +11,9 @@ interface SectionProps {
 }
 
 export function SecretariatAffichages({ db }: SectionProps) {
+  const [classFilter, setClassFilter] = React.useState<string>('ALL');
+
+  const classes = Array.from(new Set(db.students.map(s => s.classe).filter(Boolean))).sort();
   
   const generateListesEmargement = () => {
     const doc = new jsPDF({ orientation: 'portrait', format: 'a4' });
@@ -33,10 +36,10 @@ export function SecretariatAffichages({ db }: SectionProps) {
 
         doc.setFontSize(14);
         doc.setFont("helvetica", "bold");
-        doc.text(db.config.schoolName, pageWidth / 2, 35, { align: 'center' });
-        doc.setFontSize(10);
+        doc.text(db.config.schoolName, pageWidth / 2, 42, { align: 'center' });
+        doc.setFontSize(9);
         doc.setFont("helvetica", "normal");
-        doc.text(`${db.config.examType} - Session ${db.config.year}`, pageWidth / 2, 42, { align: 'center' });
+        doc.text(`${db.config.examType} - Session ${db.config.year}`, pageWidth / 2, 47, { align: 'center' });
         
         doc.setFontSize(18);
         doc.setFont("helvetica", "bold");
@@ -284,8 +287,14 @@ export function SecretariatAffichages({ db }: SectionProps) {
         const activeRooms = Object.keys(db.distribution).filter(rName => db.distribution[rName]?.length > 0);
         
         activeRooms.forEach((roomName) => {
-            const students = [...(db.distribution[roomName] || [])].sort((a, b) => a.nom.localeCompare(b.nom));
+            let students = [...(db.distribution[roomName] || [])].sort((a, b) => a.nom.localeCompare(b.nom));
             
+            if (classFilter !== 'ALL') {
+                students = students.filter(s => s.classe === classFilter);
+            }
+
+            if (students.length === 0) return;
+
             let currentLabel = 0;
             students.forEach((student) => {
                 if (currentLabel % (cols * rows) === 0) {
@@ -375,10 +384,10 @@ export function SecretariatAffichages({ db }: SectionProps) {
         
         doc.setFontSize(14);
         doc.setFont("helvetica", "bold");
-        doc.text(db.config.schoolName, pageWidth / 2, 38, { align: 'center' });
-        doc.setFontSize(10);
+        doc.text(db.config.schoolName, pageWidth / 2, 42, { align: 'center' });
+        doc.setFontSize(9);
         doc.setFont("helvetica", "normal");
-        doc.text(`${db.config.examType} - Session ${db.config.year}`, pageWidth / 2, 15, { align: 'center' }); // Side text area
+        doc.text(`${db.config.examType} - Session ${db.config.year}`, pageWidth / 2, 48, { align: 'center' }); // Centered subtitle
 
         doc.setFontSize(18);
         doc.setFont("helvetica", "bold");
@@ -539,6 +548,21 @@ export function SecretariatAffichages({ db }: SectionProps) {
                     <Users size={32} />
                 </div>
                 <h4 className="font-black text-slate-800 uppercase tracking-tighter text-lg mb-2">Étiquettes Tables</h4>
+                
+                <div className="mb-4 w-full px-4">
+                  <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 text-left">Classe (Filtre)</label>
+                  <select 
+                    value={classFilter}
+                    onChange={(e) => setClassFilter(e.target.value)}
+                    className="w-full bg-white border border-slate-200 rounded-xl py-2 px-3 text-xs font-bold focus:ring-2 focus:ring-sky-500 outline-none"
+                  >
+                    <option value="ALL">Toutes les classes</option>
+                    {classes.map(c => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </select>
+                </div>
+
                 <p className="text-sm text-slate-500 mb-8 max-w-xs">
                     Étiquettes individuelles par élève (Nom, Classe, Spécialité) pour placement sur les tables.
                 </p>

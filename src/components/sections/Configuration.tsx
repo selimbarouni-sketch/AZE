@@ -94,9 +94,22 @@ export function Configuration({ db, updateDb }: SectionProps) {
           timeTT: "09:00", 
           durStd: 60, 
           durTT: 80, 
-          slots: { std: [], tt: [] } 
+          slots: { std: [], tt: [] },
+          category: 'Autre'
         }
       ]
+    }));
+  };
+
+  const applySpecialtyDurations = (dur: number) => {
+    updateDb(prev => ({
+        ...prev,
+        exams: prev.exams.map(e => {
+            if (e.category === 'BAC' && (e.specialty || e.name.toLowerCase().includes('spécialité') || e.name.toLowerCase().includes('philosophie'))) {
+                return { ...e, durStd: dur, durTT: Math.round(dur * 1.333) };
+            }
+            return e;
+        })
     }));
   };
 
@@ -347,13 +360,27 @@ export function Configuration({ db, updateDb }: SectionProps) {
             <Clock className="text-indigo-600" size={24} />
             <h3 className="text-xl font-bold text-slate-800 tracking-tight">Horaires des Épreuves</h3>
           </div>
-          <button 
-            onClick={addExam}
-            className="flex items-center gap-2 bg-indigo-600 text-white px-5 py-2.5 rounded-xl font-bold hover:bg-indigo-700 transition-all shadow-md shadow-indigo-100 active:scale-95"
-          >
-            <Plus size={18} />
-            Ajouter une épreuve
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button 
+              onClick={() => applySpecialtyDurations(210)}
+              className="flex items-center gap-2 bg-amber-50 text-amber-700 px-4 py-2.5 rounded-xl font-black uppercase tracking-widest text-[10px] hover:bg-amber-100 transition-all border border-amber-200 shadow-sm"
+            >
+              Mode Spé 3h30
+            </button>
+            <button 
+              onClick={() => applySpecialtyDurations(240)}
+              className="flex items-center gap-2 bg-emerald-50 text-emerald-700 px-4 py-2.5 rounded-xl font-black uppercase tracking-widest text-[10px] hover:bg-emerald-100 transition-all border border-emerald-200 shadow-sm"
+            >
+              Mode Spé 4h
+            </button>
+            <button 
+              onClick={addExam}
+              className="flex items-center gap-2 bg-indigo-600 text-white px-5 py-2.5 rounded-xl font-bold hover:bg-indigo-700 transition-all shadow-md shadow-indigo-100 active:scale-95"
+            >
+              <Plus size={18} />
+              Ajouter une épreuve
+            </button>
+          </div>
         </div>
         
         <div className="overflow-x-auto">
@@ -410,13 +437,26 @@ export function Configuration({ db, updateDb }: SectionProps) {
                     />
                   </td>
                   <td className="py-4 px-4 text-center">
-                    <input 
-                      type="text" 
-                      value={exam.forcedRoom || ""}
-                      onChange={(e) => handleExamChange(i, 'forcedRoom', e.target.value)}
-                      placeholder="Toutes"
-                      className="w-16 bg-amber-50 text-amber-700 border-none rounded-lg p-1 text-[10px] text-center font-bold focus:ring-2 focus:ring-amber-500"
-                    />
+                    <div className="flex flex-col gap-1 items-center">
+                      <input 
+                        type="text" 
+                        value={exam.forcedRoom || ""}
+                        onChange={(e) => handleExamChange(i, 'forcedRoom', e.target.value)}
+                        placeholder="Toutes"
+                        className="w-20 bg-amber-50 text-amber-700 border-none rounded-lg p-1 text-[10px] text-center font-bold focus:ring-2 focus:ring-amber-500"
+                      />
+                      <select 
+                        onChange={(e) => {
+                          if (e.target.value) handleExamChange(i, 'forcedRoom', e.target.value);
+                        }}
+                        className="w-20 bg-white border border-slate-100 rounded text-[9px] font-bold p-1 outline-none text-slate-400"
+                      >
+                         <option value="">Salle Spé...</option>
+                         {db.rooms.map(r => (
+                           <option key={r.id} value={r.nom}>{r.nom}</option>
+                         ))}
+                      </select>
+                    </div>
                   </td>
                   <td className="py-4 px-4">
                     <input 
