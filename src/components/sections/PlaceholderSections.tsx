@@ -1022,9 +1022,14 @@ export function SecretariatMatieres({ db }: SectionProps) {
                 }).map((s, i) => {
                     let specStr = (s.specialty || s.mef || "").toUpperCase();
                     if (getLevelRank(s.classe) === 30) {
-                        const day1 = db.exams[0]?.name ? (s.specialtyChoice?.[db.exams[0].name] || s.specialty1 || "-") : "-";
-                        const day2 = db.exams[1]?.name ? (s.specialtyChoice?.[db.exams[1].name] || s.specialty2 || "-") : "-";
-                        specStr = `J1: ${day1} | J2: ${day2}`;
+                        const currentSpec = s.specialtyChoice?.[exam.name];
+                        if (currentSpec) {
+                            specStr = currentSpec.toUpperCase();
+                        } else {
+                            // Fallback to day-based if choice map is missing
+                            const isDay1 = db.exams[0]?.date === exam.date;
+                            specStr = (isDay1 ? (s.specialty1 || "") : (s.specialty2 || "")).toUpperCase() || "SPÉ";
+                        }
                     }
                     return [
                         i+1, 

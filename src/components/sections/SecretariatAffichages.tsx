@@ -76,16 +76,32 @@ export function SecretariatAffichages({ db }: SectionProps) {
             doc.text(`Horaire : ${slot.start} - ${slot.end}`, 20, 93);
             doc.text(`Effectif Classe : ${classStudents.length} élèves`, pageWidth - 20, 93, { align: 'right' });
 
-            const body = classStudents.map((s, i) => [s.nom.toUpperCase(), s.prenom, s.anonymat || '', '']);
+            const isTerminale = getLevelRank(classe) === 30;
+            const head = isTerminale 
+                ? [['Nom', 'Prénom', 'Spécialité', 'Anonymat', 'Signature']]
+                : [['Nom', 'Prénom', 'Anonymat', 'Signature']];
+
+            const body = classStudents.map((s, i) => {
+                const row = [s.nom.toUpperCase(), s.prenom];
+                if (isTerminale) {
+                    row.push((s.specialtyChoice?.[exam.name] || s.specialty || "SPÉ").toUpperCase());
+                }
+                row.push(s.anonymat || '');
+                row.push('');
+                return row;
+            });
 
             autoTable(doc, {
                 startY: 100,
-                head: [['Nom', 'Prénom', 'Anonymat', 'Signature']],
+                head: head,
                 body: body,
                 theme: 'grid',
                 headStyles: { fillColor: [31, 41, 55], textColor: 255, fontStyle: 'bold' },
                 styles: { fontSize: 10, cellPadding: 5 },
-                columnStyles: {
+                columnStyles: isTerminale ? {
+                    2: { cellWidth: 35 },
+                    4: { cellWidth: 40, minCellHeight: 12 }
+                } : {
                     3: { cellWidth: 50, minCellHeight: 12 }
                 }
             });

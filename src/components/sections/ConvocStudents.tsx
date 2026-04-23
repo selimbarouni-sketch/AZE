@@ -280,25 +280,32 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
 
             // Detailed student list with Specialty in PV
             const pvTableBody = examStudents.sort((a,b) => a.nom.localeCompare(b.nom)).map(s => {
-                let identifier = `${s.nom.toUpperCase()} ${s.prenom} (${s.classe})`;
-                if (getLevelRank(s.classe) === 30 && s.specialtyChoice?.[exam.name]) {
-                    identifier += `\nMatière : ${s.specialtyChoice[exam.name]}`;
+                let spec = "";
+                if (getLevelRank(s.classe) === 30) {
+                    spec = s.specialtyChoice?.[exam.name] || s.specialty || "-";
+                } else {
+                    spec = s.classe;
                 }
-                return [identifier, ''];
+                return [`${s.nom.toUpperCase()} ${s.prenom}`, spec.toUpperCase(), ''];
             });
 
             // FILL WITH EMPTY ROWS IF NECESSARY
             while (pvTableBody.length < 12) {
-                pvTableBody.push(['', '']);
+                pvTableBody.push(['', '', '']);
             }
 
             autoTable(doc, {
                 startY: 75,
-                head: [['Nom / Prénom du candidat (et Spécialité pour Terminale)', 'Observations (Absence, Retard, Motif)']],
+                head: [['Nom / Prénom du candidat', 'Spécialité / Classe', 'Observations (Absence, Retard, Motif)']],
                 body: pvTableBody,
                 theme: 'grid',
-                styles: { fontSize: 7, cellPadding: 2.5 },
-                headStyles: { fillColor: [45, 212, 191], textColor: 0, halign: 'center', fontSize: 8 },
+                styles: { fontSize: 7, cellPadding: 2 },
+                headStyles: { fillColor: [45, 212, 191], textColor: 0, halign: 'center', fontSize: 7 },
+                columnStyles: {
+                    0: { cellWidth: 45 },
+                    1: { cellWidth: 25 },
+                    2: { cellWidth: 35 }
+                },
                 margin: { left: 15, right: pageWidth / 2 + 15 },
                 tableWidth: (pageWidth / 2) - 30
             });
