@@ -263,7 +263,21 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
             doc.setLineWidth(0.5);
             doc.rect(15, 40, (pageWidth / 2) - 30, 22);
             doc.setFontSize(10);
-            doc.text(`ÉPREUVE : ${exam.name}`, 20, 48);
+            
+            // Dynamic exam name logic for mixed/specialty rooms
+            const specialtyChoicesInRoom = examStudents
+                .map(s => s.specialtyChoice?.[exam.name] || 
+                           Object.entries(s.specialtyChoice || {}).find(([k]) => k.toLowerCase() === exam.name.toLowerCase())?.[1])
+                .filter(Boolean);
+            const uniqueRoomSpecs = Array.from(new Set(specialtyChoicesInRoom));
+            let displayExamName = exam.name;
+            if (uniqueRoomSpecs.length === 1 && (exam.name.toLowerCase().includes('spécialité') || exam.name.toLowerCase().includes('épreuve'))) {
+                displayExamName = `${exam.name} - ${uniqueRoomSpecs[0]}`;
+            } else if (exam.specialty && !exam.name.includes(exam.specialty)) {
+                displayExamName = `${exam.name} (${exam.specialty})`;
+            }
+
+            doc.text(`ÉPREUVE : ${displayExamName.toUpperCase()}`, 20, 48);
             doc.text(`DATE : ${new Date(exam.date).toLocaleDateString('fr-FR')}`, 20, 57);
             doc.text(`SALLE : ${room.nom}`, (pageWidth / 4) + 20, 48);
 
@@ -281,9 +295,17 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
                 const pvTableBody = examStudents.sort((a,b) => a.nom.localeCompare(b.nom)).map(s => {
                     let spec = "";
                     if (getLevelRank(s.classe) === 30) {
-                        spec = s.specialtyChoice?.[exam.name] || 
-                               Object.entries(s.specialtyChoice || {}).find(([k]) => k.toLowerCase() === exam.name.toLowerCase())?.[1] ||
-                               s.specialty || "-";
+                        const choice = s.specialtyChoice?.[exam.name] || 
+                                       Object.entries(s.specialtyChoice || {}).find(([k]) => k.toLowerCase() === exam.name.toLowerCase())?.[1];
+                        
+                        if (choice) {
+                            spec = choice;
+                        } else if (exam.specialty) {
+                            spec = exam.specialty;
+                        } else {
+                            // Fallback to day-based choice for BAC
+                            spec = (dayIdx === 0 ? s.specialty1 : (dayIdx === 1 ? s.specialty2 : s.specialty)) || s.specialty || "-";
+                        }
                     } else {
                         spec = s.classe || "-";
                     }
@@ -410,11 +432,11 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
             if (sigFinalY < pageHeight - 40) {
                 doc.setFontSize(9);
                 doc.setFont("helvetica", "bold");
-                doc.text(db.config.director.civ, pageWidth - 45, sigFinalY, { align: 'center' });
+                doc.text(`VISA DE/DU ${db.config.director.civ.toUpperCase()} :`, pageWidth - 45, sigFinalY, { align: 'center' });
                 if (db.config.signatureImage) {
-                    try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 60, sigFinalY + 2, 35, 18); } catch(e){}
+                    try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 65, sigFinalY + 2, 40, 20); } catch(e){}
                 }
-                doc.text(db.config.director.name, pageWidth - 45, sigFinalY + 24, { align: 'center' });
+                doc.text(db.config.director.name, pageWidth - 45, sigFinalY + 28, { align: 'center' });
             }
 
             // --- PAGE 2: VERSO (CONSIGNES) ---
