@@ -313,11 +313,12 @@ export function SecretariatSeatingPlans({ db }: SectionProps) {
                 doc.setFontSize(14);
                 doc.text(`${db.config.schoolName} - ${db.config.examType}`, pageWidth / 2, 55, { align: 'center' });
                 doc.text(`${exam.name} - ${new Date(exam.date).toLocaleDateString('fr-FR')}`, pageWidth / 2, 63, { align: 'center' });
-                doc.text(`SALLE : ${roomName.toUpperCase()} (3 RANGÉES)`, pageWidth / 2, 71, { align: 'center' });
+                
+                const roomObj = db.rooms.find(r => r.nom === roomName);
+                const cols = roomObj?.layoutCols || 3;
+                doc.text(`SALLE : ${roomName.toUpperCase()} (${cols} RANGÉES)`, pageWidth / 2, 71, { align: 'center' });
 
-                // Grid Visualization (Seating) - 3 columns as requested
-                // On adapte la hauteur pour que tout tienne sur UNE seule page
-                const cols = 3;
+                // Grid Visualization (Seating)
                 const rowsCount = Math.ceil(students.length / cols);
                 const startY = 80;
                 const availableHeight = pageHeight - startY - 50; 
@@ -398,9 +399,10 @@ export function SecretariatSeatingPlans({ db }: SectionProps) {
                 doc.text(`PLANCHE D'ÉTIQUETTES - SALLE : ${roomName.toUpperCase()} - ${exam.name.toUpperCase()}`, pageWidth / 2, 10, { align: 'center' });
                 doc.setTextColor(0);
 
+                const roomObj = db.rooms.find(r => r.nom === roomName);
+                const cols = roomObj?.layoutCols || 3;
                 const margin = 10;
                 const topOffset = 15;
-                const cols = 3;
                 const labelWidth = (pageWidth - (2 * margin)) / cols;
                 
                 const totalStudents = placedStudents.length;
@@ -455,7 +457,7 @@ export function SecretariatSeatingPlans({ db }: SectionProps) {
             </div>
           </div>
           <h3 className="text-xl font-bold text-slate-800 tracking-tight">Plans & Étiquettes</h3>
-          <p className="text-slate-400 text-sm mt-2 max-w-sm mx-auto mb-8">Disposition en 3 rangées variable par séance et étiquettes de table.</p>
+          <p className="text-slate-400 text-sm mt-2 max-w-sm mx-auto mb-8">Disposition variable par salle selon le nombre de rangées configuré et étiquettes de table.</p>
           
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <button 
@@ -463,7 +465,7 @@ export function SecretariatSeatingPlans({ db }: SectionProps) {
                 className="flex items-center justify-center gap-3 py-4 px-10 bg-orange-600 text-white rounded-2xl font-black uppercase tracking-widest text-[10px] hover:bg-orange-700 transition-all shadow-lg shadow-orange-100 active:scale-95"
             >
                 <Printer size={16} />
-                Plans de Salle (3 Rang.)
+                Plans de Salle
             </button>
             <button 
                 onClick={generateLabels}

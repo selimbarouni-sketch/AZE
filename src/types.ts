@@ -86,6 +86,7 @@ export interface Room {
   isAmen: boolean;
   nbSurv?: number;
   isSpecial?: boolean;
+  layoutCols?: number;
 }
 
 export interface Teacher {

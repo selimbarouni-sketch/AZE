@@ -175,6 +175,17 @@ export function Rooms({ db, updateDb }: SectionProps) {
                     className="w-full bg-transparent border-none p-0 font-black text-slate-800 text-lg focus:ring-0"
                   />
                 </div>
+                <div className="bg-slate-50 p-3 rounded-2xl border border-slate-100/50 transition-colors group-hover:bg-white group-hover:border-indigo-100">
+                  <label className="block text-[0.65rem] uppercase font-black text-slate-400 tracking-wider mb-1">Rangées (Plan)</label>
+                  <select 
+                    value={room.layoutCols || 3}
+                    disabled={isLocked}
+                    onChange={(e) => updateRoom(room.id, 'layoutCols', parseInt(e.target.value))}
+                    className="w-full bg-transparent border-none p-0 font-black text-slate-800 text-lg focus:ring-0 appearance-none outline-none"
+                  >
+                    {[2, 3, 4, 5, 6].map(n => <option key={n} value={n}>{n} Rangs</option>)}
+                  </select>
+                </div>
               </div>
 
               <div className="flex flex-wrap gap-2">
