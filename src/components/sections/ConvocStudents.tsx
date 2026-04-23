@@ -402,7 +402,7 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
             if (sigFinalY < pageHeight - 40) {
                 doc.setFontSize(9);
                 doc.setFont("helvetica", "bold");
-                doc.text("Le Chef d'Établissement", pageWidth - 45, sigFinalY, { align: 'center' });
+                doc.text(db.config.director.civ, pageWidth - 45, sigFinalY, { align: 'center' });
                 if (db.config.signatureImage) {
                     try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 60, sigFinalY + 2, 35, 18); } catch(e){}
                 }

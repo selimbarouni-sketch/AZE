@@ -142,7 +142,7 @@ export function ConvocTeachers({ db, updateDb }: SectionProps) {
       
       doc.text(`${db.config.director.name}`, pageWidth - 15, sigY + 30, { align: 'right' });
       doc.setFont("helvetica", "normal");
-      doc.text("Le Chef d'Établissement", pageWidth - 15, sigY + 35, { align: 'right' });
+      doc.text(db.config.director.civ, pageWidth - 15, sigY + 35, { align: 'right' });
     });
 
     doc.save(`Convocations_Surveillants_${db.config.examType}.pdf`);

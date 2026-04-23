@@ -21,71 +21,84 @@ export function SecretariatAffichages({ db }: SectionProps) {
 
     db.exams.forEach((exam, eIdx) => {
       db.rooms.filter(r => db.distribution[r.nom]?.length > 0).forEach((room, rIdx) => {
-        doc.addPage();
+        // One page per class per room
+        const roomStudents = [...(db.distribution[room.nom] || [])];
+        const roomClasses = Array.from(new Set(roomStudents.map(s => s.classe))).sort();
 
-        // Header - Centered Logo (Format 604x91 respecté)
-        if (db.config.logo) {
-          const logoWidth = 100;
-          const logoHeight = 15;
-          try { 
-            doc.addImage(db.config.logo, 'JPEG', (pageWidth - logoWidth) / 2, 10, logoWidth, logoHeight); 
-          } catch(e){
-            try { doc.addImage(db.config.logo, 'PNG', (pageWidth - logoWidth) / 2, 10, logoWidth, logoHeight); } catch(e2){}
-          }
-        }
+        roomClasses.forEach(classe => {
+            doc.addPage();
 
-        doc.setFontSize(14);
-        doc.setFont("helvetica", "bold");
-        doc.text(db.config.schoolName, pageWidth / 2, 42, { align: 'center' });
-        doc.setFontSize(9);
-        doc.setFont("helvetica", "normal");
-        doc.text(`${db.config.examType} - Session ${db.config.year}`, pageWidth / 2, 47, { align: 'center' });
-        
-        doc.setFontSize(18);
-        doc.setFont("helvetica", "bold");
-        doc.text(`Émargement - ${exam.name} - Salle ${room.nom}`, 20, 75);
-        
-        doc.setFontSize(10);
-        doc.setFont("helvetica", "normal");
-        doc.text(`Date : ${new Date(exam.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}`, 20, 85);
-        
-        const type = room.isTT ? 'tt' : 'std';
-        const slots = (exam.slots as any)[type] || [];
-        const duration = room.isTT ? exam.durTT : exam.durStd;
-        const startTime = room.isTT ? exam.timeTT : exam.time;
-        
-        // Calculate end time if only start is available
-        const getEndTime = (start: string, durationMin: number) => {
-            const [h, m] = start.split(':').map(Number);
-            const date = new Date();
-            date.setHours(h, m + durationMin);
-            return `${date.getHours().toString().padStart(2, '0')}:${date.getMinutes().toString().padStart(2, '0')}`;
-        };
+            // Header - Centered Logo
+            if (db.config.logo) {
+                const logoWidth = 100;
+                const logoHeight = 15;
+                try { 
+                    doc.addImage(db.config.logo, 'JPEG', (pageWidth - logoWidth) / 2, 10, logoWidth, logoHeight); 
+                } catch(e){
+                    try { doc.addImage(db.config.logo, 'PNG', (pageWidth - logoWidth) / 2, 10, logoWidth, logoHeight); } catch(e2){}
+                }
+            }
 
-        const slot = slots[0] || { start: startTime, end: getEndTime(startTime, duration) };
-        
-        doc.setFont("helvetica", "bold");
-        doc.text(`Horaire : ${slot.start} - ${slot.end}`, 20, 93);
-        doc.text(`Effectif : ${db.distribution[room.nom]?.length} élèves`, pageWidth - 20, 93, { align: 'right' });
+            doc.setFontSize(14);
+            doc.setFont("helvetica", "bold");
+            doc.text(db.config.schoolName, pageWidth / 2, 38, { align: 'center' });
+            doc.setFontSize(9);
+            doc.setFont("helvetica", "normal");
+            doc.text(`${db.config.examType} - Session ${db.config.year}`, pageWidth / 2, 43, { align: 'center' });
+            
+            doc.setFontSize(16);
+            doc.setFont("helvetica", "bold");
+            doc.text(`Émargement - ${exam.name}`, 20, 65);
+            doc.setFontSize(14);
+            doc.text(`Salle ${room.nom} - Classe : ${classe}`, 20, 75);
+            
+            doc.setFontSize(10);
+            doc.setFont("helvetica", "normal");
+            doc.text(`Date : ${new Date(exam.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}`, 20, 85);
+            
+            const type = room.isTT ? 'tt' : 'std';
+            const slots = (exam.slots as any)[type] || [];
+            const duration = room.isTT ? exam.durTT : exam.durStd;
+            const startTime = room.isTT ? exam.timeTT : exam.time;
+            
+            const getEndTime = (start: string, durationMin: number) => {
+                const [h, m] = start.split(':').map(Number);
+                const date = new Date();
+                date.setHours(h, m + durationMin);
+                return `${date.getHours().toString().padStart(2, '0')}:${date.getMinutes().toString().padStart(2, '0')}`;
+            };
 
-        const students = [...(db.distribution[room.nom] || [])].sort((a,b) => {
-            const rankA = getLevelRank(a.classe);
-            const rankB = getLevelRank(b.classe);
-            if (rankA !== rankB) return rankA - rankB;
-            return a.nom.localeCompare(b.nom);
-        });
-        const body = students.map((s, i) => [s.nom.toUpperCase(), s.prenom, s.classe, s.anonymat || '', '']);
+            const slot = slots[0] || { start: startTime, end: getEndTime(startTime, duration) };
+            
+            const classStudents = roomStudents.filter(s => s.classe === classe).sort((a,b) => a.nom.localeCompare(b.nom));
 
-        autoTable(doc, {
-          startY: 100,
-          head: [['Nom', 'Prénom', 'Classe', 'Anonymat', 'Signature']],
-          body: body,
-          theme: 'grid',
-          headStyles: { fillColor: [31, 41, 55], textColor: 255, fontStyle: 'bold' },
-          styles: { fontSize: 9, cellPadding: 4 },
-          columnStyles: {
-              4: { cellWidth: 50, minCellHeight: 12 }
-          }
+            doc.setFont("helvetica", "bold");
+            doc.text(`Horaire : ${slot.start} - ${slot.end}`, 20, 93);
+            doc.text(`Effectif Classe : ${classStudents.length} élèves`, pageWidth - 20, 93, { align: 'right' });
+
+            const body = classStudents.map((s, i) => [s.nom.toUpperCase(), s.prenom, s.anonymat || '', '']);
+
+            autoTable(doc, {
+                startY: 100,
+                head: [['Nom', 'Prénom', 'Anonymat', 'Signature']],
+                body: body,
+                theme: 'grid',
+                headStyles: { fillColor: [31, 41, 55], textColor: 255, fontStyle: 'bold' },
+                styles: { fontSize: 10, cellPadding: 5 },
+                columnStyles: {
+                    3: { cellWidth: 50, minCellHeight: 12 }
+                }
+            });
+
+            // Visa footer
+            const finalY = (doc as any).lastAutoTable.finalY + 10;
+            if (finalY < doc.internal.pageSize.getHeight() - 40) {
+                doc.setFontSize(8);
+                doc.text("Le Chef d'Établissement", pageWidth - 50, finalY + 10);
+                if (db.config.signatureImage) {
+                    try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 60, finalY + 12, 30, 15); } catch(e){}
+                }
+            }
         });
       });
     });
@@ -331,12 +344,25 @@ export function SecretariatAffichages({ db }: SectionProps) {
 
                 doc.setFontSize(10);
                 doc.setFont("helvetica", "normal");
-                doc.text(`Classe : ${student.classe}`, x + labelWidth / 2, y + labelHeight / 2 + 10, { align: 'center' });
+                const studentLabel = getLevelRank(student.classe) === 30 ? `Terminale (${student.classe})` : `Classe : ${student.classe}`;
+                doc.text(studentLabel, x + labelWidth / 2, y + labelHeight / 2 + 10, { align: 'center' });
 
                 // Specialty
                 let spec = student.specialty || "";
-                if (getLevelRank(student.classe) === 30 && student.specialtyChoice && student.specialtyChoice[exam.name]) {
-                    spec = student.specialtyChoice[exam.name];
+                if (getLevelRank(student.classe) === 30) {
+                    if (student.specialtyChoice && student.specialtyChoice[exam.name]) {
+                        spec = student.specialtyChoice[exam.name];
+                    } else {
+                        // Fallback to day-based heuristics if no specific choice map
+                        const examDate = exam.date;
+                        const day1 = db.exams[0]?.date === examDate;
+                        spec = day1 ? (student.specialty1 || "") : (student.specialty2 || "");
+                    }
+                }
+                
+                // Fix for the user request: Terminales don't pass Français (grammaire)
+                if (getLevelRank(student.classe) === 30 && exam.name.toLowerCase().includes("français")) {
+                    spec = "SPÉCIALITÉ"; // Or leave blank if it's really wrong
                 }
                 
                 if (spec) {
@@ -421,7 +447,7 @@ export function SecretariatAffichages({ db }: SectionProps) {
             const visaX = pageWidth - 60;
             doc.setFontSize(10);
             doc.setFont("helvetica", "bold");
-            doc.text("Le Chef d'Établissement", visaX, finalY);
+            doc.text(db.config.director.civ, visaX, finalY);
             if (db.config.signatureImage) {
                 try { doc.addImage(db.config.signatureImage, 'PNG', visaX - 10, finalY + 2, 35, 18); } catch(e){}
             }
@@ -484,7 +510,7 @@ export function SecretariatAffichages({ db }: SectionProps) {
       // Signature Chef
       const visaX = pageWidth - 60;
       doc.setFont("helvetica", "bold");
-      doc.text("Le Chef d'Établissement", visaX, finalY);
+      doc.text(db.config.director.civ, visaX, finalY);
       if (db.config.signatureImage) {
           try { doc.addImage(db.config.signatureImage, 'PNG', visaX - 10, finalY + 5, 40, 20); } catch(e){}
       }

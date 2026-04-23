@@ -55,6 +55,42 @@ export function PlanningProfs({ db, updateDb }: SectionProps) {
 
   const sortedTeachers = [...db.teachers].sort((a,b) => a.nom.localeCompare(b.nom));
 
+  // Matrix Data Calculation
+  const matrixData = useMemo(() => {
+    if (viewMode !== 'planning') return null;
+
+    const allSlots: { examIdx: number, type: 'std' | 'tt', slotIdx: number, label: string, date: string, start: string }[] = [];
+    db.exams.forEach((exam, eIdx) => {
+        ['std', 'tt'].forEach(type => {
+            const slots = getComputedSlots(exam, type as 'std' | 'tt');
+            slots.forEach((s, sIdx) => {
+                allSlots.push({
+                    examIdx: eIdx,
+                    type: type as 'std' | 'tt',
+                    slotIdx: s.originalIdx ?? sIdx,
+                    label: `${exam.name} (${type.toUpperCase()})`,
+                    date: exam.date,
+                    start: s.start
+                });
+            });
+        });
+    });
+
+    // Sort slots by date and time
+    allSlots.sort((a,b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start));
+
+    const grid: Record<string, string[]> = {};
+    Object.entries(db.planning).forEach(([key, name]) => {
+        if (!name) return;
+        const [eIdx, rNom, type, sIdx] = key.split('_');
+        const slotKey = `${eIdx}_${type}_${sIdx}`;
+        if (!grid[slotKey]) grid[slotKey] = [];
+        grid[slotKey].push(`${name} (${rNom})`);
+    });
+
+    return { allSlots, grid };
+  }, [db.exams, db.planning, viewMode]);
+
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-300">
       <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-100">
@@ -158,12 +194,94 @@ export function PlanningProfs({ db, updateDb }: SectionProps) {
           </div>
         </div>
       ) : (
-        <div className="bg-white p-20 text-center rounded-[3rem] border border-dashed border-slate-200 flex flex-col items-center gap-3">
-           <div className="p-4 bg-slate-50 rounded-full text-slate-200 shadow-inner">
-              <Clock size={48} />
+        <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-100 overflow-hidden">
+           <div className="mb-6 p-6 bg-slate-900 rounded-[2rem] text-white flex items-start gap-4 shadow-xl shadow-slate-100">
+              <div className="p-2 bg-white/10 rounded-xl">
+                <LayoutGrid size={20} className="text-slate-300" />
+              </div>
+              <div>
+                <p className="font-bold text-sm">Vue Matricielle du Planning</p>
+                <p className="text-xs text-slate-400 mt-1">Visualisation globale des affectations par créneau horaire et par épreuve.</p>
+              </div>
            </div>
-           <h4 className="font-black text-slate-400 uppercase tracking-widest text-xs">Vue Planning Matricielle</h4>
-           <p className="text-slate-300 text-[10px] uppercase tracking-[0.2em]">En cours de déploiement</p>
+
+           <div className="overflow-x-auto border border-slate-100 rounded-[2rem]">
+                <table className="w-full text-left border-collapse min-w-[1200px]">
+                    <thead>
+                        <tr className="bg-slate-50">
+                            <th className="py-4 px-6 text-[10px] font-black text-slate-400 uppercase tracking-widest border-r border-slate-100 sticky left-0 bg-slate-50 z-10 w-48">Créneaux / Salles</th>
+                            {matrixData?.allSlots.map((slot, idx) => (
+                                <th key={idx} className="py-4 px-6 text-[10px] font-black text-slate-800 uppercase tracking-widest border-r border-slate-100 min-w-[200px] text-center">
+                                    <div className="text-indigo-600 mb-1">{new Date(slot.date).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })}</div>
+                                    <div className="text-slate-900">{slot.label}</div>
+                                    <div className="text-[9px] text-slate-400 mt-1">{slot.start}</div>
+                                </th>
+                            ))}
+                        </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                        {db.rooms.filter(r => !r.isSpecial).map(room => (
+                            <tr key={room.id} className="hover:bg-slate-50/50 transition-colors">
+                                <td className="py-4 px-6 font-black text-slate-600 text-xs uppercase tracking-tighter border-r border-slate-100 sticky left-0 bg-white z-10 border-b border-slate-50">
+                                    {room.nom}
+                                </td>
+                                {matrixData?.allSlots.map((slot, sIdx) => {
+                                    const keyBase = `${slot.examIdx}_${room.nom}_${slot.type}_${slot.slotIdx}`;
+                                    const assigned = [];
+                                    for(let i=0; i<(room.nbSurv || db.config.nbSurv); i++) {
+                                        const name = db.planning[`${keyBase}_${i}`];
+                                        if (name) assigned.push(name);
+                                    }
+
+                                    return (
+                                        <td key={sIdx} className="py-4 px-6 border-r border-slate-100 text-center">
+                                            {assigned.length > 0 ? (
+                                                <div className="space-y-1">
+                                                    {assigned.map((name, nIdx) => (
+                                                        <div key={nIdx} className="text-[10px] font-bold text-indigo-600 bg-indigo-50 py-1 px-2 rounded-lg truncate">
+                                                            {name.split(' ')[0]} {name.split(' ')[1]?.charAt(0)}.
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            ) : (
+                                                <span className="text-[9px] text-slate-200 font-bold uppercase tracking-widest italic">Libre</span>
+                                            )}
+                                        </td>
+                                    );
+                                })}
+                            </tr>
+                        ))}
+                        {/* Volants row */}
+                        <tr className="hover:bg-slate-50/50 transition-colors">
+                            <td className="py-4 px-6 font-black text-amber-600 text-xs uppercase tracking-tighter border-r border-slate-100 sticky left-0 bg-amber-50/50 z-10 border-b border-slate-50">
+                                Volants (Couloirs)
+                            </td>
+                            {matrixData?.allSlots.map((slot, sIdx) => {
+                                const assigned = [];
+                                for(let i=0; i<3; i++) { // Max 3 volants per slot for display
+                                    const name = db.planning[`${slot.examIdx}_VOLANT_${slot.type}_${slot.slotIdx}_${i}`];
+                                    if (name) assigned.push(name);
+                                }
+                                return (
+                                    <td key={sIdx} className="py-4 px-6 border-r border-slate-100 text-center bg-amber-50/10">
+                                        {assigned.length > 0 ? (
+                                            <div className="space-y-1">
+                                                {assigned.map((name, nIdx) => (
+                                                    <div key={nIdx} className="text-[10px] font-bold text-amber-600 bg-amber-50 py-1 px-2 rounded-lg truncate">
+                                                        {name.split(' ')[0]} {name.split(' ')[1]?.charAt(0)}.
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        ) : (
+                                            <span className="text-[9px] text-slate-200 font-bold uppercase tracking-widest italic">-</span>
+                                        )}
+                                    </td>
+                                );
+                            })}
+                        </tr>
+                    </tbody>
+                </table>
+           </div>
         </div>
       )}
     </div>
