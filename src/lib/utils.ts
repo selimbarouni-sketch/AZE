@@ -73,12 +73,12 @@ export function getLevelRank(classe: string): number {
   return 100; // Autre
 }
 
-export function getComputedSlots(exam: any, type: 'std' | 'tt'): any[] {
+export function getComputedSlots(exam: any, type: 'std' | 'tt', durationOverride?: number): any[] {
   if (exam.slots && exam.slots[type] && exam.slots[type].length > 0) {
     return exam.slots[type].map((s: any, i: number) => ({ ...s, originalIdx: i }));
   }
   const startTime = (type === 'tt' && exam.timeTT) ? exam.timeTT : exam.time;
-  const duration = type === 'tt' ? exam.durTT : exam.durStd;
+  const duration = durationOverride !== undefined ? durationOverride : (type === 'tt' ? exam.durTT : exam.durStd);
   const startMin = timeToMin(startTime);
   const endMin = startMin + parseInt(duration as any);
   const endH = Math.floor(endMin / 60) % 24;

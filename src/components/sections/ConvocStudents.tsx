@@ -115,7 +115,19 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
 
       const tableData = studentExams.map(exam => {
         const type = student.tt ? 'tt' : 'std';
-        const slots = getComputedSlots(exam, type);
+        
+        let durationOverride: number | undefined = undefined;
+        if (studentLevel === 30 && student.specialtyChoice && student.specialtyChoice[exam.name]) {
+             const chosenSpec = student.specialtyChoice[exam.name].toLowerCase().trim();
+             if (chosenSpec.includes('svt') || chosenSpec.includes('pc') || chosenSpec.includes('physique') || chosenSpec.includes('chimie') || chosenSpec.includes('nsi')) {
+                 durationOverride = 210;
+             } else if (chosenSpec.includes('math') || chosenSpec.includes('philo') || chosenSpec.includes('hggsp') || chosenSpec.includes('ses') || chosenSpec.includes('llce')) {
+                 durationOverride = 240;
+             }
+        }
+        
+        const finalDur = durationOverride !== undefined ? (student.tt ? Math.round(durationOverride * 1.333) : durationOverride) : undefined;
+        const slots = getComputedSlots(exam, type, finalDur);
         const startTime = slots[0].start;
         const endTime = slots[0].end;
         
