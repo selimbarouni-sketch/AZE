@@ -266,8 +266,11 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
             
             // Dynamic exam name logic for mixed/specialty rooms
             const specialtyChoicesInRoom = examStudents
-                .map(s => s.specialtyChoice?.[exam.name] || 
-                           Object.entries(s.specialtyChoice || {}).find(([k]) => k.toLowerCase() === exam.name.toLowerCase())?.[1])
+                .map(s => {
+                    const choice = s.specialtyChoice?.[exam.name];
+                    const loose = !choice ? Object.entries(s.specialtyChoice || {}).find(([k]) => k.toLowerCase().includes(exam.name.toLowerCase()))?.[1] : null;
+                    return choice || loose;
+                })
                 .filter(Boolean);
             const uniqueRoomSpecs = Array.from(new Set(specialtyChoicesInRoom));
             let displayExamName = exam.name;
@@ -359,7 +362,7 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
             doc.setFontSize(11);
             doc.text(`ÉPREUVE : `, rightStartX, roadmapBoxY);
             doc.setFont("helvetica", "normal");
-            doc.text(exam.name.toUpperCase(), rightStartX + 25, roadmapBoxY);
+            doc.text(displayExamName.toUpperCase(), rightStartX + 25, roadmapBoxY);
             
             doc.setFont("helvetica", "bold");
             doc.text(`DATE : `, rightStartX, roadmapBoxY + 10);

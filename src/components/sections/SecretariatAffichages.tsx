@@ -518,15 +518,49 @@ export function SecretariatAffichages({ db }: SectionProps) {
             if (rankA !== rankB) return rankA - rankB;
             return a.nom.localeCompare(b.nom);
         });
-        const body = students.map(s => [s.nom.toUpperCase(), s.prenom, s.classe, s.anonymat || '', s.tt ? 'OUI' : '']);
+
+        const getSpecialtyForCorridor = (s: any) => {
+            if (getLevelRank(s.classe) !== 30) return "";
+            
+            // Search all exams on this specific day to see what specialty this student is taking in this room
+            // Since corridor lists are usually per "Exam", but the generator here maps rooms
+            // Let's use the active exam filter if possible, or try to detect it
+            const activeExam = db.exams.find(e => e.name === examFilter) || db.exams[0];
+            const dates = Array.from(new Set(db.exams.map(e => e.date))).sort();
+            const dayIdx = activeExam ? dates.indexOf(activeExam.date) : 0;
+
+            const choice = activeExam ? s.specialtyChoice?.[activeExam.name] : null;
+            if (choice) return choice;
+            if (activeExam?.specialty) return activeExam.specialty;
+            if (dayIdx === 0) return s.specialty1 || s.specialty || "";
+            if (dayIdx === 1) return s.specialty2 || "";
+            return s.specialty || "";
+        };
+
+        const body = students.map(s => [
+            s.nom.toUpperCase(), 
+            s.prenom, 
+            s.classe, 
+            getSpecialtyForCorridor(s).toUpperCase(),
+            s.anonymat || '', 
+            s.tt ? 'OUI' : ''
+        ]);
 
         autoTable(doc, {
             startY: 90,
-            head: [['Nom', 'Prénom', 'Classe', 'Anonymat', 'TT']],
+            head: [['Nom', 'Prénom', 'Classe', 'Spécialité', 'Anonymat', 'TT']],
             body: body,
             theme: 'grid',
             headStyles: { fillColor: [31, 41, 55], textColor: 255 },
-            styles: { fontSize: 10, cellPadding: 3, fontStyle: 'bold' }
+            styles: { fontSize: 9, cellPadding: 2.5, fontStyle: 'bold' },
+            columnStyles: {
+                0: { cellWidth: 40 },
+                1: { cellWidth: 35 },
+                2: { cellWidth: 20 },
+                3: { cellWidth: 40 },
+                4: { cellWidth: 25 },
+                5: { cellWidth: 15 }
+            }
         });
 
         // Chef Signature
