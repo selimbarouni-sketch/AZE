@@ -88,7 +88,10 @@ export function SecretariatAffichages({ db }: SectionProps) {
         doc.text(`Horaire : ${slot.start} - ${slot.end}`, 20, 93);
         doc.text(`Effectif Salle : ${sortedStudents.length} élèves`, pageWidth - 20, 93, { align: 'right' });
 
-        const head = [['#', 'Nom & Prénom', 'Classe', 'Spécialité', 'T.T.', 'Émargement']];
+        const hasTerminale = sortedStudents.some(s => getLevelRank(s.classe) === 30);
+        const head = hasTerminale 
+            ? [['#', 'Nom & Prénom', 'Classe', 'Affectation des Spécialités', 'T.T.', 'Émargement']]
+            : [['#', 'Nom & Prénom', 'Classe', 'T.T.', 'Émargement']];
 
         const dates = Array.from(new Set(db.exams.map(e => e.date))).sort();
         const dayIdx = dates.indexOf(exam.date);
@@ -104,15 +107,31 @@ export function SecretariatAffichages({ db }: SectionProps) {
         };
 
         const body = sortedStudents.map((s, i) => {
-            return [
+            const rowData = [
               i + 1,
               `${s.nom.toUpperCase()} ${s.prenom}`,
-              s.classe.replace('2nde', '2nd').replace('1ere', '1ère').replace('Terminale', 'Term'),
-              getResolutionSpec(s),
-              s.tt ? 'OUI' : 'NON',
-              ''
+              s.classe.replace('2nde', '2nd').replace('1ere', '1ère').replace('Terminale', 'Term')
             ];
+            if (hasTerminale) {
+                rowData.push(getLevelRank(s.classe) === 30 ? getResolutionSpec(s) : "-");
+            }
+            rowData.push(s.tt ? 'OUI' : 'NON');
+            rowData.push('');
+            return rowData;
         });
+
+        const columnStyles: any = hasTerminale ? {
+            0: { cellWidth: 10, halign: 'center' },
+            2: { cellWidth: 20, halign: 'center' },
+            3: { cellWidth: 40 },
+            4: { cellWidth: 15, halign: 'center' },
+            5: { cellWidth: 45, minCellHeight: 12 }
+        } : {
+            0: { cellWidth: 10, halign: 'center' },
+            2: { cellWidth: 30, halign: 'center' },
+            3: { cellWidth: 20, halign: 'center' },
+            4: { cellWidth: 70, minCellHeight: 12 }
+        };
 
         autoTable(doc, {
             startY: 100,
@@ -121,13 +140,7 @@ export function SecretariatAffichages({ db }: SectionProps) {
             theme: 'grid',
             headStyles: { fillColor: [31, 41, 55], textColor: 255, fontStyle: 'bold', halign: 'center' },
             styles: { fontSize: 8.5, cellPadding: 3.5, valign: 'middle' },
-            columnStyles: {
-                0: { cellWidth: 10, halign: 'center' },
-                2: { cellWidth: 20, halign: 'center' },
-                3: { cellWidth: 35 },
-                4: { cellWidth: 15, halign: 'center' },
-                5: { cellWidth: 45, minCellHeight: 12 }
-            }
+            columnStyles: columnStyles
         });
 
         // Visa footer
@@ -252,12 +265,12 @@ export function SecretariatAffichages({ db }: SectionProps) {
             `${s.nom.toUpperCase()} ${s.prenom}`,
             s.tt ?'OUI' : 'NON',
             "", // Empty for signature
-            getStudentSpec(s).toUpperCase()
+            getLevelRank(s.classe) === 30 ? getStudentSpec(s).toUpperCase() : "-"
         ]);
 
         autoTable(doc, {
             startY: 75,
-            head: [['NOM ET PRÉNOM DU CANDIDAT', 'AMÉN.', 'SIGNATURE', 'EDS']],
+            head: [['NOM ET PRÉNOM DU CANDIDAT', 'AMÉN.', 'SIGNATURE', 'AFFECTATION DES SPÉCIALITÉS']],
             body: tableBody,
             theme: 'grid',
             headStyles: { 
@@ -504,6 +517,8 @@ export function SecretariatAffichages({ db }: SectionProps) {
         doc.text(`Effectif : ${db.distribution[room.nom]?.length} élèves`, pageWidth - 20, 85, { align: 'right' });
 
         const activeExamSeed = db.exams.find(e => e.name === examFilter) || db.exams[0];
+        // If no filter, we might need a more generic way to vary, 
+        // but typically corridor lists are printed for a specific slot.
         const sessionSeed = activeExamSeed ? `${activeExamSeed.date}_${activeExamSeed.name}_${room.nom}` : room.nom; 
         const students = shuffleArray([...(db.distribution[room.nom] || [])], sessionSeed);
 
@@ -525,29 +540,46 @@ export function SecretariatAffichages({ db }: SectionProps) {
             return s.specialty || "";
         };
 
-        const body = students.map(s => [
-            s.nom.toUpperCase(), 
-            s.prenom, 
-            s.classe, 
-            getSpecialtyForCorridor(s).toUpperCase(),
-            s.anonymat || '', 
-            s.tt ? 'OUI' : ''
-        ]);
+        const hasTerminaleRoom = students.some(s => getLevelRank(s.classe) === 30);
+        const corridorHead = hasTerminaleRoom 
+            ? [['Nom', 'Prénom', 'Classe', 'Affectation des Spécialités', 'Anonymat', 'TT']]
+            : [['Nom', 'Prénom', 'Classe', 'Anonymat', 'TT']];
+
+        // Adjust body indices if column removed
+        const corridorBody = students.map(s => {
+            const row = [
+                s.nom.toUpperCase(), 
+                s.prenom, 
+                s.classe
+            ];
+            if (hasTerminaleRoom) {
+                row.push(getSpecialtyForCorridor(s).toUpperCase());
+            }
+            row.push(s.anonymat || '');
+            row.push(s.tt ? 'OUI' : '');
+            return row;
+        });
 
         autoTable(doc, {
             startY: 90,
-            head: [['Nom', 'Prénom', 'Classe', 'Spécialité', 'Anonymat', 'TT']],
-            body: body,
+            head: corridorHead,
+            body: corridorBody,
             theme: 'grid',
             headStyles: { fillColor: [31, 41, 55], textColor: 255 },
             styles: { fontSize: 9, cellPadding: 2.5, fontStyle: 'bold' },
-            columnStyles: {
+            columnStyles: hasTerminaleRoom ? {
                 0: { cellWidth: 40 },
                 1: { cellWidth: 35 },
                 2: { cellWidth: 20 },
                 3: { cellWidth: 40 },
                 4: { cellWidth: 25 },
                 5: { cellWidth: 15 }
+            } : {
+                0: { cellWidth: 45 },
+                1: { cellWidth: 40 },
+                2: { cellWidth: 25 },
+                3: { cellWidth: 35 },
+                4: { cellWidth: 20 }
             }
         });
 
@@ -760,8 +792,8 @@ export function SecretariatAffichages({ db }: SectionProps) {
 
             if (rawStudents.length === 0) return;
 
-            const sessionSeed = `${exam.date}_${exam.name}_${roomName}`;
-            const students = shuffleArray(rawStudents, sessionSeed);
+        const sessionSeed = `${exam.date}_${exam.name}_${roomName}`;
+        const students = shuffleArray(rawStudents, sessionSeed);
 
             doc.addPage();
             doc.setFontSize(22); doc.setFont("helvetica", "bold");
@@ -784,7 +816,19 @@ export function SecretariatAffichages({ db }: SectionProps) {
                 doc.setFontSize(9);
                 doc.text(student.nom.toUpperCase(), x + cellWidth/2, y + 12, { align: 'center' });
                 doc.setFontSize(7);
-                doc.text(`${student.prenom} (${student.classe})`, x + cellWidth/2, y + 18, { align: 'center' });
+                const getResSpec = (s: any) => {
+                    const choice = s.specialtyChoice?.[exam.name] || 
+                                   Object.entries(s.specialtyChoice || {}).find(([k]) => k.toLowerCase() === exam.name.toLowerCase())?.[1];
+                    if (choice) return choice;
+                    if (exam.specialty) return exam.specialty;
+                    const dates = Array.from(new Set(db.exams.map(e => e.date))).sort();
+                    const dayIdx = dates.indexOf(exam.date);
+                    if (dayIdx === 0 && s.specialty1) return s.specialty1;
+                    if (dayIdx === 1 && s.specialty2) return s.specialty2;
+                    return s.specialty || "-";
+                };
+                const specLabel = getLevelRank(student.classe) === 30 ? ` (${getResSpec(student)})` : "";
+                doc.text(`${student.prenom} (${student.classe})${specLabel}`, x + cellWidth/2, y + 18, { align: 'center' });
             });
         });
     });
@@ -849,6 +893,144 @@ export function SecretariatAffichages({ db }: SectionProps) {
     doc.save(`Lots_Copies_${db.config.examType}.pdf`);
   };
 
+  const generatePVSallesA3 = () => {
+    const doc = new jsPDF({ orientation: 'landscape', format: 'a3' });
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+    const halfWidth = pageWidth / 2;
+
+    const dates = Array.from(new Set(db.exams.map(e => e.date))).sort();
+
+    db.exams.forEach((exam) => {
+        if (examFilter !== 'ALL' && exam.name !== examFilter) return;
+        const dayIdx = dates.indexOf(exam.date);
+
+        db.rooms.filter(r => db.distribution[r.nom]?.length > 0).forEach((room) => {
+            if (roomFilter !== 'ALL' && room.nom !== roomFilter) return;
+
+            let students = [...(db.distribution[room.nom] || [])];
+            if (classFilter !== 'ALL') {
+                students = students.filter(s => s.classe === classFilter);
+            }
+
+            if (students.length === 0) return;
+
+            // Deterministic shuffle for changing placement every half-day
+            const sessionSeed = `${exam.date}_${exam.name}_${room.nom}`;
+            const sortedStudents = shuffleArray(students, sessionSeed);
+
+            doc.addPage();
+
+            // RECTO - DROITE (Page 1 - Front Cover)
+            const rightX = halfWidth + 20;
+            
+            if (db.config.logo) {
+                try { doc.addImage(db.config.logo, 'PNG', halfWidth + (halfWidth - 80)/2, 20, 80, 12); } catch(e){}
+            }
+
+            doc.setFontSize(26); doc.setFont("helvetica", "bold");
+            doc.text("PROCÈS-VERBAL DE SURVEILLANCE", halfWidth + halfWidth / 2, 60, { align: 'center' });
+            
+            doc.setFontSize(16);
+            doc.text(`${db.config.schoolName}`, halfWidth + halfWidth / 2, 80, { align: 'center' });
+            doc.text(`${db.config.examType} - SESSION ${db.config.year}`, halfWidth + halfWidth / 2, 90, { align: 'center' });
+
+            doc.setDrawColor(0); doc.setLineWidth(1);
+            doc.rect(halfWidth + 40, 110, halfWidth - 80, 40);
+            doc.setFontSize(30);
+            doc.text(`SALLE ${room.nom}`, halfWidth + halfWidth / 2, 137, { align: 'center' });
+
+            doc.setFontSize(14);
+            doc.text(`ÉPREUVE : ${exam.name.toUpperCase()}`, rightX, 170);
+            doc.text(`DATE : ${new Date(exam.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase()}`, rightX, 180);
+            doc.text(`HORAIRE : ${exam.time} - ${exam.timeTT} (TT)`, rightX, 190);
+            doc.text(`EFFECTIF : ${sortedStudents.length} élèves`, rightX, 200);
+
+            // RECTO - GAUCHE (Page 4 - Instructions/Notes)
+            const leftX = 20;
+            doc.setFontSize(18); doc.setFont("helvetica", "bold");
+            doc.text("CONSIGNES DE SURVEILLANCE", leftX, 30);
+            doc.setFontSize(10); doc.setFont("helvetica", "normal");
+            const instructions = [
+                "- Vérifier l'identité des candidats (carte d'identité ou carnet).",
+                "- Faire émarger les candidats avant le début de l'épreuve.",
+                "- Aucun candidat ne doit sortir avant la fin de la première heure.",
+                "- Ramasser les copies et les compter devant les candidats.",
+                "- Signaler tout incident au secrétariat immédiatement."
+            ];
+            instructions.forEach((line, i) => doc.text(line, leftX, 45 + (i*10)));
+
+            // Fold line
+            doc.setDrawColor(200); doc.setLineWidth(0.1);
+            doc.line(halfWidth, 0, halfWidth, pageHeight);
+
+            // VERSO (Page 2 & 3 - Inside)
+            doc.addPage();
+            doc.line(halfWidth, 0, halfWidth, pageHeight);
+
+            // Page 2 (Left): Seating Plan
+            doc.setFontSize(16); doc.setFont("helvetica", "bold");
+            doc.text("PLAN DE SALLE", halfWidth / 2, 25, { align: 'center' });
+            
+            const cols = 3;
+            const cellW = (halfWidth - 40) / cols;
+            const cellH = 20;
+            
+            sortedStudents.forEach((s, idx) => {
+                const cIdx = idx % cols;
+                const rIdx = Math.floor(idx / cols);
+                const px = 20 + (cIdx * cellW);
+                const py = 40 + (rIdx * cellH);
+                
+                doc.setDrawColor(0); doc.setLineWidth(0.2);
+                doc.rect(px + 2, py + 2, cellW - 4, cellH - 4);
+                doc.setFontSize(8);
+                doc.text(s.nom.toUpperCase(), px + cellW/2, py + 10, { align: 'center' });
+                doc.setFontSize(6);
+                doc.text(s.prenom, px + cellW/2, py + 15, { align: 'center' });
+            });
+
+            // Page 3 (Right): Emargement
+            const getResSpec = (s: any) => {
+                const choice = s.specialtyChoice?.[exam.name] || 
+                               Object.entries(s.specialtyChoice || {}).find(([k]) => k.toLowerCase() === exam.name.toLowerCase())?.[1];
+                if (choice) return choice;
+                if (exam.specialty) return exam.specialty;
+                if (dayIdx === 0 && s.specialty1) return s.specialty1;
+                if (dayIdx === 1 && s.specialty2) return s.specialty2;
+                return s.specialty || "-";
+            };
+
+            const tableBody = sortedStudents.map((s, i) => [
+                i+1,
+                `${s.nom.toUpperCase()} ${s.prenom}`,
+                getLevelRank(s.classe) === 30 ? getResSpec(s).toUpperCase() : s.classe,
+                s.tt ? "OUI" : "NON",
+                ""
+            ]);
+
+            autoTable(doc, {
+                startY: 40,
+                margin: { left: halfWidth + 10 },
+                tableWidth: halfWidth - 20,
+                head: [['#', 'NOM ET PRÉNOM', 'SPÉ / CLASSE', 'TT', 'SIGNATURE']],
+                body: tableBody,
+                theme: 'grid',
+                styles: { fontSize: 7, cellPadding: 2 },
+                headStyles: { fillColor: [50, 50, 50], halign: 'center' },
+                columnStyles: { 4: { minCellHeight: 10 } }
+            });
+
+            doc.setFontSize(10);
+            doc.text("VISA SURVEILLANTS :", halfWidth + 15, pageHeight - 30);
+            doc.line(halfWidth + 55, pageHeight - 30, halfWidth + 120, pageHeight - 30);
+        });
+    });
+
+    doc.deletePage(1);
+    doc.save(`PV_SALLES_A3_${db.config.examType}.pdf`);
+  };
+
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-300">
       <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-100">
@@ -878,6 +1060,24 @@ export function SecretariatAffichages({ db }: SectionProps) {
                 >
                     <FileText size={16} />
                     Pochette Organisation
+                </button>
+            </div>
+
+            {/* PV Salles A3 */}
+            <div className="p-8 bg-slate-50 rounded-[2.5rem] border border-slate-100 flex flex-col items-center text-center border-t-4 border-t-rose-500">
+                <div className="p-4 bg-white rounded-full shadow-sm text-rose-500 mb-6 font-black scale-125">
+                    <FileText size={32} />
+                </div>
+                <h4 className="font-black text-slate-800 uppercase tracking-tighter text-lg mb-2">PV Salles (A3)</h4>
+                <p className="text-sm text-slate-500 mb-8 max-w-xs font-bold text-rose-700">
+                    Document officiel Recto-Verso A3 avec émargement, plans et spécialités détaillées.
+                </p>
+                <button 
+                  onClick={generatePVSallesA3}
+                  className="w-full flex items-center justify-center gap-3 py-4 bg-rose-600 text-white rounded-2xl font-black uppercase tracking-widest text-[10px] hover:bg-rose-700 transition-all shadow-lg shadow-rose-100 active:scale-95"
+                >
+                    <Printer size={16} />
+                    Imprimer PV Salles A3
                 </button>
             </div>
 
