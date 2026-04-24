@@ -816,18 +816,18 @@ export function SecretariatAffichages({ db }: SectionProps) {
                 doc.setFontSize(9);
                 doc.text(student.nom.toUpperCase(), x + cellWidth/2, y + 12, { align: 'center' });
                 doc.setFontSize(7);
-                const getResSpec = (s: any) => {
-                    const choice = s.specialtyChoice?.[exam.name] || 
-                                   Object.entries(s.specialtyChoice || {}).find(([k]) => k.toLowerCase() === exam.name.toLowerCase())?.[1];
+                const getResSpecLocal = (s: any) => {
+                    if (getLevelRank(s.classe) !== 30) return "";
+                    const choice = s.specialtyChoice?.[exam.name];
+                    const looseChoice = !choice ? Object.entries(s.specialtyChoice || {}).find(([k]) => k.toLowerCase().includes(exam.name.toLowerCase()))?.[1] : null;
+                    
                     if (choice) return choice;
-                    if (exam.specialty) return exam.specialty;
-                    const dates = Array.from(new Set(db.exams.map(e => e.date))).sort();
-                    const dayIdx = dates.indexOf(exam.date);
-                    if (dayIdx === 0 && s.specialty1) return s.specialty1;
-                    if (dayIdx === 1 && s.specialty2) return s.specialty2;
-                    return s.specialty || "-";
+                    if (looseChoice) return looseChoice;
+                    if (exam.name.toLowerCase().includes('spécialité 1') || exam.name.toLowerCase().includes('spé 1')) return s.specialty1 || s.specialty || "-";
+                    if (exam.name.toLowerCase().includes('spécialité 2') || exam.name.toLowerCase().includes('spé 2')) return s.specialty2 || "-";
+                    return exam.specialty || s.specialty || "-";
                 };
-                const specLabel = getLevelRank(student.classe) === 30 ? ` (${getResSpec(student)})` : "";
+                const specLabel = getLevelRank(student.classe) === 30 ? ` (${getResSpecLocal(student)})` : "";
                 doc.text(`${student.prenom} (${student.classe})${specLabel}`, x + cellWidth/2, y + 18, { align: 'center' });
             });
         });
@@ -976,6 +976,19 @@ export function SecretariatAffichages({ db }: SectionProps) {
             const cellW = (halfWidth - 40) / cols;
             const cellH = 20;
             
+            // Helper for specialty within the generator
+            const getResSpec = (s: any) => {
+                if (getLevelRank(s.classe) !== 30) return "";
+                const choice = s.specialtyChoice?.[exam.name];
+                const looseChoice = !choice ? Object.entries(s.specialtyChoice || {}).find(([k]) => k.toLowerCase().includes(exam.name.toLowerCase()))?.[1] : null;
+                
+                if (choice) return choice;
+                if (looseChoice) return looseChoice;
+                if (exam.name.toLowerCase().includes('spécialité 1') || exam.name.toLowerCase().includes('spé 1')) return s.specialty1 || s.specialty || "-";
+                if (exam.name.toLowerCase().includes('spécialité 2') || exam.name.toLowerCase().includes('spé 2')) return s.specialty2 || "-";
+                return exam.specialty || s.specialty || "-";
+            };
+
             sortedStudents.forEach((s, idx) => {
                 const cIdx = idx % cols;
                 const rIdx = Math.floor(idx / cols);
@@ -985,22 +998,20 @@ export function SecretariatAffichages({ db }: SectionProps) {
                 doc.setDrawColor(0); doc.setLineWidth(0.2);
                 doc.rect(px + 2, py + 2, cellW - 4, cellH - 4);
                 doc.setFontSize(8);
-                doc.text(s.nom.toUpperCase(), px + cellW/2, py + 10, { align: 'center' });
+                doc.text(s.nom.toUpperCase(), px + cellW/2, py + 9, { align: 'center' });
                 doc.setFontSize(6);
-                doc.text(s.prenom, px + cellW/2, py + 15, { align: 'center' });
+                doc.text(s.prenom, px + cellW/2, py + 13, { align: 'center' });
+                
+                const spec = getResSpec(s);
+                if (spec && spec !== "-") {
+                    doc.setFontSize(5);
+                    doc.setFont("helvetica", "italic");
+                    doc.text(spec.toUpperCase(), px + cellW/2, py + 17, { align: 'center' });
+                    doc.setFont("helvetica", "bold"); // Reset for next loop
+                }
             });
 
             // Page 3 (Right): Emargement
-            const getResSpec = (s: any) => {
-                const choice = s.specialtyChoice?.[exam.name] || 
-                               Object.entries(s.specialtyChoice || {}).find(([k]) => k.toLowerCase() === exam.name.toLowerCase())?.[1];
-                if (choice) return choice;
-                if (exam.specialty) return exam.specialty;
-                if (dayIdx === 0 && s.specialty1) return s.specialty1;
-                if (dayIdx === 1 && s.specialty2) return s.specialty2;
-                return s.specialty || "-";
-            };
-
             const tableBody = sortedStudents.map((s, i) => [
                 i+1,
                 `${s.nom.toUpperCase()} ${s.prenom}`,
