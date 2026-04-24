@@ -26,14 +26,6 @@ import { ResultsReleves } from './components/sections/ResultsReleves';
 import { ResultsDatavis } from './components/sections/ResultsDatavis';
 import { ResultsSimul } from './components/sections/ResultsSimul';
 import { OralExams } from './components/sections/OralExams';
-import {
-  SecretariatOrga,
-  SecretariatDailyRecap,
-  SecretariatDailyRooms,
-  SecretariatSeatingPlans,
-  SecretariatMatieres,
-  SecretariatLots
-} from './components/sections/PlaceholderSections';
 
 import { DB, Config, Student, Room, Teacher, CorrectorSetting, SubjectCorrections, Lot, Exam, ExamDataset } from './types';
 import { DEFAULT_LABELS, cn } from './lib/utils';
@@ -209,13 +201,13 @@ export default function App() {
       case 'planning-profs': return <PlanningProfs db={db} updateDb={updateDb} />;
       case 'convoc-eleves': return <ConvocStudents db={db} updateDb={updateDb} />;
       case 'convoc-profs': return <ConvocTeachers db={db} updateDb={updateDb} />;
-      case 'sec-orga': return <SecretariatOrga db={db} updateDb={updateDb} />;
-      case 'sec-daily-recap': return <SecretariatDailyRecap db={db} updateDb={updateDb} />;
-      case 'sec-daily-rooms': return <SecretariatDailyRooms db={db} updateDb={updateDb} />;
-      case 'sec-seating-plans': return <SecretariatSeatingPlans db={db} updateDb={updateDb} />;
+      case 'sec-orga': return <SecretariatAffichages db={db} updateDb={updateDb} />;
+      case 'sec-daily-recap': return <SecretariatAffichages db={db} updateDb={updateDb} />;
+      case 'sec-daily-rooms': return <SecretariatAffichages db={db} updateDb={updateDb} />;
+      case 'sec-seating-plans': return <SecretariatAffichages db={db} updateDb={updateDb} />;
       case 'sec-affichages': return <SecretariatAffichages db={db} updateDb={updateDb} />;
-      case 'sec-matieres': return <SecretariatMatieres db={db} updateDb={updateDb} />;
-      case 'sec-lots': return <SecretariatLots db={db} updateDb={updateDb} />;
+      case 'sec-matieres': return <SecretariatAffichages db={db} updateDb={updateDb} />;
+      case 'sec-lots': return <SecretariatAffichages db={db} updateDb={updateDb} />;
       case 'res-import': return <ResultsImport db={db} updateDb={updateDb} />;
       case 'res-analyse': return <ResultsAnalysis db={db} updateDb={updateDb} />;
       case 'res-releves': return <ResultsReleves db={db} updateDb={updateDb} />;

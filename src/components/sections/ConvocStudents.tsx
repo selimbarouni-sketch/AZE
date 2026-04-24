@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { DB } from '../../types';
 import { Mail, FileText, Printer, AlertTriangle, ClipboardCheck } from 'lucide-react';
-import { cn, getComputedSlots, getLevelRank } from '../../lib/utils';
+import { cn, getComputedSlots, getLevelRank, shuffleArray } from '../../lib/utils';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 
@@ -237,6 +237,10 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
 
             if (examStudents.length === 0) return;
 
+            // --- SHUFFLING FOR DAILY SEAT VARIETY ---
+            const sessionSeed = `${exam.date}_${exam.name}_${roomName}`;
+            const shuffledStudents = shuffleArray(examStudents, sessionSeed);
+
             // --- PAGE 1: RECTO (PV & ROADMAP) ---
             doc.addPage();
 
@@ -292,30 +296,38 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
             doc.text("ABSENTS : .......", 75, statsY);
             doc.text("RETARDS : .......", 105, statsY);
 
-                const dates = Array.from(new Set(db.exams.map(e => e.date))).sort();
-                const dayIdx = dates.indexOf(exam.date);
+            const dates = Array.from(new Set(db.exams.map(e => e.date))).sort();
+            const dayIdx = dates.indexOf(exam.date);
 
-                const pvTableBody = examStudents.sort((a,b) => a.nom.localeCompare(b.nom)).map(s => {
-                    let specialty = "-";
-                    if (getLevelRank(s.classe) === 30) {
-                        // Advanced specialty detection
-                        const choice = s.specialtyChoice?.[exam.name];
-                        const looseChoice = !choice ? Object.entries(s.specialtyChoice || {}).find(([k]) => k.toLowerCase().includes(exam.name.toLowerCase()))?.[1] : null;
-                        
-                        if (choice) specialty = choice;
-                        else if (looseChoice) specialty = looseChoice;
-                        else if (exam.name.toLowerCase().includes('spécialité 1') || exam.name.toLowerCase().includes('spé 1')) specialty = s.specialty1 || s.specialty || "-";
-                        else if (exam.name.toLowerCase().includes('spécialité 2') || exam.name.toLowerCase().includes('spé 2')) specialty = s.specialty2 || "-";
-                        else specialty = exam.specialty || s.specialty || "-";
-                    }
+            const pvTableBody = shuffledStudents.map(s => {
+                let specialty = "-";
+                const rank = getLevelRank(s.classe);
+                if (rank === 30) {
+                    // Advanced specialty detection
+                    const choice = s.specialtyChoice?.[exam.name];
+                    const looseChoice = (!choice ? Object.entries(s.specialtyChoice || {}).find(([k]) => k.toLowerCase().includes(exam.name.toLowerCase()))?.[1] : null) as string | null;
                     
-                    return [
-                        `${s.nom.toUpperCase()} ${s.prenom}`, 
-                        specialty.toUpperCase(), 
-                        s.classe || "-", 
-                        ''
-                    ];
-                });
+                    if (choice) specialty = choice;
+                    else if (looseChoice) specialty = looseChoice;
+                    else if (exam.name.toLowerCase().includes('spécialité 1') || exam.name.toLowerCase().includes('spé 1')) specialty = s.specialty1 || s.specialty || "-";
+                    else if (exam.name.toLowerCase().includes('spécialité 2') || exam.name.toLowerCase().includes('spé 2')) specialty = s.specialty2 || "-";
+                    // Fallback to dayIdx if the exam name doesn't specify but it's a general exam name
+                    else if (dayIdx === 0) specialty = s.specialty1 || s.specialty || "-";
+                    else if (dayIdx === 1) specialty = s.specialty2 || s.specialty || "-";
+                    else specialty = exam.specialty || s.specialty || "-";
+                } else if (rank === 20) {
+                    specialty = "EAF";
+                } else if (rank === 10) {
+                    specialty = "DNB";
+                }
+                
+                return [
+                    `${s.nom.toUpperCase()} ${s.prenom}`, 
+                    specialty.toUpperCase(), 
+                    s.classe || "-", 
+                    ''
+                ];
+            });
 
             // FILL WITH EMPTY ROWS IF NECESSARY
             while (pvTableBody.length < 12) {

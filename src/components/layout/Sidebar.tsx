@@ -174,23 +174,7 @@ export function Sidebar({ activeSection, setActiveSection, examType, year, logo,
         </div>
 
         {(examType.includes('DNB') || examType.includes('BAC') || examType.includes('EAF')) && (
-          <div className="py-2">
-            <SubmenuHeader label="Secrétariat" icon={ShieldCheck} menuKey="sec" />
-            {openSubmenus.sec && (
-              <div className={cn(
-                "mt-1 space-y-1 ml-1 border-l-2",
-                isMidnight ? "border-slate-800" : "border-slate-100"
-              )}>
-                <SubmenuItem id="sec-orga" label="Pochettes Orga" />
-                <SubmenuItem id="sec-daily-recap" label="Récap par jour" />
-                <SubmenuItem id="sec-daily-rooms" label="Récap Salles par jour" />
-                <SubmenuItem id="sec-seating-plans" label="Plans de salle" />
-                <SubmenuItem id="sec-affichages" label="Affichages" />
-                <SubmenuItem id="sec-matieres" label="Pochettes Matières" />
-                <SubmenuItem id="sec-lots" label="Lots de copie" />
-              </div>
-            )}
-          </div>
+          <MenuItem id="sec-affichages" label="Secrétariat" icon={ShieldCheck} />
         )}
 
         {/* <MenuItem id="corr-repartition" label="Corrections" icon={Briefcase} /> */}

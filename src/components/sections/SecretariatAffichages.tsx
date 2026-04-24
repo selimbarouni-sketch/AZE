@@ -1,7 +1,7 @@
 import React from 'react';
 import { DB } from '../../types';
-import { LayoutGrid, Printer, Users, ClipboardCheck, BarChart3 } from 'lucide-react';
-import { getLevelRank } from '../../lib/utils';
+import { LayoutGrid, Printer, Users, ClipboardCheck, BarChart3, FileText, Calendar, BookOpen } from 'lucide-react';
+import { getLevelRank, getComputedSlots, toMin, addMinutes, shuffleArray, cn } from '../../lib/utils';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 
@@ -81,12 +81,8 @@ export function SecretariatAffichages({ db }: SectionProps) {
 
         const slot = slots[0] || { start: startTime, end: getEndTime(startTime, duration) };
         
-        const sortedStudents = roomStudents.sort((a,b) => {
-            const rankA = getLevelRank(a.classe);
-            const rankB = getLevelRank(b.classe);
-            if (rankA !== rankB) return rankA - rankB;
-            return a.nom.localeCompare(b.nom);
-        });
+        const sessionSeed = `${exam.date}_${exam.name}_${room.nom}`;
+        const sortedStudents = shuffleArray(roomStudents, sessionSeed);
 
         doc.setFont("helvetica", "bold");
         doc.text(`Horaire : ${slot.start} - ${slot.end}`, 20, 93);
@@ -190,24 +186,19 @@ export function SecretariatAffichages({ db }: SectionProps) {
         };
 
         // Filter students for THIS exam if exam filter is on
-        // Actually, for specialty emargement, we usually want everyone in the room who takes an EDS
-        const relevantStudents = studentsInRoom.filter(student => {
+        const rawRelevant = studentsInRoom.filter(student => {
             if (examFilter === 'ALL') return true;
             if (getLevelRank(student.classe) < 30) return true;
             
             const spec = getStudentSpec(student);
-            // If the exam has a specific specialty, only show matching students
             if (exam.specialty && spec.toUpperCase() !== exam.specialty.toUpperCase()) return false;
-            
-            // If the student has a choice for this exam, they should be here
             if (student.specialtyChoice?.[exam.name]) return true;
-            
             return true;
-        }).sort((a,b) => {
-            const specA = getStudentSpec(a);
-            const specB = getStudentSpec(b);
-            return specA.localeCompare(specB) || a.nom.localeCompare(b.nom);
         });
+
+        // --- SHUFFLING FOR DAILY VARIETY ---
+        const sessionSeed = `${exam.date}_${exam.name}_${roomName}`;
+        const relevantStudents = shuffleArray(rawRelevant, sessionSeed);
 
         if (relevantStudents.length === 0) return;
 
@@ -512,12 +503,9 @@ export function SecretariatAffichages({ db }: SectionProps) {
         doc.text(room.isTT ? "Tiers-Temps" : "Standard", 20, 85);
         doc.text(`Effectif : ${db.distribution[room.nom]?.length} élèves`, pageWidth - 20, 85, { align: 'right' });
 
-        const students = [...(db.distribution[room.nom] || [])].sort((a,b) => {
-            const rankA = getLevelRank(a.classe);
-            const rankB = getLevelRank(b.classe);
-            if (rankA !== rankB) return rankA - rankB;
-            return a.nom.localeCompare(b.nom);
-        });
+        const activeExamSeed = db.exams.find(e => e.name === examFilter) || db.exams[0];
+        const sessionSeed = activeExamSeed ? `${activeExamSeed.date}_${activeExamSeed.name}_${room.nom}` : room.nom; 
+        const students = shuffleArray([...(db.distribution[room.nom] || [])], sessionSeed);
 
         const getSpecialtyForCorridor = (s: any) => {
             if (getLevelRank(s.classe) !== 30) return "";
@@ -646,6 +634,221 @@ export function SecretariatAffichages({ db }: SectionProps) {
       doc.save(`Recapitulatif_Effectifs_${db.config.examType}.pdf`);
   };
 
+  const generateDailySurvRecapByRoom = () => {
+      const doc = new jsPDF({ orientation: 'landscape' });
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const pageHeight = doc.internal.pageSize.getHeight();
+
+      const dates = Array.from(new Set(db.exams.map(e => e.date))).sort();
+
+      dates.forEach((date, dIdx) => {
+          if (dIdx > 0) doc.addPage();
+
+          if (db.config.logo) {
+              const logoWidth = 100; const logoHeight = 15;
+              try { doc.addImage(db.config.logo, 'JPEG', (pageWidth - logoWidth) / 2, 10, logoWidth, logoHeight); } catch(e){
+                try { doc.addImage(db.config.logo, 'PNG', (pageWidth - logoWidth) / 2, 10, logoWidth, logoHeight); } catch(e2){}
+              }
+          }
+
+          doc.setFontSize(22);
+          doc.setFont("helvetica", "bold");
+          doc.text("RÉCAPITULATIF JOURNALIER DES SURVEILLANTS PAR SALLE", pageWidth / 2, 45, { align: 'center' });
+          doc.setFontSize(14);
+          doc.text(new Date(date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase(), pageWidth / 2, 75, { align: 'center' });
+
+          const dailyExamsIdx = db.exams.map((e, i) => e.date === date ? i : -1).filter(i => i !== -1);
+          const tableData: any[] = [];
+
+          // Group by Room
+          db.rooms.forEach(room => {
+              const roomExams = dailyExamsIdx.map(eIdx => {
+                  const exam = db.exams[eIdx];
+                  const slots = getComputedSlots(exam, (room.isTT ? 'tt' : 'std'));
+                  const surveillants: string[] = [];
+                  slots.forEach(slot => {
+                      const key = `${eIdx}_${room.nom}_${room.isTT ? 'tt' : 'std'}_${slot.originalIdx}`;
+                      const surv = db.planning[key];
+                      if (surv) surveillants.push(`${surv} (${slot.start}-${slot.end})`);
+                  });
+                  return surveillants.length > 0 ? { exam, surveillants } : null;
+              }).filter(Boolean);
+
+              if (roomExams.length > 0) {
+                  roomExams.forEach((re: any, idx) => {
+                      tableData.push([
+                          idx === 0 ? room.nom : "",
+                          re.exam.name,
+                          re.surveillants.join("\n")
+                      ]);
+                  });
+              }
+          });
+
+          autoTable(doc, {
+              startY: 85,
+              head: [['Salle', 'Épreuve', 'Surveillants (Créneaux)']],
+              body: tableData,
+              theme: 'grid',
+              headStyles: { fillColor: [31, 41, 55] },
+              styles: { fontSize: 8, cellPadding: 3, overflow: 'linebreak' },
+              columnStyles: { 2: { cellWidth: 100 } }
+          });
+          
+          doc.setFontSize(8); doc.setTextColor(150);
+          doc.text(`Généré le ${new Date().toLocaleDateString('fr-FR')} - Page ${doc.getNumberOfPages()}`, 15, pageHeight - 10);
+      });
+
+      doc.save(`Recap_Journalier_Surveillants_Par_Salle_${db.config.examType}.pdf`);
+  };
+
+  const generatePochetteOrga = () => {
+    const doc = new jsPDF({ orientation: 'portrait', format: 'a4' });
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+
+    // PAGE 1: TITLE & LOGISTICS
+    doc.setLineWidth(1.5);
+    doc.setDrawColor(51, 65, 85);
+    doc.rect(10, 10, pageWidth - 20, pageHeight - 20);
+
+    if (db.config.logo) {
+        const logoWidth = 80; const logoHeight = 12;
+        try { doc.addImage(db.config.logo, 'JPEG', (pageWidth - logoWidth) / 2, 15, logoWidth, logoHeight); } catch(e){
+            try { doc.addImage(db.config.logo, 'PNG', (pageWidth - logoWidth) / 2, 15, logoWidth, logoHeight); } catch(e2){}
+        }
+    }
+
+    doc.setFontSize(28); doc.setFont("helvetica", "bold");
+    doc.text("POCHETTE D'ORGANISATION", pageWidth / 2, 45, { align: 'center' });
+    doc.setFontSize(18);
+    doc.text(db.config.schoolName, pageWidth / 2, 80, { align: 'center' });
+    doc.text(`${db.config.examType} - Session ${db.config.year}`, pageWidth / 2, 90, { align: 'center' });
+
+    const body = [
+        ["Effectif Total Élèves", db.students.length.toString()],
+        ["Nombre de Salles", db.rooms.length.toString()],
+        ["Ratio Surveillants / Salle", db.config.nbSurv.toString()],
+        ["Date de génération", new Date().toLocaleDateString('fr-FR')]
+    ];
+
+    autoTable(doc, {
+        startY: 105,
+        head: [['Indicateur de pilotage', 'Valeur']],
+        body: body,
+        theme: 'striped',
+        headStyles: { fillColor: [31, 41, 55], fontSize: 11 },
+        styles: { fontSize: 10, cellPadding: 6 }
+    });
+    doc.save(`Pochette_Organisation_${db.config.examType}.pdf`);
+  };
+
+  const generateSeatingPlans = () => {
+    const doc = new jsPDF({ orientation: 'portrait' });
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+
+    db.exams.forEach((exam) => {
+        Object.keys(db.distribution).forEach((roomName) => {
+            const rawStudents = (db.distribution[roomName] || []).filter(s => {
+                const rank = getLevelRank(s.classe);
+                if (rank === 10 && exam.category !== 'DNB') return false;
+                if (rank === 20 && exam.category !== 'EAF') return false;
+                if (rank === 30 && exam.category !== 'BAC') return false;
+                return true;
+            });
+
+            if (rawStudents.length === 0) return;
+
+            const sessionSeed = `${exam.date}_${exam.name}_${roomName}`;
+            const students = shuffleArray(rawStudents, sessionSeed);
+
+            doc.addPage();
+            doc.setFontSize(22); doc.setFont("helvetica", "bold");
+            doc.text("PLAN DE SALLE", pageWidth / 2, 40, { align: 'center' });
+            doc.setFontSize(14);
+            doc.text(`${roomName.toUpperCase()} - ${exam.name}`, pageWidth / 2, 50, { align: 'center' });
+
+            const cols = 3;
+            const rowsCount = Math.ceil(students.length / cols);
+            const cellWidth = (pageWidth - 40) / cols;
+            const cellHeight = 25;
+
+            students.forEach((student, sIdx) => {
+                const col = sIdx % cols;
+                const row = Math.floor(sIdx / cols);
+                const x = 20 + (col * cellWidth);
+                const y = 60 + (row * cellHeight);
+
+                doc.rect(x + 2, y + 2, cellWidth - 4, cellHeight - 4);
+                doc.setFontSize(9);
+                doc.text(student.nom.toUpperCase(), x + cellWidth/2, y + 12, { align: 'center' });
+                doc.setFontSize(7);
+                doc.text(`${student.prenom} (${student.classe})`, x + cellWidth/2, y + 18, { align: 'center' });
+            });
+        });
+    });
+    doc.deletePage(1);
+    doc.save(`Plans_de_Salle_${db.config.examType}.pdf`);
+  };
+
+  const generatePochettesMatieres = () => {
+    const doc = new jsPDF({ orientation: 'landscape', format: 'a3' });
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+
+    db.exams.forEach((exam) => {
+        db.rooms.filter(r => db.distribution[r.nom]?.length > 0).forEach((room) => {
+            const rawStudents = (db.distribution[room.nom] || []).filter(s => {
+                const rank = getLevelRank(s.classe);
+                if (rank === 10 && exam.category !== 'DNB') return false;
+                if (rank === 20 && exam.category !== 'EAF') return false;
+                if (rank === 30 && exam.category !== 'BAC') return false;
+                return true;
+            });
+
+            if (rawStudents.length === 0) return;
+
+            doc.addPage();
+            
+            // RECTO (Front of A3) - Right side
+            doc.setFontSize(24); doc.setFont("helvetica", "bold");
+            doc.text("POCHETTE SUJETS / COPIES", pageWidth * 0.75, 40, { align: 'center' });
+            
+            doc.setFontSize(14);
+            doc.text(`${db.config.schoolName}`, pageWidth * 0.75, 60, { align: 'center' });
+            doc.setFontSize(40);
+            doc.text(`SALLE ${room.nom}`, pageWidth * 0.75, 100, { align: 'center' });
+            doc.setFontSize(26);
+            doc.text(`${exam.name}`, pageWidth * 0.75, 120, { align: 'center' });
+            
+            doc.setFontSize(12);
+            doc.text(`Effectif attendu : ${rawStudents.length}`, pageWidth * 0.75, 140, { align: 'center' });
+
+            // VERSO (represented alongside or on another page if needed, but here simple A3 split)
+            doc.line(pageWidth / 2, 0, pageWidth / 2, pageHeight); // Fold line
+        });
+    });
+    doc.deletePage(1);
+    doc.save(`Pochettes_Matieres_${db.config.examType}.pdf`);
+  };
+
+  const generateLotsCopies = () => {
+    const doc = new jsPDF();
+    const pageWidth = doc.internal.pageSize.getWidth();
+    autoTable(doc, {
+        startY: 50,
+        head: [['Lot ID', 'Copies', 'Statut']],
+        body: Object.entries(db.corrections?.lots || {}).map(([subj, lots]: [string, any[]]) => [
+            subj,
+            lots.reduce((acc, l) => acc + (l.copies?.length || 0), 0),
+            "Prêt"
+        ]),
+        theme: 'grid'
+    });
+    doc.save(`Lots_Copies_${db.config.examType}.pdf`);
+  };
+
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-300">
       <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-100">
@@ -660,6 +863,96 @@ export function SecretariatAffichages({ db }: SectionProps) {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+            {/* Pochette Orga */}
+            <div className="p-8 bg-slate-50 rounded-[2.5rem] border border-slate-100 flex flex-col items-center text-center">
+                <div className="p-4 bg-white rounded-full shadow-sm text-indigo-500 mb-6">
+                    <BookOpen size={32} />
+                </div>
+                <h4 className="font-black text-slate-800 uppercase tracking-tighter text-lg mb-2">Pochette Orga</h4>
+                <p className="text-sm text-slate-500 mb-8 max-w-xs">
+                    Dossier complet d'organisation : effectifs, indicateurs de pilotage et synthèse globale.
+                </p>
+                <button 
+                  onClick={generatePochetteOrga}
+                  className="w-full flex items-center justify-center gap-3 py-4 bg-indigo-600 text-white rounded-2xl font-black uppercase tracking-widest text-[10px] hover:bg-indigo-700 transition-all shadow-lg shadow-indigo-100 active:scale-95"
+                >
+                    <FileText size={16} />
+                    Pochette Organisation
+                </button>
+            </div>
+
+            {/* Récap Surveillants Par Salle */}
+            <div className="p-8 bg-slate-50 rounded-[2.5rem] border border-slate-100 flex flex-col items-center text-center border-t-4 border-t-teal-500">
+                <div className="p-4 bg-white rounded-full shadow-sm text-teal-500 mb-6 font-black scale-125">
+                    <Users size={32} />
+                </div>
+                <h4 className="font-black text-slate-800 uppercase tracking-tighter text-lg mb-2">Surveillants / Salle</h4>
+                <p className="text-sm text-slate-500 mb-8 max-w-xs font-bold text-teal-700">
+                    Nouveau : Récapitulatif quotidien des surveillants groupés par salle d'examen.
+                </p>
+                <button 
+                  onClick={generateDailySurvRecapByRoom}
+                  className="w-full flex items-center justify-center gap-3 py-4 bg-teal-600 text-white rounded-2xl font-black uppercase tracking-widest text-[10px] hover:bg-teal-700 transition-all shadow-lg shadow-teal-100 active:scale-95"
+                >
+                    <Calendar size={16} />
+                    Récap Surveillants
+                </button>
+            </div>
+
+            {/* Plans de salle */}
+            <div className="p-8 bg-slate-50 rounded-[2.5rem] border border-slate-100 flex flex-col items-center text-center">
+                <div className="p-4 bg-white rounded-full shadow-sm text-orange-500 mb-6">
+                    <BarChart3 size={32} />
+                </div>
+                <h4 className="font-black text-slate-800 uppercase tracking-tighter text-lg mb-2">Plans de Salle</h4>
+                <p className="text-sm text-slate-500 mb-8 max-w-xs">
+                    Plans visuels de disposition des élèves par salle (shuffle session activé).
+                </p>
+                <button 
+                  onClick={generateSeatingPlans}
+                  className="w-full flex items-center justify-center gap-3 py-4 bg-orange-600 text-white rounded-2xl font-black uppercase tracking-widest text-[10px] hover:bg-orange-700 transition-all shadow-lg shadow-orange-100 active:scale-95"
+                >
+                    <Printer size={16} />
+                    Imprimer Plans
+                </button>
+            </div>
+
+            {/* Pochettes Matières */}
+            <div className="p-8 bg-slate-50 rounded-[2.5rem] border border-slate-100 flex flex-col items-center text-center">
+                <div className="p-4 bg-white rounded-full shadow-sm text-amber-500 mb-6">
+                    <BookOpen size={32} />
+                </div>
+                <h4 className="font-black text-slate-800 uppercase tracking-tighter text-lg mb-2">Pochettes Sujets</h4>
+                <p className="text-sm text-slate-500 mb-8 max-w-xs">
+                    Documents pour les enveloppes de sujets et retour de copies par salle.
+                </p>
+                <button 
+                  onClick={generatePochettesMatieres}
+                  className="w-full flex items-center justify-center gap-3 py-4 bg-amber-600 text-white rounded-2xl font-black uppercase tracking-widest text-[10px] hover:bg-amber-700 transition-all shadow-lg shadow-amber-100 active:scale-95"
+                >
+                    <BookOpen size={16} />
+                    Générer Pochettes
+                </button>
+            </div>
+
+            {/* Lots Correction */}
+            <div className="p-8 bg-slate-50 rounded-[2.5rem] border border-slate-100 flex flex-col items-center text-center">
+                <div className="p-4 bg-white rounded-full shadow-sm text-emerald-500 mb-6 font-black">
+                    <FileText size={32} />
+                </div>
+                <h4 className="font-black text-slate-800 uppercase tracking-tighter text-lg mb-2">Lots de Copies</h4>
+                <p className="text-sm text-slate-500 mb-8 max-w-xs">
+                    Feuilles de route pour la distribution des copies aux correcteurs.
+                </p>
+                <button 
+                  onClick={generateLotsCopies}
+                  className="w-full flex items-center justify-center gap-3 py-4 bg-emerald-700 text-white rounded-2xl font-black uppercase tracking-widest text-[10px] hover:bg-emerald-800 transition-all shadow-lg shadow-emerald-100 active:scale-95"
+                >
+                    <ClipboardCheck size={16} />
+                    Générer Bordereaux
+                </button>
+            </div>
+
             {/* Emargement Spécialités */}
             <div className="p-8 bg-slate-50 rounded-[2.5rem] border border-slate-100 flex flex-col items-center text-center">
                 <div className="p-4 bg-white rounded-full shadow-sm text-amber-500 mb-6">

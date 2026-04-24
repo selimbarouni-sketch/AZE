@@ -86,3 +86,25 @@ export function getComputedSlots(exam: any, type: 'std' | 'tt', durationOverride
   const endTime = `${endH.toString().padStart(2, '0')}:${endM.toString().padStart(2, '0')}`;
   return [{ start: startTime, end: endTime, originalIdx: 0 }];
 }
+
+/**
+ * Shuffles an array deterministically based on a seed.
+ * Useful for changing room plans every session.
+ */
+export function shuffleArray<T>(array: T[], seed: string): T[] {
+    const shuffled = [...array];
+    const seedNum = seed.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
+    
+    // Simple LCG-like pseudo-random generator
+    let currentSeed = seedNum;
+    const random = () => {
+        currentSeed = (currentSeed * 1103515245 + 12345) % 2147483648;
+        return currentSeed / 2147483648;
+    };
+
+    for (let i = shuffled.length - 1; i > 0; i--) {
+        const j = Math.floor(random() * (i + 1));
+        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    return shuffled;
+}
