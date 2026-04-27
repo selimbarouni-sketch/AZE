@@ -47,10 +47,13 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
         const exam = dataset.exams?.[examIdx];
         if (!exam) return;
         
+        const isVolant = parts[1] === 'VOLANT';
+        
         const slots = getComputedSlots(exam, (type === 'VOLANT' ? 'std' : type) as 'std' | 'tt');
         const slot = slots.find(s => s.originalIdx === slotIdx);
-        if (slot) {
-          workload[name] = (workload[name] || 0) + (toMin(slot.end) - toMin(slot.start));
+        if (slot && !isVolant) {
+          const tName = name as string;
+          workload[tName] = (workload[tName] || 0) + (toMin(slot.end) - toMin(slot.start));
         }
       });
     });
@@ -273,10 +276,14 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
 
         const slots = getComputedSlots(exam, (typeStr === 'VOLANT' ? 'std' : typeStr) as 'std' | 'tt');
         const slot = slots.find(s => s.originalIdx === parseInt(sIdxStr));
-        if (slot) {
+        
+        const isVolant = parts[1] === 'VOLANT';
+
+        if (slot && !isVolant) {
           const duration = toMin(slot.end) - toMin(slot.start);
-          if (!teachersWorkload[name]) teachersWorkload[name] = { assigned: 0 };
-          teachersWorkload[name].assigned += duration;
+          const tName = name as string;
+          if (!teachersWorkload[tName]) teachersWorkload[tName] = { assigned: 0 };
+          teachersWorkload[tName].assigned += duration;
         }
       });
     });
@@ -619,44 +626,37 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
                     const firstDay = sortedDates[0];
 
                     prev.exams.forEach((exam, examIdx) => {
-                      // Interpretation: skip exams that are not on the first day? 
-                      // The user said "éviter... les matières non passées le premier jour". 
-                      // If they want to ONLY plan the first day, we could skip.
-                      // But maybe they just mean "don't include them in the grid if I'm viewing day 1".
-                      // I will leave them for now but allow the user to filter.
-
-                      const isSaturday = new Date(exam.date).getDay() === 6;
                       const isPhilosophy = exam.name.toLowerCase().includes('philo');
+                      const exCat = (exam.category || "").toUpperCase();
 
-                      const rooms = sortedRooms;
+                      const rooms = sortedRooms.filter(room => {
+                        if (room.isSpecial) return false;
+                        
+                        // Restrict rooms based on exam level
+                        const students = prev.distribution[room.nom] || [];
+                        if (students.length === 0) return true; // If no students, might be a general room or manually handled
+
+                        const has3eme = students.some(s => (s.classe || "").includes('3'));
+                        const hasTerm = students.some(s => (s.classe || "").includes('T') || (s.classe || "").includes('TERM'));
+                        const has1ere = students.some(s => (s.classe || "").includes('1'));
+
+                        if (exCat === 'DNB') return has3eme;
+                        if (exCat === 'BAC') return hasTerm;
+                        if (exCat === 'EAF') return has1ere;
+                        
+                        return true;
+                      });
+
                       ['std', 'tt'].forEach(type => {
                         const slots = getComputedSlots(exam, type as 'std' | 'tt');
                         slots.forEach((slot, sIdx) => {
                           const originalSlotIdx = slot.originalIdx || 0;
                           
                           rooms.filter(r => (type === 'tt' && (r.isTT || r.isAmen)) || (type === 'std' && !r.isTT && !r.isAmen)).forEach(room => {
-                            if (room.isSpecial) return; 
-
                             const roomSurvLimit = room.nbSurv || prev.config.nbSurv;
                             for (let survIdx = 0; survIdx < roomSurvLimit; survIdx++) {
                               const key = `${examIdx}_${room.nom}_${type}_${originalSlotIdx}_${survIdx}`;
                               if (newPlanning[key]) continue; 
-
-                              // Specific Saturday Philosophy Rule
-                              if (isSaturday && isPhilosophy) {
-                                const targetName = survIdx === 0 ? "ADDAD" : (survIdx === 1 ? "HAJ YEDDER" : "");
-                                if (targetName) {
-                                  const found = teachers.find(t => t.nom.toUpperCase().includes(targetName));
-                                  if (found) {
-                                    const fullName = `${found.nom} ${found.prenom}`;
-                                    if (!getTeacherConflict(fullName, examIdx, type as 'std' | 'tt', originalSlotIdx, key)) {
-                                      newPlanning[key] = fullName;
-                                      workload[fullName] = (workload[fullName] || 0) + (toMin(slot.end) - toMin(slot.start));
-                                      continue;
-                                    }
-                                  }
-                                }
-                              }
 
                               const getTeacherScore = (teacher: Teacher, exam: Exam) => {
                                 let score = 0;
@@ -675,7 +675,7 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
                                     if (mat.includes('1ERE') || mat.includes('1E') || mat.includes('1°')) score += 15;
                                 }
                             
-                                // Subject matching preference (often requested for specific school internal logic)
+                                // Subject matching preference
                                 const subjects = ['FRANCAIS', 'MATH', 'HISTOIRE', 'GEO', 'SCIENCES', 'ANGLAIS', 'ESPAGNOL', 'ARABE', 'PHILO', 'SVT', 'PHYSIQUE', 'CHIMIE', 'EPS', 'MUSIQUE', 'ARTS'];
                                 subjects.forEach(s => {
                                     if (exName.includes(s) && mat.includes(s)) score += 10;
@@ -687,6 +687,13 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
                               const sortedTeachers = [...teachers].sort((a, b) => {
                                 const nameA = `${a.nom} ${a.prenom}`;
                                 const nameB = `${b.nom} ${b.prenom}`;
+
+                                // Specific manual exclusion for Philosophy
+                                if (isPhilosophy) {
+                                  if (nameA.toUpperCase().includes('ADDAD') || nameA.toUpperCase().includes('HAJ YEDDER')) return 1;
+                                  if (nameB.toUpperCase().includes('ADDAD') || nameB.toUpperCase().includes('HAJ YEDDER')) return -1;
+                                }
+
                                 const conflictA = getTeacherConflict(nameA, examIdx, type as 'std' | 'tt', originalSlotIdx, key);
                                 const conflictB = getTeacherConflict(nameB, examIdx, type as 'std' | 'tt', originalSlotIdx, key);
                                 

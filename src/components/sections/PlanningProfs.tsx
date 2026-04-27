@@ -53,7 +53,9 @@ export function PlanningProfs({ db, updateDb }: SectionProps) {
         const slots = getComputedSlots(exam, (typeStr === 'VOLANT' ? 'std' : typeStr) as 'std' | 'tt');
         const slot = slots.find(s => s.originalIdx === parseInt(sIdxStr));
         
-        if (slot) {
+        const isVolant = parts[1] === 'VOLANT';
+
+        if (slot && !isVolant) {
           const duration = toMin(slot.end) - toMin(slot.start);
           const tName = teacherName as string;
           if (workload[tName]) {
