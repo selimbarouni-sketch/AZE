@@ -113,7 +113,7 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
                 }
                 // Prepend the specific slot time for better matching with model
                 const prefix = `${activeSlot.start} - ${activeSlot.end}`;
-                row.push(names.length > 0 ? `${prefix}\n${names.join('\n')}` : `${prefix}\n(À POURVOIR)`);
+                row.push(names.length > 0 ? `${prefix}\n${names.join('\n')}` : prefix);
             } else {
                 row.push("-");
             }
@@ -131,7 +131,7 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
               const slot = slotsStd.find(rs => (toMin(rs.start) <= toMin(col.start) && toMin(rs.end) >= toMin(col.end)));
               if (slot) {
                   const name = db.planning[`${examIdx}_VOLANT_${slot.originalIdx}_${vIdx}`];
-                  row.push(name ? name.toUpperCase() : "(À POURVOIR)");
+                  row.push(name ? name.toUpperCase() : " ");
               } else {
                   row.push("-");
               }
@@ -164,11 +164,17 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
         didParseCell: (data: any) => {
             // Apply bold to teacher names (anything after the first line)
             if (data.section === 'body' && data.column.index > 0) {
-                const content = data.cell.text.join(' ');
-                if (content.includes('À POURVOIR') || content === '-') {
-                    data.cell.styles.fillColor = [245, 245, 245];
+                const content = data.cell.text.join('\n').trim();
+                // Check if the cell has teachers assigned (usually prefix followed by newline and names)
+                // If it only has the time prefix (HH:MM - HH:MM) or is empty/-, we gray it out
+                const hasTeachers = data.cell.text.length > 1 && data.cell.text[1].trim() !== "";
+                const isVolant = data.row.raw[0].toString().startsWith('VOLANT');
+                const volantAssigned = isVolant && content !== "" && content !== "-";
+
+                if (content === '-' || (!hasTeachers && !isVolant) || (isVolant && !volantAssigned)) {
+                    data.cell.styles.fillColor = [240, 240, 240];
                     data.cell.styles.textColor = [200, 200, 200];
-                } else if (data.cell.text.length > 1) {
+                } else if (data.cell.text.length > 1 || volantAssigned) {
                     data.cell.styles.fontStyle = 'bold';
                 }
             }

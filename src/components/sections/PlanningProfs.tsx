@@ -175,7 +175,7 @@ export function PlanningProfs({ db, updateDb }: SectionProps) {
               return `${examLabel}\n---\n${assigned.join('\n')}`;
             } else {
               // If it's a valid room for this exam slot but no one is assigned
-              return `${examLabel}\n---\n⚠ À POURVOIR`;
+              return `${examLabel}\n---\n `;
             }
           })
         ];
@@ -190,7 +190,7 @@ export function PlanningProfs({ db, updateDb }: SectionProps) {
               const name = db.planning[`${slot.examIdx}_VOLANT_${slot.type}_${slot.slotIdx}_${i}`];
               if (name) assigned.push(name.toUpperCase());
           }
-          return assigned.length > 0 ? assigned.join('\n') : "⚠ À POURVOIR";
+          return assigned.join('\n') || ' ';
         })
       ]);
 
@@ -205,9 +205,10 @@ export function PlanningProfs({ db, updateDb }: SectionProps) {
         margin: { top: 60, bottom: 60 },
         didParseCell: (data) => {
           if (data.section === 'body' && data.column.index > 0) {
-            const content = data.cell.text.join(' ');
-            if (content.includes('À POURVOIR') || content === '-') {
-              data.cell.styles.fillColor = [245, 245, 245];
+            const content = data.cell.text.join('\n').trim();
+            // Gray out if empty or ends with '---' (meaning room/exam identified but no teachers) or is just '-'
+            if (content === '' || content === '-' || content.endsWith('---')) {
+              data.cell.styles.fillColor = [240, 240, 240];
               data.cell.styles.textColor = [180, 180, 180];
             }
           }
