@@ -153,13 +153,30 @@ export function PlanningProfs({ db, updateDb }: SectionProps) {
         return [
           room.nom,
           ...daySlots.map(slot => {
+            const isTT = slot.type === 'tt';
+            const roomMatchesType = isTT ? (room.isTT || room.isAmen) : (!room.isTT && !room.isAmen);
+            
+            // Only process if room is appropriate for the slot type (TT vs Standard)
+            if (!roomMatchesType) return '-';
+
+            const exam = db.exams[slot.examIdx];
+            const examLabel = exam ? (exam.name.includes('DNB') ? '3ème' : exam.name.includes('BAC') ? 'Term' : exam.name.includes('EAF') ? '1ère' : exam.name) : '';
+            
             const keyBase = `${slot.examIdx}_${room.nom}_${slot.type}_${slot.slotIdx}`;
             const assigned = [];
-            for(let i=0; i<(room.nbSurv || db.config.nbSurv); i++) {
+            const survLimit = room.nbSurv || db.config.nbSurv;
+            
+            for(let i=0; i < survLimit; i++) {
                 const name = db.planning[`${keyBase}_${i}`];
                 if (name) assigned.push(name.toUpperCase());
             }
-            return assigned.join('\n') || '-';
+
+            if (assigned.length > 0) {
+              return `${examLabel}\n---\n${assigned.join('\n')}`;
+            } else {
+              // If it's a valid room for this exam slot but no one is assigned
+              return `${examLabel}\n---\n⚠ À POURVOIR`;
+            }
           })
         ];
       });
@@ -173,7 +190,7 @@ export function PlanningProfs({ db, updateDb }: SectionProps) {
               const name = db.planning[`${slot.examIdx}_VOLANT_${slot.type}_${slot.slotIdx}_${i}`];
               if (name) assigned.push(name.toUpperCase());
           }
-          return assigned.join('\n') || '-';
+          return assigned.length > 0 ? assigned.join('\n') : "⚠ À POURVOIR";
         })
       ]);
 

@@ -76,7 +76,8 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
       
       const subTitleFontSize = format === 'a3' ? 18 : 14;
       doc.setFontSize(subTitleFontSize);
-      doc.text(`${exam.name} (${new Date(exam.date).toLocaleDateString('fr-FR')})`, pageWidth / 2, 35, { align: 'center' });
+      const levelLabel = exam.name.includes('DNB') ? ' [3ème]' : exam.name.includes('BAC') ? ' [Term]' : exam.name.includes('EAF') ? ' [1ère]' : '';
+      doc.text(`${exam.name}${levelLabel} (${new Date(exam.date).toLocaleDateString('fr-FR')})`, pageWidth / 2, 35, { align: 'center' });
 
       const slotsStd = getComputedSlots(exam, 'std');
       const slotsTT = getComputedSlots(exam, 'tt');
@@ -112,7 +113,7 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
                 }
                 // Prepend the specific slot time for better matching with model
                 const prefix = `${activeSlot.start} - ${activeSlot.end}`;
-                row.push(`${prefix}\n${names.join('\n')}` || "-");
+                row.push(names.length > 0 ? `${prefix}\n${names.join('\n')}` : `${prefix}\n(À POURVOIR)`);
             } else {
                 row.push("-");
             }
@@ -130,7 +131,7 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
               const slot = slotsStd.find(rs => (toMin(rs.start) <= toMin(col.start) && toMin(rs.end) >= toMin(col.end)));
               if (slot) {
                   const name = db.planning[`${examIdx}_VOLANT_${slot.originalIdx}_${vIdx}`];
-                  row.push(name ? name.toUpperCase() : "-");
+                  row.push(name ? name.toUpperCase() : "(À POURVOIR)");
               } else {
                   row.push("-");
               }
