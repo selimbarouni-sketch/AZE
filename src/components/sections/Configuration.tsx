@@ -32,7 +32,7 @@ export function Configuration({ db, updateDb }: SectionProps) {
               // BAC
               { name: "Spécialité 1", date: "2026-05-11", time: "08:00", timeTT: "08:00", durStd: 210, durTT: 280, slots: { std: [], tt: [] }, category: 'BAC' },
               { name: "Spécialité 2", date: "2026-05-12", time: "08:00", timeTT: "08:00", durStd: 210, durTT: 280, slots: { std: [], tt: [] }, category: 'BAC' },
-              { name: "Philosophie", date: "2026-05-23", time: "08:00", timeTT: "08:00", durStd: 240, durTT: 320, slots: { std: [], tt: [] }, category: 'BAC', forcedRoom: "Salle Polyvalente" },
+              { name: "Philosophie", date: "2026-05-23", time: "08:00", timeTT: "08:00", durStd: 240, durTT: 320, slots: { std: [], tt: [] }, category: 'BAC', forcedRoom: "Salle Polyvalente", excludeFromAutoPlanning: true },
               // EAF
               { name: "Français écrit", date: "2026-05-11", time: "08:00", timeTT: "08:00", durStd: 240, durTT: 320, slots: { std: [], tt: [] }, category: 'EAF' },
               { name: "Mathématiques", date: "2026-05-12", time: "14:00", timeTT: "14:00", durStd: 120, durTT: 160, slots: { std: [], tt: [] }, category: 'EAF' }
@@ -510,6 +510,7 @@ export function Configuration({ db, updateDb }: SectionProps) {
                 <th className="pb-4 px-4 text-xs font-bold text-slate-400 uppercase tracking-widest">Std</th>
                 <th className="pb-4 px-4 text-xs font-bold text-slate-400 uppercase tracking-widest">TT</th>
                 <th className="pb-4 px-4 text-xs font-bold text-slate-400 uppercase tracking-widest text-center">Durée</th>
+                <th className="pb-4 px-4 text-xs font-bold text-slate-400 uppercase tracking-widest text-center">Auto-Plan</th>
                 <th className="pb-4 px-4 text-xs font-bold text-slate-400 uppercase tracking-widest text-center">Action</th>
               </tr>
             </thead>
@@ -606,6 +607,19 @@ export function Configuration({ db, updateDb }: SectionProps) {
                         className="w-14 bg-indigo-50 border-none rounded-lg p-1 text-xs text-center text-indigo-700 font-bold focus:ring-2 focus:ring-indigo-500"
                       />
                     </div>
+                  </td>
+                  <td className="py-4 px-4 text-center">
+                    <button 
+                      onClick={() => handleExamChange(i, 'excludeFromAutoPlanning', !exam.excludeFromAutoPlanning)}
+                      className={cn(
+                        "px-3 py-1 rounded text-[10px] font-black uppercase tracking-widest transition-all border",
+                        !exam.excludeFromAutoPlanning 
+                          ? "bg-emerald-50 text-emerald-600 border-emerald-100" 
+                          : "bg-rose-50 text-rose-600 border-rose-100"
+                      )}
+                    >
+                      {!exam.excludeFromAutoPlanning ? "OUI" : "NON"}
+                    </button>
                   </td>
                   <td className="py-4 px-4 text-center">
                     <button 

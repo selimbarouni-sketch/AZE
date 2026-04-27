@@ -34,11 +34,11 @@ import { Save, FileInput } from 'lucide-react';
 const STORAGE_KEY = 'OrgaExamCollege_State_v2'; // Changed key to force clean state if needed, or I can migrate
 
 const INITIAL_EXAMS: Exam[] = [
-  { name: "Français (Grammaire)", date: "2026-04-16", time: "09:00", timeTT: "09:00", durStd: 90, durTT: 120, slots: { std: [], tt: [] } },
-  { name: "Français (Rédaction)", date: "2026-04-16", time: "11:00", timeTT: "11:00", durStd: 90, durTT: 120, slots: { std: [], tt: [] } },
-  { name: "Mathématiques", date: "2026-04-16", time: "14:30", timeTT: "14:30", durStd: 120, durTT: 160, slots: { std: [], tt: [] } },
-  { name: "Hist-Géo / EMC", date: "2026-04-17", time: "09:00", timeTT: "09:00", durStd: 120, durTT: 160, slots: { std: [], tt: [] } },
-  { name: "Sciences", date: "2026-04-17", time: "13:30", timeTT: "13:30", durStd: 60, durTT: 80, slots: { std: [], tt: [] } }
+  { name: "Français (Grammaire)", date: "2026-04-16", time: "09:00", timeTT: "09:00", durStd: 90, durTT: 120, slots: { std: [], tt: [] }, excludeFromAutoPlanning: false },
+  { name: "Français (Rédaction)", date: "2026-04-16", time: "11:00", timeTT: "11:00", durStd: 90, durTT: 120, slots: { std: [], tt: [] }, excludeFromAutoPlanning: false },
+  { name: "Mathématiques", date: "2026-04-16", time: "14:30", timeTT: "14:30", durStd: 120, durTT: 160, slots: { std: [], tt: [] }, excludeFromAutoPlanning: false },
+  { name: "Hist-Géo / EMC", date: "2026-04-17", time: "09:00", timeTT: "09:00", durStd: 120, durTT: 160, slots: { std: [], tt: [] }, excludeFromAutoPlanning: false },
+  { name: "Sciences", date: "2026-04-17", time: "13:30", timeTT: "13:30", durStd: 60, durTT: 80, slots: { std: [], tt: [] }, excludeFromAutoPlanning: false }
 ];
 
 const createEmptyDataset = (examType: string): ExamDataset => ({

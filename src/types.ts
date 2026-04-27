@@ -59,6 +59,7 @@ export interface Exam {
   specialty?: string;
   category?: 'DNB' | 'BAC' | 'EAF' | 'Autre';
   forcedRoom?: string;
+  excludeFromAutoPlanning?: boolean;
 }
 
 export interface Student {

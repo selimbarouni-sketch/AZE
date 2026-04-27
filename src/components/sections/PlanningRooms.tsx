@@ -631,7 +631,7 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
                         if (n.includes('ADDAD') || n.includes('HAJ YEDDER')) {
                           const [examIdxStr] = key.split('_');
                           const exam = prev.exams[parseInt(examIdxStr)];
-                          if (exam && !exam.name.toLowerCase().includes('philo') && !exam.name.toLowerCase().includes('philosophie')) {
+                          if (exam && !exam.excludeFromAutoPlanning) {
                             delete newPlanning[key];
                           }
                         }
@@ -673,6 +673,8 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
                     const firstDay = sortedDates[0];
 
                     prev.exams.forEach((exam, examIdx) => {
+                      if (exam.excludeFromAutoPlanning) return;
+                      
                       const exCat = (exam.category || "").toUpperCase();
 
                       const rooms = sortedRooms.filter(room => {
