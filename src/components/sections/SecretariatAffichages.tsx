@@ -940,29 +940,27 @@ export function SecretariatAffichages({ db }: SectionProps) {
         const mapping = TLE_MAPPING[fullName];
         
         const examName = exam.name.toLowerCase();
+        
+        // Priority 1: Direct mapping if it's a numbered specialty exam
+        if (examName.includes('spécialité 1') || examName.includes('spé 1')) {
+            return mapping ? mapping[0] : (s.specialty1 || s.specialty || "-");
+        }
+        if (examName.includes('spécialité 2') || examName.includes('spé 2')) {
+            return mapping ? mapping[1] : (s.specialty2 || "-");
+        }
+
+        // Priority 2: Student's explicit choice for this exam
         let choice = s.specialtyChoice?.[exam.name];
-        
-        if (!choice) {
-            if (examName.includes('spécialité 1') || examName.includes('spé 1')) {
-                choice = mapping ? mapping[0] : (s.specialty1 || s.specialty);
-            } else if (examName.includes('spécialité 2') || examName.includes('spé 2')) {
-                choice = mapping ? mapping[1] : s.specialty2;
-            }
-        }
-
-        if (!choice) {
-            // Try to see if exam name contains one of the specialties from mapping
-            if (mapping) {
-                if (examName.includes(mapping[0].toLowerCase())) choice = mapping[0];
-                else if (mapping[1] && examName.includes(mapping[1].toLowerCase())) choice = mapping[1];
-            }
-        }
-
         if (choice) return choice;
-        const looseChoice = Object.entries(s.specialtyChoice || {}).find(([k]) => k.toLowerCase().includes(examName))?.[1];
-        if (looseChoice) return looseChoice;
-        
-        return exam.specialty || mapping?.[0] || s.specialty || "-";
+
+        // Priority 3: Fuzzy match mapping to exam name
+        if (mapping) {
+            if (examName.includes(mapping[0].toLowerCase())) return mapping[0];
+            if (mapping[1] && examName.includes(mapping[1].toLowerCase())) return mapping[1];
+        }
+
+        // Default: Specialty 1 for Tle as requested
+        return mapping ? mapping[0] : (s.specialty1 || s.specialty || "-");
     };
 
     db.exams.forEach((exam) => {
@@ -975,12 +973,10 @@ export function SecretariatAffichages({ db }: SectionProps) {
 
             let students = [...(db.distribution[room.nom] || [])].filter(s => {
                 const rank = getLevelRank(s.classe);
-                // Skip students who don't match the exam category
                 if (exam.category === 'BAC' && rank !== 30) return false;
                 if (exam.category === 'EAF' && rank !== 20) return false;
                 if (exam.category === 'DNB' && rank !== 10) return false;
 
-                // For specialty exams, only keep students taking that specialty
                 if (rank === 30 && exam.specialty) {
                     const spec = getResSpec(s, exam);
                     if (spec && spec.toUpperCase() !== exam.specialty.toUpperCase()) return false;
@@ -1000,23 +996,23 @@ export function SecretariatAffichages({ db }: SectionProps) {
             doc.addPage();
 
             // RECTO - DROITE (Page 1 - Front Cover)
-            const rightX = halfWidth + 20;
+            const rightX = halfWidth + halfWidth / 2;
             
             if (db.config.logo) {
                 try { doc.addImage(db.config.logo, 'PNG', halfWidth + (halfWidth - 80)/2, 20, 80, 12); } catch(e){}
             }
 
             doc.setFontSize(26); doc.setFont("helvetica", "bold");
-            doc.text("PROCÈS-VERBAL DE SALLE", halfWidth + halfWidth / 2, 60, { align: 'center' });
+            doc.text("PROCÈS-VERBAL DE SALLE", rightX, 60, { align: 'center' });
             
             doc.setFontSize(16);
-            doc.text(`${db.config.schoolName}`, halfWidth + halfWidth / 2, 80, { align: 'center' });
-            doc.text(`${db.config.examType} - SESSION ${db.config.year}`, halfWidth + halfWidth / 2, 90, { align: 'center' });
+            doc.text(`${db.config.schoolName}`, rightX, 80, { align: 'center' });
+            doc.text(`${db.config.examType} - SESSION ${db.config.year}`, rightX, 90, { align: 'center' });
 
             doc.setDrawColor(0); doc.setLineWidth(1);
             doc.rect(halfWidth + 40, 110, halfWidth - 80, 40);
             doc.setFontSize(30);
-            doc.text(`SALLE ${room.nom}`, halfWidth + halfWidth / 2, 137, { align: 'center' });
+            doc.text(`SALLE ${room.nom}`, rightX, 137, { align: 'center' });
 
             const getEndTime = (start: string, durationMin: number) => {
                 const [h, m] = start.split(':').map(Number);
@@ -1029,10 +1025,11 @@ export function SecretariatAffichages({ db }: SectionProps) {
             const endTT = getEndTime(exam.timeTT, exam.durTT);
 
             doc.setFontSize(14);
-            doc.text(`ÉPREUVE : ${exam.name.toUpperCase()}`, rightX, 170);
-            doc.text(`DATE : ${new Date(exam.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase()}`, rightX, 180);
-            doc.text(`HORAIRE : ${exam.time} - ${endStd} / ${exam.timeTT} - ${endTT} (TT)`, rightX, 190);
-            doc.text(`EFFECTIF : ${sortedStudents.length} élèves`, rightX, 200);
+            const rightMarginX = halfWidth + 20;
+            doc.text(`ÉPREUVE : ${exam.name.toUpperCase()}`, rightMarginX, 170);
+            doc.text(`DATE : ${new Date(exam.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase()}`, rightMarginX, 180);
+            doc.text(`HORAIRE : ${exam.time} - ${endStd} / ${exam.timeTT} - ${endTT} (TT)`, rightMarginX, 190);
+            doc.text(`EFFECTIF : ${sortedStudents.length} élèves`, rightMarginX, 200);
 
             // RECTO - GAUCHE (Page 4 - Instructions/Notes)
             const leftX = 20;
@@ -1044,7 +1041,12 @@ export function SecretariatAffichages({ db }: SectionProps) {
                 "- Faire émarger les candidats avant le début de l'épreuve.",
                 "- Aucun candidat ne doit sortir avant la fin de la première heure.",
                 "- Ramasser les copies et les compter devant les candidats.",
-                "- Signaler tout incident au secrétariat immédiatement."
+                "- Signaler tout incident au secrétariat immédiatement.",
+                "",
+                "NOTES / INCIDENTS :",
+                "________________________________________________________________________",
+                "________________________________________________________________________",
+                "________________________________________________________________________"
             ];
             instructions.forEach((line, i) => doc.text(line, leftX, 45 + (i*10)));
 
@@ -1061,11 +1063,10 @@ export function SecretariatAffichages({ db }: SectionProps) {
             doc.text("PLAN DE SALLE", halfWidth / 2, 25, { align: 'center' });
             
             const count = sortedStudents.length;
-            const cols = count > 45 ? 6 : (count > 30 ? 5 : 4);
+            const cols = count > 45 ? 6 : (count > 32 ? 5 : 4);
             const cellW = (halfWidth - 30) / cols;
-            const cellH = count > 40 ? 12 : 18;
+            const cellH = count > 40 ? 14 : 18;
             
-            const rows = Math.ceil(count / cols);
             const startY = 40;
             
             sortedStudents.forEach((s, idx) => {
@@ -1074,17 +1075,17 @@ export function SecretariatAffichages({ db }: SectionProps) {
                 const px = 15 + (cIdx * cellW);
                 const py = startY + (rIdx * cellH);
                 
-                doc.setDrawColor(0); doc.setLineWidth(0.1);
+                doc.setDrawColor(200); doc.setLineWidth(0.1);
                 doc.rect(px + 1, py + 1, cellW - 2, cellH - 2);
                 
-                doc.setFontSize(count > 40 ? 6 : 7);
-                doc.text(s.nom.toUpperCase(), px + cellW/2, py + (cellH * 0.4), { align: 'center' });
-                doc.setFontSize(count > 40 ? 4 : 5);
-                doc.text(s.prenom, px + cellW/2, py + (cellH * 0.7), { align: 'center' });
+                doc.setFontSize(count > 40 ? 6 : 7.5);
+                doc.text(s.nom.toUpperCase(), px + cellW/2, py + (cellH * 0.35), { align: 'center' });
+                doc.setFontSize(count > 40 ? 4.5 : 5.5);
+                doc.text(s.prenom, px + cellW/2, py + (cellH * 0.65), { align: 'center' });
                 
                 const spec = getResSpec(s, exam);
                 if (spec && spec !== "-") {
-                    doc.setFontSize(count > 40 ? 3.5 : 4.5);
+                    doc.setFontSize(count > 40 ? 4 : 5);
                     doc.setFont("helvetica", "italic");
                     doc.text(spec.toUpperCase(), px + cellW/2, py + (cellH * 0.9), { align: 'center' });
                     doc.setFont("helvetica", "bold"); 
