@@ -1,6 +1,6 @@
 import React from 'react';
 import { DB, Room } from '../../types';
-import { School, Lock, Unlock, Plus, Trash2, CheckCircle2 } from 'lucide-react';
+import { School, Lock, Unlock, Plus, Trash2, CheckCircle2, Sun } from 'lucide-react';
 import { cn } from '../../lib/utils';
 
 interface SectionProps {
@@ -132,13 +132,20 @@ export function Rooms({ db, updateDb }: SectionProps) {
             <div key={room.id} className="group relative bg-white border border-slate-100 rounded-[2rem] p-6 hover:shadow-xl hover:shadow-slate-200/50 transition-all duration-300">
               <div className="flex justify-between items-start mb-6">
                 <div className="flex-1">
-                  <input 
-                    type="text" 
-                    value={room.nom}
-                    disabled={isLocked}
-                    onChange={(e) => updateRoom(room.id, 'nom', e.target.value)}
-                    className="text-xl font-black text-slate-800 bg-transparent border-none outline-none w-full focus:ring-0 rounded p-0 uppercase tracking-tight"
-                  />
+                  <div className="flex items-center gap-2">
+                    <input 
+                      type="text" 
+                      value={room.nom}
+                      disabled={isLocked}
+                      onChange={(e) => updateRoom(room.id, 'nom', e.target.value)}
+                      className="text-xl font-black text-slate-800 bg-transparent border-none outline-none w-full focus:ring-0 rounded p-0 uppercase tracking-tight"
+                    />
+                    {room.isTT && (
+                      <div className="p-1.5 bg-amber-50 rounded-lg text-amber-500 shrink-0 animate-in zoom-in duration-300">
+                        <Sun size={20} />
+                      </div>
+                    )}
+                  </div>
                   <div className="flex items-center gap-1.5 mt-1">
                     <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
                     <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Opérationnelle</span>
