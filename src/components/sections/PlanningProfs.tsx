@@ -119,32 +119,36 @@ export function PlanningProfs({ db, updateDb }: SectionProps) {
 
     dates.forEach((date, idx) => {
       if (idx > 0) doc.addPage();
-      const daySlots = dayGroups[date];
+      const daySlots = dayGroups[date].sort((a,b) => toMin(a.start) - toMin(b.start));
       
       // Header Section
       if (db.config.logo && db.config.logo.startsWith('data:image')) {
           const logoW = 100;
           const logoH = logoW * (91 / 604);
           try { 
-             doc.addImage(db.config.logo, 'JPEG', (pageWidth - logoW) / 2, 10, logoW, logoH); 
+             doc.addImage(db.config.logo, 'JPEG', (pageWidth - logoW) / 2, 8, logoW, logoH); 
           } catch(e){
-             try { doc.addImage(db.config.logo, 'PNG', (pageWidth - logoW) / 2, 10, logoW, logoH); } catch(e2){}
+             try { doc.addImage(db.config.logo, 'PNG', (pageWidth - logoW) / 2, 8, logoW, logoH); } catch(e2){}
           }
       }
 
       doc.setFont("helvetica", "bold");
-      doc.setFontSize(26);
-      doc.text("PLANNING GLOBAL DES SURVEILLANCES", pageWidth / 2, 35, { align: 'center' });
+      doc.setFontSize(24);
+      doc.text("PLANNING GLOBAL DES SURVEILLANCES", pageWidth / 2, 32, { align: 'center' });
       
-      doc.setFontSize(18);
+      doc.setFontSize(16);
       const friendlyDate = new Date(date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-      doc.text(friendlyDate.toUpperCase(), pageWidth / 2, 45, { align: 'center' });
-      doc.setFontSize(14);
-      doc.text(`${db.config.examType} - Session ${db.config.year}`, pageWidth / 2, 52, { align: 'center' });
+      doc.text(friendlyDate.toUpperCase(), pageWidth / 2, 40, { align: 'center' });
+      doc.setFontSize(12);
+      doc.text(`${db.config.examType} - Session ${db.config.year}`, pageWidth / 2, 46, { align: 'center' });
 
       const rooms = db.rooms.filter(r => !r.isSpecial).sort((a,b) => a.nom.localeCompare(b.nom));
       
-      const head = [['Salles / Examens', ...daySlots.map(s => `${s.label.split('(')[0].trim()}\n${s.start}`)]];
+      const head = [['Salles / Examens', ...daySlots.map(s => {
+        const typeLabel = s.type === 'tt' ? ' (Tiers Temps)' : '';
+        return `${s.label.split('(')[0].trim()}${typeLabel}\n${s.start} - ${s.end}`;
+      })]];
+
       const body = rooms.map(room => {
         return [
           room.nom,
@@ -174,30 +178,72 @@ export function PlanningProfs({ db, updateDb }: SectionProps) {
       ]);
 
       autoTable(doc, {
-        startY: 60,
+        startY: 55,
         head: head,
         body: body,
         theme: 'grid',
-        styles: { fontSize: 9, cellPadding: 3, halign: 'center', valign: 'middle', overflow: 'linebreak' },
-        headStyles: { fillColor: [31, 41, 55], textColor: 255, fontSize: 10, halign: 'center', fontStyle: 'bold' },
-        columnStyles: { 0: { halign: 'left', fontStyle: 'bold', fillColor: [240, 240, 240], cellWidth: 50 } },
-        margin: { top: 60 }
+        styles: { fontSize: 8, cellPadding: 2, halign: 'center', valign: 'middle', overflow: 'linebreak' },
+        headStyles: { fillColor: [31, 41, 55], textColor: 255, fontSize: 9, halign: 'center', fontStyle: 'bold' },
+        columnStyles: { 0: { halign: 'left', fontStyle: 'bold', fillColor: [240, 240, 240], cellWidth: 45 } },
+        margin: { top: 60, bottom: 60 }
+      });
+
+      // Calculate availability for this day / slots
+      const finalY = (doc as any).lastAutoTable.finalY + 10;
+      doc.setFontSize(12);
+      doc.setFont("helvetica", "bold");
+      doc.text("PROFS DISPONIBLES (PAR ORDRE DE CHARGE TOTALE)", 20, finalY);
+
+      doc.setFontSize(8);
+      doc.setFont("helvetica", "normal");
+      
+      // We list available per slot
+      let currentX = 20;
+      let availY = finalY + 5;
+      
+      daySlots.forEach((slot, sIdx) => {
+          const assignedNames = new Set<string>();
+          Object.entries(db.planning).forEach(([key, name]) => {
+              if (!name) return;
+              const parts = key.split('_');
+              // examIdx_room_type_slotIdx_...
+              if (parseInt(parts[0]) === slot.examIdx && parts[parts.length-2] === String(slot.slotIdx)) {
+                  assignedNames.add(name);
+              }
+          });
+
+          const available = db.teachers
+              .map(t => `${t.nom} ${t.prenom}`)
+              .filter(name => !assignedNames.has(name))
+              .sort((a,b) => (teachersWorkload[a]?.assigned || 0) - (teachersWorkload[b]?.assigned || 0));
+
+          const colW = (pageWidth - 40) / daySlots.length;
+          doc.setFont("helvetica", "bold");
+          doc.text(slot.label.split('(')[0].trim(), currentX, availY);
+          doc.setFont("helvetica", "normal");
+          let innerY = availY + 4;
+          available.slice(0, 25).forEach((name, i) => { // Limit to 25 per slot to avoid overflow
+              const totalMins = teachersWorkload[name]?.assigned || 0;
+              doc.text(`- ${name} (${totalMins}m)`, currentX, innerY);
+              innerY += 3.5;
+          });
+          currentX += colW;
       });
 
       // Footer
-      const footerY = pageHeight - 15;
-      doc.setFontSize(8);
+      const footerY = pageHeight - 10;
+      doc.setFontSize(7);
       doc.setFont("helvetica", "normal");
       doc.setTextColor(150);
-      doc.text(`Imprimé le ${new Date().toLocaleDateString('fr-FR')} - Page ${doc.getNumberOfPages()}`, 20, footerY);
+      doc.text(`Document généré par AI Bac Solution - Imprimé le ${new Date().toLocaleDateString('fr-FR')} - Page ${doc.getNumberOfPages()}`, 20, footerY);
       
       if (db.config.signatureImage) {
-        try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 70, pageHeight - 50, 50, 25); } catch(e){}
+        try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 70, pageHeight - 45, 50, 20); } catch(e){}
       }
-      doc.setFontSize(12);
+      doc.setFontSize(11);
       doc.setFont("helvetica", "bold");
       doc.setTextColor(0);
-      doc.text(db.config.director.name, pageWidth - 45, pageHeight - 20, { align: 'center' });
+      doc.text(db.config.director.name, pageWidth - 45, pageHeight - 15, { align: 'center' });
     });
 
     doc.save(`Planning_Matriciel_A3_${db.config.examType}.pdf`);

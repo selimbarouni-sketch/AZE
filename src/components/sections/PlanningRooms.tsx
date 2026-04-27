@@ -53,8 +53,9 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
     const pageWidth = doc.internal.pageSize.getWidth();
     const pageHeight = doc.internal.pageSize.getHeight();
 
-    db.exams.forEach((exam, examIdx) => {
-      if (examIdx > 0) doc.addPage();
+    filteredExams.forEach((exam, idx) => {
+      if (idx > 0) doc.addPage();
+      const examIdx = (exam as any).originalIdx;
 
       // Better Logo placement (Center) - Format 604x91 respecté
       if (db.config.logo && db.config.logo.startsWith('data:image')) {
