@@ -21,6 +21,68 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
 - La calculatrice est autorisée sauf mention contraire sur le sujet.
 - Sortie autorisée après 1h d'épreuve et jusqu'à 30 minutes avant la fin de l'examen.`);
 
+    const TLE_MAPPING: Record<string, string[]> = {
+        "ADAIEL SAFI RAHMAN": ["MATHS", "SES"],
+        "ANANE DALIA": ["MATHS", "PC"],
+        "BACHAR LINA": ["MATHS", "HGGSP"],
+        "BANNOUR CHAHD": ["MATHS", "PC"],
+        "BANNOUR FATMA": ["MATHS", "PC"],
+        "BARDI HAMZA": ["HGGSP", "SES"],
+        "BEN ACHOUR IMEN": ["MATHS", "SES"],
+        "BEN YAHYA AMNA": ["MATHS", "SES"],
+        "BENZID GHASSEN": ["MATHS", "SES"],
+        "BERKAOUI ALA": ["MATHS", "SVT"],
+        "BOUAOUAJA YASSINE": ["MATHS", "NSI"],
+        "EL HADOUCHI HAMZA": ["MATHS", "NSI"],
+        "EL KATEB BAYA": ["HGGSP", "LLCR"],
+        "EL YOUNSI YOUSSEF": ["MATHS", "NSI"],
+        "ERRAIS ISLEM": ["MATHS", "SES"],
+        "FRANKA AMINE": ["MATHS", "SES"],
+        "GABSI RINED": ["MATHS", "SES"],
+        "JRAD YOUNES": ["PC", "NSI"],
+        "LEHNID BARAA": ["MATHS", "PC"],
+        "MAAMAR AMBRE": ["MATHS", "SVT"],
+        "OUELGHABET LIANNE": ["HGGSP", "SES"],
+        "RAHMANI ISSRA": ["PC", "SVT"],
+        "ROJBI RAYAN": ["MATHS", "NSI"],
+        "SLAMA HIBA": ["HGGSP", "SES"],
+        "TLIBA SARRA": ["MATHS", "SVT"],
+        "TRABELSI MALEK": ["PC", "SVT"],
+        "TRABELSI YASMINE": ["PC", "SVT"],
+        "ZARAA MOHAMED YOUSSEF": ["MATHS", "SES"],
+        "ZLITNI AYMEN": ["MATHS", "NSI"],
+        "ZRIDETTE MERYEM": ["MATHS", "SES"]
+    };
+
+    const getResSpec = (s: any, exam: any) => {
+        if (getLevelRank(s.classe) !== 30) return "";
+        const fullName = `${s.nom.trim().toUpperCase()} ${s.prenom.trim().toUpperCase()}`;
+        const mapping = TLE_MAPPING[fullName];
+        
+        const examName = (exam.name || "").toLowerCase();
+        
+        // Priority 1: Direct mapping if it's a numbered specialty exam
+        if (examName.includes('spécialité 1') || examName.includes('spé 1')) {
+            return mapping ? mapping[0] : (s.specialty1 || s.specialty || "-");
+        }
+        if (examName.includes('spécialité 2') || examName.includes('spé 2')) {
+            return mapping ? mapping[1] : (s.specialty2 || "-");
+        }
+
+        // Priority 2: Student's explicit choice for this exam
+        let choice = s.specialtyChoice?.[exam.name];
+        if (choice) return choice;
+
+        // Priority 3: Fuzzy match mapping to exam name
+        if (mapping) {
+            if (examName.includes(mapping[0].toLowerCase())) return mapping[0];
+            if (mapping[1] && examName.includes(mapping[1].toLowerCase())) return mapping[1];
+        }
+
+        // Default: Specialty 1 for Tle
+        return mapping ? mapping[0] : (s.specialty1 || s.specialty || "-");
+    };
+
   const handleInfoChange = (val: string) => {
     setConvocInfo(val);
     updateDb(prev => ({ ...prev, config: { ...prev.config, txtConvocInfo: val } }));
@@ -131,7 +193,7 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
         const startTime = slots[0].start;
         const endTime = slots[0].end;
         
-        const spec = student.specialtyChoice?.[exam.name] || student.specialty || "-";
+        const spec = getResSpec(student, exam);
 
         return [
           new Date(exam.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }),
@@ -300,30 +362,15 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
             const dayIdx = dates.indexOf(exam.date);
 
             const pvTableBody = shuffledStudents.map(s => {
-                let specialty = "-";
+                const spec = getResSpec(s, exam);
                 const rank = getLevelRank(s.classe);
-                if (rank === 30) {
-                    // Advanced specialty detection
-                    const choice = s.specialtyChoice?.[exam.name];
-                    const looseChoice = (!choice ? Object.entries(s.specialtyChoice || {}).find(([k]) => k.toLowerCase().includes(exam.name.toLowerCase()))?.[1] : null) as string | null;
-                    
-                    if (choice) specialty = choice;
-                    else if (looseChoice) specialty = looseChoice;
-                    else if (exam.name.toLowerCase().includes('spécialité 1') || exam.name.toLowerCase().includes('spé 1')) specialty = s.specialty1 || s.specialty || "-";
-                    else if (exam.name.toLowerCase().includes('spécialité 2') || exam.name.toLowerCase().includes('spé 2')) specialty = s.specialty2 || "-";
-                    // Fallback to dayIdx if the exam name doesn't specify but it's a general exam name
-                    else if (dayIdx === 0) specialty = s.specialty1 || s.specialty || "-";
-                    else if (dayIdx === 1) specialty = s.specialty2 || s.specialty || "-";
-                    else specialty = exam.specialty || s.specialty || "-";
-                } else if (rank === 20) {
-                    specialty = "EAF";
-                } else if (rank === 10) {
-                    specialty = "DNB";
-                }
-                
+                let finalSpec = spec;
+                if (rank === 20) finalSpec = "EAF";
+                else if (rank === 10) finalSpec = "DNB";
+
                 return [
                     `${s.nom.toUpperCase()} ${s.prenom}`, 
-                    specialty.toUpperCase(), 
+                    (finalSpec || "-").toUpperCase(), 
                     s.classe || "-", 
                     ''
                 ];
