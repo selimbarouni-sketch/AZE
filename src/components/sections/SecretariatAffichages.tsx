@@ -901,6 +901,61 @@ export function SecretariatAffichages({ db }: SectionProps) {
 
     const dates = Array.from(new Set(db.exams.map(e => e.date))).sort();
 
+    const TLE_MAPPING: Record<string, string[]> = {
+        "ADAIEL SAFI RAHMAN": ["MATHS", "SES"],
+        "ANANE DALIA": ["MATHS", "PC"],
+        "BACHAR LINA": ["MATHS", "HGGSP"],
+        "BANNOUR CHAHD": ["MATHS", "PC"],
+        "BANNOUR FATMA": ["MATHS", "PC"],
+        "BARDI HAMZA": ["HGGSP", "SES"],
+        "BEN ACHOUR IMEN": ["MATHS", "SES"],
+        "BEN YAHYA AMNA": ["MATHS", "SES"],
+        "BENZID GHASSEN": ["MATHS", "SES"],
+        "BERKAOUI ALA": ["MATHS", "SVT"],
+        "BOUAOUAJA YASSINE": ["MATHS", "NSI"],
+        "EL HADOUCHI HAMZA": ["MATHS", "NSI"],
+        "EL KATEB BAYA": ["HGGSP", "LLCR"],
+        "EL YOUNSI YOUSSEF": ["MATHS", "NSI"],
+        "ERRAIS ISLEM": ["MATHS", "SES"],
+        "FRANKA AMINE": ["MATHS", "SES"],
+        "GABSI RINED": ["MATHS", "SES"],
+        "JRAD YOUNES": ["PC", "NSI"],
+        "LEHNID BARAA": ["MATHS", "PC"],
+        "MAAMAR AMBRE": ["MATHS", "SVT"],
+        "OUELGHABET LIANNE": ["HGGSP", "SES"],
+        "RAHMANI ISSRA": ["PC", "SVT"],
+        "ROJBI RAYAN": ["MATHS", "NSI"],
+        "SLAMA HIBA": ["HGGSP", "SES"],
+        "TLIBA SARRA": ["MATHS", "SVT"],
+        "TRABELSI MALEK": ["PC", "SVT"],
+        "TRABELSI YASMINE": ["PC", "SVT"],
+        "ZARAA MOHAMED YOUSSEF": ["MATHS", "SES"],
+        "ZLITNI AYMEN": ["MATHS", "NSI"],
+        "ZRIDETTE MERYEM": ["MATHS", "SES"]
+    };
+
+    const getResSpec = (s: any, exam: any) => {
+        if (getLevelRank(s.classe) !== 30) return "";
+        const fullName = `${s.nom.toUpperCase()} ${s.prenom.toUpperCase()}`;
+        const mapping = TLE_MAPPING[fullName];
+        
+        let choice = s.specialtyChoice?.[exam.name];
+        if (!choice) {
+             const examLower = exam.name.toLowerCase();
+             if (examLower.includes('spécialité 1') || examLower.includes('spé 1')) {
+                 choice = mapping ? mapping[0] : (s.specialty1 || s.specialty);
+             } else if (examLower.includes('spécialité 2') || examLower.includes('spé 2')) {
+                 choice = mapping ? mapping[1] : s.specialty2;
+             }
+        }
+
+        if (choice) return choice;
+        const looseChoice = Object.entries(s.specialtyChoice || {}).find(([k]) => k.toLowerCase().includes(exam.name.toLowerCase()))?.[1];
+        if (looseChoice) return looseChoice;
+        
+        return exam.specialty || s.specialty || "-";
+    };
+
     db.exams.forEach((exam) => {
         if (examFilter !== 'ALL' && exam.name !== examFilter) return;
         const dayIdx = dates.indexOf(exam.date);
@@ -908,14 +963,27 @@ export function SecretariatAffichages({ db }: SectionProps) {
         db.rooms.filter(r => db.distribution[r.nom]?.length > 0).forEach((room) => {
             if (roomFilter !== 'ALL' && room.nom !== roomFilter) return;
 
-            let students = [...(db.distribution[room.nom] || [])];
+            let students = [...(db.distribution[room.nom] || [])].filter(s => {
+                const rank = getLevelRank(s.classe);
+                // Skip students who don't match the exam category
+                if (exam.category === 'BAC' && rank !== 30) return false;
+                if (exam.category === 'EAF' && rank !== 20) return false;
+                if (exam.category === 'DNB' && rank !== 10) return false;
+
+                // For specialty exams, only keep students taking that specialty
+                if (rank === 30 && exam.specialty) {
+                    const spec = getResSpec(s, exam);
+                    if (spec && spec.toUpperCase() !== exam.specialty.toUpperCase()) return false;
+                }
+                return true;
+            });
+
             if (classFilter !== 'ALL') {
                 students = students.filter(s => s.classe === classFilter);
             }
 
             if (students.length === 0) return;
 
-            // Deterministic shuffle for changing placement every half-day
             const sessionSeed = `${exam.date}_${exam.name}_${room.nom}`;
             const sortedStudents = shuffleArray(students, sessionSeed);
 
@@ -929,7 +997,7 @@ export function SecretariatAffichages({ db }: SectionProps) {
             }
 
             doc.setFontSize(26); doc.setFont("helvetica", "bold");
-            doc.text("PROCÈS-VERBAL DE SURVEILLANCE", halfWidth + halfWidth / 2, 60, { align: 'center' });
+            doc.text("PROCÈS-VERBAL DE SALLE", halfWidth + halfWidth / 2, 60, { align: 'center' });
             
             doc.setFontSize(16);
             doc.text(`${db.config.schoolName}`, halfWidth + halfWidth / 2, 80, { align: 'center' });
@@ -940,10 +1008,20 @@ export function SecretariatAffichages({ db }: SectionProps) {
             doc.setFontSize(30);
             doc.text(`SALLE ${room.nom}`, halfWidth + halfWidth / 2, 137, { align: 'center' });
 
+            const getEndTime = (start: string, durationMin: number) => {
+                const [h, m] = start.split(':').map(Number);
+                const d = new Date();
+                d.setHours(h, m + durationMin);
+                return `${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}`;
+            };
+
+            const endStd = getEndTime(exam.time, exam.durStd);
+            const endTT = getEndTime(exam.timeTT, exam.durTT);
+
             doc.setFontSize(14);
             doc.text(`ÉPREUVE : ${exam.name.toUpperCase()}`, rightX, 170);
             doc.text(`DATE : ${new Date(exam.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase()}`, rightX, 180);
-            doc.text(`HORAIRE : ${exam.time} - ${exam.timeTT} (TT)`, rightX, 190);
+            doc.text(`HORAIRE : ${exam.time} - ${endStd} / ${exam.timeTT} - ${endTT} (TT)`, rightX, 190);
             doc.text(`EFFECTIF : ${sortedStudents.length} élèves`, rightX, 200);
 
             // RECTO - GAUCHE (Page 4 - Instructions/Notes)
@@ -976,19 +1054,6 @@ export function SecretariatAffichages({ db }: SectionProps) {
             const cellW = (halfWidth - 40) / cols;
             const cellH = 20;
             
-            // Helper for specialty within the generator
-            const getResSpec = (s: any) => {
-                if (getLevelRank(s.classe) !== 30) return "";
-                const choice = s.specialtyChoice?.[exam.name];
-                const looseChoice = !choice ? Object.entries(s.specialtyChoice || {}).find(([k]) => k.toLowerCase().includes(exam.name.toLowerCase()))?.[1] : null;
-                
-                if (choice) return choice;
-                if (looseChoice) return looseChoice;
-                if (exam.name.toLowerCase().includes('spécialité 1') || exam.name.toLowerCase().includes('spé 1')) return s.specialty1 || s.specialty || "-";
-                if (exam.name.toLowerCase().includes('spécialité 2') || exam.name.toLowerCase().includes('spé 2')) return s.specialty2 || "-";
-                return exam.specialty || s.specialty || "-";
-            };
-
             sortedStudents.forEach((s, idx) => {
                 const cIdx = idx % cols;
                 const rIdx = Math.floor(idx / cols);
@@ -1002,7 +1067,7 @@ export function SecretariatAffichages({ db }: SectionProps) {
                 doc.setFontSize(6);
                 doc.text(s.prenom, px + cellW/2, py + 13, { align: 'center' });
                 
-                const spec = getResSpec(s);
+                const spec = getResSpec(s, exam);
                 if (spec && spec !== "-") {
                     doc.setFontSize(5);
                     doc.setFont("helvetica", "italic");
@@ -1015,7 +1080,7 @@ export function SecretariatAffichages({ db }: SectionProps) {
             const tableBody = sortedStudents.map((s, i) => [
                 i+1,
                 `${s.nom.toUpperCase()} ${s.prenom}`,
-                getLevelRank(s.classe) === 30 ? getResSpec(s).toUpperCase() : s.classe,
+                getLevelRank(s.classe) === 30 ? getResSpec(s, exam).toUpperCase() : s.classe,
                 s.tt ? "OUI" : "NON",
                 ""
             ]);
