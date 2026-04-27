@@ -35,6 +35,8 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
         let slotIdx: number;
 
         if (parts[1] === 'VOLANT') {
+          // This block is now theoretically unreachable due to the return above, 
+          // but keeping structure for safety during migration
           if (parts.length === 5) {
             type = parts[2];
             slotIdx = parseInt(parts[3]);
@@ -766,35 +768,37 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
                             }
                           });
 
-                          // Auto-assign Volants
-                          for (let vIdx = 0; vIdx < nbVolants; vIdx++) {
-                             const vKey = `${examIdx}_VOLANT_${originalSlotIdx}_${vIdx}`;
-                             if (newPlanning[vKey]) continue;
-                             const sortedTeachers = [...teachers]
-                                .filter(t => {
-                                    const tName = `${t.nom} ${t.prenom}`.toUpperCase();
-                                    return !tName.includes('ADDAD') && !tName.includes('HAJ YEDDER');
-                                })
-                                .sort((a, b) => {
-                                const nameA = `${a.nom} ${a.prenom}`;
-                                const nameB = `${b.nom} ${b.prenom}`;
-                                const conflictA = getTeacherConflict(nameA, examIdx, 'std', originalSlotIdx, vKey);
-                                const conflictB = getTeacherConflict(nameB, examIdx, 'std', originalSlotIdx, vKey);
-                                
-                                if (conflictA && !conflictB) return 1;
-                                if (!conflictA && conflictB) return -1;
-                                
-                                return (balancingWorkload[nameA] || 0) - (balancingWorkload[nameB] || 0);
-                             });
-                             const selected = sortedTeachers[0];
-                             if (selected) {
-                               const selectedName = `${selected.nom} ${selected.prenom}`;
-                               if (!getTeacherConflict(selectedName, examIdx, 'std', originalSlotIdx, vKey)) {
-                                 newPlanning[vKey] = selectedName;
-                                 // We update balancingWorkload for volants too so others get a chance
-                                 balancingWorkload[selectedName] = (balancingWorkload[selectedName] || 0) + (toMin(slot.end) - toMin(slot.start));
+                          // Auto-assign Volants (Skip if exam should not have volants like Philosophy)
+                          if (!exam.excludeFromAutoPlanning) {
+                            for (let vIdx = 0; vIdx < nbVolants; vIdx++) {
+                               const vKey = `${examIdx}_VOLANT_${originalSlotIdx}_${vIdx}`;
+                               if (newPlanning[vKey]) continue;
+                               const sortedTeachers = [...teachers]
+                                  .filter(t => {
+                                      const tName = `${t.nom} ${t.prenom}`.toUpperCase();
+                                      return !tName.includes('ADDAD') && !tName.includes('HAJ YEDDER');
+                                  })
+                                  .sort((a, b) => {
+                                  const nameA = `${a.nom} ${a.prenom}`;
+                                  const nameB = `${b.nom} ${b.prenom}`;
+                                  const conflictA = getTeacherConflict(nameA, examIdx, 'std', originalSlotIdx, vKey);
+                                  const conflictB = getTeacherConflict(nameB, examIdx, 'std', originalSlotIdx, vKey);
+                                  
+                                  if (conflictA && !conflictB) return 1;
+                                  if (!conflictA && conflictB) return -1;
+                                  
+                                  return (balancingWorkload[nameA] || 0) - (balancingWorkload[nameB] || 0);
+                               });
+                               const selected = sortedTeachers[0];
+                               if (selected) {
+                                 const selectedName = `${selected.nom} ${selected.prenom}`;
+                                 if (!getTeacherConflict(selectedName, examIdx, 'std', originalSlotIdx, vKey)) {
+                                   newPlanning[vKey] = selectedName;
+                                   // We update balancingWorkload for volants too so others get a chance
+                                   balancingWorkload[selectedName] = (balancingWorkload[selectedName] || 0) + (toMin(slot.end) - toMin(slot.start));
+                                 }
                                }
-                             }
+                            }
                           }
                         });
                       });
