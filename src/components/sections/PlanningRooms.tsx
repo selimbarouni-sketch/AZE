@@ -689,9 +689,8 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
 
                               const sortedTeachers = [...teachers]
                                 .filter(t => {
-                                    if (!isPhilosophy) return true;
                                     const tName = `${t.nom} ${t.prenom}`.toUpperCase();
-                                    // Manually handled by user for Philosophy
+                                    // Exclude them from auto-planning so user can manage them manually as requested
                                     return !tName.includes('ADDAD') && !tName.includes('HAJ YEDDER');
                                 })
                                 .sort((a, b) => {
@@ -726,7 +725,12 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
                           for (let vIdx = 0; vIdx < nbVolants; vIdx++) {
                              const vKey = `${examIdx}_VOLANT_${originalSlotIdx}_${vIdx}`;
                              if (newPlanning[vKey]) continue;
-                             const sortedTeachers = [...teachers].sort((a, b) => {
+                             const sortedTeachers = [...teachers]
+                                .filter(t => {
+                                    const tName = `${t.nom} ${t.prenom}`.toUpperCase();
+                                    return !tName.includes('ADDAD') && !tName.includes('HAJ YEDDER');
+                                })
+                                .sort((a, b) => {
                                 const nameA = `${a.nom} ${a.prenom}`;
                                 const nameB = `${b.nom} ${b.prenom}`;
                                 const conflictA = getTeacherConflict(nameA, examIdx, 'std', originalSlotIdx, vKey);
