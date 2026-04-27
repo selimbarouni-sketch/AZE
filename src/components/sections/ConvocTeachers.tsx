@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { DB } from '../../types';
 import { Mail, GraduationCap, Printer, AlertCircle } from 'lucide-react';
-import { cn, getComputedSlots } from '../../lib/utils';
+import { cn, getComputedSlots, toMin } from '../../lib/utils';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 
@@ -70,16 +70,45 @@ export function ConvocTeachers({ db, updateDb }: SectionProps) {
       doc.text(`Destinataire : ${teacher.civ} ${teacher.nom.toUpperCase()} ${teacher.prenom}`, 22, 91);
 
       const tableData: any[] = [];
+      let totalMins = 0;
+
       Object.entries(db.planning).forEach(([key, name]) => {
         if (name === fullName) {
-          const [eIdx, rNom, type, sIdx] = key.split('_');
-          const exam = db.exams[parseInt(eIdx)];
+          const parts = key.split('_');
+          const isVolant = parts[1] === 'VOLANT';
+          const eIdx = parseInt(parts[0]);
+          const exam = db.exams[eIdx];
+          
           if (!exam) return;
-          const slots = getComputedSlots(exam, type as 'std' | 'tt');
+          
+          // Skip excluded exams (like Saturday/Philo as requested by use case)
+          if (exam.excludeFromAutoPlanning) return;
+
+          let rNom: string;
+          let type: string;
+          let sIdx: string;
+
+          if (isVolant) {
+             rNom = "VOLANT (Couloir)"; // Explicit label for volants
+             type = parts.length === 5 ? parts[2] : 'std';
+             sIdx = parts.length === 5 ? parts[3] : parts[2];
+          } else {
+             rNom = parts[1];
+             type = parts[2];
+             sIdx = parts[3];
+          }
+
+          const slots = getComputedSlots(exam, (isVolant ? 'std' : type) as 'std' | 'tt');
           const slotIdxParsed = parseInt(sIdx);
           const slot = slots.find(s => s.originalIdx === slotIdxParsed) || slots[0];
           
           if (slot) {
+            const duration = toMin(slot.end) - toMin(slot.start);
+            // Only count non-volant hours in the total as requested
+            if (!isVolant) {
+              totalMins += duration;
+            }
+
             tableData.push([
               new Date(exam.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
               slot.start,
@@ -92,7 +121,14 @@ export function ConvocTeachers({ db, updateDb }: SectionProps) {
       });
 
       // Sort by date then time
-      tableData.sort((a,b) => a[0].localeCompare(b[0]) || a[1].localeCompare(b[1]));
+      tableData.sort((a,b) => {
+        const d1 = a[0];
+        const d2 = b[0];
+        if (d1 !== d2) return d1.localeCompare(d2);
+        return a[1].localeCompare(b[1]);
+      });
+
+      if (tableData.length === 0) return; // Skip teachers with no sessions after filtering
 
       autoTable(doc, {
         startY: 110,
@@ -104,7 +140,16 @@ export function ConvocTeachers({ db, updateDb }: SectionProps) {
         columnStyles: { 0: { halign: 'left', cellWidth: 50 }, 3: { halign: 'left' } }
       });
 
-      const finalY = (doc as any).lastAutoTable.finalY + 15;
+      const tableFinalY = (doc as any).lastAutoTable.finalY;
+
+      // Add Total Duration (Excluding volants)
+      const h = Math.floor(totalMins / 60);
+      const m = totalMins % 60;
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(10);
+      doc.text(`Total heures de surveillance (hors volant) : ${h}h${m.toString().padStart(2, '0')}`, pageWidth - 15, tableFinalY + 10, { align: 'right' });
+
+      const finalY = tableFinalY + 20;
 
       doc.setFont("helvetica", "bold");
       doc.setFontSize(11);

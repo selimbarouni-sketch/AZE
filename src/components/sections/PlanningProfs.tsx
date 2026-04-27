@@ -34,26 +34,20 @@ export function PlanningProfs({ db, updateDb }: SectionProps) {
         const exam = dataset.exams?.[examIdx];
         if (!exam) return;
 
+        // Skip excluded exams (like Saturday/Philo) from stats if requested, 
+        // to be consistent with convocations
+        if (exam.excludeFromAutoPlanning) return;
+
         const isVolant = parts[1] === 'VOLANT';
         if (isVolant) return;
 
         let typeStr: string;
         let sIdxStr: string;
 
-        if (parts[1] === 'VOLANT') {
-          if (parts.length === 5) {
-            typeStr = parts[2];
-            sIdxStr = parts[3];
-          } else {
-            typeStr = 'std';
-            sIdxStr = parts[2];
-          }
-        } else {
-          typeStr = parts[2];
-          sIdxStr = parts[3];
-        }
+        typeStr = parts[2];
+        sIdxStr = parts[3];
 
-        const slots = getComputedSlots(exam, (typeStr === 'VOLANT' ? 'std' : typeStr) as 'std' | 'tt');
+        const slots = getComputedSlots(exam, typeStr as 'std' | 'tt');
         const slot = slots.find(s => s.originalIdx === parseInt(sIdxStr));
         
         if (slot) {

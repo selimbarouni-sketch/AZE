@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { DB, Teacher, Exam, Slot } from '../../types';
-import { Calendar, HelpCircle, UserCheck, Trash2, FileText, LayoutGrid, Wand2, AlertTriangle, Printer } from 'lucide-react';
+import { Calendar, HelpCircle, UserCheck, Trash2, FileText, LayoutGrid, Wand2, AlertTriangle, Printer, Search } from 'lucide-react';
 import { cn, getComputedSlots, toMin, addMinutes } from '../../lib/utils';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -14,6 +14,15 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
   const [nbSurveillants, setNbSurveillants] = useState(db.config.nbSurv);
   const [nbVolants, setNbVolants] = useState(2);
   const [showAllDays, setShowAllDays] = useState(false);
+  const [teacherSearch, setTeacherSearch] = useState('');
+
+  const filteredTeachers = useMemo(() => {
+    if (!teacherSearch) return db.teachers;
+    const s = teacherSearch.toLowerCase();
+    return db.teachers.filter(t => 
+      t.nom.toLowerCase().includes(s) || t.prenom.toLowerCase().includes(s)
+    );
+  }, [db.teachers, teacherSearch]);
 
   const teachersWorkload = useMemo(() => {
     const workload: Record<string, number> = {};
@@ -31,28 +40,19 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
         if (isVolant) return;
 
         const examIdx = parseInt(parts[0]);
-        let type: string;
-        let slotIdx: number;
-
-        if (parts[1] === 'VOLANT') {
-          // This block is now theoretically unreachable due to the return above, 
-          // but keeping structure for safety during migration
-          if (parts.length === 5) {
-            type = parts[2];
-            slotIdx = parseInt(parts[3]);
-          } else {
-            type = 'std';
-            slotIdx = parseInt(parts[2]);
-          }
-        } else {
-          type = parts[2];
-          slotIdx = parseInt(parts[3]);
-        }
-        
         const exam = dataset.exams?.[examIdx];
         if (!exam) return;
         
-        const slots = getComputedSlots(exam, (type === 'VOLANT' ? 'std' : type) as 'std' | 'tt');
+        // Skip excluded exams (like Saturday/Philo as requested by use case)
+        if (exam.excludeFromAutoPlanning) return;
+
+        let type: string;
+        let slotIdx: number;
+
+        type = parts[2];
+        slotIdx = parseInt(parts[3]);
+        
+        const slots = getComputedSlots(exam, type as 'std' | 'tt');
         const slot = slots.find(s => s.originalIdx === slotIdx);
         if (slot) {
           const tName = name as string;
@@ -427,9 +427,10 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
     }));
   };
 
-  const getTeacherConflict = (teacherName: string, examIdx: number, roomType: 'std' | 'tt', slotIdx: number, currentKey: string) => {
+  const getTeacherConflict = (teacherName: string, examIdx: number, roomType: 'std' | 'tt', slotIdx: number, currentKey: string, customPlanning?: Record<string, string>) => {
     if (!teacherName) return null;
     
+    const planningToUse = customPlanning || db.planning;
     const exam = db.exams[examIdx];
     const currentSlots = getComputedSlots(exam, roomType);
     const currentSlot = currentSlots[slotIdx];
@@ -438,8 +439,34 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
     const cStart = toMin(currentSlot.start);
     const cEnd = toMin(currentSlot.end);
 
-    // 0. DNB French Rule: Professors of 'FRANÇAIS' or 'LETTRES' should not monitor DNB French (dictation)
+    // 0. Subject Matter Conflict Check: A teacher should not supervise their own subject
     const teacher = db.teachers.find(t => `${t.nom} ${t.prenom}` === teacherName);
+    if (teacher) {
+        const mat = teacher.matiere.toUpperCase();
+        const ex = exam.name.toUpperCase();
+        
+        const subjects = [
+            { id: 'MATH', keywords: ['MATH'] },
+            { id: 'FR', keywords: ['FRANÇAIS', 'FRANCAIS', 'LETTRES'] },
+            { id: 'HG', keywords: ['HISTOIRE', 'GÉO', 'GEO', 'EMC'] },
+            { id: 'SCI', keywords: ['SVT', 'PHYSIQUE', 'CHIMIE', 'SCIENCES'] },
+            { id: 'TECH', keywords: ['TECHNO'] },
+            { id: 'ANG', keywords: ['ANGLAIS', 'ENGLISH'] },
+            { id: 'ESP', keywords: ['ESPAGNOL', 'SPANISH'] },
+            { id: 'ARA', keywords: ['ARABE', 'ARABIC'] },
+            { id: 'PHILO', keywords: ['PHILO'] }
+        ];
+
+        const conflict = subjects.some(s => 
+            s.keywords.some(k => ex.includes(k)) && s.keywords.some(k => mat.includes(k))
+        );
+
+        if (conflict) {
+            return `CONFLIT DE MATIÈRE : Professeur de ${teacher.matiere} pour ${exam.name}`;
+        }
+    }
+
+    // 0. DNB French Rule: Professors of 'FRANÇAIS' or 'LETTRES' should not monitor DNB French (dictation)
     const isDNBFrench = (exam.category === 'DNB' || (exam.category === 'Autre' && exam.name.includes('DNB'))) && 
                        (exam.name.toLowerCase().includes('français') || exam.name.toLowerCase().includes('francais'));
                        
@@ -451,14 +478,16 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
     }
 
     // 1. Cross-Exam Dataset Conflict Check (A teacher can only be in one exam at a time)
-    const datasetsToSearch = (db as any).datasets ? Object.entries((db as any).datasets) : [[db.config.examType, { planning: db.planning, exams: db.exams }]];
+    const datasetsToSearch = (db as any).datasets ? Object.entries((db as any).datasets) : [[db.config.examType, { planning: planningToUse, exams: db.exams }]];
 
     for (const [datasetName, dataset] of datasetsToSearch) {
         const d: any = dataset;
-        // Search in the planning of each dataset
-        for (const [key, name] of Object.entries(d.planning || {})) {
+        const currentDataName = db.uiState.activeDataset;
+        const plan = (datasetName === currentDataName) ? planningToUse : (d.planning || {});
+
+        for (const [key, name] of Object.entries(plan)) {
           // If it's the current active dataset AND the same key, skip it
-          if (datasetName === db.uiState.activeDataset && key === currentKey) continue;
+          if (datasetName === currentDataName && key === currentKey) continue;
           
           if (name === teacherName) {
             const [otherExamIdx, rNom, type, sIdx] = key.split('_');
@@ -655,15 +684,17 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
                       let type: string;
                       let sIdx: number;
                       const isVolant = parts[1] === 'VOLANT';
-                      if (isVolant) {
-                        type = parts.length === 5 ? parts[2] : 'std';
-                        sIdx = parts.length === 5 ? parseInt(parts[3]) : parseInt(parts[2]);
+                      if (isVolant) return; // Don't count volants in balancing as requested
+
+                      if (parts.length === 5) {
+                        type = parts[2];
+                        sIdx = parseInt(parts[3]);
                       } else {
                         type = parts[2];
                         sIdx = parseInt(parts[3]);
                       }
                       
-                      const slots = getComputedSlots(exam, (type === 'VOLANT' ? 'std' : type) as 'std' | 'tt');
+                      const slots = getComputedSlots(exam, type as 'std' | 'tt');
                       const slot = slots.find(s => s.originalIdx === sIdx);
                       if (slot) {
                          balancingWorkload[name as string] = (balancingWorkload[name as string] || 0) + (toMin(slot.end) - toMin(slot.start));
@@ -744,8 +775,8 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
                                     const nameA = `${a.nom} ${a.prenom}`;
                                     const nameB = `${b.nom} ${b.prenom}`;
 
-                                    const conflictA = getTeacherConflict(nameA, examIdx, type as 'std' | 'tt', originalSlotIdx, key);
-                                    const conflictB = getTeacherConflict(nameB, examIdx, type as 'std' | 'tt', originalSlotIdx, key);
+                                    const conflictA = getTeacherConflict(nameA, examIdx, type as 'std' | 'tt', originalSlotIdx, key, newPlanning);
+                                    const conflictB = getTeacherConflict(nameB, examIdx, type as 'std' | 'tt', originalSlotIdx, key, newPlanning);
                                     
                                     if (conflictA && !conflictB) return 1;
                                     if (!conflictA && conflictB) return -1;
@@ -760,7 +791,7 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
                               const selected = sortedTeachers[0];
                               if (selected) {
                                 const selectedName = `${selected.nom} ${selected.prenom}`;
-                                if (!getTeacherConflict(selectedName, examIdx, type as 'std' | 'tt', originalSlotIdx, key)) {
+                                if (!getTeacherConflict(selectedName, examIdx, type as 'std' | 'tt', originalSlotIdx, key, newPlanning)) {
                                   newPlanning[key] = selectedName;
                                   balancingWorkload[selectedName] = (balancingWorkload[selectedName] || 0) + (toMin(slot.end) - toMin(slot.start));
                                 }
@@ -781,8 +812,8 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
                                   .sort((a, b) => {
                                   const nameA = `${a.nom} ${a.prenom}`;
                                   const nameB = `${b.nom} ${b.prenom}`;
-                                  const conflictA = getTeacherConflict(nameA, examIdx, 'std', originalSlotIdx, vKey);
-                                  const conflictB = getTeacherConflict(nameB, examIdx, 'std', originalSlotIdx, vKey);
+                                  const conflictA = getTeacherConflict(nameA, examIdx, 'std', originalSlotIdx, vKey, newPlanning);
+                                  const conflictB = getTeacherConflict(nameB, examIdx, 'std', originalSlotIdx, vKey, newPlanning);
                                   
                                   if (conflictA && !conflictB) return 1;
                                   if (!conflictA && conflictB) return -1;
@@ -792,10 +823,9 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
                                const selected = sortedTeachers[0];
                                if (selected) {
                                  const selectedName = `${selected.nom} ${selected.prenom}`;
-                                 if (!getTeacherConflict(selectedName, examIdx, 'std', originalSlotIdx, vKey)) {
+                                 if (!getTeacherConflict(selectedName, examIdx, 'std', originalSlotIdx, vKey, newPlanning)) {
                                    newPlanning[vKey] = selectedName;
-                                   // We update balancingWorkload for volants too so others get a chance
-                                   balancingWorkload[selectedName] = (balancingWorkload[selectedName] || 0) + (toMin(slot.end) - toMin(slot.start));
+                                   // Volants do not count in total surveillance hours as per user request
                                  }
                                }
                             }
@@ -812,6 +842,65 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
                 <Wand2 size={16} />
                 Auto-Planning
              </button>
+
+             <button 
+                onClick={() => {
+                  updateDb(prev => {
+                     const newPlanning = { ...prev.planning };
+                     const workload: Record<string, number> = { ...teachersWorkload };
+                     const totalMin = Object.values(workload).reduce((a: number, b: number) => a + b, 0);
+                     const avgMin = totalMin / (prev.teachers.length || 1);
+                     
+                     let changes = 0;
+                     const maxIterations = 100;
+                     
+                     for(let iter=0; iter < maxIterations; iter++) {
+                       const sorted = Object.entries(workload).sort((a: [string, number], b: [string, number]) => b[1] - a[1]);
+                       const overworked = sorted[0];
+                       const underworked = sorted[sorted.length-1];
+                       if (overworked[1] - underworked[1] < 45) break; 
+                       
+                       const entries = Object.entries(newPlanning).filter(([k,v]) => v === overworked[0]);
+                       let swapped = false;
+                       for(const [key, name] of entries) {
+                          const parts = key.split('_');
+                          if (parts[1] === 'VOLANT') continue;
+                          const eIdx = parseInt(parts[0]);
+                          const exam = prev.exams[eIdx];
+                          const type = parts[2];
+                          const sIdx = parseInt(parts[3]);
+                          const slots = getComputedSlots(exam, type as 'std' | 'tt');
+                          const slot = slots.find(s => s.originalIdx === sIdx);
+                          if (!slot) continue;
+                          const dur = toMin(slot.end) - toMin(slot.start);
+                          
+                          const bottomTeachers = sorted.slice(-10).reverse();
+                          for(const [uname, uwork] of bottomTeachers) {
+                             if (Number(uwork) + dur < Number(overworked[1]) - dur + 15) {
+                                 if (!getTeacherConflict(uname, eIdx, type as 'std' | 'tt', sIdx, key, newPlanning)) {
+                                     newPlanning[key] = uname;
+                                     workload[overworked[0]] -= dur;
+                                     workload[uname] += dur;
+                                     changes++;
+                                     swapped = true;
+                                     break;
+                                 }
+                             }
+                          }
+                          if (swapped) break;
+                       }
+                       if (!swapped) break;
+                     }
+                     if (changes > 0) alert(`${changes} ajustements effectués pour équilibrer les heures.`);
+                     else alert("Le planning est déjà équilibré ou aucun ajustement supplémentaire n'est possible.");
+                     return { ...prev, planning: newPlanning };
+                  });
+                }}
+                className="flex items-center gap-2 bg-emerald-600 text-white px-5 py-2.5 rounded-xl font-bold hover:bg-emerald-700 transition-all shadow-md shadow-emerald-100 active:scale-95 text-xs text-nowrap"
+              >
+                <LayoutGrid size={16} />
+                Équilibrer
+             </button>
              
              <button 
                 onClick={() => { if(confirm("Vider le planning ?")) updateDb(prev => ({...prev, planning: {}})) }}
@@ -822,7 +911,18 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
              </button>
           </div>
 
-          <div className="flex items-center gap-3 px-4 py-2 bg-slate-50 rounded-2xl border border-slate-100 shadow-inner">
+              <div className="flex items-center gap-3 px-4 py-2 bg-white border border-slate-200 rounded-2xl shadow-sm focus-within:ring-2 focus-within:ring-indigo-500 transition-all">
+                <Search size={16} className="text-slate-400" />
+                <input 
+                  type="text"
+                  placeholder="Filtrer les professeurs..."
+                  value={teacherSearch}
+                  onChange={(e) => setTeacherSearch(e.target.value)}
+                  className="bg-transparent border-none outline-none text-xs font-bold text-slate-700 w-48 placeholder:text-slate-300 placeholder:font-normal"
+                />
+              </div>
+
+              <div className="flex items-center gap-3 px-4 py-2 bg-slate-50 rounded-2xl border border-slate-100 shadow-inner">
              <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Voir tous les jours</span>
              <button 
                onClick={() => setShowAllDays(!showAllDays)}
@@ -997,11 +1097,14 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
                                           )}
                                         >
                                           <option value="">Poste {survIdx + 1}</option>
-                                          {db.teachers.map(t => (
+                                          {filteredTeachers.map(t => (
                                             <option key={t.id} value={`${t.nom} ${t.prenom}`}>
                                               {t.nom} {t.prenom}
                                             </option>
                                           ))}
+                                          {currentVal && !filteredTeachers.find(t => `${t.nom} ${t.prenom}` === currentVal) && (
+                                            <option value={currentVal}>{currentVal}</option>
+                                          )}
                                         </select>
                                         {conflict && (
                                           <div className="absolute -top-1 -right-1 z-10 p-0.5 bg-rose-500 text-white rounded-full shadow-sm animate-bounce">
@@ -1056,11 +1159,14 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
                                         )}
                                       >
                                         <option value="">Volant {vIdx + 1}</option>
-                                        {db.teachers.map(t => (
+                                        {filteredTeachers.map(t => (
                                           <option key={t.id} value={`${t.nom} ${t.prenom}`}>
                                             {t.nom} {t.prenom}
                                           </option>
                                         ))}
+                                        {currentVal && !filteredTeachers.find(t => `${t.nom} ${t.prenom}` === currentVal) && (
+                                          <option value={currentVal}>{currentVal}</option>
+                                        )}
                                       </select>
                                       {conflict && (
                                         <div className="absolute -top-1 -right-1 z-10 p-0.5 bg-rose-500 text-white rounded-full shadow-sm animate-bounce">
@@ -1102,7 +1208,7 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
                           }
                         });
 
-                        const available = db.teachers
+                        const available = filteredTeachers
                           .map(t => `${t.nom} ${t.prenom}`)
                           .filter(name => !assignedNames.has(name))
                           .sort((a,b) => (teachersWorkload[a] || 0) - (teachersWorkload[b] || 0) || a.localeCompare(b));
