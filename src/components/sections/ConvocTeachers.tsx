@@ -121,8 +121,9 @@ export function ConvocTeachers({ db, updateDb }: SectionProps) {
       });
 
       const sigY = Math.max(currentY + 20, pageHeight - 55);
+      const printDate = db.config.printDate || new Date().toLocaleDateString('fr-FR');
       doc.setFontSize(10);
-      doc.text(`Fait à ${db.config.city || "Djerba"}, le ${new Date().toLocaleDateString('fr-FR')}`, pageWidth - 15, sigY, { align: 'right' });
+      doc.text(`Fait à ${db.config.city || "Djerba"}, le ${printDate}`, pageWidth - 15, sigY, { align: 'right' });
 
       // Note obligatoire
       doc.setFont("helvetica", "bolditalic");

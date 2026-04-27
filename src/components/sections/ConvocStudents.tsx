@@ -248,8 +248,9 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
 
       // Signature
       const sigY = pageHeight - 55;
+      const printDate = db.config.printDate || new Date().toLocaleDateString('fr-FR');
       doc.setFontSize(11);
-      doc.text(`Fait à ${db.config.city || "Djerba"}, le ${new Date().toLocaleDateString('fr-FR')}`, pageWidth - 20, sigY, { align: 'right' });
+      doc.text(`Fait à ${db.config.city || "Djerba"}, le ${printDate}`, pageWidth - 20, sigY, { align: 'right' });
       doc.setFont("helvetica", "bold");
       doc.text(`${db.config.director.civ}`, pageWidth - 20, sigY + 8, { align: 'right' });
       
@@ -494,15 +495,19 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
 
             // Signature Chef
             const sigFinalY = (doc as any).lastAutoTable.finalY + 12;
-            if (!db.config.hideVisa && sigFinalY < pageHeight - 40) {
-                const visaLabel = db.config.visaLabel || `VISA DE/DU ${db.config.director.civ.toUpperCase()} :`;
+            if (!db.config.hideVisa && sigFinalY < pageHeight - 45) {
+                const printDate = db.config.printDate || new Date().toLocaleDateString('fr-FR');
                 doc.setFontSize(9);
+                doc.setFont("helvetica", "normal");
+                doc.text(`Fait le ${printDate}`, pageWidth - 45, sigFinalY - 5, { align: 'center' });
+                
+                const visaLabel = db.config.visaLabel || `VISA DE/DU ${db.config.director.civ.toUpperCase()} :`;
                 doc.setFont("helvetica", "bold");
                 doc.text(visaLabel, pageWidth - 45, sigFinalY, { align: 'center' });
                 if (db.config.signatureImage) {
                     try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 65, sigFinalY + 2, 40, 20); } catch(e){}
                 }
-                doc.text(db.config.director.name, pageWidth - 45, sigFinalY + 28, { align: 'center' });
+                doc.text(db.config.director.name, pageWidth - 45, sigFinalY + 30, { align: 'center' });
             }
 
             // --- PAGE 2: VERSO (CONSIGNES) ---

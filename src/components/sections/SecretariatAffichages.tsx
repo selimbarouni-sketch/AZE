@@ -146,8 +146,12 @@ export function SecretariatAffichages({ db }: SectionProps) {
         // Visa footer
         const finalY = (doc as any).lastAutoTable.finalY + 10;
         if (!db.config.hideVisa && finalY < doc.internal.pageSize.getHeight() - 40) {
-            const visaLabel = db.config.visaLabel || `VISA DE/DU ${db.config.director.civ.toUpperCase()} :`;
+            const printDate = db.config.printDate || new Date().toLocaleDateString('fr-FR');
             doc.setFontSize(8);
+            doc.setFont("helvetica", "normal");
+            doc.text(`Fait à ${db.config.city || "Djerba"}, le ${printDate}`, pageWidth - 45, finalY - 5, { align: 'center' });
+            
+            const visaLabel = db.config.visaLabel || `VISA DE/DU ${db.config.director.civ.toUpperCase()} :`;
             doc.setFont("helvetica", "bold");
             doc.text(visaLabel, pageWidth - 45, finalY, { align: 'center' });
             if (db.config.signatureImage) {
@@ -328,8 +332,13 @@ export function SecretariatAffichages({ db }: SectionProps) {
 
             // Visa du Chef
             if (!db.config.hideVisa) {
+                const printDate = db.config.printDate || new Date().toLocaleDateString('fr-FR');
                 const visaLabel = db.config.visaLabel || `${db.config.director.civ.toUpperCase()} :`;
                 const visaX = pageWidth - 70;
+                doc.setFontSize(8);
+                doc.setFont("helvetica", "normal");
+                doc.text(`Fait à ${db.config.city || "Djerba"}, le ${printDate}`, visaX + 20, footerY, { align: 'center' });
+                
                 doc.setFontSize(10);
                 doc.setFont("helvetica", "bold");
                 doc.text(visaLabel, visaX, footerY + 5);
@@ -647,20 +656,21 @@ export function SecretariatAffichages({ db }: SectionProps) {
       });
 
       const finalY = (doc as any).lastAutoTable.finalY + 20;
+      const printDate = db.config.printDate || new Date().toLocaleDateString('fr-FR');
       doc.setFontSize(10);
       doc.setFont("helvetica", "normal");
-      doc.text(`Fait à ${db.config.city || "Djerba"}, le ${new Date().toLocaleDateString('fr-FR')}`, 20, finalY);
+      doc.text(`Fait à ${db.config.city || "Djerba"}, le ${printDate}`, 20, finalY);
 
       // Signature Chef
       if (!db.config.hideVisa) {
         const visaLabel = db.config.visaLabel || db.config.director.civ;
         const visaX = pageWidth - 60;
         doc.setFont("helvetica", "bold");
-        doc.text(visaLabel, visaX, finalY + 5);
+        doc.text(visaLabel, visaX, finalY);
         if (db.config.signatureImage) {
-            try { doc.addImage(db.config.signatureImage, 'PNG', visaX - 10, finalY + 10, 40, 20); } catch(e){}
+            try { doc.addImage(db.config.signatureImage, 'PNG', visaX - 10, finalY + 5, 40, 20); } catch(e){}
         }
-        doc.text(db.config.director.name, visaX + 10, finalY + 35, { align: 'center' });
+        doc.text(db.config.director.name, visaX + 10, finalY + 30, { align: 'center' });
       }
 
       doc.save(`Recapitulatif_Effectifs_${db.config.examType}.pdf`);
@@ -1120,8 +1130,25 @@ export function SecretariatAffichages({ db }: SectionProps) {
             });
 
             doc.setFontSize(10);
-            doc.text("VISA SURVEILLANTS :", halfWidth + 15, pageHeight - 30);
-            doc.line(halfWidth + 55, pageHeight - 30, halfWidth + 120, pageHeight - 30);
+            const printDate = db.config.printDate || new Date().toLocaleDateString('fr-FR');
+            doc.setFont("helvetica", "normal");
+            doc.text(`Fait à ${db.config.city || "Djerba"}, le ${printDate}`, halfWidth + 15, pageHeight - 35);
+
+            doc.setFont("helvetica", "bold");
+            doc.text("VISA SURVEILLANTS :", halfWidth + 15, pageHeight - 25);
+            doc.line(halfWidth + 55, pageHeight - 25, halfWidth + 120, pageHeight - 25);
+
+            // Signature Chef
+            if (!db.config.hideVisa) {
+                const visaX = pageWidth - 60;
+                doc.setFontSize(10);
+                doc.setFont("helvetica", "bold");
+                doc.text(db.config.director.civ, visaX, pageHeight - 35, { align: 'center' });
+                if (db.config.signatureImage) {
+                    try { doc.addImage(db.config.signatureImage, 'PNG', visaX - 20, pageHeight - 32, 40, 20); } catch(e){}
+                }
+                doc.text(db.config.director.name, visaX, pageHeight - 10, { align: 'center' });
+            }
         });
     });
 

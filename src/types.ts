@@ -35,6 +35,7 @@ export interface Config {
   txtConvocProfsInfo?: string;
   theme?: 'azure' | 'organic' | 'nordic' | 'soft' | 'slate' | 'midnight' | 'menthe' | 'neige' | 'olive' | 'sepia';
   headTitle?: "Le Principal" | "La Principale" | "Le Proviseur" | "La Proviseure" | "Le Chef d'Établissement" | "La Cheffe d'Établissement";
+  printDate?: string;
 }
 
 export interface Slot {

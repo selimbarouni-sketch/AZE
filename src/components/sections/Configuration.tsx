@@ -246,6 +246,16 @@ export function Configuration({ db, updateDb }: SectionProps) {
               className="w-full bg-slate-50 border-none rounded-xl py-2.5 px-4 text-sm focus:ring-2 focus:ring-indigo-500 outline-none transition-all"
             />
           </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">Date d'impression</label>
+            <input 
+              type="text" 
+              value={db.config.printDate || ""}
+              onChange={(e) => handleConfigChange('printDate', e.target.value)}
+              placeholder="Ex: 27 avril 2026"
+              className="w-full bg-slate-50 border-none rounded-xl py-2.5 px-4 text-sm focus:ring-2 focus:ring-indigo-500 outline-none transition-all"
+            />
+          </div>
           <div className="md:col-span-1">
             <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">Session</label>
             <input 
