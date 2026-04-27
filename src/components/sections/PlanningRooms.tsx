@@ -163,10 +163,14 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
         },
         didParseCell: (data: any) => {
             // Apply bold to teacher names (anything after the first line)
-            if (data.section === 'body' && data.column.index > 0 && data.cell.text.length > 1) {
-                // jspdf-autotable doesn't easily support mixed styles in one cell, 
-                // but we can make the whole cell bold for consistency with modern planning
-                data.cell.styles.fontStyle = 'bold';
+            if (data.section === 'body' && data.column.index > 0) {
+                const content = data.cell.text.join(' ');
+                if (content.includes('À POURVOIR') || content === '-') {
+                    data.cell.styles.fillColor = [245, 245, 245];
+                    data.cell.styles.textColor = [200, 200, 200];
+                } else if (data.cell.text.length > 1) {
+                    data.cell.styles.fontStyle = 'bold';
+                }
             }
         }
       });

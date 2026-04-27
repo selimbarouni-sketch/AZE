@@ -202,7 +202,16 @@ export function PlanningProfs({ db, updateDb }: SectionProps) {
         styles: { fontSize: 8, cellPadding: 2, halign: 'center', valign: 'middle', overflow: 'linebreak' },
         headStyles: { fillColor: [31, 41, 55], textColor: 255, fontSize: 9, halign: 'center', fontStyle: 'bold' },
         columnStyles: { 0: { halign: 'left', fontStyle: 'bold', fillColor: [240, 240, 240], cellWidth: 45 } },
-        margin: { top: 60, bottom: 60 }
+        margin: { top: 60, bottom: 60 },
+        didParseCell: (data) => {
+          if (data.section === 'body' && data.column.index > 0) {
+            const content = data.cell.text.join(' ');
+            if (content.includes('À POURVOIR') || content === '-') {
+              data.cell.styles.fillColor = [245, 245, 245];
+              data.cell.styles.textColor = [180, 180, 180];
+            }
+          }
+        }
       });
 
       // Calculate availability for this day / slots
