@@ -321,9 +321,9 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
 
             doc.setFontSize(14);
             doc.setFont("helvetica", "bold");
-            doc.text("PROCÈS-VERBAL DE SALLE", 15, 28);
+            doc.text("PROCÈS-VERBAL DE SALLE", pageWidth / 4, 28, { align: 'center' });
             doc.setFontSize(10);
-            doc.text(`${db.config.examType} ${db.config.year}`, 15, 34);
+            doc.text(`${db.config.examType} ${db.config.year}`, pageWidth / 4, 34, { align: 'center' });
 
             doc.setDrawColor(0);
             doc.setLineWidth(0.5);
@@ -386,12 +386,12 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
                 head: [['Nom / Prénom du candidat', 'Spécialité', 'Classe', 'Observations']],
                 body: pvTableBody,
                 theme: 'grid',
-                styles: { fontSize: 7, cellPadding: 2 },
-                headStyles: { fillColor: [45, 212, 191], textColor: 0, halign: 'center', fontSize: 7 },
+                styles: { fontSize: shuffledStudents.length > 30 ? 6 : 7, cellPadding: shuffledStudents.length > 30 ? 1.5 : 2 },
+                headStyles: { fillColor: [45, 212, 191], textColor: 0, halign: 'center', fontSize: shuffledStudents.length > 30 ? 6 : 7 },
                 columnStyles: {
-                    0: { cellWidth: 40 },
-                    1: { cellWidth: 25, fontStyle: 'bold' },
-                    2: { cellWidth: 20 },
+                    0: { cellWidth: shuffledStudents.length > 30 ? 35 : 40 },
+                    1: { cellWidth: shuffledStudents.length > 30 ? 30 : 25, fontStyle: 'bold' },
+                    2: { cellWidth: shuffledStudents.length > 30 ? 15 : 20 },
                     3: { cellWidth: 25 }
                 },
                 margin: { left: 15, right: pageWidth / 2 + 15 },

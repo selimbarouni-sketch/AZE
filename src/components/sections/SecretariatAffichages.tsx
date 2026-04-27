@@ -1032,9 +1032,9 @@ export function SecretariatAffichages({ db }: SectionProps) {
             doc.text(`EFFECTIF : ${sortedStudents.length} élèves`, rightMarginX, 200);
 
             // RECTO - GAUCHE (Page 4 - Instructions/Notes)
-            const leftX = 20;
+            const leftCenterX = halfWidth / 2;
             doc.setFontSize(18); doc.setFont("helvetica", "bold");
-            doc.text("CONSIGNES DE SURVEILLANCE", leftX, 30);
+            doc.text("CONSIGNES DE SURVEILLANCE", leftCenterX, 30, { align: 'center' });
             doc.setFontSize(10); doc.setFont("helvetica", "normal");
             const instructions = [
                 "- Vérifier l'identité des candidats (carte d'identité ou carnet).",
@@ -1048,7 +1048,7 @@ export function SecretariatAffichages({ db }: SectionProps) {
                 "________________________________________________________________________",
                 "________________________________________________________________________"
             ];
-            instructions.forEach((line, i) => doc.text(line, leftX, 45 + (i*10)));
+            instructions.forEach((line, i) => doc.text(line, 20, 45 + (i*10)));
 
             // Fold line
             doc.setDrawColor(200); doc.setLineWidth(0.1);
@@ -1114,9 +1114,9 @@ export function SecretariatAffichages({ db }: SectionProps) {
                 head: [['#', 'NOM ET PRÉNOM', 'SPÉ / CLASSE', 'TT', 'SIGNATURE']],
                 body: tableBody,
                 theme: 'grid',
-                styles: { fontSize: 7, cellPadding: 2 },
-                headStyles: { fillColor: [50, 50, 50], halign: 'center' },
-                columnStyles: { 4: { minCellHeight: 10 } }
+                styles: { fontSize: sortedStudents.length > 30 ? 6 : 7, cellPadding: sortedStudents.length > 30 ? 1.5 : 2 },
+                headStyles: { fillColor: [50, 50, 50], halign: 'center', fontSize: sortedStudents.length > 30 ? 6 : 7 },
+                columnStyles: { 4: { minCellHeight: sortedStudents.length > 30 ? 8 : 10 } }
             });
 
             doc.setFontSize(10);
