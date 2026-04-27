@@ -936,28 +936,38 @@ export function SecretariatAffichages({ db }: SectionProps) {
 
     const getResSpec = (s: any, exam: any) => {
         if (getLevelRank(s.classe) !== 30) return "";
-        const fullName = `${s.nom.toUpperCase()} ${s.prenom.toUpperCase()}`;
+        const fullName = `${s.nom.trim().toUpperCase()} ${s.prenom.trim().toUpperCase()}`;
         const mapping = TLE_MAPPING[fullName];
         
+        const examName = exam.name.toLowerCase();
         let choice = s.specialtyChoice?.[exam.name];
+        
         if (!choice) {
-             const examLower = exam.name.toLowerCase();
-             if (examLower.includes('spécialité 1') || examLower.includes('spé 1')) {
-                 choice = mapping ? mapping[0] : (s.specialty1 || s.specialty);
-             } else if (examLower.includes('spécialité 2') || examLower.includes('spé 2')) {
-                 choice = mapping ? mapping[1] : s.specialty2;
-             }
+            if (examName.includes('spécialité 1') || examName.includes('spé 1')) {
+                choice = mapping ? mapping[0] : (s.specialty1 || s.specialty);
+            } else if (examName.includes('spécialité 2') || examName.includes('spé 2')) {
+                choice = mapping ? mapping[1] : s.specialty2;
+            }
+        }
+
+        if (!choice) {
+            // Try to see if exam name contains one of the specialties from mapping
+            if (mapping) {
+                if (examName.includes(mapping[0].toLowerCase())) choice = mapping[0];
+                else if (mapping[1] && examName.includes(mapping[1].toLowerCase())) choice = mapping[1];
+            }
         }
 
         if (choice) return choice;
-        const looseChoice = Object.entries(s.specialtyChoice || {}).find(([k]) => k.toLowerCase().includes(exam.name.toLowerCase()))?.[1];
+        const looseChoice = Object.entries(s.specialtyChoice || {}).find(([k]) => k.toLowerCase().includes(examName))?.[1];
         if (looseChoice) return looseChoice;
         
-        return exam.specialty || s.specialty || "-";
+        return exam.specialty || mapping?.[0] || s.specialty || "-";
     };
 
     db.exams.forEach((exam) => {
         if (examFilter !== 'ALL' && exam.name !== examFilter) return;
+        if (exam.name.toLowerCase().includes('dictée')) return; 
         const dayIdx = dates.indexOf(exam.date);
 
         db.rooms.filter(r => db.distribution[r.nom]?.length > 0).forEach((room) => {
@@ -1050,40 +1060,51 @@ export function SecretariatAffichages({ db }: SectionProps) {
             doc.setFontSize(16); doc.setFont("helvetica", "bold");
             doc.text("PLAN DE SALLE", halfWidth / 2, 25, { align: 'center' });
             
-            const cols = 3;
-            const cellW = (halfWidth - 40) / cols;
-            const cellH = 20;
+            const count = sortedStudents.length;
+            const cols = count > 45 ? 6 : (count > 30 ? 5 : 4);
+            const cellW = (halfWidth - 30) / cols;
+            const cellH = count > 40 ? 12 : 18;
+            
+            const rows = Math.ceil(count / cols);
+            const startY = 40;
             
             sortedStudents.forEach((s, idx) => {
                 const cIdx = idx % cols;
                 const rIdx = Math.floor(idx / cols);
-                const px = 20 + (cIdx * cellW);
-                const py = 40 + (rIdx * cellH);
+                const px = 15 + (cIdx * cellW);
+                const py = startY + (rIdx * cellH);
                 
-                doc.setDrawColor(0); doc.setLineWidth(0.2);
-                doc.rect(px + 2, py + 2, cellW - 4, cellH - 4);
-                doc.setFontSize(8);
-                doc.text(s.nom.toUpperCase(), px + cellW/2, py + 9, { align: 'center' });
-                doc.setFontSize(6);
-                doc.text(s.prenom, px + cellW/2, py + 13, { align: 'center' });
+                doc.setDrawColor(0); doc.setLineWidth(0.1);
+                doc.rect(px + 1, py + 1, cellW - 2, cellH - 2);
+                
+                doc.setFontSize(count > 40 ? 6 : 7);
+                doc.text(s.nom.toUpperCase(), px + cellW/2, py + (cellH * 0.4), { align: 'center' });
+                doc.setFontSize(count > 40 ? 4 : 5);
+                doc.text(s.prenom, px + cellW/2, py + (cellH * 0.7), { align: 'center' });
                 
                 const spec = getResSpec(s, exam);
                 if (spec && spec !== "-") {
-                    doc.setFontSize(5);
+                    doc.setFontSize(count > 40 ? 3.5 : 4.5);
                     doc.setFont("helvetica", "italic");
-                    doc.text(spec.toUpperCase(), px + cellW/2, py + 17, { align: 'center' });
-                    doc.setFont("helvetica", "bold"); // Reset for next loop
+                    doc.text(spec.toUpperCase(), px + cellW/2, py + (cellH * 0.9), { align: 'center' });
+                    doc.setFont("helvetica", "bold"); 
                 }
             });
 
             // Page 3 (Right): Emargement
-            const tableBody = sortedStudents.map((s, i) => [
-                i+1,
-                `${s.nom.toUpperCase()} ${s.prenom}`,
-                getLevelRank(s.classe) === 30 ? getResSpec(s, exam).toUpperCase() : s.classe,
-                s.tt ? "OUI" : "NON",
-                ""
-            ]);
+            const tableBody = sortedStudents.map((s, i) => {
+                const spec = getResSpec(s, exam);
+                const classLabel = s.classe.replace('Terminale', 'Term').replace('1ere', '1ère').replace('2nde', '2nd');
+                const rowLabel = getLevelRank(s.classe) === 30 ? (spec && spec !== "-" ? `${classLabel} (${spec})` : classLabel) : s.classe;
+                
+                return [
+                  i+1,
+                  `${s.nom.toUpperCase()} ${s.prenom}`,
+                  rowLabel,
+                  s.tt ? "OUI" : "NON",
+                  ""
+                ];
+            });
 
             autoTable(doc, {
                 startY: 40,
@@ -1144,16 +1165,16 @@ export function SecretariatAffichages({ db }: SectionProps) {
                 <div className="p-4 bg-white rounded-full shadow-sm text-rose-500 mb-6 font-black scale-125">
                     <FileText size={32} />
                 </div>
-                <h4 className="font-black text-slate-800 uppercase tracking-tighter text-lg mb-2">PV Salles (A3)</h4>
-                <p className="text-sm text-slate-500 mb-8 max-w-xs font-bold text-rose-700">
-                    Document officiel Recto-Verso A3 avec émargement, plans et spécialités détaillées.
+                <h4 className="font-black text-slate-800 uppercase tracking-tighter text-base mb-2">PV Salles A3 RT/V</h4>
+                <p className="text-[10px] text-slate-500 mb-8 max-w-xs font-bold text-rose-700 leading-tight">
+                    Document Recto-Verso A3 (Consignes, Plans, Emargement).
                 </p>
                 <button 
                   onClick={generatePVSallesA3}
-                  className="w-full flex items-center justify-center gap-3 py-4 bg-rose-600 text-white rounded-2xl font-black uppercase tracking-widest text-[10px] hover:bg-rose-700 transition-all shadow-lg shadow-rose-100 active:scale-95"
+                  className="w-full flex items-center justify-center gap-3 py-4 bg-rose-600 text-white rounded-2xl font-black uppercase tracking-widest text-[9px] hover:bg-rose-700 transition-all shadow-lg shadow-rose-100 active:scale-95"
                 >
                     <Printer size={16} />
-                    Imprimer PV Salles A3
+                    PV Salles A3
                 </button>
             </div>
 
