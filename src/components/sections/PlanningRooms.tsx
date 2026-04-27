@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { DB, Teacher, Exam, Slot } from '../../types';
 import { Calendar, HelpCircle, UserCheck, Trash2, FileText, LayoutGrid, Wand2, AlertTriangle, Printer } from 'lucide-react';
 import { cn, getComputedSlots, toMin, addMinutes } from '../../lib/utils';
@@ -13,6 +13,40 @@ interface SectionProps {
 export function PlanningRooms({ db, updateDb }: SectionProps) {
   const [nbSurveillants, setNbSurveillants] = useState(db.config.nbSurv);
   const [nbVolants, setNbVolants] = useState(2);
+  const [showAllDays, setShowAllDays] = useState(false);
+
+  const teachersWorkload = useMemo(() => {
+    const workload: Record<string, number> = {};
+    db.teachers.forEach(t => workload[`${t.nom} ${t.prenom}`] = 0);
+
+    Object.entries(db.planning).forEach(([key, name]) => {
+      if (!name) return;
+      const parts = key.split('_');
+      if (parts.length < 4) return;
+      
+      const examIdx = parseInt(parts[0]);
+      const type = parts[2];
+      const slotIdx = parseInt(parts[3]);
+      
+      const exam = db.exams[examIdx];
+      if (!exam) return;
+      
+      const slots = getComputedSlots(exam, (type === 'VOLANT' ? 'std' : type) as 'std' | 'tt');
+      const slot = slots.find(s => s.originalIdx === slotIdx);
+      if (slot) {
+        workload[name] = (workload[name] || 0) + (toMin(slot.end) - toMin(slot.start));
+      }
+    });
+    return workload;
+  }, [db.planning, db.exams, db.teachers]);
+
+  const sortedDates = useMemo(() => [...new Set(db.exams.map(e => e.date))].sort(), [db.exams]);
+  const firstDay = sortedDates[0];
+
+  const filteredExams = useMemo(() => {
+    if (showAllDays) return db.exams.map((e, i) => ({ ...e, originalIdx: i }));
+    return db.exams.map((e, i) => ({ ...e, originalIdx: i })).filter(e => e.date === firstDay);
+  }, [db.exams, showAllDays, firstDay]);
 
   const generatePDF = (format: 'a4' | 'a3' = 'a4') => {
     const doc = new jsPDF({ orientation: 'landscape', format: format });
@@ -524,27 +558,57 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
 
                   updateDb(prev => {
                     const newPlanning = { ...prev.planning };
-                    const workload: Record<string, number> = {};
-                    teachers.forEach(t => workload[`${t.nom} ${t.prenom}`] = 0);
+                    const workload = { ...teachersWorkload };
+                    
+                    // Identify the first day of exams
+                    const sortedDates = [...new Set(prev.exams.map(e => e.date))].sort();
+                    const firstDay = sortedDates[0];
 
                     prev.exams.forEach((exam, examIdx) => {
+                      // Interpretation: skip exams that are not on the first day? 
+                      // The user said "éviter... les matières non passées le premier jour". 
+                      // If they want to ONLY plan the first day, we could skip.
+                      // But maybe they just mean "don't include them in the grid if I'm viewing day 1".
+                      // I will leave them for now but allow the user to filter.
+
+                      const isSaturday = new Date(exam.date).getDay() === 6;
+                      const isPhilosophy = exam.name.toLowerCase().includes('philo');
+
                       const rooms = sortedRooms;
                       ['std', 'tt'].forEach(type => {
                         const slots = getComputedSlots(exam, type as 'std' | 'tt');
                         slots.forEach((slot, sIdx) => {
+                          const originalSlotIdx = slot.originalIdx || 0;
+                          
                           rooms.filter(r => (type === 'tt' && (r.isTT || r.isAmen)) || (type === 'std' && !r.isTT && !r.isAmen)).forEach(room => {
                             if (room.isSpecial) return; 
 
                             const roomSurvLimit = room.nbSurv || prev.config.nbSurv;
                             for (let survIdx = 0; survIdx < roomSurvLimit; survIdx++) {
-                              const key = `${examIdx}_${room.nom}_${type}_${slot.originalIdx || 0}_${survIdx}`;
+                              const key = `${examIdx}_${room.nom}_${type}_${originalSlotIdx}_${survIdx}`;
                               if (newPlanning[key]) continue; 
+
+                              // Specific Saturday Philosophy Rule
+                              if (isSaturday && isPhilosophy) {
+                                const targetName = survIdx === 0 ? "ADDAD" : (survIdx === 1 ? "HAJ YEDDER" : "");
+                                if (targetName) {
+                                  const found = teachers.find(t => t.nom.toUpperCase().includes(targetName));
+                                  if (found) {
+                                    const fullName = `${found.nom} ${found.prenom}`;
+                                    if (!getTeacherConflict(fullName, examIdx, type as 'std' | 'tt', originalSlotIdx, key)) {
+                                      newPlanning[key] = fullName;
+                                      workload[fullName] = (workload[fullName] || 0) + (toMin(slot.end) - toMin(slot.start));
+                                      continue;
+                                    }
+                                  }
+                                }
+                              }
 
                               const sortedTeachers = [...teachers].sort((a, b) => {
                                 const nameA = `${a.nom} ${a.prenom}`;
                                 const nameB = `${b.nom} ${b.prenom}`;
-                                const conflictA = getTeacherConflict(nameA, examIdx, type as 'std' | 'tt', slot.originalIdx || 0, key);
-                                const conflictB = getTeacherConflict(nameB, examIdx, type as 'std' | 'tt', slot.originalIdx || 0, key);
+                                const conflictA = getTeacherConflict(nameA, examIdx, type as 'std' | 'tt', originalSlotIdx, key);
+                                const conflictB = getTeacherConflict(nameB, examIdx, type as 'std' | 'tt', originalSlotIdx, key);
                                 
                                 if (conflictA && !conflictB) return 1;
                                 if (!conflictA && conflictB) return -1;
@@ -552,32 +616,36 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
                               });
 
                               const selected = sortedTeachers[0];
-                              const selectedName = `${selected.nom} ${selected.prenom}`;
-                              if (!getTeacherConflict(selectedName, examIdx, type as 'std' | 'tt', slot.originalIdx || 0, key)) {
-                                newPlanning[key] = selectedName;
-                                workload[selectedName] = (workload[selectedName] || 0) + (toMin(slot.end) - toMin(slot.start));
+                              if (selected) {
+                                const selectedName = `${selected.nom} ${selected.prenom}`;
+                                if (!getTeacherConflict(selectedName, examIdx, type as 'std' | 'tt', originalSlotIdx, key)) {
+                                  newPlanning[key] = selectedName;
+                                  workload[selectedName] = (workload[selectedName] || 0) + (toMin(slot.end) - toMin(slot.start));
+                                }
                               }
                             }
                           });
 
                           // Auto-assign Volants
                           for (let vIdx = 0; vIdx < nbVolants; vIdx++) {
-                             const vKey = `${examIdx}_VOLANT_${slot.originalIdx || 0}_${vIdx}`;
+                             const vKey = `${examIdx}_VOLANT_${originalSlotIdx}_${vIdx}`;
                              if (newPlanning[vKey]) continue;
                              const sortedTeachers = [...teachers].sort((a, b) => {
                                 const nameA = `${a.nom} ${a.prenom}`;
                                 const nameB = `${b.nom} ${b.prenom}`;
-                                const conflictA = getTeacherConflict(nameA, examIdx, 'std', slot.originalIdx || 0, vKey);
-                                const conflictB = getTeacherConflict(nameB, examIdx, 'std', slot.originalIdx || 0, vKey);
+                                const conflictA = getTeacherConflict(nameA, examIdx, 'std', originalSlotIdx, vKey);
+                                const conflictB = getTeacherConflict(nameB, examIdx, 'std', originalSlotIdx, vKey);
                                 if (conflictA && !conflictB) return 1;
                                 if (!conflictA && conflictB) return -1;
                                 return (workload[nameA] || 0) - (workload[nameB] || 0);
                              });
                              const selected = sortedTeachers[0];
-                             const selectedName = `${selected.nom} ${selected.prenom}`;
-                             if (!getTeacherConflict(selectedName, examIdx, 'std', slot.originalIdx || 0, vKey)) {
-                               newPlanning[vKey] = selectedName;
-                               workload[selectedName] = (workload[selectedName] || 0) + (toMin(slot.end) - toMin(slot.start));
+                             if (selected) {
+                               const selectedName = `${selected.nom} ${selected.prenom}`;
+                               if (!getTeacherConflict(selectedName, examIdx, 'std', originalSlotIdx, vKey)) {
+                                 newPlanning[vKey] = selectedName;
+                                 workload[selectedName] = (workload[selectedName] || 0) + (toMin(slot.end) - toMin(slot.start));
+                               }
                              }
                           }
                         });
@@ -599,6 +667,22 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
                 title="Tout effacer"
              >
                 <Trash2 size={20} />
+             </button>
+          </div>
+
+          <div className="flex items-center gap-3 px-4 py-2 bg-slate-50 rounded-2xl border border-slate-100 shadow-inner">
+             <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Voir tous les jours</span>
+             <button 
+               onClick={() => setShowAllDays(!showAllDays)}
+               className={cn(
+                 "w-10 h-5 rounded-full transition-all relative",
+                 showAllDays ? "bg-indigo-600" : "bg-slate-300"
+               )}
+             >
+               <div className={cn(
+                 "absolute top-1 w-3 h-3 bg-white rounded-full transition-all",
+                 showAllDays ? "left-6" : "left-1"
+               )} />
              </button>
           </div>
         </div>
@@ -652,7 +736,8 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
         </div>
       </div>
 
-      {db.exams.map((exam, examIdx) => {
+      {filteredExams.map((exam, listIdx) => {
+        const examIdx = (exam as any).originalIdx;
         const slotsStd = getComputedSlots(exam, 'std');
         const slotsTT = getComputedSlots(exam, 'tt');
         
@@ -841,6 +926,52 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
                       })}
                     </tr>
                   )}
+
+                  {/* Available Teachers row */}
+                  <tr className="bg-slate-50/10">
+                    <td className="py-5 px-6">
+                      <div className="font-black text-slate-500 uppercase tracking-tighter text-sm mb-1">PROFS DISPONIBLES</div>
+                      <div className="text-[8px] text-slate-400 font-bold uppercase tracking-widest">Non assignés (Tri par charge)</div>
+                    </td>
+                    {gridCols.map((col, colIdx) => {
+                      const slot = slotsStd.find(rs => (toMin(rs.start) <= toMin(col.start) && toMin(rs.end) >= toMin(col.end)));
+                      if (slot) {
+                        const sIdx = slot.originalIdx || 0;
+                        
+                        // Find all assigned teachers in this slot (any room, any type, including volants)
+                        const assignedNames = new Set<string>();
+                        Object.entries(db.planning).forEach(([key, name]) => {
+                          if (!name) return;
+                          const parts = key.split('_');
+                          // key format: examIdx_roomNom_type_slotIdx_survIdx
+                          // OR: examIdx_VOLANT_slotIdx_vIdx
+                          if (parseInt(parts[0]) === examIdx && parts[parts.length-2] === String(sIdx)) {
+                            assignedNames.add(name);
+                          }
+                        });
+
+                        const available = db.teachers
+                          .map(t => `${t.nom} ${t.prenom}`)
+                          .filter(name => !assignedNames.has(name))
+                          .sort((a,b) => (teachersWorkload[a] || 0) - (teachersWorkload[b] || 0) || a.localeCompare(b));
+
+                        return (
+                          <td key={colIdx} className="p-3 border-l border-slate-100/50 align-top">
+                            <div className="flex flex-col gap-1 max-h-[150px] overflow-y-auto pr-1 customize-scrollbar">
+                              {available.map((name, i) => (
+                                <div key={i} className="flex items-center justify-between gap-2 bg-white px-2 py-1 rounded-lg border border-slate-100 shadow-sm">
+                                  <span className="text-[9px] font-bold text-slate-600 truncate uppercase tracking-tighter">{name}</span>
+                                  <span className="text-[8px] text-indigo-500 font-mono font-bold whitespace-nowrap">{(teachersWorkload[name] || 0)}m</span>
+                                </div>
+                              ))}
+                              {available.length === 0 && <span className="text-[9px] text-slate-300 italic">Aucun prof dispo</span>}
+                            </div>
+                          </td>
+                        );
+                      }
+                      return <td key={colIdx} className="border-l border-slate-100/30"></td>;
+                    })}
+                  </tr>
                 </tbody>
               </table>
             </div>

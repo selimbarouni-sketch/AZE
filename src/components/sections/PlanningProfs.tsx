@@ -12,6 +12,7 @@ interface SectionProps {
 
 export function PlanningProfs({ db, updateDb }: SectionProps) {
   const [viewMode, setViewMode] = useState<'synthesis' | 'planning'>('synthesis');
+  const [showAllDays, setShowAllDays] = useState(false);
 
   const teachersWorkload = useMemo(() => {
     const workload: Record<string, { assigned: number }> = {};
@@ -62,7 +63,13 @@ export function PlanningProfs({ db, updateDb }: SectionProps) {
     if (viewMode !== 'planning') return null;
 
     const allSlots: { examIdx: number, type: 'std' | 'tt', slotIdx: number, label: string, date: string, start: string }[] = [];
+    
+    const sortedDates = [...new Set(db.exams.map(e => e.date))].sort();
+    const firstDay = sortedDates[0];
+
     db.exams.forEach((exam, eIdx) => {
+        if (!showAllDays && exam.date !== firstDay) return;
+
         ['std', 'tt'].forEach(type => {
             const slots = getComputedSlots(exam, type as 'std' | 'tt');
             slots.forEach((s, sIdx) => {
@@ -91,7 +98,7 @@ export function PlanningProfs({ db, updateDb }: SectionProps) {
     });
 
     return { allSlots, grid };
-  }, [db.exams, db.planning, viewMode]);
+  }, [db.exams, db.planning, viewMode, showAllDays]);
 
   const generateMatrixPDF = () => {
     if (!matrixData) return;
@@ -236,6 +243,24 @@ export function PlanningProfs({ db, updateDb }: SectionProps) {
               <Printer size={16} />
               IMPRIMER MATRICIEL A3
             </button>
+          )}
+
+          {viewMode === 'planning' && (
+            <div className="flex items-center gap-3 px-4 py-2 bg-slate-50 rounded-2xl border border-slate-100 shadow-inner">
+               <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none">Tous les jours</span>
+               <button 
+                 onClick={() => setShowAllDays(!showAllDays)}
+                 className={cn(
+                   "w-10 h-5 rounded-full transition-all relative",
+                   showAllDays ? "bg-indigo-600" : "bg-slate-300"
+                 )}
+               >
+                 <div className={cn(
+                   "absolute top-1 w-3 h-3 bg-white rounded-full transition-all",
+                   showAllDays ? "left-6" : "left-1"
+                 )} />
+               </button>
+            </div>
           )}
         </div>
       </div>
