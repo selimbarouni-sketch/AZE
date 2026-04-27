@@ -71,12 +71,16 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
     return db.exams.map((e, i) => ({ ...e, originalIdx: i })).filter(e => e.date === firstDay);
   }, [db.exams, showAllDays, firstDay]);
 
-  const generatePDF = (format: 'a4' | 'a3' = 'a4') => {
+  const generatePDF = (format: 'a4' | 'a3' = 'a4', allDays: boolean = false) => {
     const doc = new jsPDF({ orientation: 'landscape', format: format });
     const pageWidth = doc.internal.pageSize.getWidth();
     const pageHeight = doc.internal.pageSize.getHeight();
 
-    filteredExams.forEach((exam, idx) => {
+    const examsToExport = allDays 
+      ? db.exams.map((e, i) => ({ ...e, originalIdx: i })) 
+      : filteredExams;
+
+    examsToExport.forEach((exam, idx) => {
       if (idx > 0) doc.addPage();
       const examIdx = (exam as any).originalIdx;
 
@@ -227,7 +231,165 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
   };
 
   const generateTeacherPlanningPDF = () => {
-    // ... (existing logic)
+    const teachersWithPlanning = db.teachers.filter(t => 
+      Object.values(db.planning).includes(`${t.nom} ${t.prenom}`)
+    );
+
+    if (teachersWithPlanning.length === 0) {
+      alert("Aucun professeur n'est encore affecté au planning.");
+      return;
+    }
+
+    const doc = new jsPDF();
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+
+    teachersWithPlanning.filter(t => t && t.nom).sort((a,b) => (a.nom || "").localeCompare(b.nom || "")).forEach((teacher, idx) => {
+      if (idx > 0) doc.addPage();
+      const fullName = `${teacher.nom} ${teacher.prenom}`;
+
+      // Header - Logo - Centered (Format 604x91 respecté)
+      if (db.config.logo) {
+        const logoWidth = 100;
+        const logoHeight = 15;
+        try {
+          doc.addImage(db.config.logo, 'JPEG', (pageWidth - logoWidth) / 2, 10, logoWidth, logoHeight); 
+        } catch (e) {
+          try { doc.addImage(db.config.logo, 'PNG', (pageWidth - logoWidth) / 2, 10, logoWidth, logoHeight); } catch (e2) {}
+        }
+      }
+
+      // Header Context
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(10);
+      doc.text(db.config.examType || "EXAMEN", pageWidth - 15, 15, { align: 'right' });
+      doc.text(`Session ${db.config.year}`, pageWidth - 15, 20, { align: 'right' });
+
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(14);
+      doc.text(db.config.schoolName || "", pageWidth / 2, 38, { align: 'center' });
+
+      // Title
+      doc.setFontSize(24);
+      doc.setFont("helvetica", "bold");
+      doc.text("CONVOCATION SURVEILLANCE", pageWidth / 2, 60, { align: 'center' });
+
+      // Recipient box (Modern rounded look)
+      doc.setDrawColor(31, 41, 55);
+      doc.setLineWidth(0.7);
+      doc.roundedRect(15, 80, pageWidth - 30, 18, 2, 2);
+      doc.setFontSize(14);
+      doc.text(`Destinataire : ${teacher.civ} ${teacher.nom.toUpperCase()} ${teacher.prenom}`, 22, 91);
+
+      const tableData: any[] = [];
+      let totalMins = 0;
+
+      Object.entries(db.planning).forEach(([key, name]) => {
+        if (name === fullName) {
+          const parts = key.split('_');
+          const isVolant = parts[1] === 'VOLANT';
+          const eIdx = parseInt(parts[0]);
+          const exam = db.exams[eIdx];
+          
+          if (!exam) return;
+          
+          let rNom: string;
+          let type: string;
+          let sIdx: string;
+
+          if (isVolant) {
+             rNom = "VOLANT (Couloir)"; 
+             type = 'std';
+             sIdx = parts[3];
+          } else {
+             rNom = parts[1];
+             type = parts[2];
+             sIdx = parts[3];
+          }
+
+          const slots = getComputedSlots(exam, type as 'std' | 'tt');
+          const slot = slots.find(s => s.originalIdx === parseInt(sIdx));
+          
+          if (slot) {
+            const duration = toMin(slot.end) - toMin(slot.start);
+            if (!isVolant) {
+              totalMins += duration;
+            }
+
+            tableData.push([
+              new Date(exam.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
+              slot.start,
+              slot.end,
+              exam.category ? `[${exam.category}] ${exam.name}` : exam.name,
+              rNom
+            ]);
+          }
+        }
+      });
+
+      // Sort by date then time
+      tableData.sort((a,b) => {
+        const d1 = a[0];
+        const d2 = b[0];
+        if (d1 !== d2) return d1.localeCompare(d2);
+        return a[1].localeCompare(b[1]);
+      });
+
+      if (tableData.length === 0) return;
+
+      autoTable(doc, {
+        startY: 110,
+        head: [['Date', 'Début', 'Fin', 'Épreuve', 'Salle']],
+        body: tableData,
+        theme: 'grid',
+        headStyles: { fillColor: [31, 41, 55], textColor: 255, fontStyle: 'bold', halign: 'center' },
+        styles: { fontSize: 10, cellPadding: 5, halign: 'center' },
+        columnStyles: { 0: { halign: 'left', cellWidth: 50 }, 3: { halign: 'left' } }
+      });
+
+      const tableFinalY = (doc as any).lastAutoTable.finalY;
+
+      const h = Math.floor(totalMins / 60);
+      const m = totalMins % 60;
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(10);
+      doc.text(`Total heures de surveillance (hors volant) : ${h}h${m.toString().padStart(2, '0')}`, pageWidth - 15, tableFinalY + 10, { align: 'right' });
+
+      const finalY = tableFinalY + 20;
+
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(11);
+      doc.text("CONSIGNES :", 15, finalY);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(10);
+      
+      const teacherConvocInfo = db.config.txtConvocProfsInfo || "Se présenter au secrétariat 15 minutes avant.";
+      const infoList = teacherConvocInfo.split('\n');
+      let currentY = finalY + 7;
+      infoList.forEach(line => {
+          const splitLine = doc.splitTextToSize(line, pageWidth - 30);
+          doc.text(splitLine, 15, currentY);
+          currentY += (splitLine.length * 6);
+      });
+
+      const sigY = Math.max(currentY + 20, pageHeight - 55);
+      const printDate = db.config.printDate || new Date().toLocaleDateString('fr-FR');
+      doc.setFontSize(10);
+      doc.text(`Fait à ${db.config.city || "Djerba"}, le ${printDate}`, pageWidth - 15, sigY, { align: 'right' });
+
+      doc.setFont("helvetica", "bold");
+      doc.text(`${db.config.director.civ}`, pageWidth - 15, sigY + 8, { align: 'right' });
+      
+      if (db.config.signatureImage) {
+          try {
+              doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 45, sigY + 10, 30, 15);
+          } catch(e) {}
+      }
+      
+      doc.text(`${db.config.director.name}`, pageWidth - 15, sigY + 32, { align: 'right' });
+    });
+
+    doc.save(`Convocations_Surveillants_${db.config.examType}.pdf`);
   };
 
   const generateSynthesisPDF = () => {
@@ -604,19 +766,27 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
              </div>
              
              <button 
-                onClick={() => generatePDF('a4')}
+                onClick={() => generatePDF('a4', false)}
                 className="flex items-center gap-2 bg-slate-800 text-white px-4 py-2.5 rounded-xl font-bold hover:bg-slate-900 transition-all shadow-md shadow-slate-100 active:scale-95 text-xs"
               >
                 <Printer size={16} />
-                Imprimer Planning A4
+                PDF Jour Visible (A4)
              </button>
 
              <button 
-                onClick={() => generatePDF('a3')}
+                onClick={() => generatePDF('a4', true)}
+                className="flex items-center gap-2 bg-indigo-600 text-white px-4 py-2.5 rounded-xl font-bold hover:bg-indigo-700 transition-all shadow-md shadow-indigo-100 active:scale-95 text-xs"
+              >
+                <Printer size={16} />
+                Exporter TOUT (A4)
+             </button>
+
+             <button 
+                onClick={() => generatePDF('a3', true)}
                 className="flex items-center gap-2 bg-indigo-50 text-indigo-700 px-4 py-2.5 rounded-xl font-bold hover:bg-indigo-100 transition-all text-xs border border-indigo-100 shadow-sm"
               >
                 <Printer size={16} />
-                Imprimer Planning A3
+                Planning Complet A3
              </button>
 
               <button 
@@ -632,7 +802,7 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
                 className="flex items-center gap-2 bg-white text-emerald-700 px-4 py-2.5 rounded-xl font-bold hover:bg-emerald-50 transition-all text-xs border border-emerald-100 shadow-sm"
               >
                 <Printer size={16} />
-                Convocations Détaillées
+                Convocations Profs (1/page)
              </button>
 
              <button 
