@@ -19,7 +19,7 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
     const workload: Record<string, number> = {};
     db.teachers.forEach(t => workload[`${t.nom} ${t.prenom}`] = 0);
 
-    const datasetsToSearch = (db as any).datasets ? Object.values((db as any).datasets) : [{ planning: db.planning, exams: db.exams }];
+    const datasetsToSearch = [{ planning: db.planning, exams: db.exams }];
 
     datasetsToSearch.forEach((dataset: any) => {
       Object.entries(dataset.planning || {}).forEach(([key, name]) => {
@@ -27,6 +27,9 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
         const parts = key.split('_');
         if (parts.length < 4) return;
         
+        const isVolant = parts[1] === 'VOLANT';
+        if (isVolant) return;
+
         const examIdx = parseInt(parts[0]);
         let type: string;
         let slotIdx: number;
@@ -47,11 +50,9 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
         const exam = dataset.exams?.[examIdx];
         if (!exam) return;
         
-        const isVolant = parts[1] === 'VOLANT';
-        
         const slots = getComputedSlots(exam, (type === 'VOLANT' ? 'std' : type) as 'std' | 'tt');
         const slot = slots.find(s => s.originalIdx === slotIdx);
-        if (slot && !isVolant) {
+        if (slot) {
           const tName = name as string;
           workload[tName] = (workload[tName] || 0) + (toMin(slot.end) - toMin(slot.start));
         }
@@ -248,7 +249,7 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
     const teachersWorkload: Record<string, { assigned: number }> = {};
     db.teachers.forEach(t => teachersWorkload[`${t.nom} ${t.prenom}`] = { assigned: 0 });
 
-    const datasetsToSearch = (db as any).datasets ? Object.values((db as any).datasets) : [{ planning: db.planning, exams: db.exams }];
+    const datasetsToSearch = [{ planning: db.planning, exams: db.exams }];
 
     datasetsToSearch.forEach((dataset: any) => {
       Object.entries(dataset.planning || {}).forEach(([key, name]) => {
@@ -261,7 +262,9 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
         let typeStr: string;
         let sIdxStr: string;
 
-        if (parts[1] === 'VOLANT') {
+        const isVolant = parts[1] === 'VOLANT';
+
+        if (isVolant) {
           if (parts.length === 5) {
             typeStr = parts[2];
             sIdxStr = parts[3];
@@ -274,12 +277,12 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
           sIdxStr = parts[3];
         }
 
-        const slots = getComputedSlots(exam, (typeStr === 'VOLANT' ? 'std' : typeStr) as 'std' | 'tt');
-        const slot = slots.find(s => s.originalIdx === parseInt(sIdxStr));
-        
-        const isVolant = parts[1] === 'VOLANT';
+        // Exclude Volants from workload total
+        if (isVolant) return;
 
-        if (slot && !isVolant) {
+        const slots = getComputedSlots(exam, typeStr as 'std' | 'tt');
+        const slot = slots.find(s => s.originalIdx === parseInt(sIdxStr));
+        if (slot) {
           const duration = toMin(slot.end) - toMin(slot.start);
           const tName = name as string;
           if (!teachersWorkload[tName]) teachersWorkload[tName] = { assigned: 0 };
@@ -634,8 +637,6 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
                         
                         // Restrict rooms based on exam level
                         const students = prev.distribution[room.nom] || [];
-                        if (students.length === 0) return true; // If no students, might be a general room or manually handled
-
                         const has3eme = students.some(s => (s.classe || "").includes('3'));
                         const hasTerm = students.some(s => (s.classe || "").includes('T') || (s.classe || "").includes('TERM'));
                         const has1ere = students.some(s => (s.classe || "").includes('1'));
@@ -644,7 +645,9 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
                         if (exCat === 'BAC') return hasTerm;
                         if (exCat === 'EAF') return has1ere;
                         
-                        return true;
+                        // If no students and no specific category, we avoid using it automatically
+                        // to prevent assigning teachers to empty rooms of other levels
+                        return false; 
                       });
 
                       ['std', 'tt'].forEach(type => {
@@ -664,48 +667,49 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
                                 const exName = (exam.name || "").toUpperCase();
                                 const exCat = (exam.category || "").toUpperCase();
                             
-                                // Level matching preference
+                                // Level matching preference (Vastly increased score)
                                 if (exCat === 'DNB' || exName.includes('3EME') || exName.includes('3E') || exName.includes('3°')) {
-                                    if (mat.includes('3EME') || mat.includes('3E') || mat.includes('3°')) score += 15;
+                                    if (mat.includes('3EME') || mat.includes('3E') || mat.includes('3°')) score += 100;
                                 }
                                 if (exCat === 'BAC' || exName.includes('TLE') || exName.includes('TERM')) {
-                                    if (mat.includes('TLE') || mat.includes('TERM') || mat.includes('T°')) score += 15;
+                                    if (mat.includes('TLE') || mat.includes('TERM') || mat.includes('T°')) score += 100;
                                 }
                                 if (exCat === 'EAF' || exName.includes('1ERE') || exName.includes('PREMIERE')) {
-                                    if (mat.includes('1ERE') || mat.includes('1E') || mat.includes('1°')) score += 15;
+                                    if (mat.includes('1ERE') || mat.includes('1E') || mat.includes('1°')) score += 100;
                                 }
                             
                                 // Subject matching preference
                                 const subjects = ['FRANCAIS', 'MATH', 'HISTOIRE', 'GEO', 'SCIENCES', 'ANGLAIS', 'ESPAGNOL', 'ARABE', 'PHILO', 'SVT', 'PHYSIQUE', 'CHIMIE', 'EPS', 'MUSIQUE', 'ARTS'];
                                 subjects.forEach(s => {
-                                    if (exName.includes(s) && mat.includes(s)) score += 10;
+                                    if (exName.includes(s) && mat.includes(s)) score += 50;
                                 });
                             
                                 return score;
                               };
 
-                              const sortedTeachers = [...teachers].sort((a, b) => {
-                                const nameA = `${a.nom} ${a.prenom}`;
-                                const nameB = `${b.nom} ${b.prenom}`;
+                              const sortedTeachers = [...teachers]
+                                .filter(t => {
+                                    if (!isPhilosophy) return true;
+                                    const tName = `${t.nom} ${t.prenom}`.toUpperCase();
+                                    // Manually handled by user for Philosophy
+                                    return !tName.includes('ADDAD') && !tName.includes('HAJ YEDDER');
+                                })
+                                .sort((a, b) => {
+                                    const nameA = `${a.nom} ${a.prenom}`;
+                                    const nameB = `${b.nom} ${b.prenom}`;
 
-                                // Specific manual exclusion for Philosophy
-                                if (isPhilosophy) {
-                                  if (nameA.toUpperCase().includes('ADDAD') || nameA.toUpperCase().includes('HAJ YEDDER')) return 1;
-                                  if (nameB.toUpperCase().includes('ADDAD') || nameB.toUpperCase().includes('HAJ YEDDER')) return -1;
-                                }
-
-                                const conflictA = getTeacherConflict(nameA, examIdx, type as 'std' | 'tt', originalSlotIdx, key);
-                                const conflictB = getTeacherConflict(nameB, examIdx, type as 'std' | 'tt', originalSlotIdx, key);
-                                
-                                if (conflictA && !conflictB) return 1;
-                                if (!conflictA && conflictB) return -1;
-                                
-                                const scoreA = getTeacherScore(a, exam);
-                                const scoreB = getTeacherScore(b, exam);
-                                if (scoreA !== scoreB) return scoreB - scoreA;
-                                
-                                return (workload[nameA] || 0) - (workload[nameB] || 0);
-                              });
+                                    const conflictA = getTeacherConflict(nameA, examIdx, type as 'std' | 'tt', originalSlotIdx, key);
+                                    const conflictB = getTeacherConflict(nameB, examIdx, type as 'std' | 'tt', originalSlotIdx, key);
+                                    
+                                    if (conflictA && !conflictB) return 1;
+                                    if (!conflictA && conflictB) return -1;
+                                    
+                                    const scoreA = getTeacherScore(a, exam);
+                                    const scoreB = getTeacherScore(b, exam);
+                                    if (scoreA !== scoreB) return scoreB - scoreA;
+                                    
+                                    return (workload[nameA] || 0) - (workload[nameB] || 0);
+                                });
 
                               const selected = sortedTeachers[0];
                               if (selected) {
@@ -736,7 +740,7 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
                                const selectedName = `${selected.nom} ${selected.prenom}`;
                                if (!getTeacherConflict(selectedName, examIdx, 'std', originalSlotIdx, vKey)) {
                                  newPlanning[vKey] = selectedName;
-                                 workload[selectedName] = (workload[selectedName] || 0) + (toMin(slot.end) - toMin(slot.start));
+                                 // Volants do not count in total surveillance hours
                                }
                              }
                           }

@@ -22,7 +22,7 @@ export function PlanningProfs({ db, updateDb }: SectionProps) {
       workload[`${t.nom} ${t.prenom}`] = { assigned: 0 };
     });
 
-    const datasetsToSearch = (db as any).datasets ? Object.values((db as any).datasets) : [{ planning: db.planning, exams: db.exams }];
+    const datasetsToSearch = [{ planning: db.planning, exams: db.exams }];
 
     datasetsToSearch.forEach((dataset: any) => {
       // Calculate assigned hours from planning
@@ -33,6 +33,9 @@ export function PlanningProfs({ db, updateDb }: SectionProps) {
         const examIdx = parseInt(parts[0]);
         const exam = dataset.exams?.[examIdx];
         if (!exam) return;
+
+        const isVolant = parts[1] === 'VOLANT';
+        if (isVolant) return;
 
         let typeStr: string;
         let sIdxStr: string;
@@ -53,9 +56,7 @@ export function PlanningProfs({ db, updateDb }: SectionProps) {
         const slots = getComputedSlots(exam, (typeStr === 'VOLANT' ? 'std' : typeStr) as 'std' | 'tt');
         const slot = slots.find(s => s.originalIdx === parseInt(sIdxStr));
         
-        const isVolant = parts[1] === 'VOLANT';
-
-        if (slot && !isVolant) {
+        if (slot) {
           const duration = toMin(slot.end) - toMin(slot.start);
           const tName = teacherName as string;
           if (workload[tName]) {
