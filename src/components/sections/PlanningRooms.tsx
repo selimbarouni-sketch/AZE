@@ -622,14 +622,57 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
 
                   updateDb(prev => {
                     const newPlanning = { ...prev.planning };
-                    const workload = { ...teachersWorkload };
+                    
+                    // 1. Clean assignments for Mme ADDAD and Mme HAJ YEDDER from non-Philosophy exams
+                    // (Unless the user specifically manually assigned them, but the request was to 'correct' them)
+                    Object.entries(newPlanning).forEach(([key, name]) => {
+                      if (name) {
+                        const n = (name as string).toUpperCase();
+                        if (n.includes('ADDAD') || n.includes('HAJ YEDDER')) {
+                          const [examIdxStr] = key.split('_');
+                          const exam = prev.exams[parseInt(examIdxStr)];
+                          if (exam && !exam.name.toLowerCase().includes('philo') && !exam.name.toLowerCase().includes('philosophie')) {
+                            delete newPlanning[key];
+                          }
+                        }
+                      }
+                    });
+
+                    // 2. We need a workload that INCLUDES volants for balancing purposes during auto-planning
+                    const balancingWorkload: Record<string, number> = {};
+                    prev.teachers.forEach(t => balancingWorkload[`${t.nom} ${t.prenom}`] = 0);
+                    
+                    // Initial calculation from existing/cleaned planning
+                    Object.entries(newPlanning).forEach(([key, name]) => {
+                      if (!name) return;
+                      const parts = key.split('_');
+                      const examIdx = parseInt(parts[0]);
+                      const exam = prev.exams[examIdx];
+                      if (!exam) return;
+                      
+                      let type: string;
+                      let sIdx: number;
+                      const isVolant = parts[1] === 'VOLANT';
+                      if (isVolant) {
+                        type = parts.length === 5 ? parts[2] : 'std';
+                        sIdx = parts.length === 5 ? parseInt(parts[3]) : parseInt(parts[2]);
+                      } else {
+                        type = parts[2];
+                        sIdx = parseInt(parts[3]);
+                      }
+                      
+                      const slots = getComputedSlots(exam, (type === 'VOLANT' ? 'std' : type) as 'std' | 'tt');
+                      const slot = slots.find(s => s.originalIdx === sIdx);
+                      if (slot) {
+                         balancingWorkload[name as string] = (balancingWorkload[name as string] || 0) + (toMin(slot.end) - toMin(slot.start));
+                      }
+                    });
                     
                     // Identify the first day of exams
                     const sortedDates = [...new Set(prev.exams.map(e => e.date))].sort();
                     const firstDay = sortedDates[0];
 
                     prev.exams.forEach((exam, examIdx) => {
-                      const isPhilosophy = exam.name.toLowerCase().includes('philo');
                       const exCat = (exam.category || "").toUpperCase();
 
                       const rooms = sortedRooms.filter(room => {
@@ -707,7 +750,7 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
                                     const scoreB = getTeacherScore(b, exam);
                                     if (scoreA !== scoreB) return scoreB - scoreA;
                                     
-                                    return (workload[nameA] || 0) - (workload[nameB] || 0);
+                                    return (balancingWorkload[nameA] || 0) - (balancingWorkload[nameB] || 0);
                                 });
 
                               const selected = sortedTeachers[0];
@@ -715,7 +758,7 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
                                 const selectedName = `${selected.nom} ${selected.prenom}`;
                                 if (!getTeacherConflict(selectedName, examIdx, type as 'std' | 'tt', originalSlotIdx, key)) {
                                   newPlanning[key] = selectedName;
-                                  workload[selectedName] = (workload[selectedName] || 0) + (toMin(slot.end) - toMin(slot.start));
+                                  balancingWorkload[selectedName] = (balancingWorkload[selectedName] || 0) + (toMin(slot.end) - toMin(slot.start));
                                 }
                               }
                             }
@@ -735,16 +778,19 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
                                 const nameB = `${b.nom} ${b.prenom}`;
                                 const conflictA = getTeacherConflict(nameA, examIdx, 'std', originalSlotIdx, vKey);
                                 const conflictB = getTeacherConflict(nameB, examIdx, 'std', originalSlotIdx, vKey);
+                                
                                 if (conflictA && !conflictB) return 1;
                                 if (!conflictA && conflictB) return -1;
-                                return (workload[nameA] || 0) - (workload[nameB] || 0);
+                                
+                                return (balancingWorkload[nameA] || 0) - (balancingWorkload[nameB] || 0);
                              });
                              const selected = sortedTeachers[0];
                              if (selected) {
                                const selectedName = `${selected.nom} ${selected.prenom}`;
                                if (!getTeacherConflict(selectedName, examIdx, 'std', originalSlotIdx, vKey)) {
                                  newPlanning[vKey] = selectedName;
-                                 // Volants do not count in total surveillance hours
+                                 // We update balancingWorkload for volants too so others get a chance
+                                 balancingWorkload[selectedName] = (balancingWorkload[selectedName] || 0) + (toMin(slot.end) - toMin(slot.start));
                                }
                              }
                           }
