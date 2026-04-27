@@ -322,9 +322,13 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
 
             doc.setFontSize(14);
             doc.setFont("helvetica", "bold");
+            // Center in the left half (0 to pageWidth/2)
             doc.text("PROCÈS-VERBAL DE SALLE", pageWidth / 4, 28, { align: 'center' });
+            
             doc.setFontSize(10);
             doc.text(`${db.config.examType} ${db.config.year}`, pageWidth / 4, 34, { align: 'center' });
+            doc.text(`Salle : ${room.nom} | Épreuve : ${exam.name}`, pageWidth / 4, 40, { align: 'center' });
+            doc.text(`Effectif : ${shuffledStudents.length}`, pageWidth / 4, 46, { align: 'center' });
 
             doc.setDrawColor(0);
             doc.setLineWidth(0.5);
@@ -384,16 +388,24 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
 
             autoTable(doc, {
                 startY: 75,
-                head: [['Nom / Prénom du candidat', 'Spécialité', 'Classe', 'Observations']],
+                head: [['Nom / Prénom du candidat', 'Spécialité', 'Classe', 'Obs.']],
                 body: pvTableBody,
                 theme: 'grid',
-                styles: { fontSize: shuffledStudents.length > 30 ? 6 : 7, cellPadding: shuffledStudents.length > 30 ? 1.5 : 2 },
-                headStyles: { fillColor: [45, 212, 191], textColor: 0, halign: 'center', fontSize: shuffledStudents.length > 30 ? 6 : 7 },
+                styles: { 
+                    fontSize: shuffledStudents.length > 35 ? 4.5 : (shuffledStudents.length > 25 ? 5.5 : 7), 
+                    cellPadding: shuffledStudents.length > 35 ? 0.6 : (shuffledStudents.length > 25 ? 1.2 : 2) 
+                },
+                headStyles: { 
+                    fillColor: [45, 212, 191], 
+                    textColor: 0, 
+                    halign: 'center', 
+                    fontSize: shuffledStudents.length > 25 ? 6 : 7 
+                },
                 columnStyles: {
-                    0: { cellWidth: shuffledStudents.length > 30 ? 35 : 40 },
-                    1: { cellWidth: shuffledStudents.length > 30 ? 30 : 25, fontStyle: 'bold' },
-                    2: { cellWidth: shuffledStudents.length > 30 ? 15 : 20 },
-                    3: { cellWidth: 25 }
+                    0: { cellWidth: 35 },
+                    1: { cellWidth: 25, fontStyle: 'bold' },
+                    2: { cellWidth: 15 },
+                    3: { cellWidth: 20 }
                 },
                 margin: { left: 15, right: pageWidth / 2 + 15 },
                 tableWidth: (pageWidth / 2) - 30

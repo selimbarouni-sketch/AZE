@@ -1124,9 +1124,19 @@ export function SecretariatAffichages({ db }: SectionProps) {
                 head: [['#', 'NOM ET PRÉNOM', 'SPÉ / CLASSE', 'TT', 'SIGNATURE']],
                 body: tableBody,
                 theme: 'grid',
-                styles: { fontSize: sortedStudents.length > 30 ? 6 : 7, cellPadding: sortedStudents.length > 30 ? 1.5 : 2 },
-                headStyles: { fillColor: [50, 50, 50], halign: 'center', fontSize: sortedStudents.length > 30 ? 6 : 7 },
-                columnStyles: { 4: { minCellHeight: sortedStudents.length > 30 ? 8 : 10 } }
+                styles: { 
+                    fontSize: sortedStudents.length > 40 ? 5 : (sortedStudents.length > 30 ? 6 : 7), 
+                    cellPadding: sortedStudents.length > 40 ? 0.8 : (sortedStudents.length > 30 ? 1.5 : 2) 
+                },
+                headStyles: { 
+                    fillColor: [50, 50, 50], 
+                    halign: 'center', 
+                    fontSize: sortedStudents.length > 30 ? 6 : 7 
+                },
+                columnStyles: { 
+                    0: { cellWidth: 8 },
+                    4: { minCellHeight: sortedStudents.length > 40 ? 6 : (sortedStudents.length > 30 ? 8 : 10) } 
+                }
             });
 
             doc.setFontSize(10);

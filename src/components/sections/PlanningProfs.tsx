@@ -1,7 +1,9 @@
 import React, { useState, useMemo } from 'react';
 import { DB, Teacher, Exam } from '../../types';
-import { Users, LayoutGrid, CheckCircle, Clock } from 'lucide-react';
+import { Users, LayoutGrid, CheckCircle, Clock, Printer } from 'lucide-react';
 import { cn, toMin, getComputedSlots } from '../../lib/utils';
+import { jsPDF } from 'jspdf';
+import autoTable from 'jspdf-autotable';
 
 interface SectionProps {
   db: DB;
@@ -91,6 +93,109 @@ export function PlanningProfs({ db, updateDb }: SectionProps) {
     return { allSlots, grid };
   }, [db.exams, db.planning, viewMode]);
 
+  const generateMatrixPDF = () => {
+    if (!matrixData) return;
+    const { allSlots } = matrixData;
+    
+    // Group slots by date
+    const dayGroups: Record<string, typeof allSlots> = {};
+    allSlots.forEach(s => {
+      if (!dayGroups[s.date]) dayGroups[s.date] = [];
+      dayGroups[s.date].push(s);
+    });
+
+    const doc = new jsPDF({ orientation: 'landscape', format: 'a3' });
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+    
+    const dates = Object.keys(dayGroups).sort();
+
+    dates.forEach((date, idx) => {
+      if (idx > 0) doc.addPage();
+      const daySlots = dayGroups[date];
+      
+      // Header Section
+      if (db.config.logo && db.config.logo.startsWith('data:image')) {
+          const logoW = 100;
+          const logoH = logoW * (91 / 604);
+          try { 
+             doc.addImage(db.config.logo, 'JPEG', (pageWidth - logoW) / 2, 10, logoW, logoH); 
+          } catch(e){
+             try { doc.addImage(db.config.logo, 'PNG', (pageWidth - logoW) / 2, 10, logoW, logoH); } catch(e2){}
+          }
+      }
+
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(26);
+      doc.text("PLANNING GLOBAL DES SURVEILLANCES", pageWidth / 2, 35, { align: 'center' });
+      
+      doc.setFontSize(18);
+      const friendlyDate = new Date(date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+      doc.text(friendlyDate.toUpperCase(), pageWidth / 2, 45, { align: 'center' });
+      doc.setFontSize(14);
+      doc.text(`${db.config.examType} - Session ${db.config.year}`, pageWidth / 2, 52, { align: 'center' });
+
+      const rooms = db.rooms.filter(r => !r.isSpecial).sort((a,b) => a.nom.localeCompare(b.nom));
+      
+      const head = [['Salles / Examens', ...daySlots.map(s => `${s.label.split('(')[0].trim()}\n${s.start}`)]];
+      const body = rooms.map(room => {
+        return [
+          room.nom,
+          ...daySlots.map(slot => {
+            const keyBase = `${slot.examIdx}_${room.nom}_${slot.type}_${slot.slotIdx}`;
+            const assigned = [];
+            for(let i=0; i<(room.nbSurv || db.config.nbSurv); i++) {
+                const name = db.planning[`${keyBase}_${i}`];
+                if (name) assigned.push(name.toUpperCase());
+            }
+            return assigned.join('\n') || '-';
+          })
+        ];
+      });
+
+      // Volants
+      body.push([
+        "VOLANTS (COULOIRS)",
+        ...daySlots.map(slot => {
+          const assigned = [];
+          for(let i=0; i<4; i++) {
+              const name = db.planning[`${slot.examIdx}_VOLANT_${slot.type}_${slot.slotIdx}_${i}`];
+              if (name) assigned.push(name.toUpperCase());
+          }
+          return assigned.join('\n') || '-';
+        })
+      ]);
+
+      autoTable(doc, {
+        startY: 60,
+        head: head,
+        body: body,
+        theme: 'grid',
+        styles: { fontSize: 9, cellPadding: 3, halign: 'center', valign: 'middle', overflow: 'linebreak' },
+        headStyles: { fillColor: [31, 41, 55], textColor: 255, fontSize: 10, halign: 'center', fontStyle: 'bold' },
+        columnStyles: { 0: { halign: 'left', fontStyle: 'bold', fillColor: [240, 240, 240], cellWidth: 50 } },
+        margin: { top: 60 }
+      });
+
+      // Footer
+      const footerY = pageHeight - 15;
+      doc.setFontSize(8);
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(150);
+      doc.text(`Imprimé le ${new Date().toLocaleDateString('fr-FR')} - Page ${doc.getNumberOfPages()}`, 20, footerY);
+      
+      if (db.config.signatureImage) {
+        try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 70, pageHeight - 50, 50, 25); } catch(e){}
+      }
+      doc.setFontSize(12);
+      doc.setFont("helvetica", "bold");
+      doc.setTextColor(0);
+      doc.text(db.config.director.name, pageWidth - 45, pageHeight - 20, { align: 'center' });
+    });
+
+    doc.save(`Planning_Matriciel_A3_${db.config.examType}.pdf`);
+  };
+
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-300">
       <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-100">
@@ -122,6 +227,16 @@ export function PlanningProfs({ db, updateDb }: SectionProps) {
               📅 Planning
             </button>
           </div>
+
+          {viewMode === 'planning' && (
+            <button 
+              onClick={generateMatrixPDF}
+              className="flex items-center gap-2 bg-slate-800 text-white px-4 py-2 rounded-xl text-xs font-bold hover:bg-slate-900 transition-all shadow-md active:scale-95"
+            >
+              <Printer size={16} />
+              IMPRIMER MATRICIEL A3
+            </button>
+          )}
         </div>
       </div>
 
