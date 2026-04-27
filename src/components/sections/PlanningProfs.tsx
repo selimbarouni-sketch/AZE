@@ -29,12 +29,29 @@ export function PlanningProfs({ db, updateDb }: SectionProps) {
       Object.entries(dataset.planning || {}).forEach(([key, teacherName]) => {
         if (!teacherName) return;
         
-        const [examIdx, roomName, type, slotIdx] = key.split('_');
-        const exam = dataset.exams?.[parseInt(examIdx)];
+        const parts = key.split('_');
+        const examIdx = parseInt(parts[0]);
+        const exam = dataset.exams?.[examIdx];
         if (!exam) return;
 
-        const slots = getComputedSlots(exam, type as 'std' | 'tt');
-        const slot = slots[parseInt(slotIdx)];
+        let typeStr: string;
+        let sIdxStr: string;
+
+        if (parts[1] === 'VOLANT') {
+          if (parts.length === 5) {
+            typeStr = parts[2];
+            sIdxStr = parts[3];
+          } else {
+            typeStr = 'std';
+            sIdxStr = parts[2];
+          }
+        } else {
+          typeStr = parts[2];
+          sIdxStr = parts[3];
+        }
+
+        const slots = getComputedSlots(exam, (typeStr === 'VOLANT' ? 'std' : typeStr) as 'std' | 'tt');
+        const slot = slots.find(s => s.originalIdx === parseInt(sIdxStr));
         
         if (slot) {
           const duration = toMin(slot.end) - toMin(slot.start);
