@@ -14,9 +14,11 @@ interface SectionProps {
 export function PlanningRooms({ db, updateDb }: SectionProps) {
   const quillModules = {
     toolbar: [
-      ['bold', 'italic'],
-      [{ 'color': ['#000000', '#ef4444', '#3b82f6', '#22c55e'] }],
+      [{ 'header': [1, 2, 3, false] }],
+      ['bold', 'italic', 'underline', 'strike'],
+      [{ 'color': [] }, { 'background': [] }],
       [{ 'list': 'ordered'}, { 'list': 'bullet' }],
+      [{ 'align': [] }],
       ['clean']
     ],
   };
@@ -480,11 +482,20 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
       doc.text("CONSIGNES :", 15, finalY);
       
       const format = db.config.convocProfsInfoFormat || {};
-      const nextY = renderRichText(doc, db.config.txtConvocProfsInfo || DEFAULT_TEACHER_INFO, 15, finalY + 7, pageWidth - 30, {
+      let nextY = renderRichText(doc, db.config.txtConvocProfsInfo || DEFAULT_TEACHER_INFO, 15, finalY + 7, pageWidth - 30, {
           baseFontSize: format.fontSize || 10,
           baseFontName: format.fontName || "helvetica",
           baseColor: format.fontColor || "#000000"
       });
+
+      if (db.config.txtConvocProfsFooter) {
+          const footerFormat = db.config.convocProfsFooterFormat || {};
+          nextY = renderRichText(doc, db.config.txtConvocProfsFooter, 15, nextY + 10, pageWidth - 30, {
+              baseFontSize: footerFormat.fontSize || 9,
+              baseFontName: footerFormat.fontName || "helvetica",
+              baseColor: footerFormat.fontColor || "#475569"
+          });
+      }
 
       doc.setTextColor(0);
 
@@ -1385,14 +1396,7 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
               theme="snow"
               value={db.config.txtConvocProfsInfo || DEFAULT_TEACHER_INFO}
               onChange={(val) => updateDb(prev => ({ ...prev, config: { ...prev.config, txtConvocProfsInfo: val } }))}
-              modules={{
-                toolbar: [
-                  ['bold', 'italic'],
-                  [{ 'color': ['#000000', '#ef4444', '#3b82f6', '#22c55e'] }],
-                  [{ 'list': 'ordered'}, { 'list': 'bullet' }],
-                  ['clean']
-                ],
-              }}
+              modules={quillModules}
               className="bg-white rounded-2xl overflow-hidden border-none shadow-inner"
               style={{
                 fontFamily: (db.config.convocProfsInfoFormat?.fontName === 'times' ? 'serif' : db.config.convocProfsInfoFormat?.fontName === 'courier' ? 'monospace' : 'sans-serif'),
@@ -1402,7 +1406,66 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
               placeholder="Saisissez ici les instructions pour le personnel..."
             />
           <div className="absolute top-2 right-2 text-[10px] font-bold text-indigo-300 group-focus-within:text-indigo-500 transition-colors uppercase tracking-widest z-10">
-            Mode Édition Enrichie
+            Corps du Message
+          </div>
+        </div>
+
+        {/* Footer Editor Section */}
+        <div className="mt-8 flex flex-col gap-6">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <div className="h-10 w-10 rounded-2xl bg-slate-100 flex items-center justify-center text-slate-500">
+                <LayoutGrid className="h-5 w-5" />
+              </div>
+              <div>
+                <h4 className="text-sm font-black text-slate-800 uppercase tracking-tighter">Personnalisation du Pied de Page</h4>
+                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Message de clôture et contacts</p>
+              </div>
+            </div>
+            
+            <div className="flex items-center gap-2">
+              <select 
+                value={db.config.convocProfsFooterFormat?.fontName || "helvetica"}
+                onChange={(e) => updateDb(prev => ({ ...prev, config: { ...prev.config, convocProfsFooterFormat: { ...prev.config.convocProfsFooterFormat, fontName: e.target.value } } }))}
+                className="text-[10px] bg-white border border-indigo-100 rounded-lg p-1.5 font-bold outline-none shadow-sm"
+              >
+                <option value="helvetica">Sans-serif</option>
+                <option value="times">Serif</option>
+                <option value="courier">Monospace</option>
+              </select>
+              <input 
+                type="number"
+                value={db.config.convocProfsFooterFormat?.fontSize || 9}
+                onChange={(e) => updateDb(prev => ({ ...prev, config: { ...prev.config, convocProfsFooterFormat: { ...prev.config.convocProfsFooterFormat, fontSize: parseInt(e.target.value) } } }))}
+                className="w-12 text-[10px] bg-white border border-indigo-100 rounded-lg p-1.5 font-bold text-center outline-none shadow-sm"
+                min="6" max="30"
+              />
+              <input 
+                type="color"
+                value={db.config.convocProfsFooterFormat?.fontColor || "#475569"}
+                onChange={(e) => updateDb(prev => ({ ...prev, config: { ...prev.config, convocProfsFooterFormat: { ...prev.config.convocProfsFooterFormat, fontColor: e.target.value } } }))}
+                className="w-8 h-8 bg-transparent border-none rounded cursor-pointer overflow-hidden"
+              />
+            </div>
+          </div>
+
+          <div className="relative group editor-container">
+            <ReactQuill 
+              theme="snow"
+              value={db.config.txtConvocProfsFooter || ""}
+              onChange={(val) => updateDb(prev => ({ ...prev, config: { ...prev.config, txtConvocProfsFooter: val } }))}
+              modules={quillModules}
+              className="bg-white rounded-2xl overflow-hidden border-none shadow-inner"
+              style={{
+                fontFamily: (db.config.convocProfsFooterFormat?.fontName === 'times' ? 'serif' : db.config.convocProfsFooterFormat?.fontName === 'courier' ? 'monospace' : 'sans-serif'),
+                fontSize: `${db.config.convocProfsFooterFormat?.fontSize || 12}px`,
+                textAlign: (db.config.convocProfsFooterFormat?.align || 'left') as any
+              }}
+              placeholder="Saisissez ici le pied de page (contact, remerciements...)"
+            />
+            <div className="absolute top-2 right-2 text-[10px] font-bold text-slate-300 group-focus-within:text-slate-500 transition-colors uppercase tracking-widest z-10">
+              Pied de Page
+            </div>
           </div>
         </div>
       </div>

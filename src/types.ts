@@ -33,6 +33,7 @@ export interface Config {
   txtPochetteMatieres?: string;
   txtConvocInfo?: string;
   txtConvocProfsInfo?: string;
+  txtConvocProfsFooter?: string;
   convocInfoFormat?: {
     fontSize?: number;
     fontName?: string;
@@ -40,6 +41,12 @@ export interface Config {
     align?: 'left' | 'center' | 'right' | 'justify';
   };
   convocProfsInfoFormat?: {
+    fontSize?: number;
+    fontName?: string;
+    fontColor?: string;
+    align?: 'left' | 'center' | 'right' | 'justify';
+  };
+  convocProfsFooterFormat?: {
     fontSize?: number;
     fontName?: string;
     fontColor?: string;

@@ -23,8 +23,12 @@ export default defineConfig(({mode}) => {
     },
     resolve: {
       alias: {
-        '@': path.resolve(__dirname, '.'),
+        '@': path.resolve(__dirname, './src'),
+        'quill-snow-css': path.resolve(__dirname, 'node_modules/react-quill-new/dist/quill.snow.css'),
       },
+    },
+    optimizeDeps: {
+      include: ['react-quill-new'],
     },
     server: {
       // HMR is disabled in AI Studio via DISABLE_HMR env var.

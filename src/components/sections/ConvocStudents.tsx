@@ -22,9 +22,11 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
 
   const quillModules = {
     toolbar: [
-      ['bold', 'italic'],
-      [{ 'color': ['#000000', '#ef4444', '#3b82f6', '#22c55e'] }],
+      [{ 'header': [1, 2, 3, false] }],
+      ['bold', 'italic', 'underline', 'strike'],
+      [{ 'color': [] }, { 'background': [] }],
       [{ 'list': 'ordered'}, { 'list': 'bullet' }],
+      [{ 'align': [] }],
       ['clean']
     ],
   };

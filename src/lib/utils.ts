@@ -87,7 +87,21 @@ export function getComputedSlots(exam: any, type: 'std' | 'tt', durationOverride
   return [{ start: startTime, end: endTime, originalIdx: 0 }];
 }
 
-export const DEFAULT_TEACHER_INFO = `<p>Les surveillants sont priés de se présenter au secrétariat 15 minutes avant le début des épreuves pour récupérer les pochettes de salle et les listes d'émargement.</p><br/><p><strong>NOTE : Votre présence est obligatoire pendant les jours 07-08/05 même si vous n'êtes pas convoqués en surveillance.</strong></p>`;
+export const DEFAULT_TEACHER_INFO = `
+  <p><strong>INSTRUCTIONS GÉNÉRALES POUR LES SURVEILLANTS</strong></p>
+  <ul>
+    <li>Se présenter au secrétariat <strong>15 minutes avant</strong> le début des épreuves.</li>
+    <li>Récupérer la pochette de salle contenant les sujets, les listes d'émargement et les copies.</li>
+    <li>Vérifier l'identité des candidats à l'entrée de la salle.</li>
+    <li>Faire émarger les candidats et vérifier le nombre de copies à la fin.</li>
+  </ul>
+  <p><em>Rappel : Le port du téléphone portable est strictement interdit pour les surveillants et les candidats dans les salles d'examen.</em></p>
+`;
+
+export const DEFAULT_TEACHER_FOOTER = `
+  <p>En cas d'empêchement de dernière minute, merci de contacter le secrétariat de direction au 01.02.03.04.05 dans les plus brefs délais.</p>
+  <p>Nous vous remercions pour votre collaboration au bon déroulement de ces épreuves.</p>
+`;
 
 export const DEFAULT_STUDENT_INFO = `<ul>
 <li>Attention : Les aménagements accordés pour cet examen ne préjugent pas de la décision finale qui sera rendue par les services du Rectorat pour l'examen officiel.</li>
