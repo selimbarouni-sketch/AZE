@@ -80,32 +80,38 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
       ? db.exams.map((e, i) => ({ ...e, originalIdx: i })) 
       : filteredExams;
 
-    examsToExport.forEach((exam, idx) => {
-      if (idx > 0) doc.addPage();
-      const examIdx = (exam as any).originalIdx;
+    if (examsToExport.length === 0) {
+      alert("Aucune épreuve à exporter.");
+      return;
+    }
 
-      // Better Logo placement (Center) - Format 604x91 respecté
-      if (db.config.logo && db.config.logo.startsWith('data:image')) {
-         const logoW = 80; // A bit smaller for landscape to keep space
-         const logoH = logoW * (91 / 604);
-         try { 
-            doc.addImage(db.config.logo, 'JPEG', (pageWidth - logoW) / 2, 8, logoW, logoH); 
-         } catch(e){
-            try { doc.addImage(db.config.logo, 'PNG', (pageWidth - logoW) / 2, 8, logoW, logoH); } catch(e2){}
-         }
+    // --- PAGE 1: PLANNING MATRICIEL ---
+    
+    // Header section
+    if (db.config.logo && db.config.logo.startsWith('data:image')) {
+      const logoW = format === 'a3' ? 120 : 80;
+      const logoH = logoW * (91 / 604);
+      try { 
+        doc.addImage(db.config.logo, 'JPEG', (pageWidth - logoW) / 2, 8, logoW, logoH); 
+      } catch(e){
+        try { doc.addImage(db.config.logo, 'PNG', (pageWidth - logoW) / 2, 8, logoW, logoH); } catch(e2){}
       }
+    }
 
-      // Title Section (Centered)
-      doc.setFont("helvetica", "bold");
-      const titleFontSize = format === 'a3' ? 28 : 20;
-      doc.setFontSize(titleFontSize);
-      doc.text("PLANNING DES SURVEILLANCES", pageWidth / 2, 25, { align: 'center' });
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(format === 'a3' ? 24 : 18);
+    doc.text("PLANNING MATRICIEL DES SURVEILLANCES", pageWidth / 2, format === 'a3' ? 28 : 22, { align: 'center' });
+    
+    doc.setFontSize(format === 'a3' ? 16 : 12);
+    doc.setFont("helvetica", "normal");
+    const dateRange = allDays ? "Planning Complet" : `Journée du ${new Date(firstDay).toLocaleDateString('fr-FR')}`;
+    doc.text(`${db.config.examType} - ${dateRange}`, pageWidth / 2, format === 'a3' ? 36 : 28, { align: 'center' });
+
+    let currentY = format === 'a3' ? 45 : 35;
+
+    examsToExport.forEach((exam, idx) => {
+      const examIdx = (exam as any).originalIdx;
       
-      const subTitleFontSize = format === 'a3' ? 18 : 14;
-      doc.setFontSize(subTitleFontSize);
-      const levelLabel = exam.name.includes('DNB') ? ' [3ème]' : exam.name.includes('BAC') ? ' [Term]' : exam.name.includes('EAF') ? ' [1ère]' : '';
-      doc.text(`${exam.name}${levelLabel} (${new Date(exam.date).toLocaleDateString('fr-FR')})`, pageWidth / 2, 35, { align: 'center' });
-
       const slotsStd = getComputedSlots(exam, 'std');
       const slotsTT = getComputedSlots(exam, 'tt');
       const allPoints = new Set<string>();
@@ -116,8 +122,13 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
         gridCols.push({ start: sortedPoints[i], end: sortedPoints[i + 1] });
       }
 
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(format === 'a3' ? 14 : 11);
+      doc.text(`Épreuve: ${exam.name} - ${new Date(exam.date).toLocaleDateString('fr-FR')}`, 15, currentY);
+      currentY += 5;
+
       const tableHead = [['Salle', ...gridCols.map(c => `${c.start} - ${c.end}`)]];
-      const tableBody = sortedRooms.map(room => {
+      const tableBody = sortedRooms.filter(r => !exam.forcedRoom || r.nom === exam.forcedRoom).map(room => {
         const isRoomTT = room.isTT;
         const roomSlots = isRoomTT ? slotsTT : slotsStd;
         const roomType = isRoomTT ? 'tt' : 'std';
@@ -125,11 +136,6 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
         const row = [room.nom];
         gridCols.forEach(col => {
             let activeSlot = roomSlots.find(rs => (toMin(rs.start) <= toMin(col.start) && toMin(rs.end) >= toMin(col.end)));
-            
-            if (activeSlot && exam.forcedRoom && room.nom !== exam.forcedRoom) {
-               activeSlot = undefined;
-            }
-
             if (activeSlot) {
                 const sIdx = activeSlot.originalIdx || 0;
                 const roomSurvLimit = room.nbSurv || nbSurveillants;
@@ -138,8 +144,7 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
                     const val = db.planning[`${examIdx}_${room.nom}_${roomType}_${sIdx}_${i}`];
                     if (val) names.push(val.toUpperCase());
                 }
-                // Prepend the specific slot time for better matching with model
-                const prefix = `${activeSlot.start} - ${activeSlot.end}`;
+                const prefix = `${activeSlot.start}-${activeSlot.end}`;
                 row.push(names.length > 0 ? `${prefix}\n${names.join('\n')}` : prefix);
             } else {
                 row.push("-");
@@ -148,18 +153,14 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
         return row;
       });
 
-      // Add Volants to the body
+      // Volants
       for (let vIdx = 0; vIdx < nbVolants; vIdx++) {
           const row = [`VOLANT ${vIdx + 1}`];
-          gridCols.forEach((col, colIdx) => {
-              // Volants apply to the first slot that covers this time?
-              // Actually volants are per slot. 
-              // We find the slot for 'std' type that covers this col
+          gridCols.forEach(col => {
               const slot = slotsStd.find(rs => (toMin(rs.start) <= toMin(col.start) && toMin(rs.end) >= toMin(col.end)));
               if (slot) {
-                  // Standardize the key for volants: examIdx_VOLANT_type_slotIdx_vIdx
                   const name = db.planning[`${examIdx}_VOLANT_std_${slot.originalIdx}_${vIdx}`];
-                  row.push(name ? name.toUpperCase() : " ");
+                  row.push(name ? name.toUpperCase() : "-");
               } else {
                   row.push("-");
               }
@@ -168,66 +169,101 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
       }
 
       autoTable(doc, {
-        startY: 45,
+        startY: currentY,
         head: tableHead,
         body: tableBody,
         theme: 'grid',
-        headStyles: { 
-            fillColor: [31, 41, 55], // Darker navy for matching model
-            halign: 'center', 
-            fontSize: format === 'a3' ? 14 : 11,
-            fontStyle: 'bold'
-        },
-        styles: { 
-            fontSize: format === 'a3' ? 11 : 9, 
-            cellPadding: format === 'a3' ? 4 : 3, 
-            halign: 'center', 
-            valign: 'middle', 
-            fontStyle: 'normal',
-            textColor: [31, 41, 55]
-        },
-        columnStyles: { 
-            0: { halign: 'left', fontStyle: 'bold', cellWidth: format === 'a3' ? 40 : 25, fillColor: [249, 250, 251] } 
-        },
+        headStyles: { fillColor: [31, 41, 55], halign: 'center', fontSize: format === 'a3' ? 10 : 8, fontStyle: 'bold' },
+        styles: { fontSize: format === 'a3' ? 9 : 7, cellPadding: 2, halign: 'center', valign: 'middle', textColor: [31, 41, 55] },
+        columnStyles: { 0: { halign: 'left', fontStyle: 'bold', cellWidth: format === 'a3' ? 35 : 20, fillColor: [249, 250, 251] } },
         didParseCell: (data: any) => {
-            // Apply bold to teacher names (anything after the first line)
             if (data.section === 'body' && data.column.index > 0) {
                 const content = data.cell.text.join('\n').trim();
-                // Check if the cell has teachers assigned (usually prefix followed by newline and names)
-                // If it only has the time prefix (HH:MM - HH:MM) or is empty/-, we gray it out
                 const hasTeachers = data.cell.text.length > 1 && data.cell.text[1].trim() !== "";
                 const isVolant = data.row.raw[0].toString().startsWith('VOLANT');
                 const volantAssigned = isVolant && content !== "" && content !== "-";
-
                 if (content === '-' || (!hasTeachers && !isVolant) || (isVolant && !volantAssigned)) {
-                    data.cell.styles.fillColor = [240, 240, 240];
-                    data.cell.styles.textColor = [200, 200, 200];
+                    data.cell.styles.fillColor = [245, 245, 245];
+                    data.cell.styles.textColor = [180, 180, 180];
                 } else if (data.cell.text.length > 1 || volantAssigned) {
                     data.cell.styles.fontStyle = 'bold';
+                    data.cell.styles.fillColor = [240, 253, 244]; // Light green hit for assigned
                 }
             }
-        }
+        },
+        margin: { left: 10, right: 10 }
       });
 
-      const footerY = doc.internal.pageSize.getHeight() - 10;
-      doc.setFontSize(8);
-      doc.setFont("helvetica", "normal");
-      doc.setTextColor(150);
-      doc.text(`Généré le ${new Date().toLocaleDateString('fr-FR')} - Page ${doc.getNumberOfPages()}`, 15, footerY);
-
-      // Signature
-      if (db.config.signatureImage) {
-        try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 55, pageHeight - 45, 40, 20); } catch(e){}
-      }
-      doc.setFontSize(10);
-      doc.setFont("helvetica", "bold");
-      doc.setTextColor(0);
-      doc.text(db.config.director.name, pageWidth - 35, pageHeight - 20, { align: 'center' });
-      doc.setFont("helvetica", "normal");
-      doc.text(db.config.director.civ, pageWidth - 35, pageHeight - 15, { align: 'center' });
+      currentY = (doc as any).lastAutoTable.finalY + 10;
+      
+      // If next table won't fit, it will autoTable onto next page, but we want to stick to Page 1 if possible
+      // In A3 landscape, we have a lot of height.
     });
 
-    doc.save(`Planning_Surveillance_${db.config.examType}.pdf`);
+    // --- PAGE 2: TEACHER WORKLOAD / DISPONIBILITÉS ---
+    doc.addPage();
+    const workload: Record<string, { assigned: number; matiere: string }> = {};
+    db.teachers.forEach(t => workload[`${t.nom} ${t.prenom}`] = { assigned: 0, matiere: t.matiere });
+
+    Object.entries(db.planning).forEach(([key, name]) => {
+      if (!name || key.includes('VOLANT')) return;
+      const parts = key.split('_');
+      const exIdx = parseInt(parts[0]);
+      const exam = db.exams[exIdx];
+      if (!exam) return;
+      const type = parts[2] as 'std' | 'tt';
+      const sIdx = parseInt(parts[3]);
+      const slot = getComputedSlots(exam, type).find(s => s.originalIdx === sIdx);
+      if (slot) {
+        workload[name].assigned += (toMin(slot.end) - toMin(slot.start));
+      }
+    });
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(format === 'a3' ? 20 : 16);
+    doc.text("RÉCAPITULATIF DES CHARGES ET DISPONIBILITÉS", pageWidth / 2, 20, { align: 'center' });
+
+    const workloadTableData = Object.entries(workload)
+      .sort((a,b) => b[1].assigned - a[1].assigned)
+      .map(([name, data]) => {
+        const h = Math.floor(data.assigned / 60);
+        const m = data.assigned % 60;
+        return [
+          name.toUpperCase(),
+          data.matiere,
+          `${h}h${m.toString().padStart(2, '0')}`,
+          data.assigned > 0 ? "MOBILISÉ" : "DISPONIBLE"
+        ];
+      });
+
+    autoTable(doc, {
+      startY: 35,
+      head: [['Professeur', 'Matière', 'Charge Totale', 'Statut']],
+      body: workloadTableData,
+      theme: 'grid',
+      headStyles: { fillColor: [79, 70, 229], halign: 'center' },
+      styles: { fontSize: format === 'a3' ? 11 : 9, cellPadding: 3 },
+      columnStyles: {
+        2: { halign: 'center', fontStyle: 'bold' },
+        3: { halign: 'center' }
+      },
+      didParseCell: (data) => {
+        if (data.section === 'body' && data.column.index === 3) {
+          if (data.cell.text[0] === 'DISPONIBLE') {
+            data.cell.styles.textColor = [5, 150, 105];
+            data.cell.styles.fontStyle = 'bold';
+          }
+        }
+      }
+    });
+
+    // Signatures / Footer
+    const footerY = doc.internal.pageSize.getHeight() - 15;
+    doc.setFontSize(8);
+    doc.setTextColor(150);
+    doc.text(`Export matriciel - ${db.config.schoolName} - Page 1 & 2`, 15, footerY);
+
+    doc.save(`Planning_Matriciel_${format.toUpperCase()}_${db.config.examType}.pdf`);
   };
 
   const generateTeacherPlanningPDF = () => {
@@ -842,7 +878,7 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
                 className="flex items-center gap-2 bg-indigo-50 text-indigo-700 px-4 py-2.5 rounded-xl font-bold hover:bg-indigo-100 transition-all text-xs border border-indigo-100 shadow-sm"
               >
                 <Printer size={16} />
-                Planning Complet A3
+                Planning Matriciel A3
              </button>
 
               <button 
