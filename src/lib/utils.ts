@@ -87,6 +87,19 @@ export function getComputedSlots(exam: any, type: 'std' | 'tt', durationOverride
   return [{ start: startTime, end: endTime, originalIdx: 0 }];
 }
 
+export const DEFAULT_TEACHER_INFO = `Les surveillants sont priés de se présenter au secrétariat 15 minutes avant le début des épreuves pour récupérer les pochettes de salle et les listes d'émargement.
+
+NOTE : Votre présence est obligatoire pendant les jours 07-08/05 même si vous n'êtes pas convoqués en surveillance.`;
+
+export const DEFAULT_STUDENT_INFO = `- Attention : Les aménagements accordés pour cet examen ne préjugent pas de la décision finale qui sera rendue par les services du Rectorat pour l'examen officiel.
+- Présence obligatoire 15 minutes avant le début des épreuves.
+- Pièce d'identité ou carnet de correspondance obligatoire.
+- Sacs et téléphones portables éteints à déposer à l'entrée.
+- Toute tentative de fraude sera sanctionnée.
+- Le silence est exigé dès l'entrée en salle d'examen.
+- La calculatrice est autorisée sauf mention contraire sur le sujet.
+- Sortie autorisée après 1h d'épreuve et jusqu'à 30 minutes avant la fin de l'examen.`;
+
 /**
  * Shuffles an array deterministically based on a seed.
  * Useful for changing room plans every session.

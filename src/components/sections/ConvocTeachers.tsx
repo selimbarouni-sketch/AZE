@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { DB } from '../../types';
 import { Mail, GraduationCap, Printer, AlertCircle, ClipboardCheck } from 'lucide-react';
-import { cn, getComputedSlots, toMin } from '../../lib/utils';
+import { cn, getComputedSlots, toMin, DEFAULT_TEACHER_INFO } from '../../lib/utils';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 
@@ -11,14 +11,11 @@ interface SectionProps {
 }
 
 export function ConvocTeachers({ db, updateDb }: SectionProps) {
-  const [teacherConvocInfo, setTeacherConvocInfo] = useState(db.config.txtConvocProfsInfo || `Les surveillants sont priés de se présenter au secrétariat 15 minutes avant le début des épreuves pour récupérer les pochettes de salle et les listes d'émargement.
-
-NOTE : Votre présence est obligatoire pendant les jours 07-08/05 même si vous n'êtes pas convoqués en surveillance.`);
-
   const handleInfoChange = (val: string) => {
-    setTeacherConvocInfo(val);
     updateDb(prev => ({ ...prev, config: { ...prev.config, txtConvocProfsInfo: val } }));
   };
+
+  const currentTeacherInfo = db.config.txtConvocProfsInfo || DEFAULT_TEACHER_INFO;
 
   const generateOralPDF = () => {
     if (!db.oralConfig || db.oralConfig.juries.length === 0) {
@@ -251,7 +248,7 @@ NOTE : Votre présence est obligatoire pendant les jours 07-08/05 même si vous 
       doc.setFont("helvetica", "normal");
       doc.setFontSize(10);
       
-      const infoList = teacherConvocInfo.split('\n');
+      const infoList = currentTeacherInfo.split('\n');
       let currentY = finalY + 7;
       infoList.forEach(line => {
           const splitLine = doc.splitTextToSize(line, pageWidth - 30);
@@ -263,13 +260,6 @@ NOTE : Votre présence est obligatoire pendant les jours 07-08/05 même si vous 
       const printDate = db.config.printDate || new Date().toLocaleDateString('fr-FR');
       doc.setFontSize(10);
       doc.text(`Fait à ${db.config.city || "Djerba"}, le ${printDate}`, pageWidth - 15, sigY, { align: 'right' });
-
-      // Note obligatoire
-      doc.setFont("helvetica", "bolditalic");
-      doc.setFontSize(9);
-      doc.setTextColor(220, 38, 38); // Red-600
-      doc.text("NOTE : Votre présence est obligatoire pendant les jours 07-08/05 même si vous n'êtes pas convoqués en surveillance.", 15, pageHeight - 65);
-      doc.setTextColor(0);
 
       doc.setFont("helvetica", "bold");
       doc.text(`${db.config.director.civ}`, pageWidth - 15, sigY + 8, { align: 'right' });
@@ -306,7 +296,7 @@ NOTE : Votre présence est obligatoire pendant les jours 07-08/05 même si vous 
           
           <div className="relative group">
             <textarea 
-              value={teacherConvocInfo}
+              value={currentTeacherInfo}
               onChange={(e) => handleInfoChange(e.target.value)}
               className="w-full h-48 p-6 bg-slate-50 border-none rounded-[2rem] font-sans text-sm leading-relaxed text-slate-600 focus:ring-2 focus:ring-indigo-500/20 outline-none transition-all shadow-inner placeholder:text-slate-300"
               placeholder="Saisissez ici les instructions pour le personnel..."

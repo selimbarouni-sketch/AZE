@@ -424,6 +424,24 @@ export function Configuration({ db, updateDb }: SectionProps) {
         <h3 className="text-xl font-bold text-slate-800 mb-6 tracking-tight">Personnalisation des Documents</h3>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
           <div className="space-y-4">
+            <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest">Convocations ÉLÈVES (Consignes)</label>
+            <textarea 
+              value={db.config.txtConvocInfo || ""}
+              onChange={(e) => handleConfigChange('txtConvocInfo', e.target.value)}
+              placeholder="Consignes figurant sur les convocations élèves..."
+              className="w-full h-48 bg-slate-50 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-indigo-500 outline-none transition-all"
+            />
+          </div>
+          <div className="space-y-4">
+            <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest">Convocations SURVEILLANTS (Consignes)</label>
+            <textarea 
+              value={db.config.txtConvocProfsInfo || ""}
+              onChange={(e) => handleConfigChange('txtConvocProfsInfo', e.target.value)}
+              placeholder="Consignes figurant sur les convocations surveillants..."
+              className="w-full h-48 bg-slate-50 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-indigo-500 outline-none transition-all"
+            />
+          </div>
+          <div className="space-y-4">
             <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest">Contenu "Pochette d'Organisation"</label>
             <textarea 
               value={db.config.txtPochetteOrga || ""}

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { DB } from '../../types';
 import { Mail, FileText, Printer, AlertTriangle, ClipboardCheck } from 'lucide-react';
-import { cn, getComputedSlots, getLevelRank, shuffleArray } from '../../lib/utils';
+import { cn, getComputedSlots, getLevelRank, shuffleArray, DEFAULT_STUDENT_INFO } from '../../lib/utils';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 
@@ -12,16 +12,14 @@ interface SectionProps {
 
 export function ConvocStudents({ db, updateDb }: SectionProps) {
   const [levelFilter, setLevelFilter] = useState<'all' | '3' | '1' | 't'>('all');
-  const [convocInfo, setConvocInfo] = useState(db.config.txtConvocInfo || `- Attention : Les aménagements accordés pour cet examen ne préjugent pas de la décision finale qui sera rendue par les services du Rectorat pour l'examen officiel.
-- Présence obligatoire 15 minutes avant le début des épreuves.
-- Pièce d'identité ou carnet de correspondance obligatoire.
-- Sacs et téléphones portables éteints à déposer à l'entrée.
-- Toute tentative de fraude sera sanctionnée.
-- Le silence est exigé dès l'entrée en salle d'examen.
-- La calculatrice est autorisée sauf mention contraire sur le sujet.
-- Sortie autorisée après 1h d'épreuve et jusqu'à 30 minutes avant la fin de l'examen.`);
 
-    const TLE_MAPPING: Record<string, string[]> = {
+  const handleInfoChange = (val: string) => {
+    updateDb(prev => ({ ...prev, config: { ...prev.config, txtConvocInfo: val } }));
+  };
+
+  const currentConvocInfo = db.config.txtConvocInfo || DEFAULT_STUDENT_INFO;
+
+  const TLE_MAPPING: Record<string, string[]> = {
         "ADAIEL SAFI RAHMAN": ["MATHS", "SES"],
         "ANANE DALIA": ["MATHS", "PC"],
         "BACHAR LINA": ["MATHS", "HGGSP"],
@@ -83,11 +81,6 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
         // Default: Specialty 1 for Tle
         return mapping ? mapping[0] : (s.specialty1 || s.specialty || "-");
     };
-
-  const handleInfoChange = (val: string) => {
-    setConvocInfo(val);
-    updateDb(prev => ({ ...prev, config: { ...prev.config, txtConvocInfo: val } }));
-  };
 
   const generatePDF = () => {
     const students = db.students.filter(s => {
@@ -228,7 +221,7 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
       doc.setFont("helvetica", "normal");
       doc.setFontSize(10);
       
-      const infoList = convocInfo.split('\n');
+      const infoList = currentConvocInfo.split('\n');
       let currentY = nextY + 7;
       infoList.forEach(line => {
           const splitLine = doc.splitTextToSize(line, pageWidth - 35);
@@ -893,7 +886,7 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
           
           <div className="relative group">
             <textarea 
-              value={convocInfo}
+              value={currentConvocInfo}
               onChange={(e) => handleInfoChange(e.target.value)}
               className="w-full h-96 p-6 bg-slate-50 border-none rounded-[2rem] font-sans text-sm leading-relaxed text-slate-600 focus:ring-2 focus:ring-indigo-500/20 outline-none transition-all shadow-inner placeholder:text-slate-300"
               placeholder="Saisissez ici les consignes officielles..."

@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { DB, Teacher, Exam, Slot } from '../../types';
 import { Calendar, HelpCircle, UserCheck, Trash2, FileText, LayoutGrid, Wand2, AlertTriangle, Printer, Search } from 'lucide-react';
-import { cn, getComputedSlots, toMin, addMinutes } from '../../lib/utils';
+import { cn, getComputedSlots, toMin, addMinutes, DEFAULT_TEACHER_INFO } from '../../lib/utils';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 
@@ -471,9 +471,7 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
       doc.setFont("helvetica", "normal");
       doc.setFontSize(10);
       
-      const teacherConvocInfo = db.config.txtConvocProfsInfo || `Les surveillants sont priés de se présenter au secrétariat 15 minutes avant le début des épreuves pour récupérer les pochettes de salle et les listes d'émargement.
-
-NOTE : Votre présence est obligatoire pendant les jours 07-08/05 même si vous n'êtes pas convoqués en surveillance.`;
+      const teacherConvocInfo = db.config.txtConvocProfsInfo || DEFAULT_TEACHER_INFO;
       const infoList = teacherConvocInfo.split('\n');
       let currentY = finalY + 7;
       infoList.forEach(line => {
@@ -1336,15 +1334,9 @@ NOTE : Votre présence est obligatoire pendant les jours 07-08/05 même si vous 
         </div>
         <div className="flex-1">
           <h4 className="text-sm font-black text-indigo-900 uppercase tracking-widest mb-2">Consignes Générales Surveillance</h4>
-          <p className="text-sm text-indigo-700/80 leading-relaxed font-medium">
-            Les surveillants sont priés de se présenter au secrétariat 15 minutes avant le début des épreuves pour récupérer les pochettes de salle et les listes d'émargement.
+          <p className="text-sm text-indigo-700/80 leading-relaxed font-medium whitespace-pre-line">
+            {db.config.txtConvocProfsInfo || DEFAULT_TEACHER_INFO}
           </p>
-          <div className="mt-3 flex items-center gap-2 px-3 py-1.5 bg-rose-50 text-rose-700 rounded-lg w-fit border border-rose-100">
-            <AlertTriangle size={14} className="animate-pulse" />
-            <span className="text-[10px] font-black uppercase tracking-widest">
-              IMPORTANT : Présence obligatoire les 07-08/05 pour toute l'équipe.
-            </span>
-          </div>
         </div>
       </div>
 
