@@ -56,10 +56,11 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
 
     const getResSpec = (s: any, exam: any) => {
         if (getLevelRank(s.classe) !== 30) return "";
+        const examName = (exam.name || "").toLowerCase();
+        if (examName.includes('philo')) return "";
+
         const fullName = `${s.nom.trim().toUpperCase()} ${s.prenom.trim().toUpperCase()}`;
         const mapping = TLE_MAPPING[fullName];
-        
-        const examName = (exam.name || "").toLowerCase();
         
         // Priority 1: Direct mapping if it's a numbered specialty exam
         if (examName.includes('spécialité 1') || examName.includes('spé 1')) {

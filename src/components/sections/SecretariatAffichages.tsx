@@ -1150,11 +1150,11 @@ export function SecretariatAffichages({ db }: SectionProps) {
             doc.text("PLAN DE SALLE", halfWidth / 2, 25, { align: 'center' });
             
             const count = sortedStudents.length;
-            const cols = count > 45 ? 6 : (count > 32 ? 5 : 4);
+            const cols = count > 50 ? 7 : (count > 40 ? 6 : (count > 25 ? 5 : 4));
             const cellW = (halfWidth - 30) / cols;
-            const cellH = count > 40 ? 14 : 18;
+            const cellH = count > 55 ? 10 : (count > 45 ? 12 : (count > 35 ? 15 : 18));
             
-            const startY = 40;
+            const startY = 35;
             
             sortedStudents.forEach((s, idx) => {
                 const cIdx = idx % cols;
@@ -1165,14 +1165,14 @@ export function SecretariatAffichages({ db }: SectionProps) {
                 doc.setDrawColor(200); doc.setLineWidth(0.1);
                 doc.rect(px + 1, py + 1, cellW - 2, cellH - 2);
                 
-                doc.setFontSize(count > 40 ? 6 : 7.5);
+                doc.setFontSize(count > 50 ? 5.5 : (count > 40 ? 6.5 : 7.5));
                 doc.text(s.nom.toUpperCase(), px + cellW/2, py + (cellH * 0.35), { align: 'center' });
-                doc.setFontSize(count > 40 ? 4.5 : 5.5);
+                doc.setFontSize(count > 50 ? 4 : (count > 40 ? 5 : 6));
                 doc.text(s.prenom, px + cellW/2, py + (cellH * 0.65), { align: 'center' });
                 
                 const spec = getResSpec(s, exam);
                 if (spec && spec !== "-") {
-                    doc.setFontSize(count > 40 ? 4 : 5);
+                    doc.setFontSize(count > 50 ? 3.5 : (count > 40 ? 4.5 : 5.5));
                     doc.setFont("helvetica", "italic");
                     doc.text(spec.toUpperCase(), px + cellW/2, py + (cellH * 0.9), { align: 'center' });
                     doc.setFont("helvetica", "bold"); 
@@ -1202,8 +1202,8 @@ export function SecretariatAffichages({ db }: SectionProps) {
                 body: tableBody,
                 theme: 'grid',
                 styles: { 
-                    fontSize: sortedStudents.length > 40 ? 5 : (sortedStudents.length > 30 ? 6 : 7), 
-                    cellPadding: sortedStudents.length > 40 ? 0.8 : (sortedStudents.length > 30 ? 1.5 : 2) 
+                    fontSize: sortedStudents.length > 55 ? 4 : (sortedStudents.length > 40 ? 5 : (sortedStudents.length > 30 ? 6 : 7)), 
+                    cellPadding: sortedStudents.length > 55 ? 0.5 : (sortedStudents.length > 40 ? 0.8 : (sortedStudents.length > 30 ? 1.5 : 2)) 
                 },
                 headStyles: { 
                     fillColor: [50, 50, 50], 
@@ -1212,7 +1212,7 @@ export function SecretariatAffichages({ db }: SectionProps) {
                 },
                 columnStyles: { 
                     0: { cellWidth: 8 },
-                    4: { minCellHeight: sortedStudents.length > 40 ? 6 : (sortedStudents.length > 30 ? 8 : 10) } 
+                    4: { minCellHeight: sortedStudents.length > 55 ? 5 : (sortedStudents.length > 40 ? 7 : (sortedStudents.length > 30 ? 8 : 10)) } 
                 }
             });
 
@@ -1241,6 +1241,86 @@ export function SecretariatAffichages({ db }: SectionProps) {
 
     doc.deletePage(1);
     doc.save(`PV_SALLES_A3_${db.config.examType}.pdf`);
+  };
+
+  const generateEtiquettesSession = (cat: 'DNB' | 'BAC' | 'EAF' | 'ALL' = 'ALL') => {
+    const hasDistribution = Object.values(db.distribution).some(list => list.length > 0);
+    if (!hasDistribution) {
+      alert("Erreur : Aucune répartition d'élèves. Veuillez d'abord effectuer la répartition.");
+      return;
+    }
+
+    const doc = new jsPDF({ orientation: 'portrait', format: 'a4' });
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+    const cols = 2; const rows = 4;
+    const labelWidth = pageWidth / cols;
+    const labelHeight = pageHeight / rows;
+
+    let currentLabel = 0;
+    let pageAdded = false;
+
+    db.rooms.filter(r => db.distribution[r.nom]?.length > 0).forEach((room) => {
+        if (roomFilter !== 'ALL' && room.nom !== roomFilter) return;
+
+        let students = [...(db.distribution[room.nom] || [])].sort((a, b) => a.nom.localeCompare(b.nom));
+        
+        // Filter by category
+        if (cat !== 'ALL') {
+            students = students.filter(s => {
+                const rank = getLevelRank(s.classe);
+                if (cat === 'DNB') return rank === 10;
+                if (cat === 'EAF') return rank === 20;
+                if (cat === 'BAC') return rank === 30;
+                return true;
+            });
+        }
+
+        if (classFilter !== 'ALL') students = students.filter(s => s.classe === classFilter);
+
+        students.forEach((student) => {
+            if (currentLabel % (cols * rows) === 0) {
+                doc.addPage();
+                pageAdded = true;
+            }
+
+            const colIdx = currentLabel % cols;
+            const rowIdx = Math.floor(currentLabel / cols) % rows;
+            const x = colIdx * labelWidth;
+            const y = rowIdx * labelHeight;
+
+            doc.setDrawColor(200); doc.setLineWidth(0.1);
+            doc.rect(x + 5, y + 5, labelWidth - 10, labelHeight - 10);
+
+            if (db.config.logo) {
+                try { doc.addImage(db.config.logo, 'PNG', x + 10, y + 10, 35, 6); } catch(e){}
+            }
+            doc.setFontSize(8); doc.text(db.config.schoolName, x + labelWidth - 10, y + 15, { align: 'right' });
+
+            doc.setFontSize(14); doc.setFont("helvetica", "bold");
+            doc.text(student.nom.toUpperCase(), x + labelWidth/2, y + labelHeight/2 - 5, { align: 'center' });
+            doc.text(student.prenom, x + labelWidth/2, y + labelHeight/2 + 3, { align: 'center' });
+
+            doc.setFontSize(10); doc.setFont("helvetica", "normal");
+            doc.text(`Classe : ${student.classe}`, x + labelWidth/2, y + labelHeight/2 + 12, { align: 'center' });
+
+            doc.setFontSize(9); doc.setFont("helvetica", "bold");
+            doc.setTextColor(79, 70, 229);
+            const specStr = [student.specialty1, student.specialty2].filter(Boolean).join(' / ') || student.specialty || "-";
+            doc.text(specStr, x + labelWidth/2, y + labelHeight/2 + 20, { align: 'center' });
+            doc.setTextColor(0);
+
+            doc.setFontSize(10); doc.text(`SALLE : ${room.nom}`, x + labelWidth/2, y + labelHeight - 15, { align: 'center' });
+            currentLabel++;
+        });
+    });
+
+    if (pageAdded) {
+        doc.deletePage(1);
+        doc.save(`Etiquettes_Globales_${cat}_${db.config.year}.pdf`);
+    } else {
+        alert("Aucun élève trouvé pour cette sélection.");
+    }
   };
 
   return (
@@ -1454,13 +1534,43 @@ export function SecretariatAffichages({ db }: SectionProps) {
                 <p className="text-sm text-slate-500 mb-8 max-w-xs">
                     Étiquettes individuelles par élève (Nom, Classe, Spécialité) pour placement sur les tables.
                 </p>
-                <button 
-                   onClick={generateEtiquettesSalles}
-                   className="w-full flex items-center justify-center gap-3 py-4 bg-sky-600 text-white rounded-2xl font-black uppercase tracking-widest text-[10px] hover:bg-sky-700 transition-all shadow-lg shadow-sky-100 active:scale-95"
-                >
-                    <Printer size={16} />
-                    Imprimer Étiquettes
-                </button>
+                
+                <div className="flex flex-col gap-3 w-full">
+                  <button 
+                     onClick={generateEtiquettesSalles}
+                     className="w-full flex items-center justify-center gap-3 py-4 bg-sky-600 text-white rounded-2xl font-black uppercase tracking-widest text-[9px] hover:bg-sky-700 transition-all shadow-lg shadow-sky-100 active:scale-95"
+                  >
+                      <Printer size={16} />
+                      Étiquettes par Matière
+                  </button>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <button 
+                       onClick={() => generateEtiquettesSession('DNB')}
+                       className="flex items-center justify-center gap-2 py-3 bg-indigo-50 text-indigo-700 rounded-xl font-bold uppercase tracking-widest text-[8px] hover:bg-indigo-100 transition-all"
+                    >
+                        DNB
+                    </button>
+                    <button 
+                       onClick={() => generateEtiquettesSession('BAC')}
+                       className="flex items-center justify-center gap-2 py-3 bg-rose-50 text-rose-700 rounded-xl font-bold uppercase tracking-widest text-[8px] hover:bg-rose-100 transition-all"
+                    >
+                        BAC
+                    </button>
+                    <button 
+                       onClick={() => generateEtiquettesSession('EAF')}
+                       className="flex items-center justify-center gap-2 py-3 bg-amber-50 text-amber-700 rounded-xl font-bold uppercase tracking-widest text-[8px] hover:bg-amber-100 transition-all"
+                    >
+                        EAF
+                    </button>
+                    <button 
+                       onClick={() => generateEtiquettesSession('ALL')}
+                       className="flex items-center justify-center gap-2 py-3 bg-slate-100 text-slate-700 rounded-xl font-bold uppercase tracking-widest text-[8px] hover:bg-slate-200 transition-all"
+                    >
+                        TOUT
+                    </button>
+                  </div>
+                </div>
             </div>
 
             {/* Listes Affichage */}
