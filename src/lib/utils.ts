@@ -129,6 +129,7 @@ export function renderRichText(
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<\/p>/gi, '\n')
     .replace(/<p[^>]*>/gi, '')
+    .replace(/<\/li>/gi, '</li>\n') // Ensure newline after list items
     .replace(/<\/div>/gi, '\n')
     .replace(/<div[^>]*>/gi, '')
     .trim();

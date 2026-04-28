@@ -128,3 +128,27 @@
 [class^="theme-"]:not(.theme-midnight) .border-slate-200 {
   border-color: var(--border-color) !important;
 }
+
+/* Custom styles for ReactQuill 3.8.3 / react-quill-new to match the app's aesthetic */
+.editor-container .ql-toolbar {
+  border: none !important;
+  background: white !important;
+  border-bottom: 1px solid #f1f5f9 !important;
+  padding: 8px 16px !important;
+}
+
+.editor-container .ql-container {
+  border: none !important;
+  background: white !important;
+  font-family: inherit !important;
+}
+
+.editor-container .ql-editor {
+  min-height: 150px;
+  padding: 16px !important;
+  font-family: inherit !important;
+}
+
+.editor-container .ql-editor p {
+  margin-bottom: 0.5em;
+}
