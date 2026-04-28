@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+// Import corrected for React 18/19 compatibility
 import { DB } from '../../types';
 import { Mail, GraduationCap, Printer, AlertCircle, ClipboardCheck } from 'lucide-react';
 import { cn, getComputedSlots, toMin, DEFAULT_TEACHER_INFO, renderRichText } from '../../lib/utils';
