@@ -11,7 +11,9 @@ interface SectionProps {
 }
 
 export function ConvocTeachers({ db, updateDb }: SectionProps) {
-  const [teacherConvocInfo, setTeacherConvocInfo] = useState(db.config.txtConvocProfsInfo || `Les surveillants sont priés de se présenter au secrétariat 15 minutes avant le début des épreuves pour récupérer les pochettes de salle et les listes d'émargement.`);
+  const [teacherConvocInfo, setTeacherConvocInfo] = useState(db.config.txtConvocProfsInfo || `Les surveillants sont priés de se présenter au secrétariat 15 minutes avant le début des épreuves pour récupérer les pochettes de salle et les listes d'émargement.
+
+NOTE : Votre présence est obligatoire pendant les jours 07-08/05 même si vous n'êtes pas convoqués en surveillance.`);
 
   const handleInfoChange = (val: string) => {
     setTeacherConvocInfo(val);
