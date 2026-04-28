@@ -468,17 +468,39 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
       doc.setFont("helvetica", "bold");
       doc.setFontSize(11);
       doc.text("CONSIGNES :", 15, finalY);
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(10);
+      const format = db.config.convocProfsInfoFormat || {};
+      const fSize = format.fontSize || 10;
+      const fName = format.fontName || "helvetica";
+      const fColor = format.fontColor || "#000000";
+      const fAlign = format.align || "left";
+
+      doc.setFont(fName, "normal");
+      doc.setFontSize(fSize);
+      if (fColor.startsWith('#')) {
+          doc.setTextColor(fColor);
+      }
       
       const teacherConvocInfo = db.config.txtConvocProfsInfo || DEFAULT_TEACHER_INFO;
       const infoList = teacherConvocInfo.split('\n');
       let currentY = finalY + 7;
+      
       infoList.forEach(line => {
           const splitLine = doc.splitTextToSize(line, pageWidth - 30);
-          doc.text(splitLine, 15, currentY);
-          currentY += (splitLine.length * 6);
+          splitLine.forEach((l: string) => {
+              let xPos = 15;
+              if (fAlign === 'center') xPos = pageWidth / 2;
+              if (fAlign === 'right') xPos = pageWidth - 15;
+              
+              doc.text(l, xPos, currentY, { 
+                align: fAlign as any,
+                ...(fAlign === 'justify' ? { maxWidth: pageWidth - 30 } : {})
+              });
+              currentY += (fSize * 0.5);
+          });
+          currentY += 2;
       });
+
+      doc.setTextColor(0);
 
       const sigY = Math.max(currentY + 20, pageHeight - 55);
       const printDate = db.config.printDate || new Date().toLocaleDateString('fr-FR');
@@ -1327,16 +1349,67 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
         </div>
       </div>
 
-      {/* Consignes Alert Box */}
-      <div className="bg-indigo-50/50 border border-indigo-100 rounded-[2rem] p-6 mb-8 flex items-start gap-4 shadow-sm">
-        <div className="p-3 bg-white rounded-2xl text-indigo-600 shadow-sm">
-          <HelpCircle size={24} />
+      <div className="bg-indigo-50/50 border border-indigo-100 rounded-[2rem] p-8 mb-8 shadow-sm">
+        <div className="flex items-center justify-between mb-6">
+          <div className="flex items-center gap-3">
+            <div className="p-2 bg-white rounded-xl text-indigo-600 shadow-sm">
+              <FileText size={20} />
+            </div>
+            <h4 className="text-sm font-black text-indigo-900 uppercase tracking-widest">Consignes Générales & Personnalisation</h4>
+          </div>
+          
+          <div className="flex gap-2">
+            <select 
+              value={db.config.convocProfsInfoFormat?.fontName || "helvetica"}
+              onChange={(e) => updateDb(prev => ({ ...prev, config: { ...prev.config, convocProfsInfoFormat: { ...prev.config.convocProfsInfoFormat, fontName: e.target.value } } }))}
+              className="text-[10px] bg-white border border-indigo-100 rounded-lg p-1.5 font-bold outline-none shadow-sm"
+            >
+              <option value="helvetica">Sans-serif</option>
+              <option value="times">Serif</option>
+              <option value="courier">Monospace</option>
+            </select>
+            <input 
+              type="number"
+              value={db.config.convocProfsInfoFormat?.fontSize || 10}
+              onChange={(e) => updateDb(prev => ({ ...prev, config: { ...prev.config, convocProfsInfoFormat: { ...prev.config.convocProfsInfoFormat, fontSize: parseInt(e.target.value) } } }))}
+              className="w-12 text-[10px] bg-white border border-indigo-100 rounded-lg p-1.5 font-bold text-center outline-none shadow-sm"
+              min="6" max="30"
+            />
+            <input 
+              type="color"
+              value={db.config.convocProfsInfoFormat?.fontColor || "#000000"}
+              onChange={(e) => updateDb(prev => ({ ...prev, config: { ...prev.config, convocProfsInfoFormat: { ...prev.config.convocProfsInfoFormat, fontColor: e.target.value } } }))}
+              className="w-8 h-8 bg-transparent border-none rounded cursor-pointer overflow-hidden"
+            />
+            <select 
+              value={db.config.convocProfsInfoFormat?.align || "left"}
+              onChange={(e) => updateDb(prev => ({ ...prev, config: { ...prev.config, convocProfsInfoFormat: { ...prev.config.convocProfsInfoFormat, align: e.target.value as any } } }))}
+              className="text-[10px] bg-white border border-indigo-100 rounded-lg p-1.5 font-bold outline-none shadow-sm"
+            >
+              <option value="left">Gauche</option>
+              <option value="center">Centre</option>
+              <option value="right">Droite</option>
+              <option value="justify">Justifié</option>
+            </select>
+          </div>
         </div>
-        <div className="flex-1">
-          <h4 className="text-sm font-black text-indigo-900 uppercase tracking-widest mb-2">Consignes Générales Surveillance</h4>
-          <p className="text-sm text-indigo-700/80 leading-relaxed font-medium whitespace-pre-line">
-            {db.config.txtConvocProfsInfo || DEFAULT_TEACHER_INFO}
-          </p>
+
+        <div className="relative group">
+          <textarea 
+            value={db.config.txtConvocProfsInfo || DEFAULT_TEACHER_INFO}
+            onChange={(e) => updateDb(prev => ({ ...prev, config: { ...prev.config, txtConvocProfsInfo: e.target.value } }))}
+            className="w-full h-32 p-6 bg-white/50 border-none rounded-2xl font-sans text-sm leading-relaxed text-slate-600 focus:ring-2 focus:ring-indigo-500/20 outline-none transition-all shadow-inner placeholder:text-slate-300"
+            style={{
+              fontFamily: (db.config.convocProfsInfoFormat?.fontName === 'times' ? 'serif' : db.config.convocProfsInfoFormat?.fontName === 'courier' ? 'monospace' : 'sans-serif'),
+              fontSize: `${db.config.convocProfsInfoFormat?.fontSize || 14}px`,
+              color: db.config.convocProfsInfoFormat?.fontColor || '#475569',
+              textAlign: (db.config.convocProfsInfoFormat?.align || 'left') as any
+            }}
+            placeholder="Saisissez ici les instructions pour le personnel..."
+          />
+          <div className="absolute top-4 right-4 text-[10px] font-bold text-indigo-300 group-focus-within:text-indigo-500 transition-colors uppercase tracking-widest">
+            Mode Édition Enrichie
+          </div>
         </div>
       </div>
 

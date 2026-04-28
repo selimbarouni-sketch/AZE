@@ -423,22 +423,109 @@ export function Configuration({ db, updateDb }: SectionProps) {
       <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-100">
         <h3 className="text-xl font-bold text-slate-800 mb-6 tracking-tight">Personnalisation des Documents</h3>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+          {/* Section ÉLÈVES */}
           <div className="space-y-4">
-            <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest">Convocations ÉLÈVES (Consignes)</label>
+            <div className="flex items-center justify-between">
+              <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest text-indigo-600">Convocations ÉLÈVES</label>
+              <div className="flex gap-2">
+                <select 
+                  value={db.config.convocInfoFormat?.fontName || "helvetica"}
+                  onChange={(e) => handleConfigChange('convocInfoFormat', { ...db.config.convocInfoFormat, fontName: e.target.value })}
+                  className="text-[10px] bg-slate-50 border-none rounded-lg p-1 font-bold outline-none"
+                >
+                  <option value="helvetica">Sans-serif</option>
+                  <option value="times">Serif</option>
+                  <option value="courier">Monospace</option>
+                </select>
+                <input 
+                  type="number"
+                  value={db.config.convocInfoFormat?.fontSize || 10}
+                  onChange={(e) => handleConfigChange('convocInfoFormat', { ...db.config.convocInfoFormat, fontSize: parseInt(e.target.value) })}
+                  className="w-12 text-[10px] bg-slate-50 border-none rounded-lg p-1 font-bold text-center outline-none"
+                  min="6" max="30"
+                />
+                <input 
+                  type="color"
+                  value={db.config.convocInfoFormat?.fontColor || "#000000"}
+                  onChange={(e) => handleConfigChange('convocInfoFormat', { ...db.config.convocInfoFormat, fontColor: e.target.value })}
+                  className="w-6 h-6 bg-transparent border-none rounded cursor-pointer overflow-hidden"
+                />
+                <select 
+                  value={db.config.convocInfoFormat?.align || "left"}
+                  onChange={(e) => handleConfigChange('convocInfoFormat', { ...db.config.convocInfoFormat, align: e.target.value })}
+                  className="text-[10px] bg-slate-50 border-none rounded-lg p-1 font-bold outline-none"
+                >
+                  <option value="left">Gauche</option>
+                  <option value="center">Centre</option>
+                  <option value="right">Droite</option>
+                  <option value="justify">Justifié</option>
+                </select>
+              </div>
+            </div>
             <textarea 
               value={db.config.txtConvocInfo || ""}
               onChange={(e) => handleConfigChange('txtConvocInfo', e.target.value)}
               placeholder="Consignes figurant sur les convocations élèves..."
               className="w-full h-48 bg-slate-50 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-indigo-500 outline-none transition-all"
+              style={{
+                fontFamily: (db.config.convocInfoFormat?.fontName === 'times' ? 'serif' : db.config.convocInfoFormat?.fontName === 'courier' ? 'monospace' : 'sans-serif'),
+                fontSize: `${db.config.convocInfoFormat?.fontSize || 14}px`,
+                color: db.config.convocInfoFormat?.fontColor || '#475569',
+                textAlign: (db.config.convocInfoFormat?.align || 'left') as any
+              }}
             />
           </div>
+
+          {/* Section SURVEILLANTS */}
           <div className="space-y-4">
-            <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest">Convocations SURVEILLANTS (Consignes)</label>
+            <div className="flex items-center justify-between">
+              <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest text-indigo-600">Convocations SURVEILLANTS</label>
+              <div className="flex gap-2">
+                <select 
+                  value={db.config.convocProfsInfoFormat?.fontName || "helvetica"}
+                  onChange={(e) => handleConfigChange('convocProfsInfoFormat', { ...db.config.convocProfsInfoFormat, fontName: e.target.value })}
+                  className="text-[10px] bg-slate-50 border-none rounded-lg p-1 font-bold outline-none"
+                >
+                  <option value="helvetica">Sans-serif</option>
+                  <option value="times">Serif</option>
+                  <option value="courier">Monospace</option>
+                </select>
+                <input 
+                  type="number"
+                  value={db.config.convocProfsInfoFormat?.fontSize || 10}
+                  onChange={(e) => handleConfigChange('convocProfsInfoFormat', { ...db.config.convocProfsInfoFormat, fontSize: parseInt(e.target.value) })}
+                  className="w-12 text-[10px] bg-slate-50 border-none rounded-lg p-1 font-bold text-center outline-none"
+                  min="6" max="30"
+                />
+                <input 
+                  type="color"
+                  value={db.config.convocProfsInfoFormat?.fontColor || "#000000"}
+                  onChange={(e) => handleConfigChange('convocProfsInfoFormat', { ...db.config.convocProfsInfoFormat, fontColor: e.target.value })}
+                  className="w-6 h-6 bg-transparent border-none rounded cursor-pointer overflow-hidden"
+                />
+                <select 
+                  value={db.config.convocProfsInfoFormat?.align || "left"}
+                  onChange={(e) => handleConfigChange('convocProfsInfoFormat', { ...db.config.convocProfsInfoFormat, align: e.target.value as any })}
+                  className="text-[10px] bg-slate-50 border-none rounded-lg p-1 font-bold outline-none"
+                >
+                  <option value="left">Gauche</option>
+                  <option value="center">Centre</option>
+                  <option value="right">Droite</option>
+                  <option value="justify">Justifié</option>
+                </select>
+              </div>
+            </div>
             <textarea 
               value={db.config.txtConvocProfsInfo || ""}
               onChange={(e) => handleConfigChange('txtConvocProfsInfo', e.target.value)}
               placeholder="Consignes figurant sur les convocations surveillants..."
               className="w-full h-48 bg-slate-50 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-indigo-500 outline-none transition-all"
+              style={{
+                fontFamily: (db.config.convocProfsInfoFormat?.fontName === 'times' ? 'serif' : db.config.convocProfsInfoFormat?.fontName === 'courier' ? 'monospace' : 'sans-serif'),
+                fontSize: `${db.config.convocProfsInfoFormat?.fontSize || 14}px`,
+                color: db.config.convocProfsInfoFormat?.fontColor || '#475569',
+                textAlign: (db.config.convocProfsInfoFormat?.align || 'left') as any
+              }}
             />
           </div>
           <div className="space-y-4">
