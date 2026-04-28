@@ -125,7 +125,7 @@ export function renderRichText(
   let currentY = y;
   
   // Clean HTML a bit
-  let cleanHtml = html
+  let cleanHtml = (html || "")
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<\/p>/gi, '\n')
     .replace(/<p[^>]*>/gi, '')
@@ -153,6 +153,13 @@ export function renderRichText(
 
     // Parsing tokens for styling
     // We'll use a regex to find tags
+    line = line
+      .replace(/&nbsp;/gi, ' ')
+      .replace(/&amp;/gi, '&')
+      .replace(/&lt;/gi, '<')
+      .replace(/&gt;/gi, '>')
+      .replace(/&quot;/gi, '"');
+
     const tokens: { text: string; bold: boolean; italic: boolean; color: string }[] = [];
     let state = { bold: false, italic: false, color: baseColor };
     

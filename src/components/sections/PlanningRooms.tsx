@@ -13,6 +13,15 @@ interface SectionProps {
 }
 
 export function PlanningRooms({ db, updateDb }: SectionProps) {
+  const quillModules = {
+    toolbar: [
+      ['bold', 'italic'],
+      [{ 'color': ['#000000', '#ef4444', '#3b82f6', '#22c55e'] }],
+      [{ 'list': 'ordered'}, { 'list': 'bullet' }],
+      ['clean']
+    ],
+  };
+
   const [nbSurveillants, setNbSurveillants] = useState(db.config.nbSurv);
   const [nbVolants, setNbVolants] = useState(2);
   const [showAllDays, setShowAllDays] = useState(false);
