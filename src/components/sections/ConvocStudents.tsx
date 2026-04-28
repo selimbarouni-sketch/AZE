@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { DB } from '../../types';
 import { Mail, FileText, Printer, AlertTriangle, ClipboardCheck } from 'lucide-react';
-import { cn, getComputedSlots, getLevelRank, shuffleArray, DEFAULT_STUDENT_INFO } from '../../lib/utils';
+import { cn, getComputedSlots, getLevelRank, shuffleArray, DEFAULT_STUDENT_INFO, renderRichText } from '../../lib/utils';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import ReactQuill from 'react-quill-new';
+import 'react-quill-new/dist/quill.snow.css';
 
 interface SectionProps {
   db: DB;
@@ -18,6 +20,15 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
   };
 
   const currentConvocInfo = db.config.txtConvocInfo || DEFAULT_STUDENT_INFO;
+
+  const quillModules = {
+    toolbar: [
+      ['bold', 'italic'],
+      [{ 'color': ['#000000', '#ef4444', '#3b82f6', '#22c55e'] }],
+      [{ 'list': 'ordered'}, { 'list': 'bullet' }],
+      ['clean']
+    ],
+  };
 
   const TLE_MAPPING: Record<string, string[]> = {
         "ADAIEL SAFI RAHMAN": ["MATHS", "SES"],
@@ -218,35 +229,12 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
       doc.setFont("helvetica", "bold");
       doc.setFontSize(11);
       doc.text("INFORMATIONS :", 15, nextY);
+      
       const format = db.config.convocInfoFormat || {};
-      const fSize = format.fontSize || 10;
-      const fName = format.fontName || "helvetica";
-      const fColor = format.fontColor || "#000000";
-      const fAlign = format.align || "left";
-
-      doc.setFont(fName, "normal");
-      doc.setFontSize(fSize);
-      if (fColor.startsWith('#')) {
-          doc.setTextColor(fColor);
-      }
-      
-      const infoList = currentConvocInfo.split('\n');
-      let currentY = nextY + 7;
-      
-      infoList.forEach(line => {
-          const splitLine = doc.splitTextToSize(line, pageWidth - 35);
-          splitLine.forEach((l: string) => {
-              let xPos = 20;
-              if (fAlign === 'center') xPos = pageWidth / 2;
-              if (fAlign === 'right') xPos = pageWidth - 15;
-              
-              doc.text(l, xPos, currentY, { 
-                align: fAlign as any,
-                ...(fAlign === 'justify' ? { maxWidth: pageWidth - 35 } : {})
-              });
-              currentY += (fSize * 0.5);
-          });
-          currentY += 2;
+      const endY = renderRichText(doc, currentConvocInfo, 20, nextY + 7, pageWidth - 35, {
+          baseFontSize: format.fontSize || 10,
+          baseFontName: format.fontName || "helvetica",
+          baseColor: format.fontColor || "#000000"
       });
 
       doc.setTextColor(0); // Reset
@@ -255,11 +243,11 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
       if (student.labels && student.labels.length > 0) {
           doc.setDrawColor(255, 230, 150);
           doc.setFillColor(255, 250, 230);
-          doc.rect(15, Math.min(currentY + 5, pageHeight - 75), pageWidth - 100, 15, 'FD');
+          doc.rect(15, Math.min(endY + 5, pageHeight - 75), pageWidth - 100, 15, 'FD');
           doc.setFont("helvetica", "bold");
-          doc.text("Aménagement(s) mis en œuvre :", 20, Math.min(currentY + 11, pageHeight - 69));
+          doc.text("Aménagement(s) mis en œuvre :", 20, Math.min(endY + 11, pageHeight - 69));
           doc.setFont("helvetica", "normal");
-          doc.text(`• ${student.labels.join(', ')}`, 20, Math.min(currentY + 17, pageHeight - 63));
+          doc.text(`• ${student.labels.join(', ')}`, 20, Math.min(endY + 17, pageHeight - 63));
       }
 
       // Signature
@@ -942,20 +930,21 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
             </div>
           </div>
           
-          <div className="relative group">
-            <textarea 
+          <div className="relative group editor-container">
+            <ReactQuill 
+              theme="snow"
               value={currentConvocInfo}
-              onChange={(e) => handleInfoChange(e.target.value)}
-              className="w-full h-96 p-6 bg-slate-50 border-none rounded-[2rem] font-sans text-sm leading-relaxed text-slate-600 focus:ring-2 focus:ring-indigo-500/20 outline-none transition-all shadow-inner placeholder:text-slate-300"
+              onChange={handleInfoChange}
+              modules={quillModules}
+              className="bg-white rounded-2xl overflow-hidden border-none shadow-inner min-h-[300px]"
               style={{
                 fontFamily: (db.config.convocInfoFormat?.fontName === 'times' ? 'serif' : db.config.convocInfoFormat?.fontName === 'courier' ? 'monospace' : 'sans-serif'),
                 fontSize: `${db.config.convocInfoFormat?.fontSize || 14}px`,
-                color: db.config.convocInfoFormat?.fontColor || '#475569',
                 textAlign: (db.config.convocInfoFormat?.align || 'left') as any
               }}
               placeholder="Saisissez ici les consignes officielles..."
             />
-            <div className="absolute top-4 right-4 text-[10px] font-bold text-slate-300 group-focus-within:text-indigo-400 transition-colors uppercase tracking-widest">
+            <div className="absolute top-2 right-2 text-[10px] font-bold text-slate-300 group-focus-within:text-indigo-400 transition-colors uppercase tracking-widest z-10">
               Mode Édition Enrichie
             </div>
           </div>

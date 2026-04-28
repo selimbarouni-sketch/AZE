@@ -87,18 +87,165 @@ export function getComputedSlots(exam: any, type: 'std' | 'tt', durationOverride
   return [{ start: startTime, end: endTime, originalIdx: 0 }];
 }
 
-export const DEFAULT_TEACHER_INFO = `Les surveillants sont priés de se présenter au secrétariat 15 minutes avant le début des épreuves pour récupérer les pochettes de salle et les listes d'émargement.
+export const DEFAULT_TEACHER_INFO = `<p>Les surveillants sont priés de se présenter au secrétariat 15 minutes avant le début des épreuves pour récupérer les pochettes de salle et les listes d'émargement.</p><br/><p><strong>NOTE : Votre présence est obligatoire pendant les jours 07-08/05 même si vous n'êtes pas convoqués en surveillance.</strong></p>`;
 
-NOTE : Votre présence est obligatoire pendant les jours 07-08/05 même si vous n'êtes pas convoqués en surveillance.`;
+export const DEFAULT_STUDENT_INFO = `<ul>
+<li>Attention : Les aménagements accordés pour cet examen ne préjugent pas de la décision finale qui sera rendue par les services du Rectorat pour l'examen officiel.</li>
+<li>Présence obligatoire 15 minutes avant le début des épreuves.</li>
+<li>Pièce d'identité ou carnet de correspondance obligatoire.</li>
+<li>Sacs et téléphones portables éteints à déposer à l'entrée.</li>
+<li>Toute tentative de fraude sera sanctionnée.</li>
+<li>Le silence est exigé dès l'entrée en salle d'examen.</li>
+<li>La calculatrice est autorisée sauf mention contraire sur le sujet.</li>
+<li>Sortie autorisée après 1h d'épreuve et jusqu'à 30 minutes avant la fin de l'examen.</li>
+</ul>`;
 
-export const DEFAULT_STUDENT_INFO = `- Attention : Les aménagements accordés pour cet examen ne préjugent pas de la décision finale qui sera rendue par les services du Rectorat pour l'examen officiel.
-- Présence obligatoire 15 minutes avant le début des épreuves.
-- Pièce d'identité ou carnet de correspondance obligatoire.
-- Sacs et téléphones portables éteints à déposer à l'entrée.
-- Toute tentative de fraude sera sanctionnée.
-- Le silence est exigé dès l'entrée en salle d'examen.
-- La calculatrice est autorisée sauf mention contraire sur le sujet.
-- Sortie autorisée après 1h d'épreuve et jusqu'à 30 minutes avant la fin de l'examen.`;
+/**
+ * A very simple HTML to jsPDF renderer that supports basic formatting.
+ * Handles: <b>, <i>, <strong>, <em>, <span style="color:...">, <br>, <p>, <ul>, <ol>, <li>
+ */
+export function renderRichText(
+  doc: any, 
+  html: string, 
+  x: number, 
+  y: number, 
+  maxWidth: number, 
+  options: {
+    baseFontSize?: number;
+    baseFontName?: string;
+    baseColor?: string;
+    align?: 'left' | 'center' | 'right' | 'justify';
+  } = {}
+) {
+  const baseSize = options.baseFontSize || 10;
+  const baseFont = options.baseFontName || "helvetica";
+  const baseColor = options.baseColor || "#000000";
+  const align = options.align || "left";
+
+  let currentY = y;
+  
+  // Clean HTML a bit
+  let cleanHtml = html
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/p>/gi, '\n')
+    .replace(/<p[^>]*>/gi, '')
+    .replace(/<\/div>/gi, '\n')
+    .replace(/<div[^>]*>/gi, '')
+    .trim();
+
+  // Split into lines by \n (from <p> and <br>)
+  const lines = cleanHtml.split('\n');
+
+  lines.forEach(line => {
+    if (!line.trim() && line === '') {
+      currentY += baseSize * 0.4;
+      return;
+    }
+
+    // Handle list items
+    let prefix = "";
+    let indent = 0;
+    if (line.includes('<li>')) {
+      prefix = "• ";
+      indent = 5;
+      line = line.replace(/<li[^>]*>/gi, '').replace(/<\/li>/gi, '');
+    }
+
+    // Parsing tokens for styling
+    // We'll use a regex to find tags
+    const tokens: { text: string; bold: boolean; italic: boolean; color: string }[] = [];
+    let state = { bold: false, italic: false, color: baseColor };
+    
+    let lastIdx = 0;
+    const tagRegex = /<(b|strong|i|em|span|li|\/b|\/strong|\/i|\/em|\/span|\/li)([^>]*)>/gi;
+    let match;
+
+    while ((match = tagRegex.exec(line)) !== null) {
+      const textSeg = line.substring(lastIdx, match.index);
+      if (textSeg) {
+        tokens.push({ text: textSeg, ...state });
+      }
+
+      const tagName = match[1].toLowerCase();
+      const attribs = match[2];
+      const isClosing = tagName.startsWith('/');
+
+      if (tagName === 'b' || tagName === 'strong') state.bold = !isClosing;
+      if (tagName === 'i' || tagName === 'em') state.italic = !isClosing;
+      if (tagName === 'span') {
+        if (!isClosing) {
+          const colorMatch = attribs.match(/color:\s*([^;"]+)/i);
+          if (colorMatch) state.color = colorMatch[1].trim();
+        } else {
+          state.color = baseColor;
+        }
+      }
+      lastIdx = tagRegex.lastIndex;
+    }
+    const finalSeg = line.substring(lastIdx);
+    if (finalSeg) {
+      tokens.push({ text: finalSeg, ...state });
+    }
+
+    // Now render these tokens with wrapping
+    // This is the hard part: manual wrapping with mixed styles
+    // For simplicity, we'll render line by line if there are no mixed styles,
+    // or just use a simpler approach: render everything in the line with the first style it finds
+    // OR just use jsPDF's splitTextToSize on the plain text and apply styles to the whole line
+    // BUT the user wants rich text.
+    
+    // Better simple approach for PDF:
+    // If a line is "rich", we render it token by token until it exceeds maxWidth
+    let currentX = x + indent;
+    if (prefix) {
+      doc.setFont(baseFont, "normal");
+      doc.setFontSize(baseSize);
+      doc.setTextColor(baseColor);
+      doc.text(prefix, x + 2, currentY);
+    }
+
+    // Handle alignment by calculating total width first (simplified to left align for rich text inside PDF if it's too complex)
+    // We'll stick to left alignment for rich text segments for now to ensure reliability.
+    
+    tokens.forEach(token => {
+      const style = (token.bold && token.italic) ? "bolditalic" : token.bold ? "bold" : token.italic ? "italic" : "normal";
+      doc.setFont(baseFont, style);
+      doc.setFontSize(baseSize);
+      
+      // Convert color names like "red", "blue" to hex if needed, 
+      // but jsPDF setTextColor accepts strings for shared hex or names mostly.
+      let color = token.color;
+      if (color === 'red') color = '#ef4444';
+      if (color === 'blue') color = '#3b82f6';
+      if (color === 'green') color = '#22c55e';
+      if (color === 'black') color = '#000000';
+      
+      try {
+        if (color.startsWith('#')) doc.setTextColor(color);
+        else doc.setTextColor(0);
+      } catch(e) { doc.setTextColor(0); }
+
+      // Manual wrapping for tokens
+      const words = token.text.split(' ');
+      words.forEach((word, wordIdx) => {
+        const spacing = wordIdx === words.length - 1 ? "" : " ";
+        const wordWidth = doc.getTextWidth(word + spacing);
+        
+        if (currentX + wordWidth > x + maxWidth) {
+          currentY += baseSize * 0.5;
+          currentX = x + indent;
+        }
+        
+        doc.text(word + spacing, currentX, currentY);
+        currentX += wordWidth;
+      });
+    });
+
+    currentY += baseSize * 0.6; // Line spacing
+  });
+
+  return currentY;
+}
 
 /**
  * Shuffles an array deterministically based on a seed.

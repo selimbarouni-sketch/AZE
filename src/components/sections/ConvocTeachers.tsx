@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { DB } from '../../types';
 import { Mail, GraduationCap, Printer, AlertCircle, ClipboardCheck } from 'lucide-react';
-import { cn, getComputedSlots, toMin, DEFAULT_TEACHER_INFO } from '../../lib/utils';
+import { cn, getComputedSlots, toMin, DEFAULT_TEACHER_INFO, renderRichText } from '../../lib/utils';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import ReactQuill from 'react-quill-new';
+import 'react-quill-new/dist/quill.snow.css';
 
 interface SectionProps {
   db: DB;
@@ -16,6 +18,15 @@ export function ConvocTeachers({ db, updateDb }: SectionProps) {
   };
 
   const currentTeacherInfo = db.config.txtConvocProfsInfo || DEFAULT_TEACHER_INFO;
+
+  const quillModules = {
+    toolbar: [
+      ['bold', 'italic'],
+      [{ 'color': ['#000000', '#ef4444', '#3b82f6', '#22c55e'] }],
+      [{ 'list': 'ordered'}, { 'list': 'bullet' }],
+      ['clean']
+    ],
+  };
 
   const generateOralPDF = () => {
     if (!db.oralConfig || db.oralConfig.juries.length === 0) {
@@ -245,40 +256,15 @@ export function ConvocTeachers({ db, updateDb }: SectionProps) {
       doc.setFont("helvetica", "bold");
       doc.setFontSize(11);
       doc.text("CONSIGNES :", 15, finalY);
+      
       const format = db.config.convocProfsInfoFormat || {};
-      const fSize = format.fontSize || 10;
-      const fName = format.fontName || "helvetica";
-      const fColor = format.fontColor || "#000000";
-      const fAlign = format.align || "left";
-
-      doc.setFont(fName, "normal");
-      doc.setFontSize(fSize);
-      if (fColor.startsWith('#')) {
-          doc.setTextColor(fColor);
-      }
-      
-      const infoList = currentTeacherInfo.split('\n');
-      let currentY = finalY + 7;
-      
-      infoList.forEach(line => {
-          const splitLine = doc.splitTextToSize(line, pageWidth - 30);
-          splitLine.forEach((l: string) => {
-              let xPos = 15;
-              if (fAlign === 'center') xPos = pageWidth / 2;
-              if (fAlign === 'right') xPos = pageWidth - 15;
-              
-              doc.text(l, xPos, currentY, { 
-                align: fAlign as any,
-                ...(fAlign === 'justify' ? { maxWidth: pageWidth - 30 } : {})
-              });
-              currentY += (fSize * 0.5); // Simple line height
-          });
-          currentY += 2; // Paragraph spacing
+      const nextY = renderRichText(doc, currentTeacherInfo, 15, finalY + 7, pageWidth - 30, {
+          baseFontSize: format.fontSize || 10,
+          baseFontName: format.fontName || "helvetica",
+          baseColor: format.fontColor || "#000000"
       });
 
-      doc.setTextColor(0); // Reset
-
-      const sigY = Math.max(currentY + 20, pageHeight - 55);
+      const sigY = Math.max(nextY + 20, pageHeight - 55);
       const printDate = db.config.printDate || new Date().toLocaleDateString('fr-FR');
       doc.setFontSize(10);
       doc.text(`Fait à ${db.config.city || "Djerba"}, le ${printDate}`, pageWidth - 15, sigY, { align: 'right' });
@@ -352,20 +338,21 @@ export function ConvocTeachers({ db, updateDb }: SectionProps) {
             </div>
           </div>
           
-          <div className="relative group">
-            <textarea 
+          <div className="relative group editor-container">
+            <ReactQuill 
+              theme="snow"
               value={currentTeacherInfo}
-              onChange={(e) => handleInfoChange(e.target.value)}
-              className="w-full h-48 p-6 bg-slate-50 border-none rounded-[2rem] font-sans text-sm leading-relaxed text-slate-600 focus:ring-2 focus:ring-indigo-500/20 outline-none transition-all shadow-inner placeholder:text-slate-300"
+              onChange={handleInfoChange}
+              modules={quillModules}
+              className="bg-white rounded-2xl overflow-hidden border-none shadow-inner"
               style={{
                 fontFamily: (db.config.convocProfsInfoFormat?.fontName === 'times' ? 'serif' : db.config.convocProfsInfoFormat?.fontName === 'courier' ? 'monospace' : 'sans-serif'),
                 fontSize: `${db.config.convocProfsInfoFormat?.fontSize || 14}px`,
-                color: db.config.convocProfsInfoFormat?.fontColor || '#475569',
                 textAlign: (db.config.convocProfsInfoFormat?.align || 'left') as any
               }}
               placeholder="Saisissez ici les instructions pour le personnel..."
             />
-            <div className="absolute top-4 right-4 text-[10px] font-bold text-slate-300 group-focus-within:text-slate-500 transition-colors uppercase tracking-widest">
+            <div className="absolute top-2 right-2 text-[10px] font-bold text-slate-300 group-focus-within:text-slate-500 transition-colors uppercase tracking-widest z-10">
               Mode Édition Enrichie
             </div>
           </div>

@@ -2,6 +2,8 @@ import React from 'react';
 import { DB, Exam } from '../../types';
 import { Settings, Save, Clock, Scissors, Plus, Trash2, Download, CheckCircle, Upload, Users } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import ReactQuill from 'react-quill-new';
+import 'react-quill-new/dist/quill.snow.css';
 
 interface SectionProps {
   db: DB;
@@ -9,6 +11,15 @@ interface SectionProps {
 }
 
 export function Configuration({ db, updateDb }: SectionProps) {
+  const quillModules = {
+    toolbar: [
+      ['bold', 'italic'],
+      [{ 'color': ['#000000', '#ef4444', '#3b82f6', '#22c55e'] }],
+      [{ 'list': 'ordered'}, { 'list': 'bullet' }],
+      ['clean']
+    ],
+  };
+
   const handleConfigChange = (field: string, value: any) => {
     updateDb(prev => {
       let nextDb = {
@@ -462,17 +473,18 @@ export function Configuration({ db, updateDb }: SectionProps) {
                 </select>
               </div>
             </div>
-            <textarea 
+            <ReactQuill 
+              theme="snow"
               value={db.config.txtConvocInfo || ""}
-              onChange={(e) => handleConfigChange('txtConvocInfo', e.target.value)}
-              placeholder="Consignes figurant sur les convocations élèves..."
-              className="w-full h-48 bg-slate-50 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-indigo-500 outline-none transition-all"
+              onChange={(val) => handleConfigChange('txtConvocInfo', val)}
+              modules={quillModules}
+              className="bg-slate-50 rounded-xl overflow-hidden"
               style={{
                 fontFamily: (db.config.convocInfoFormat?.fontName === 'times' ? 'serif' : db.config.convocInfoFormat?.fontName === 'courier' ? 'monospace' : 'sans-serif'),
                 fontSize: `${db.config.convocInfoFormat?.fontSize || 14}px`,
-                color: db.config.convocInfoFormat?.fontColor || '#475569',
                 textAlign: (db.config.convocInfoFormat?.align || 'left') as any
               }}
+              placeholder="Consignes figurant sur les convocations élèves..."
             />
           </div>
 
@@ -515,17 +527,18 @@ export function Configuration({ db, updateDb }: SectionProps) {
                 </select>
               </div>
             </div>
-            <textarea 
+            <ReactQuill 
+              theme="snow"
               value={db.config.txtConvocProfsInfo || ""}
-              onChange={(e) => handleConfigChange('txtConvocProfsInfo', e.target.value)}
-              placeholder="Consignes figurant sur les convocations surveillants..."
-              className="w-full h-48 bg-slate-50 border-none rounded-xl py-3 px-4 text-sm focus:ring-2 focus:ring-indigo-500 outline-none transition-all"
+              onChange={(val) => handleConfigChange('txtConvocProfsInfo', val)}
+              modules={quillModules}
+              className="bg-slate-50 rounded-xl overflow-hidden"
               style={{
                 fontFamily: (db.config.convocProfsInfoFormat?.fontName === 'times' ? 'serif' : db.config.convocProfsInfoFormat?.fontName === 'courier' ? 'monospace' : 'sans-serif'),
                 fontSize: `${db.config.convocProfsInfoFormat?.fontSize || 14}px`,
-                color: db.config.convocProfsInfoFormat?.fontColor || '#475569',
                 textAlign: (db.config.convocProfsInfoFormat?.align || 'left') as any
               }}
+              placeholder="Consignes figurant sur les convocations surveillants..."
             />
           </div>
           <div className="space-y-4">

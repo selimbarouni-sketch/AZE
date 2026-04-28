@@ -1,9 +1,11 @@
 import React, { useState, useMemo } from 'react';
 import { DB, Teacher, Exam, Slot } from '../../types';
 import { Calendar, HelpCircle, UserCheck, Trash2, FileText, LayoutGrid, Wand2, AlertTriangle, Printer, Search } from 'lucide-react';
-import { cn, getComputedSlots, toMin, addMinutes, DEFAULT_TEACHER_INFO } from '../../lib/utils';
+import { cn, getComputedSlots, toMin, addMinutes, DEFAULT_TEACHER_INFO, renderRichText } from '../../lib/utils';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import ReactQuill from 'react-quill-new';
+import 'react-quill-new/dist/quill.snow.css';
 
 interface SectionProps {
   db: DB;
@@ -468,41 +470,17 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
       doc.setFont("helvetica", "bold");
       doc.setFontSize(11);
       doc.text("CONSIGNES :", 15, finalY);
+      
       const format = db.config.convocProfsInfoFormat || {};
-      const fSize = format.fontSize || 10;
-      const fName = format.fontName || "helvetica";
-      const fColor = format.fontColor || "#000000";
-      const fAlign = format.align || "left";
-
-      doc.setFont(fName, "normal");
-      doc.setFontSize(fSize);
-      if (fColor.startsWith('#')) {
-          doc.setTextColor(fColor);
-      }
-      
-      const teacherConvocInfo = db.config.txtConvocProfsInfo || DEFAULT_TEACHER_INFO;
-      const infoList = teacherConvocInfo.split('\n');
-      let currentY = finalY + 7;
-      
-      infoList.forEach(line => {
-          const splitLine = doc.splitTextToSize(line, pageWidth - 30);
-          splitLine.forEach((l: string) => {
-              let xPos = 15;
-              if (fAlign === 'center') xPos = pageWidth / 2;
-              if (fAlign === 'right') xPos = pageWidth - 15;
-              
-              doc.text(l, xPos, currentY, { 
-                align: fAlign as any,
-                ...(fAlign === 'justify' ? { maxWidth: pageWidth - 30 } : {})
-              });
-              currentY += (fSize * 0.5);
-          });
-          currentY += 2;
+      const nextY = renderRichText(doc, db.config.txtConvocProfsInfo || DEFAULT_TEACHER_INFO, 15, finalY + 7, pageWidth - 30, {
+          baseFontSize: format.fontSize || 10,
+          baseFontName: format.fontName || "helvetica",
+          baseColor: format.fontColor || "#000000"
       });
 
       doc.setTextColor(0);
 
-      const sigY = Math.max(currentY + 20, pageHeight - 55);
+      const sigY = Math.max(nextY + 20, pageHeight - 55);
       const printDate = db.config.printDate || new Date().toLocaleDateString('fr-FR');
       doc.setFontSize(10);
       doc.text(`Fait à ${db.config.city || "Djerba"}, le ${printDate}`, pageWidth - 15, sigY, { align: 'right' });
@@ -1394,20 +1372,28 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
           </div>
         </div>
 
-        <div className="relative group">
-          <textarea 
-            value={db.config.txtConvocProfsInfo || DEFAULT_TEACHER_INFO}
-            onChange={(e) => updateDb(prev => ({ ...prev, config: { ...prev.config, txtConvocProfsInfo: e.target.value } }))}
-            className="w-full h-32 p-6 bg-white/50 border-none rounded-2xl font-sans text-sm leading-relaxed text-slate-600 focus:ring-2 focus:ring-indigo-500/20 outline-none transition-all shadow-inner placeholder:text-slate-300"
-            style={{
-              fontFamily: (db.config.convocProfsInfoFormat?.fontName === 'times' ? 'serif' : db.config.convocProfsInfoFormat?.fontName === 'courier' ? 'monospace' : 'sans-serif'),
-              fontSize: `${db.config.convocProfsInfoFormat?.fontSize || 14}px`,
-              color: db.config.convocProfsInfoFormat?.fontColor || '#475569',
-              textAlign: (db.config.convocProfsInfoFormat?.align || 'left') as any
-            }}
-            placeholder="Saisissez ici les instructions pour le personnel..."
-          />
-          <div className="absolute top-4 right-4 text-[10px] font-bold text-indigo-300 group-focus-within:text-indigo-500 transition-colors uppercase tracking-widest">
+        <div className="relative group editor-container">
+            <ReactQuill 
+              theme="snow"
+              value={db.config.txtConvocProfsInfo || DEFAULT_TEACHER_INFO}
+              onChange={(val) => updateDb(prev => ({ ...prev, config: { ...prev.config, txtConvocProfsInfo: val } }))}
+              modules={{
+                toolbar: [
+                  ['bold', 'italic'],
+                  [{ 'color': ['#000000', '#ef4444', '#3b82f6', '#22c55e'] }],
+                  [{ 'list': 'ordered'}, { 'list': 'bullet' }],
+                  ['clean']
+                ],
+              }}
+              className="bg-white rounded-2xl overflow-hidden border-none shadow-inner"
+              style={{
+                fontFamily: (db.config.convocProfsInfoFormat?.fontName === 'times' ? 'serif' : db.config.convocProfsInfoFormat?.fontName === 'courier' ? 'monospace' : 'sans-serif'),
+                fontSize: `${db.config.convocProfsInfoFormat?.fontSize || 14}px`,
+                textAlign: (db.config.convocProfsInfoFormat?.align || 'left') as any
+              }}
+              placeholder="Saisissez ici les instructions pour le personnel..."
+            />
+          <div className="absolute top-2 right-2 text-[10px] font-bold text-indigo-300 group-focus-within:text-indigo-500 transition-colors uppercase tracking-widest z-10">
             Mode Édition Enrichie
           </div>
         </div>
