@@ -168,6 +168,13 @@ NOTE : Votre présence est obligatoire pendant les jours 07-08/05 même si vous 
           
           if (!exam) return;
           
+          // Filter [BAC] PHILOSOPHIE for specific teachers
+          const isPhiloBAC = (exam.category === 'BAC' && exam.name.toUpperCase().includes('PHILOSOPHIE'));
+          if (isPhiloBAC) {
+            const tNom = (teacher.nom || "").toUpperCase().trim();
+            if (tNom !== 'ADDAD' && tNom !== 'HAJ YEDDER') return;
+          }
+          
           // Skip excluded exams (like Saturday/Philo as requested by use case)
           if (exam.excludeFromAutoPlanning) return;
 

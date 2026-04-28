@@ -394,6 +394,13 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
           
           if (!exam) return;
           
+          // Filter [BAC] PHILOSOPHIE for specific teachers
+          const isPhiloBAC = (exam.category === 'BAC' && exam.name.toUpperCase().includes('PHILOSOPHIE'));
+          if (isPhiloBAC) {
+            const tNom = (teacher.nom || "").toUpperCase().trim();
+            if (tNom !== 'ADDAD' && tNom !== 'HAJ YEDDER') return;
+          }
+          
           let rNom: string;
           let type: string;
           let sIdx: string;
