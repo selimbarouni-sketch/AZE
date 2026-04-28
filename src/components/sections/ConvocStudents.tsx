@@ -266,6 +266,94 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
     doc.save(`Convocations_Eleves_${db.config.examType}.pdf`);
   };
 
+  const generateOralConvocations = () => {
+    const oralPlanning = db.oralPlanning;
+    if (!oralPlanning || Object.keys(oralPlanning).length === 0) {
+      alert("Aucun planning oral n'a été généré. Veuillez d'abord le configurer dans l'onglet 'Épreuves Orales'.");
+      return;
+    }
+    
+    const doc = new jsPDF();
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+    let pageAdded = false;
+
+    Object.values(oralPlanning).forEach((plan: any) => {
+      const s = db.students.find(x => x.id === plan.studentId);
+      if (!s) return;
+      
+      const rank = getLevelRank(s.classe);
+      if (levelFilter === '3' && rank !== 10) return;
+      if (levelFilter === '1' && rank !== 20) return;
+      if (levelFilter === 't' && rank !== 30) return;
+
+      if (pageAdded) doc.addPage();
+      pageAdded = true;
+
+      if (db.config.logo) {
+        try { doc.addImage(db.config.logo, 'PNG', (pageWidth - 100) / 2, 10, 100, 15); } catch(e){}
+      }
+
+      doc.setFontSize(10);
+      doc.text(db.config.schoolName, pageWidth / 2, 35, { align: 'center' });
+      doc.text(`${plan.type || 'ORAL'} - Session ${db.config.year}`, pageWidth - 15, 15, { align: 'right' });
+
+      doc.setFontSize(22);
+      doc.setFont("helvetica", "bold");
+      doc.text("CONVOCATION ORAL", pageWidth / 2, 45, { align: 'center' });
+      
+      doc.setDrawColor(0);
+      doc.rect(15, 55, pageWidth - 30, 25);
+      doc.setFontSize(14);
+      doc.text(`CANDIDAT(E) : ${s.nom.toUpperCase()} ${s.prenom}`, 20, 65);
+      doc.text(`Classe : ${s.classe}`, 20, 75);
+
+      doc.setFontSize(12);
+      doc.text("DÉTAIL DU PASSAGE", 15, 95);
+      doc.line(15, 97, 100, 97);
+
+      doc.setFont("helvetica", "normal");
+      const dateStr = plan.date ? new Date(plan.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : "???";
+      doc.text(`Date : ${dateStr}`, 20, 110);
+      doc.text(`Lieu : ${db.config.schoolName}`, 20, 120);
+      
+      doc.setFillColor(245, 247, 250);
+      doc.rect(15, 130, pageWidth - 30, 40, 'F');
+      doc.rect(15, 130, pageWidth - 30, 40);
+      
+      doc.setFont("helvetica", "bold");
+      doc.text(`Heure de passage : ${plan.time}`, 25, 145);
+      doc.text(`Salle de passage : ${plan.room}`, 25, 160);
+
+      doc.text("Membres du Jury :", 15, 185);
+      doc.setFont("helvetica", "normal");
+      (plan.jury || []).forEach((j: string, i: number) => {
+          doc.text(`• ${j}`, 20, 195 + i * 8);
+      });
+
+      doc.setFontSize(10);
+      doc.setFont("helvetica", "italic");
+      doc.text([
+        "Veuillez vous munir d'une pièce d'identité.",
+        "Présentation 15 minutes avant l'heure indiquée."
+      ], 15, 230);
+
+      const sigY = pageHeight - 45;
+      doc.text(`Fait à ${db.config.city || "Djerba"}, le ${new Date().toLocaleDateString('fr-FR')}`, pageWidth - 15, sigY, { align: 'right' });
+      if (db.config.signatureImage) {
+        try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 50, sigY + 5, 35, 18); } catch(e){}
+      }
+      doc.setFont("helvetica", "bold");
+      doc.text(db.config.director.name, pageWidth - 15, sigY + 29, { align: 'right' });
+    });
+
+    if (!pageAdded) {
+      alert("Aucun élève trouvé pour ce niveau dans le planning oral.");
+      return;
+    }
+    doc.save(`Convocations_Orales_Eleves.pdf`);
+  };
+
   const generatePVs = () => {
     const doc = new jsPDF({ orientation: 'landscape', format: 'a3' });
     const pageWidth = doc.internal.pageSize.getWidth();
@@ -880,7 +968,8 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
                 { id: 'convocs', label: 'Convocations', icon: Mail, color: 'indigo', action: generatePDF, desc: 'Individuelles par élève' },
                 { id: 'pochettes', label: 'Pochettes Salles', icon: FileText, color: 'rose', action: generatePochettes, desc: 'Format A4 par salle' },
                 { id: 'pochette_orga', label: 'Pochette Orga', icon: ClipboardCheck, color: 'sky', action: generateGlobalOrgaPochette, desc: 'Format A4 Global' },
-                { id: 'pvs', label: 'PV Salles', icon: ClipboardCheck, color: 'emerald', action: generatePVs, desc: 'A3 Recto-Verso (Consignes)' }
+                { id: 'pvs', label: 'PV Salles', icon: ClipboardCheck, color: 'emerald', action: generatePVs, desc: 'A3 Recto-Verso (Consignes)' },
+                { id: 'oral_convocs', label: 'Convocations Orales', icon: Printer, color: 'indigo', action: generateOralConvocations, desc: 'Individuelles (DNB / EAF / BAC)' }
             ].map(doc => (
                 <div key={doc.id} className="bg-slate-50 p-6 rounded-[2rem] border border-slate-100 flex flex-col items-center text-center group hover:bg-white hover:shadow-xl hover:shadow-slate-200/50 transition-all duration-300">
                     <div className={cn(

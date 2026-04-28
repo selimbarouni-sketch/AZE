@@ -332,8 +332,15 @@ export function OralExams({ db, updateDb }: SectionProps) {
       profJuries.forEach(jury => {
           doc.setFont("helvetica", "bold");
           doc.text(`Commission : ${jury.name} (Salle ${jury.room})`, 20, currentY);
+          currentY += 7;
+          
+          doc.setFont("helvetica", "italic");
+          doc.setFontSize(10);
+          doc.text(`Membres du jury : ${jury.teachers.join(' / ')}`, 20, currentY);
           currentY += 8;
+          
           doc.setFont("helvetica", "normal");
+          doc.setFontSize(12);
           
           // Group slots by date
           const dates = Array.from(new Set(jury.slots.map(s => s.date))).sort();

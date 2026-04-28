@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { DB } from '../../types';
-import { Mail, GraduationCap, Printer, AlertCircle } from 'lucide-react';
+import { Mail, GraduationCap, Printer, AlertCircle, ClipboardCheck } from 'lucide-react';
 import { cn, getComputedSlots, toMin } from '../../lib/utils';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -16,6 +16,91 @@ export function ConvocTeachers({ db, updateDb }: SectionProps) {
   const handleInfoChange = (val: string) => {
     setTeacherConvocInfo(val);
     updateDb(prev => ({ ...prev, config: { ...prev.config, txtConvocProfsInfo: val } }));
+  };
+
+  const generateOralPDF = () => {
+    if (!db.oralConfig || db.oralConfig.juries.length === 0) {
+      alert("Aucun jury configuré pour les oraux. Veuillez d'abord les configurer dans l'onglet 'Épreuves Orales'.");
+      return;
+    }
+
+    const doc = new jsPDF();
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+    let pageAdded = false;
+
+    const teachersList = Array.from(new Set((db.oralConfig.juries || []).flatMap(j => (j.teachers || []))));
+
+    teachersList.forEach((prof) => {
+      if (pageAdded) doc.addPage();
+      pageAdded = true;
+      
+      if (db.config.logo) {
+          try { doc.addImage(db.config.logo, 'PNG', (pageWidth - 100) / 2, 10, 100, 15); } catch(e){}
+      }
+
+      doc.setFontSize(20);
+      doc.setFont("helvetica", "bold");
+      doc.text("CONVOCATION JURY ORAL", pageWidth / 2, 45, { align: 'center' });
+
+      doc.setFontSize(14);
+      doc.setDrawColor(0);
+      doc.rect(15, 55, pageWidth - 30, 20);
+      doc.text(`M / Mme ${prof.toUpperCase()}`, pageWidth / 2, 68, { align: 'center' });
+
+      doc.setFontSize(12);
+      doc.text(`Vous êtes convoqué(e) au titre de membre du jury pour l'épreuve :`, 15, 85);
+      doc.setFont("helvetica", "bold");
+      doc.text(`${db.oralConfig.type.toUpperCase()}`, 15, 92);
+
+      doc.setFont("helvetica", "normal");
+      doc.text("DÉTAIL DE VOTRE MISSION :", 15, 105);
+      doc.line(15, 107, 75, 107);
+
+      const profJuries = db.oralConfig.juries.filter(j => j.teachers.includes(prof));
+      let currentY = 115;
+
+      profJuries.forEach(jury => {
+          doc.setFont("helvetica", "bold");
+          doc.text(`Commission : ${jury.name} (Salle ${jury.room})`, 20, currentY);
+          currentY += 7;
+          
+          doc.setFont("helvetica", "italic");
+          doc.setFontSize(10);
+          doc.text(`Membres du jury : ${jury.teachers.join(' / ')}`, 20, currentY);
+          currentY += 8;
+          
+          doc.setFont("helvetica", "normal");
+          doc.setFontSize(12);
+          
+          const dates = Array.from(new Set(jury.slots.map(s => s.date))).sort();
+          dates.forEach(d => {
+             const daySlots = jury.slots.filter(s => s.date === d);
+             if (daySlots.length > 0) {
+               doc.text(`• ${new Date(d).toLocaleDateString('fr-FR')} : ${daySlots[0].start} à ${daySlots[daySlots.length-1].end}`, 25, currentY);
+               currentY += 7;
+             }
+          });
+          currentY += 5;
+      });
+
+      doc.setFontSize(10);
+      doc.text("Merci de vous présenter 15 minutes avant le début des épreuves.", 15, currentY + 10);
+
+      const sigY = pageHeight - 45;
+      doc.text(`Fait à ${db.config.city || "Djerba"}, le ${new Date().toLocaleDateString('fr-FR')}`, pageWidth - 15, sigY, { align: 'right' });
+      if (db.config.signatureImage) {
+          try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 50, sigY + 5, 35, 18); } catch(e){}
+      }
+      doc.setFont("helvetica", "bold");
+      doc.text(db.config.director.name, pageWidth - 15, sigY + 29, { align: 'right' });
+    });
+
+    if (!pageAdded) {
+      alert("Aucune convocation à générer.");
+      return;
+    }
+    doc.save(`Convocations_Jurys_Orales.pdf`);
   };
 
   const generatePDF = () => {
@@ -223,21 +308,26 @@ export function ConvocTeachers({ db, updateDb }: SectionProps) {
           </div>
         </div>
         
-        <div className="p-10 bg-slate-50/50 border border-slate-100 rounded-[3rem] text-center">
+        <div className="p-10 bg-slate-50/50 border border-slate-100 rounded-[3rem] text-center flex flex-col md:flex-row gap-6 justify-center items-center">
             <button 
               onClick={generatePDF}
-              className="flex items-center justify-center gap-4 py-5 bg-slate-800 text-white px-12 rounded-2xl font-black uppercase tracking-widest text-xs hover:bg-slate-900 transition-all shadow-xl shadow-slate-200 active:scale-95 group mx-auto"
+              className="flex items-center justify-center gap-4 py-5 bg-slate-800 text-white px-12 rounded-2xl font-black uppercase tracking-widest text-xs hover:bg-slate-900 transition-all shadow-xl shadow-slate-200 active:scale-95 group"
             >
               <div className="p-2 bg-white/10 rounded-xl group-hover:rotate-12 transition-transform">
                 <Printer size={20} />
               </div>
-              Imprimer Convocations Surveillants
+              Convocations Surveillance
             </button>
-            
-            <div className="mt-8 flex items-center justify-center gap-3 text-slate-400 font-bold text-[10px] uppercase tracking-widest">
-              <AlertCircle size={16} className="text-indigo-400" />
-              Sauts de page automatiques par intervenant active
-            </div>
+
+            <button 
+              onClick={generateOralPDF}
+              className="flex items-center justify-center gap-4 py-5 bg-indigo-600 text-white px-12 rounded-2xl font-black uppercase tracking-widest text-xs hover:bg-indigo-700 transition-all shadow-xl shadow-indigo-100 active:scale-95 group"
+            >
+              <div className="p-2 bg-white/10 rounded-xl group-hover:rotate-12 transition-transform">
+                <ClipboardCheck size={20} />
+              </div>
+              Convocations Orales
+            </button>
         </div>
       </div>
     </div>
