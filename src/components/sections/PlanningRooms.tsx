@@ -589,6 +589,39 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
     }));
   };
 
+  const getFilteredTeachersForChoice = (exam: Exam, type: 'std' | 'tt', slotIdx: number, currentKey: string, currentVal: string) => {
+    const exName = (exam.name || "").toUpperCase();
+    const isEAF = exName.includes('EAF');
+    const isOral = exName.includes('ORAL');
+    const isGrandOral = exam.name.toUpperCase().includes('GRAND ORAL');
+
+    return filteredTeachers.filter(t => {
+      const name = `${t.nom} ${t.prenom}`;
+      if (name === currentVal) return true;
+      
+      // 1. Conflict Check (already assigned elsewhere)
+      if (getTeacherConflict(name, (exam as any).originalIdx, type, slotIdx, currentKey)) return false;
+
+      const mat = (t.matiere || "").toUpperCase();
+
+      // 2. EAF Oral Rule: Only French teachers
+      if (isEAF && isOral) {
+        if (!mat.includes('FRANÇAIS') && !mat.includes('FRANCAIS') && !mat.includes('LETTRES')) return false;
+      }
+
+      // 3. Grand Oral Rule: Matching Specialty
+      if (isGrandOral) {
+        const keywords = ['MATH', 'NSI', 'SVT', 'PHYSIQUE', 'CHIMIE', 'HGGSP', 'SES', 'PHILO', 'HLP', 'ANGLAIS', 'ESPAGNOL', 'ARA', 'ART'];
+        const foundKeywordsInExam = keywords.filter(k => exName.includes(k));
+        if (foundKeywordsInExam.length > 0) {
+          if (!foundKeywordsInExam.some(k => mat.includes(k))) return false;
+        }
+      }
+
+      return true;
+    });
+  };
+
   const getTeacherConflict = (teacherName: string, examIdx: number, roomType: 'std' | 'tt', slotIdx: number, currentKey: string, customPlanning?: Record<string, string>) => {
     if (!teacherName) return null;
     
@@ -601,9 +634,32 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
     const cStart = toMin(currentSlot.start);
     const cEnd = toMin(currentSlot.end);
 
-    // 0. Subject Matter Conflict Check: A teacher should not supervise their own subject
     const teacher = db.teachers.find(t => `${t.nom} ${t.prenom}` === teacherName);
-    if (teacher) {
+
+    // 0. MANDATORY SUBJECT CHECKS (EAF and Grand Oral)
+    const exName = exam.name.toUpperCase();
+    const mat = teacher?.matiere?.toUpperCase() || "";
+    const isEAFOral = exName.includes('EAF') && exName.includes('ORAL');
+    const isGrandOral = exam.name.toUpperCase().includes('GRAND ORAL');
+
+    if (isEAFOral) {
+        if (!mat.includes('FRANÇAIS') && !mat.includes('FRANCAIS') && !mat.includes('LETTRES')) {
+            return "Seuls les professeurs de Français/Lettres peuvent être jurys EAF";
+        }
+    }
+
+    if (isGrandOral) {
+        const keywords = ['MATH', 'NSI', 'SVT', 'PHYSIQUE', 'CHIMIE', 'HGGSP', 'SES', 'PHILO', 'HLP', 'ANGLAIS', 'ESPAGNOL', 'ARA', 'ART'];
+        const foundKeywordsInExam = keywords.filter(k => exName.includes(k));
+        if (foundKeywordsInExam.length > 0) {
+            if (!foundKeywordsInExam.some(k => mat.includes(k))) {
+                return "Le professeur ne correspond pas aux spécialités du Grand Oral";
+            }
+        }
+    }
+
+    // 0. Subject Matter Conflict Check: A teacher should not supervise their own subject (except for Orals where they ARE the jury)
+    if (teacher && !isEAFOral && !isGrandOral) {
         const mat = teacher.matiere.toUpperCase();
         const ex = exam.name.toUpperCase();
         
@@ -1026,40 +1082,45 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
                      
                      for(let iter=0; iter < maxIterations; iter++) {
                        const sorted = Object.entries(workload).sort((a: [string, number], b: [string, number]) => b[1] - a[1]);
-                       const overworked = sorted[0];
-                       const underworked = sorted[sorted.length-1];
-                       if (overworked[1] - underworked[1] < 45) break; 
+                       let madeChange = false;
                        
-                       const entries = Object.entries(newPlanning).filter(([k,v]) => v === overworked[0]);
-                       let swapped = false;
-                       for(const [key, name] of entries) {
-                          const parts = key.split('_');
-                          if (parts[1] === 'VOLANT') continue;
-                          const eIdx = parseInt(parts[0]);
-                          const exam = prev.exams[eIdx];
-                          const type = parts[2];
-                          const sIdx = parseInt(parts[3]);
-                          const slots = getComputedSlots(exam, type as 'std' | 'tt');
-                          const slot = slots.find(s => s.originalIdx === sIdx);
-                          if (!slot) continue;
-                          const dur = toMin(slot.end) - toMin(slot.start);
-                          
-                          const bottomTeachers = sorted.slice(-10).reverse();
-                          for(const [uname, uwork] of bottomTeachers) {
-                             if (Number(uwork) + dur < Number(overworked[1]) - dur + 15) {
-                                 if (!getTeacherConflict(uname, eIdx, type as 'std' | 'tt', sIdx, key, newPlanning)) {
-                                     newPlanning[key] = uname;
-                                     workload[overworked[0]] -= dur;
-                                     workload[uname] += dur;
-                                     changes++;
-                                     swapped = true;
-                                     break;
-                                 }
+                       for(let i=0; i < Math.min(10, sorted.length); i++) {
+                          const overworked = sorted[i];
+                          if (overworked[1] < avgMin + 15) continue; 
+
+                          const entries = Object.entries(newPlanning).filter(([k,v]) => v === overworked[0]);
+                          for(const [key, name] of entries) {
+                             const parts = key.split('_');
+                             if (parts[1] === 'VOLANT') continue;
+                             const eIdx = parseInt(parts[0]);
+                             const exam = prev.exams[eIdx];
+                             if (exam.excludeFromAutoPlanning) continue;
+
+                             const type = parts[2];
+                             const sIdx = parseInt(parts[3]);
+                             const slot = getComputedSlots(exam, type as 'std' | 'tt').find(s => s.originalIdx === sIdx);
+                             if (!slot) continue;
+                             const dur = toMin(slot.end) - toMin(slot.start);
+                             
+                             const potential = sorted.slice(-30).reverse();
+                             for(const [uname, uwork] of potential) {
+                                if (uname === overworked[0]) continue;
+                                if (Number(uwork) + dur < Number(overworked[1]) - 15) {
+                                  if (!getTeacherConflict(uname, eIdx, type as 'std' | 'tt', sIdx, key, newPlanning)) {
+                                    newPlanning[key] = uname;
+                                    workload[overworked[0]] -= dur;
+                                    workload[uname] += dur;
+                                    changes++;
+                                    madeChange = true;
+                                    break;
+                                  }
+                                }
                              }
+                             if (madeChange) break;
                           }
-                          if (swapped) break;
+                          if (madeChange) break;
                        }
-                       if (!swapped) break;
+                       if (!madeChange) break;
                      }
                      if (changes > 0) alert(`${changes} ajustements effectués pour équilibrer les heures.`);
                      else alert("Le planning est déjà équilibré ou aucun ajustement supplémentaire n'est possible.");
@@ -1267,7 +1328,7 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
                                           )}
                                         >
                                           <option value="">Poste {survIdx + 1}</option>
-                                          {filteredTeachers.map(t => (
+                                          {getFilteredTeachersForChoice(exam, roomType, sIdx, key, currentVal).map(t => (
                                             <option key={t.id} value={`${t.nom} ${t.prenom}`}>
                                               {t.nom} {t.prenom}
                                             </option>
@@ -1329,7 +1390,7 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
                                         )}
                                       >
                                         <option value="">Volant {vIdx + 1}</option>
-                                        {filteredTeachers.map(t => (
+                                        {getFilteredTeachersForChoice(exam, 'std', slot.originalIdx!, key, currentVal).map(t => (
                                           <option key={t.id} value={`${t.nom} ${t.prenom}`}>
                                             {t.nom} {t.prenom}
                                           </option>

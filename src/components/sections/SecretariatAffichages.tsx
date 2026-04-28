@@ -20,6 +20,20 @@ export function SecretariatAffichages({ db }: SectionProps) {
   const rooms = Array.from(new Set(db.rooms.map(r => r.nom).filter(Boolean))).sort();
   
   const generateListesEmargement = () => {
+    if (db.exams.length === 0) {
+      alert("Erreur : Aucune épreuve configurée.");
+      return;
+    }
+    if (db.students.length === 0) {
+      alert("Erreur : Aucun élève importé.");
+      return;
+    }
+    const hasDistribution = Object.values(db.distribution).some(list => list.length > 0);
+    if (!hasDistribution) {
+      alert("Erreur : La répartition des élèves par salle n'a pas été effectuée. Allez dans l'onglet 'Répartition' pour répartir les élèves.");
+      return;
+    }
+
     const doc = new jsPDF({ orientation: 'portrait', format: 'a4' });
     const pageWidth = doc.internal.pageSize.getWidth();
     let pageAdded = false;
@@ -171,6 +185,20 @@ export function SecretariatAffichages({ db }: SectionProps) {
   };
 
   const generateEmergementSpecialites = () => {
+    if (db.exams.length === 0) {
+      alert("Erreur : Aucune épreuve configurée.");
+      return;
+    }
+    const hasDistribution = Object.values(db.distribution).some(list => list.length > 0);
+    if (!hasDistribution) {
+      alert("Erreur : La répartition des élèves par salle n'a pas été effectuée.");
+      return;
+    }
+    if (!db.students.some(s => getLevelRank(s.classe) === 30)) {
+      alert("Information : Ce document est spécifique aux Terminales (Spécialités). Aucun élève de Terminale n'est présent.");
+      return;
+    }
+
     const doc = new jsPDF({ orientation: 'portrait', format: 'a4' });
     const pageWidth = doc.internal.pageSize.getWidth();
     const pageHeight = doc.internal.pageSize.getHeight();
@@ -360,6 +388,12 @@ export function SecretariatAffichages({ db }: SectionProps) {
   };
 
   const generateEtiquettesSalles = () => {
+    const hasDistribution = Object.values(db.distribution).some(list => list.length > 0);
+    if (!hasDistribution) {
+      alert("Erreur : Aucune répartition d'élèves trouvée. Veuillez d'abord effectuer la répartition dans l'onglet 'Répartition'.");
+      return;
+    }
+
     const doc = new jsPDF({ orientation: 'portrait', format: 'a4' });
     const pageWidth = doc.internal.pageSize.getWidth();
     const pageHeight = doc.internal.pageSize.getHeight();
@@ -493,6 +527,12 @@ export function SecretariatAffichages({ db }: SectionProps) {
   };
 
   const generateCorridorLists = () => {
+    const hasDistribution = Object.values(db.distribution).some(list => list.length > 0);
+    if (!hasDistribution) {
+      alert("Erreur : Aucune répartition d'élèves par salle. Vous devez répartir les élèves avant d'imprimer les listes d'affichage.");
+      return;
+    }
+
     const doc = new jsPDF({ orientation: 'portrait', format: 'a4' });
     const pageWidth = doc.internal.pageSize.getWidth();
     
@@ -613,6 +653,12 @@ export function SecretariatAffichages({ db }: SectionProps) {
   };
 
   const generateStatsSalles = () => {
+      const hasDistribution = Object.values(db.distribution).some(list => list.length > 0);
+      if (!hasDistribution) {
+          alert("Erreur : Aucune donnée de répartition disponible pour générer la synthèse des effectifs.");
+          return;
+      }
+
       const doc = new jsPDF({ orientation: 'portrait', format: 'a4' });
       const pageWidth = doc.internal.pageSize.getWidth();
 
@@ -677,6 +723,11 @@ export function SecretariatAffichages({ db }: SectionProps) {
   };
 
   const generateDailySurvRecapByRoom = () => {
+      if (Object.keys(db.planning).length === 0) {
+          alert("Erreur : Le planning de surveillance est vide. Veuillez affecter des professeurs aux épreuves dans l'onglet 'Planning Surveillants'.");
+          return;
+      }
+
       const doc = new jsPDF({ orientation: 'landscape' });
       const pageWidth = doc.internal.pageSize.getWidth();
       const pageHeight = doc.internal.pageSize.getHeight();
@@ -786,6 +837,12 @@ export function SecretariatAffichages({ db }: SectionProps) {
   };
 
   const generateSeatingPlans = () => {
+    const hasDistribution = Object.values(db.distribution).some(list => list.length > 0);
+    if (!hasDistribution) {
+        alert("Erreur : Aucune répartition d'élèves. Impossible de générer les plans de salle.");
+        return;
+    }
+
     const doc = new jsPDF({ orientation: 'portrait' });
     const pageWidth = doc.internal.pageSize.getWidth();
     const pageHeight = doc.internal.pageSize.getHeight();
@@ -847,6 +904,12 @@ export function SecretariatAffichages({ db }: SectionProps) {
   };
 
   const generatePochettesMatieres = () => {
+    const hasDistribution = Object.values(db.distribution).some(list => list.length > 0);
+    if (!hasDistribution) {
+        alert("Erreur : Aucune répartition d'élèves. Impossible de générer les pochettes matières.");
+        return;
+    }
+
     const doc = new jsPDF({ orientation: 'landscape', format: 'a3' });
     const pageWidth = doc.internal.pageSize.getWidth();
     const pageHeight = doc.internal.pageSize.getHeight();
@@ -904,6 +967,20 @@ export function SecretariatAffichages({ db }: SectionProps) {
   };
 
   const generatePVSallesA3 = () => {
+    if (db.exams.length === 0) {
+        alert("Erreur : Aucune épreuve n'est configurée dans la base de données.");
+        return;
+    } else if (db.students.length === 0) {
+        alert("Erreur : Aucun élève n'est présent dans la base de données.");
+        return;
+    }
+    
+    const hasDistribution = Object.values(db.distribution).some(list => list.length > 0);
+    if (!hasDistribution) {
+        alert("Erreur : Aucune répartition d'élèves n'a été trouvée. Veuillez effectuer la répartition des élèves par salle avant de générer les Procès-Verbaux.");
+        return;
+    }
+
     const doc = new jsPDF({ orientation: 'landscape', format: 'a3' });
     const pageWidth = doc.internal.pageSize.getWidth();
     const pageHeight = doc.internal.pageSize.getHeight();

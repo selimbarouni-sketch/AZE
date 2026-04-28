@@ -490,6 +490,54 @@ export function Configuration({ db, updateDb }: SectionProps) {
               Mode Spé 4h
             </button>
             <button 
+              onClick={() => {
+                updateDb(prev => ({
+                  ...prev,
+                  exams: [
+                    ...prev.exams,
+                    { 
+                      name: "Oral EAF", 
+                      date: new Date().toISOString().split('T')[0], 
+                      time: "08:30", 
+                      timeTT: "08:30", 
+                      durStd: 480, 
+                      durTT: 480, 
+                      slots: { std: [], tt: [] },
+                      category: 'EAF'
+                    }
+                  ]
+                }));
+              }}
+              className="flex items-center gap-2 bg-indigo-50 text-indigo-700 px-5 py-2.5 rounded-xl font-bold hover:bg-indigo-100 transition-all border border-indigo-200 shadow-sm"
+            >
+              <Plus size={18} />
+              Session Oral EAF
+            </button>
+            <button 
+              onClick={() => {
+                updateDb(prev => ({
+                  ...prev,
+                  exams: [
+                    ...prev.exams,
+                    { 
+                      name: "Grand Oral", 
+                      date: new Date().toISOString().split('T')[0], 
+                      time: "08:30", 
+                      timeTT: "08:30", 
+                      durStd: 480, 
+                      durTT: 480, 
+                      slots: { std: [], tt: [] },
+                      category: 'BAC'
+                    }
+                  ]
+                }));
+              }}
+              className="flex items-center gap-2 bg-emerald-50 text-emerald-700 px-5 py-2.5 rounded-xl font-bold hover:bg-emerald-100 transition-all border border-emerald-200 shadow-sm"
+            >
+              <Plus size={18} />
+              Session Grand Oral
+            </button>
+            <button 
               onClick={addExam}
               className="flex items-center gap-2 bg-indigo-600 text-white px-5 py-2.5 rounded-xl font-bold hover:bg-indigo-700 transition-all shadow-md shadow-indigo-100 active:scale-95"
             >
@@ -609,17 +657,14 @@ export function Configuration({ db, updateDb }: SectionProps) {
                     </div>
                   </td>
                   <td className="py-4 px-4 text-center">
-                    <button 
-                      onClick={() => handleExamChange(i, 'excludeFromAutoPlanning', !exam.excludeFromAutoPlanning)}
-                      className={cn(
-                        "px-3 py-1 rounded text-[10px] font-black uppercase tracking-widest transition-all border",
-                        !exam.excludeFromAutoPlanning 
-                          ? "bg-emerald-50 text-emerald-600 border-emerald-100" 
-                          : "bg-rose-50 text-rose-600 border-rose-100"
-                      )}
-                    >
-                      {!exam.excludeFromAutoPlanning ? "OUI" : "NON"}
-                    </button>
+                    <div className="flex items-center justify-center">
+                      <input 
+                        type="checkbox"
+                        checked={!exam.excludeFromAutoPlanning}
+                        onChange={(e) => handleExamChange(i, 'excludeFromAutoPlanning', !e.target.checked)}
+                        className="w-4 h-4 text-indigo-600 border-slate-300 rounded focus:ring-indigo-500 cursor-pointer"
+                      />
+                    </div>
                   </td>
                   <td className="py-4 px-4 text-center">
                     <button 
