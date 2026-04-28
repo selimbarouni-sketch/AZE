@@ -82,9 +82,23 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
     const pageWidth = doc.internal.pageSize.getWidth();
     const pageHeight = doc.internal.pageSize.getHeight();
 
-    const examsToExport = allDays 
+    const getGradeRank = (cat: string) => {
+      const c = (cat || "").toUpperCase();
+      if (c.includes('DNB')) return 1;
+      if (c.includes('EAF')) return 2;
+      if (c.includes('BAC')) return 3;
+      return 4;
+    };
+
+    const examsToExport = (allDays 
       ? db.exams.map((e, i) => ({ ...e, originalIdx: i })) 
-      : filteredExams;
+      : filteredExams).sort((a, b) => {
+        const rA = getGradeRank(a.category || "");
+        const rB = getGradeRank(b.category || "");
+        if (rA !== rB) return rA - rB;
+        if (a.date !== b.date) return a.date.localeCompare(b.date);
+        return toMin(a.time) - toMin(b.time);
+      });
 
     if (examsToExport.length === 0) {
       alert("Aucune épreuve à exporter.");
@@ -93,29 +107,32 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
 
     // --- PAGE 1: PLANNING MATRICIEL ---
     
-    // Header section
-    if (db.config.logo && db.config.logo.startsWith('data:image')) {
-      const logoW = format === 'a3' ? 100 : 60;
-      const logoH = logoW * (91 / 604);
-      try { 
-        doc.addImage(db.config.logo, 'JPEG', 15, 8, logoW, logoH); 
-      } catch(e){
-        try { doc.addImage(db.config.logo, 'PNG', 15, 8, logoW, logoH); } catch(e2){}
-      }
-    }
-
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(format === 'a3' ? 22 : 16);
-    doc.text("PLANNING MATRICIEL DES SURVEILLANCES", pageWidth / 2, 20, { align: 'center' });
-    
-    doc.setFontSize(format === 'a3' ? 14 : 10);
-    doc.setFont("helvetica", "normal");
-    const dateRange = allDays ? "Session Complète" : `Journée du ${new Date(firstDay).toLocaleDateString('fr-FR')}`;
-    doc.text(`${db.config.examType} - ${db.config.schoolName} - ${dateRange}`, pageWidth / 2, 28, { align: 'center' });
-
     let currentY = 35;
 
     examsToExport.forEach((exam, idx) => {
+      if (idx > 0) doc.addPage();
+      currentY = 35;
+
+      // Repeat Header on each page
+      if (db.config.logo && db.config.logo.startsWith('data:image')) {
+        const logoW = format === 'a3' ? 100 : 60;
+        const logoH = logoW * (91 / 604);
+        try { 
+          doc.addImage(db.config.logo, 'JPEG', 15, 8, logoW, logoH); 
+        } catch(e){
+          try { doc.addImage(db.config.logo, 'PNG', 15, 8, logoW, logoH); } catch(e2){}
+        }
+      }
+
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(format === 'a3' ? 22 : 16);
+      doc.text("PLANNING MATRICIEL DES SURVEILLANCES", pageWidth / 2, 20, { align: 'center' });
+      
+      doc.setFontSize(format === 'a3' ? 14 : 10);
+      doc.setFont("helvetica", "normal");
+      const dateRange = allDays ? "Session Complète" : `Journée du ${new Date(firstDay).toLocaleDateString('fr-FR')}`;
+      doc.text(`${db.config.examType} - ${db.config.schoolName} - ${dateRange}`, pageWidth / 2, 28, { align: 'center' });
+
       const examIdx = (exam as any).originalIdx;
       
       const slotsStd = getComputedSlots(exam, 'std');
@@ -128,11 +145,7 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
         gridCols.push({ start: sortedPoints[i], end: sortedPoints[i + 1] });
       }
 
-      // Check for page break
-      if (currentY + 50 > pageHeight) {
-        doc.addPage();
-        currentY = 20;
-      }
+      // No need for logic checking here as we use one page per exam session
 
       doc.setFillColor(240, 242, 245);
       doc.rect(10, currentY, pageWidth - 20, 10, 'F');
