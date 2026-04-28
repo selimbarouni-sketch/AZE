@@ -10,9 +10,6 @@ export default defineConfig(({mode}) => {
     define: {
       'process.env.GEMINI_API_KEY': JSON.stringify(env.GEMINI_API_KEY),
     },
-    optimizeDeps: {
-      include: ['react-quill-new'],
-    },
     build: {
       emptyOutDir: true,
       rollupOptions: {
