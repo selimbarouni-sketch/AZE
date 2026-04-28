@@ -4,8 +4,8 @@ import { Calendar, HelpCircle, UserCheck, Trash2, FileText, LayoutGrid, Wand2, A
 import { cn, getComputedSlots, toMin, addMinutes, DEFAULT_TEACHER_INFO, renderRichText } from '../../lib/utils';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import ReactQuill from 'react-quill-new';
-import 'react-quill-new/dist/quill.snow.css';
+import ReactQuill from "react-quill-new";
+import "react-quill-new/dist/quill.snow.css";
 
 interface SectionProps {
   db: DB;

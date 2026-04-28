@@ -4,8 +4,8 @@ import { Mail, FileText, Printer, AlertTriangle, ClipboardCheck } from 'lucide-r
 import { cn, getComputedSlots, getLevelRank, shuffleArray, DEFAULT_STUDENT_INFO, renderRichText } from '../../lib/utils';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import ReactQuill from 'react-quill-new';
-import 'react-quill-new/dist/quill.snow.css';
+import ReactQuill from "react-quill-new";
+import "react-quill-new/dist/quill.snow.css";
 
 interface SectionProps {
   db: DB;

@@ -2,8 +2,8 @@ import React from 'react';
 import { DB, Exam } from '../../types';
 import { Settings, Save, Clock, Scissors, Plus, Trash2, Download, CheckCircle, Upload, Users } from 'lucide-react';
 import { cn } from '../../lib/utils';
-import ReactQuill from 'react-quill-new';
-import 'react-quill-new/dist/quill.snow.css';
+import ReactQuill from "react-quill-new";
+import "react-quill-new/dist/quill.snow.css";
 
 interface SectionProps {
   db: DB;
