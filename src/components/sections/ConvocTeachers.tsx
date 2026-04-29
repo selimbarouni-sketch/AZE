@@ -184,6 +184,9 @@ export function ConvocTeachers({ db, updateDb }: SectionProps) {
             const tNom = (teacher.nom || "").toUpperCase().trim();
             if (tNom !== 'ADDAD' && tNom !== 'HAJ YEDDER') return;
           }
+
+          // Skip "Dictée" for DNB convocations as requested
+          if (exam.category === 'DNB' && exam.name.toLowerCase().includes('dictée')) return;
           
           // Skip excluded exams (like Saturday/Philo as requested by use case)
           if (exam.excludeFromAutoPlanning) return;

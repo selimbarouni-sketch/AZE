@@ -166,6 +166,9 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
         if (studentLevel === 10 && exam.category !== 'DNB') return false;
         if (studentLevel === 20 && exam.category !== 'EAF') return false;
         if (studentLevel === 30 && exam.category !== 'BAC') return false;
+
+        // Skip "Dictée" for DNB as requested
+        if (exam.category === 'DNB' && exam.name.toLowerCase().includes('dictée')) return false;
         
         // Custom choice for Terminales
         if (studentLevel === 30 && student.specialtyChoice && student.specialtyChoice[exam.name]) {
