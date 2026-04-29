@@ -173,7 +173,16 @@ export function renderRichText(
       .replace(/&amp;/gi, '&')
       .replace(/&lt;/gi, '<')
       .replace(/&gt;/gi, '>')
-      .replace(/&quot;/gi, '"');
+      .replace(/&quot;/gi, '"')
+      .replace(/&#39;/gi, "'")
+      .replace(/&apos;/gi, "'")
+      .replace(/&egrave;/gi, "è")
+      .replace(/&eacute;/gi, "é")
+      .replace(/&agrave;/gi, "à")
+      .replace(/&icirc;/gi, "î")
+      .replace(/&ocirc;/gi, "ô")
+      .replace(/&ucirc;/gi, "û")
+      .replace(/&deg;/gi, "°");
 
     const tokens: { text: string; bold: boolean; italic: boolean; color: string }[] = [];
     let state = { bold: false, italic: false, color: baseColor };
