@@ -1,1 +1,0 @@
-                                const slotKey = `REP_${examIdx}_${type}_${slotIdx}`;

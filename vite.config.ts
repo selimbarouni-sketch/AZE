@@ -12,14 +12,6 @@ export default defineConfig(({mode}) => {
     },
     build: {
       emptyOutDir: true,
-      rollupOptions: {
-        output: {
-          manualChunks: {
-            'vendor-react': ['react', 'react-dom'],
-            'vendor-icons': ['lucide-react'],
-          },
-        },
-      },
     },
     resolve: {
       alias: {

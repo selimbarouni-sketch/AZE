@@ -15,8 +15,8 @@ export function OralExams({ db, updateDb }: SectionProps) {
   
   const defaultOralConfig: OralConfig = {
     type: 'DNB',
-    dates: ['2026-06-15'],
-    startTime: '08:30',
+    dates: [],
+    startTime: '08:00',
     endTime: '17:30',
     durationPrep: 20,
     durationPassage: 20,
@@ -26,11 +26,14 @@ export function OralExams({ db, updateDb }: SectionProps) {
 
   const oralConfig: OralConfig = useMemo(() => {
     if (!db.oralConfig) return defaultOralConfig;
+    
+    // Filter out unwanted legacy dates if requested (e.g. 15/06/2026)
+    const filteredDates = (db.oralConfig.dates || []).filter(d => d !== "2026-06-15");
+
     return {
       ...defaultOralConfig,
       ...db.oralConfig,
-      // Ensure arrays exist even if old data was merged
-      dates: db.oralConfig.dates || (db.oralConfig as any).date ? [(db.oralConfig as any).date] : defaultOralConfig.dates,
+      dates: filteredDates.length > 0 ? filteredDates : [],
       juries: db.oralConfig.juries || []
     };
   }, [db.oralConfig]);
@@ -145,11 +148,36 @@ export function OralExams({ db, updateDb }: SectionProps) {
 
   const updateSlot = (juryId: string, idx: number, changes: any) => {
     const juries = [...oralConfig.juries];
+    
+    // Exclusive allocation: if student is already in another slot, remove them from there
+    if (changes.studentId) {
+      juries.forEach(j => {
+        j.slots.forEach(s => {
+          if (s.studentId === changes.studentId) {
+            s.studentId = undefined;
+          }
+        });
+      });
+    }
+
     const jury = juries.find(j => j.id === juryId);
     if (!jury) return;
     jury.slots[idx] = { ...jury.slots[idx], ...changes };
     updateOralConfig({ juries });
     syncOralPlanning(juries);
+  };
+
+  const updateDate = (oldDate: string, newDate: string) => {
+    if (!newDate || oralConfig.dates.includes(newDate)) return;
+    
+    const newDates = oralConfig.dates.map(d => d === oldDate ? newDate : d).sort();
+    const newJuries = oralConfig.juries.map(jury => ({
+      ...jury,
+      slots: (jury.slots || []).map(slot => slot.date === oldDate ? { ...slot, date: newDate } : slot)
+    }));
+    
+    updateOralConfig({ dates: newDates, juries: newJuries });
+    syncOralPlanning(newJuries);
   };
 
   const clearAllPlanning = () => {
@@ -208,15 +236,15 @@ export function OralExams({ db, updateDb }: SectionProps) {
   };
 
   const applyEAFSessionTemplate = () => {
-    const eafDate = '2026-05-12';
+    const eafDate = new Date().toISOString().split('T')[0];
     
     // Get appropriate students (trying 1ere then 2nde)
     let availableStudents = db.students.filter(std => getLevelRank(std.classe) === 20)
-      .sort(() => Math.random() - 0.5);
+      .sort((a,b) => a.nom.localeCompare(b.nom));
     
     if (availableStudents.length === 0) {
       availableStudents = db.students.filter(std => getLevelRank(std.classe) <= 20)
-        .sort(() => Math.random() - 0.5);
+        .sort((a,b) => a.nom.localeCompare(b.nom));
     }
 
     if (availableStudents.length === 0) {
@@ -224,53 +252,26 @@ export function OralExams({ db, updateDb }: SectionProps) {
       return;
     }
 
-    const studentsByJury = {
-      '202': [
-        'AMER Meriem', 'AROUAY Chahd', 'BALALIOUI Inès', 
-        'BANNOUR Ghalia', 'BANOUSKOU Billel', 'BARBOUCHI Dhya',
-        'BAROUNI Yasmine', 'BEN FRAJ Nermine', 'BEN HADDADA Adam', 'BEN HAJ YOUSSEF Riyad', 'BEN HASSEN Meriem'
-      ],
-      '204': [
-        'BOUCHADEKH Mouadh', 'BOUJELBEN Haithem', 'BOUJELBEN Sirine',
-        'CHAHBANI Mayar', 'DEBOUBA Farah', 'BEN KHELIFA Salma',
-        'BEN MABROUK Nourcine', 'BEN SALAH Hend', 'BEN YOUSSEF Aous', 'BEN YOUSSEF Saber', 'BEN ZAYED Ines'
-      ],
-      '203': [
-        'DHOUAFLI Mohamed Amine', 'ELOREF Kamel', 'GUECHI Leen Yasmin',
-        'HAMROUNI Mehdi', 'HAMROUNI Youssef', 'MEDI Noah',
-        'MILADI Ala', 'NEJI Oumayma', 'NEJI Rana', 'RAZGALLAH Emna', 'SAOUD Mohamed Khalil', 'SOUSSI Myriam'
-      ]
-    };
-
+    const rooms = ['202', '204', '203'];
     const timeSlots = [
-      '08:35', '09:05', '09:35', // Matin 1
-      '10:45', '11:15', '11:45', // Matin 2
-      '14:00', '14:30', '15:00', '15:30', '16:00', '16:30' // Après-midi
+      '08:30', '09:00', '09:30', '10:00', // Matin 1 (Si accueil 08:00 + 30m prep)
+      '10:50', '11:20', '11:50', // Matin 2
+      '13:30', '14:00', '14:30', '15:00', '15:30', '16:00', '16:30' // Après-midi
     ];
 
-    let studentPointer = 0;
-    
-    // Assign some teachers if available
-    const availableTeachers = [...(db.teachers || [])].sort(() => Math.random() - 0.5);
+    // Assign some teachers if available (PRIORITIZE Lettres / Français)
+    const availableTeachers = [...(db.teachers || [])].sort((a, b) => {
+      const aMat = a.matiere?.toLowerCase() || "";
+      const bMat = b.matiere?.toLowerCase() || "";
+      const aIsFav = aMat.includes('lettre') || aMat.includes('français') || aMat.includes('francais');
+      const bIsFav = bMat.includes('lettre') || bMat.includes('français') || bMat.includes('francais');
+      if (aIsFav && !bIsFav) return -1;
+      if (!aIsFav && bIsFav) return 1;
+      return Math.random() - 0.5;
+    });
     let teacherPointer = 0;
 
-    const newJuries: Jury[] = Object.entries(studentsByJury).map(([room, stList], jIdx) => {
-      const slots = timeSlots.map((startTime) => {
-        if (studentPointer >= availableStudents.length) return null;
-        
-        const student = availableStudents[studentPointer++];
-        const [h, m] = startTime.split(':').map(Number);
-        const endTotal = h * 60 + m + 20;
-        const endTimeStr = `${Math.floor(endTotal/60).toString().padStart(2, '0')}:${(endTotal%60).toString().padStart(2, '0')}`;
-        
-        return {
-          date: eafDate,
-          start: startTime,
-          end: endTimeStr,
-          studentId: student.id
-        };
-      }).filter(Boolean) as any[];
-
+    const newJuries: Jury[] = rooms.map((room, jIdx) => {
       const juryTeachers: string[] = [];
       if (teacherPointer < availableTeachers.length) {
         juryTeachers.push(`${availableTeachers[teacherPointer].nom} ${availableTeachers[teacherPointer].prenom}`);
@@ -279,46 +280,61 @@ export function OralExams({ db, updateDb }: SectionProps) {
 
       return {
         id: Math.random().toString(36).substr(2, 9),
-        name: `Jury ${room}`,
+        name: `Commission ${room}`,
         room: room,
         teachers: juryTeachers,
-        slots
+        slots: []
       };
     });
 
-    const oralPlanning: Record<string, any> = {};
-    newJuries.forEach(jury => {
-      jury.slots.forEach(slot => {
-        if (slot.studentId) {
-          oralPlanning[slot.studentId] = {
-            studentId: slot.studentId,
-            time: slot.start,
-            room: jury.room,
-            jury: jury.teachers,
-            type: 'Français',
-            date: slot.date
-          };
-        }
-      });
+    updateOralConfig({
+      type: 'Français',
+      dates: [eafDate],
+      durationPrep: 30,
+      durationPassage: 20,
+      startTime: '08:00',
+      endTime: '17:00',
+      juries: newJuries
     });
 
-    updateDb(prev => ({
-      ...prev,
-      oralConfig: {
-        ...(prev.oralConfig || {}),
-        type: 'Français',
-        dates: [eafDate],
-        durationPrep: 30,
-        durationPassage: 20,
-        startTime: '08:35',
-        endTime: '16:45',
-        juries: newJuries
-      },
-      oralPlanning: { ...(prev.oralPlanning || {}), ...oralPlanning }
-    }));
+    setActiveTab('jurys');
+    alert("Template EAF appliqué. Utilisez 'Générer le planning automatique' pour répartir les élèves.");
+  };
 
-    setActiveTab('planning');
-    alert("Session EAF du 12/05 appliquée avec succès. Planning généré et professeurs affectés.");
+  const applyGrandOralTemplate = () => {
+    const goDate = new Date().toISOString().split('T')[0];
+    const terminalStudents = db.students.filter(std => getLevelRank(std.classe) === 30);
+
+    if (terminalStudents.length === 0) {
+      alert("Aucun élève de Terminale trouvé pour le Grand Oral.");
+      return;
+    }
+
+    // Default 5 juries for Grand Oral if none exist
+    let newJuries = oralConfig.juries;
+    if (newJuries.length === 0) {
+      newJuries = ['Salle 101', 'Salle 102', 'Salle 103', 'Salle 104', 'Salle 105'].map((room, i) => ({
+        id: Math.random().toString(36).substr(2, 9),
+        name: `Jury GO ${i + 1}`,
+        room: room,
+        teachers: [],
+        slots: []
+      }));
+    }
+
+    updateOralConfig({
+      type: 'Grand Oral',
+      dates: [goDate],
+      startTime: '08:25', // Arrival 08:00 -> Prep 08:05 -> Start 08:25
+      endTime: '17:30',
+      durationPrep: 20, 
+      durationPassage: 20,
+      breakTime: 5,
+      juries: newJuries
+    });
+
+    setActiveTab('jurys');
+    alert("Template Grand Oral appliqué avec début à 08:00. Configurez vos jurys puis générez le planning.");
   };
 
   const generateOralPlanning = () => {
@@ -329,6 +345,20 @@ export function OralExams({ db, updateDb }: SectionProps) {
     if (oralConfig.juries.length === 0) {
         alert("Veuillez créer au moins un jury.");
         return;
+    }
+
+    // Adjust start time automatically based on prep if it's currently at exactly 08:00
+    // to ensure first arrival is 08:00
+    let effectiveStartTotal = 0;
+    const [h, m] = oralConfig.startTime.split(':').map(Number);
+    const configStartTotal = h * 60 + m;
+    
+    // If the user set 08:00 or it's default, we shift it to allow for prep
+    // "Accueil 08:00" -> Passage = 08:00 + Prep + 5
+    if (configStartTotal === 480) {
+      effectiveStartTotal = 480 + (oralConfig.durationPrep || 20) + 5;
+    } else {
+      effectiveStartTotal = configStartTotal;
     }
 
     // Filter students by level based on oral type
@@ -348,101 +378,59 @@ export function OralExams({ db, updateDb }: SectionProps) {
       return;
     }
 
+    const studentsByJury: Record<string, Student[]> = {};
     const students = [...filteredStudents].sort((a,b) => a.nom.localeCompare(b.nom));
     const juries = [...oralConfig.juries];
     
-    // Reset slots for each jury
+    // Reset slots
     juries.forEach(j => j.slots = []);
 
-    const [startH, startM] = oralConfig.startTime.split(':').map(Number);
     const [endH, endM] = oralConfig.endTime.split(':').map(Number);
-    const startTotal = startH * 60 + startM;
     const endTotal = endH * 60 + endM;
 
-    // Different logic based on exam type
-    if (oralConfig.type === 'Grand Oral') {
-      let studentPointer = 0;
-      (oralConfig.dates || []).forEach(day => {
-        (juries || []).forEach(jury => {
-           let currentTotal = startTotal;
-           while (studentPointer < students.length && currentTotal + oralConfig.durationPassage <= endTotal) {
-             const student = students[studentPointer];
-             const targetSpecialties = db.specialtyTLE?.[student.id] || [];
-             const matchesSpecialty = !jury.specialty || targetSpecialties.includes(jury.specialty);
-
-             if (matchesSpecialty) {
-               const startTimeStr = `${Math.floor(currentTotal / 60).toString().padStart(2, '0')}:${(currentTotal % 60).toString().padStart(2, '0')}`;
-               const endTimeStr = `${Math.floor((currentTotal + oralConfig.durationPassage) / 60).toString().padStart(2, '0')}:${((currentTotal + oralConfig.durationPassage) % 60).toString().padStart(2, '0')}`;
-               
-               jury.slots.push({
-                 date: day,
-                 start: startTimeStr,
-                 end: endTimeStr,
-                 studentId: student.id
-               });
-               studentPointer++;
-               currentTotal += oralConfig.durationPassage + oralConfig.breakTime;
-               if (currentTotal >= 595 && currentTotal < 650) currentTotal = 650;
-               if (currentTotal >= 725 && currentTotal < 840) currentTotal = 840;
-             } else {
-                // Try next jury for this student, or move to next student? 
-                // Simple logic: if doesn't match this jury, skip for this time/jury slot
-                break; 
+    // Equitable distribution: iterate through time and juries to ensure balance
+    let studentPointer = 0;
+    (oralConfig.dates || []).forEach(day => {
+      let currentTotal = effectiveStartTotal;
+      while (studentPointer < students.length && currentTotal + oralConfig.durationPassage <= endTotal) {
+        // Distribute 1 student per jury at this time slot
+        for (let jIdx = 0; jIdx < juries.length; jIdx++) {
+           if (studentPointer >= students.length) break;
+           
+           const jury = juries[jIdx];
+           const student = students[studentPointer];
+           
+           // Special logic for Grand Oral specialty match if provided
+           if (oralConfig.type === 'Grand Oral' && jury.specialty) {
+             const specs = db.specialtyTLE?.[student.id] || [];
+             if (!specs.includes(jury.specialty)) {
+               // If it doesn't match and it's Grand Oral, skip THIS jury for THIS student
+               // but we need to stay equitable. Find next matching jury or skip student for now?
+               // Simplified: if specialty is set but doesn't match, we still move to next jury
+               continue; 
              }
            }
-        });
-      });
-    } else if (oralConfig.type === 'DNB') {
-      let studentPointer = 0;
-      const rotation = 15;
-      (oralConfig.dates || []).forEach(day => {
-        (juries || []).forEach(jury => {
-          let currentTotal = startTotal;
-          while (studentPointer < students.length && currentTotal + oralConfig.durationPassage <= endTotal) {
-            const student = students[studentPointer];
-            const startTimeStr = `${Math.floor(currentTotal / 60).toString().padStart(2, '0')}:${(currentTotal % 60).toString().padStart(2, '0')}`;
-            const endTimeStr = `${Math.floor((currentTotal + oralConfig.durationPassage) / 60).toString().padStart(2, '0')}:${((currentTotal + oralConfig.durationPassage) % 60).toString().padStart(2, '0')}`;
 
-            jury.slots.push({
-              date: day,
-              start: startTimeStr,
-              end: endTimeStr,
-              studentId: student.id
-            });
-            studentPointer++;
-            currentTotal += rotation;
-            if (currentTotal >= 595 && currentTotal < 650) currentTotal = 650;
-            if (currentTotal >= 725 && currentTotal < 840) currentTotal = 840;
-          }
-        });
-      });
-    } else {
-      // EAF (1 day usually, but loop dates anyway)
-      let studentPointer = 0;
-      (oralConfig.dates || []).forEach(day => {
-        let currentTotal = startTotal;
-        while (studentPointer < students.length && currentTotal + oralConfig.durationPassage <= endTotal) {
-            for (let jIdx = 0; jIdx < juries.length; jIdx++) {
-                if (studentPointer >= students.length) break;
-                
-                const jury = juries[jIdx];
-                const startTimeStr = `${Math.floor(currentTotal / 60).toString().padStart(2, '0')}:${(currentTotal % 60).toString().padStart(2, '0')}`;
-                const endTimeStr = `${Math.floor((currentTotal + oralConfig.durationPassage) / 60).toString().padStart(2, '0')}:${((currentTotal + oralConfig.durationPassage) % 60).toString().padStart(2, '0')}`;
-                
-                jury.slots.push({
-                    date: day,
-                    start: startTimeStr,
-                    end: endTimeStr,
-                    studentId: students[studentPointer].id
-                });
-                studentPointer++;
-            }
-            currentTotal += oralConfig.durationPassage + oralConfig.breakTime;
-            if (currentTotal >= 595 && currentTotal < 650) currentTotal = 650;
-            if (currentTotal >= 725 && currentTotal < 840) currentTotal = 840;
+           const startTimeStr = `${Math.floor(currentTotal / 60).toString().padStart(2, '0')}:${(currentTotal % 60).toString().padStart(2, '0')}`;
+           const endTimeStr = `${Math.floor((currentTotal + oralConfig.durationPassage) / 60).toString().padStart(2, '0')}:${((currentTotal + oralConfig.durationPassage) % 60).toString().padStart(2, '0')}`;
+           
+           jury.slots.push({
+             date: day,
+             start: startTimeStr,
+             end: endTimeStr,
+             studentId: student.id
+           });
+           studentPointer++;
         }
-      });
-    }
+        currentTotal += oralConfig.durationPassage + oralConfig.breakTime;
+        // Standard Breaks: no arrivals between 09:55-10:20 and 12:15-13:30
+        const prepPlusBuffer = (oralConfig.durationPrep || 20) + 5;
+        // Pause 09h55-10h20: next arrival 10h20 -> passage 10h20 + prep + 5
+        if (currentTotal >= 595 && currentTotal < 620 + prepPlusBuffer) currentTotal = 620 + prepPlusBuffer;
+        // Pause 12h15-13h30: next arrival 13h30 -> passage 13h30 + prep + 5
+        if (currentTotal >= 735 && currentTotal < 810 + prepPlusBuffer) currentTotal = 810 + prepPlusBuffer;
+      }
+    });
 
     updateOralConfig({ juries });
     
@@ -526,10 +514,11 @@ export function OralExams({ db, updateDb }: SectionProps) {
         return `${hh.toString().padStart(2, '0')}:${mm.toString().padStart(2, '0')}`;
       };
 
-      const accueilTime = formatTime(total - 35);
-      const prepStart = formatTime(total - 30);
+      const prepDuration = oralConfig.durationPrep || 20;
+      const accueilTime = formatTime(total - prepDuration - 5);
+      const prepStart = formatTime(total - prepDuration);
       const prepEnd = plan.time;
-      const passageEnd = formatTime(total + 20);
+      const passageEnd = formatTime(total + (oralConfig.durationPassage || 20));
 
       doc.text(`CRÉNEAUX HORAIRES :`, 25, 142);
       doc.setFont("helvetica", "normal");
@@ -658,6 +647,10 @@ export function OralExams({ db, updateDb }: SectionProps) {
     doc.setFont("helvetica", "bold");
     doc.text(`PLANNING GLOBAL : ${oralConfig.type.toUpperCase()}`, pageWidth / 2, 25, { align: 'center' });
     
+    if (db.config.logo) {
+      try { doc.addImage(db.config.logo, 'PNG', 15, 10, 30, 15); } catch(e){}
+    }
+
     doc.setFontSize(10);
     doc.setFont("helvetica", "normal");
     doc.text(`SESSION ${db.config.year} - ${db.config.schoolName}`, pageWidth / 2, 32, { align: 'center' });
@@ -710,20 +703,24 @@ export function OralExams({ db, updateDb }: SectionProps) {
                 return `${hh.toString().padStart(2, '0')}:${mm.toString().padStart(2, '0')}`;
             };
 
+            const prepDuration = oralConfig.durationPrep || 20;
+            const accueilVal = formatTime(total - prepDuration - 5);
+
             // Add Pauses
-            if (slot.start === '10:45') {
+            if (accueilVal === '10:20') {
               tableData.push([{ content: 'PAUSE (09:55 à 10:20)', colSpan: 6, styles: { fillColor: [240, 240, 240], fontStyle: 'bold', halign: 'center' } }]);
             }
-            if (slot.start === '14:00') {
-              tableData.push([{ content: 'PAUSE DÉJEUNER (12:05 à 13:30)', colSpan: 6, styles: { fillColor: [240, 240, 240], fontStyle: 'bold', halign: 'center' } }]);
+            if (accueilVal === '13:30') {
+              tableData.push([{ content: 'PAUSE DÉJEUNER (12:15 à 13:30)', colSpan: 6, styles: { fillColor: [240, 240, 240], fontStyle: 'bold', halign: 'center' } }]);
             }
+            const prepRange = `${formatTime(total - prepDuration)} à ${slot.start}`;
 
             tableData.push([
               student?.nom.toUpperCase() || "---",
               student?.prenom || "---",
               student?.classe || "---",
-              formatTime(total - 35),
-              `${formatTime(total - 30)} à ${slot.start}`,
+              accueilVal,
+              prepRange,
               `${slot.start} à ${slot.end}`,
             ]);
          });
@@ -803,7 +800,7 @@ export function OralExams({ db, updateDb }: SectionProps) {
                  className="flex items-center gap-3 bg-rose-500 text-white px-8 py-4 rounded-2xl font-black uppercase tracking-widest text-xs hover:bg-rose-600 transition-all shadow-lg active:scale-95 group"
                >
                  <Zap size={20} className="group-hover:animate-pulse" />
-                 Session EAF du 12/05
+                 Template Oral Français
                </button>
              </div>
              <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
@@ -851,8 +848,13 @@ export function OralExams({ db, updateDb }: SectionProps) {
                    <div className="flex flex-wrap gap-2 mt-2">
                       {oralConfig.dates.map(d => (
                          <div key={d} className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-xl border border-slate-100 text-[10px] font-bold text-slate-600">
-                            {new Date(d).toLocaleDateString('fr-FR')}
-                            <button onClick={() => updateOralConfig({ dates: oralConfig.dates.filter(x => x !== d) })} className="text-rose-500">
+                            <input 
+                               type="date"
+                               value={d}
+                               onChange={(e) => updateDate(d, e.target.value)}
+                               className="bg-transparent border-none p-0 focus:ring-0 text-[10px] font-bold text-slate-600 w-24 cursor-pointer"
+                            />
+                            <button onClick={() => updateOralConfig({ dates: oralConfig.dates.filter(x => x !== d) })} className="text-rose-500 hover:text-rose-600 transition-colors">
                                <Trash2 size={12} />
                             </button>
                          </div>
@@ -884,11 +886,14 @@ export function OralExams({ db, updateDb }: SectionProps) {
                 <div className="p-4 bg-white rounded-2xl shadow-sm text-indigo-500">
                     <Zap size={32} />
                 </div>
-                <h4 className="font-bold text-slate-800 tracking-tight">Configuration Rapide PDF</h4>
-                <p className="text-sm text-slate-400 max-w-sm">Appliquez automatiquement les horaires et les pauses (09h55 & 12h05) du PDF du 12/05/2026.</p>
+                <h4 className="font-bold text-slate-800 tracking-tight">Configuration Automatique</h4>
+                <p className="text-sm text-slate-400 max-w-sm">Générez un planning équilibré et optimisé pour vos examens (08h00, pauses incluses).</p>
                 <div className="flex flex-wrap justify-center gap-4">
-                   <button onClick={applyEAFSessionTemplate} className="mt-2 bg-indigo-600 text-white px-8 py-3 rounded-2xl font-black uppercase tracking-widest text-[10px] hover:bg-indigo-700 transition-all shadow-lg active:scale-95">
-                     Appliquer Session EAF 12/05
+                   <button onClick={applyGrandOralTemplate} className="mt-2 bg-indigo-600 text-white px-8 py-3 rounded-2xl font-black uppercase tracking-widest text-[10px] hover:bg-indigo-700 transition-all shadow-lg active:scale-95">
+                     Appliquer Grand Oral
+                   </button>
+                   <button onClick={applyEAFSessionTemplate} className="mt-2 bg-rose-500 text-white px-8 py-3 rounded-2xl font-black uppercase tracking-widest text-[10px] hover:bg-rose-600 transition-all shadow-lg active:scale-95">
+                     Appliquer Oral Français
                    </button>
                    <button onClick={() => setActiveTab('jurys')} className="mt-2 bg-white text-slate-600 border border-slate-200 px-8 py-3 rounded-2xl font-black uppercase tracking-widest text-[10px] hover:bg-slate-50 transition-all shadow-sm">
                      Gérer les Jurys
@@ -1020,7 +1025,16 @@ export function OralExams({ db, updateDb }: SectionProps) {
                                }}
                              >
                                 <option value="">Profs DB</option>
-                                {(db.teachers || []).map(t => (
+                                {(db.teachers || []).sort((a, b) => {
+                                  if (oralConfig.type !== 'Français') return 0;
+                                  const aMat = a.matiere?.toLowerCase() || "";
+                                  const bMat = b.matiere?.toLowerCase() || "";
+                                  const aIsFav = aMat.includes('lettre') || aMat.includes('français') || aMat.includes('francais');
+                                  const bIsFav = bMat.includes('lettre') || bMat.includes('français') || bMat.includes('francais');
+                                  if (aIsFav && !bIsFav) return -1;
+                                  if (!aIsFav && bIsFav) return 1;
+                                  return 0;
+                                }).map(t => (
                                   <option key={t.id} value={`${t.nom} ${t.prenom}`}>{t.matiere.substring(0,10)} - {t.nom}</option>
                                 ))}
                              </select>
@@ -1132,14 +1146,14 @@ export function OralExams({ db, updateDb }: SectionProps) {
                                     </tr>
                                     {Array.from(new Set(oralConfig.juries.flatMap(j => (j.slots || []).filter(s => s.date === date).map(s => s.start)))).sort().map(time => (
                                        <React.Fragment key={time}>
-                                          {time === '10:45' && (
+                                          {time === '10:20' && (
                                             <tr className="bg-slate-50/50">
                                               <td colSpan={4} className="py-2 px-6 text-center text-[10px] font-black uppercase tracking-widest text-slate-400">
                                                 — Pause : 09:55 à 10:20 —
                                               </td>
                                             </tr>
                                           )}
-                                          {time === '14:00' && (
+                                          {time === '13:30' && (
                                             <tr className="bg-slate-50/50">
                                               <td colSpan={4} className="py-2 px-6 text-center text-[10px] font-black uppercase tracking-widest text-slate-400">
                                                 — Pause Déjeuner : 12:05 à 13:30 —
@@ -1208,14 +1222,14 @@ export function OralExams({ db, updateDb }: SectionProps) {
 
                                  return (
                                    <React.Fragment key={sIdx}>
-                                     {slot.start === '10:45' && (
+                                     {slot.start === '10:20' && (
                                        <tr className="bg-slate-50/50">
                                          <td colSpan={6} className="py-2 px-6 text-center text-[10px] font-black uppercase tracking-widest text-slate-400">
                                            — Pause : 09:55 à 10:20 —
                                          </td>
                                        </tr>
                                      )}
-                                     {slot.start === '14:00' && (
+                                     {slot.start === '13:30' && (
                                        <tr className="bg-slate-50/50">
                                          <td colSpan={6} className="py-2 px-6 text-center text-[10px] font-black uppercase tracking-widest text-slate-400">
                                            — Pause Déjeuner : 12:05 à 13:30 —
@@ -1247,7 +1261,10 @@ export function OralExams({ db, updateDb }: SectionProps) {
                                             <select
                                               value={slot.studentId || ""}
                                               onChange={e => updateSlot(jury.id, sIdx, { studentId: e.target.value })}
-                                              className="text-xs font-bold text-slate-800 bg-transparent border-none p-0 focus:ring-0 w-full"
+                                              className={cn(
+                                                "text-xs font-bold bg-transparent border-none p-0 focus:ring-0 w-full",
+                                                slot.studentId ? "text-slate-800" : "text-slate-400 italic"
+                                              )}
                                             >
                                                <option value="">(Libre)</option>
                                                {db.students.filter(std => {
@@ -1256,9 +1273,16 @@ export function OralExams({ db, updateDb }: SectionProps) {
                                                   if (oralConfig.type === 'DNB' && level !== 10) return false;
                                                   if (oralConfig.type === 'Grand Oral' && level !== 30) return false;
                                                   return true;
-                                               }).sort((a,b) => a.nom.localeCompare(b.nom)).map(std => (
-                                                 <option key={std.id} value={std.id}>{std.nom.toUpperCase()} {std.prenom} ({std.classe})</option>
-                                               ))}
+                                               }).sort((a,b) => a.nom.localeCompare(b.nom)).map(std => {
+                                                 const isAssignedElseWhere = oralConfig.juries.some(j => 
+                                                   j.slots.some(s => s.studentId === std.id && (j.id !== jury.id || s !== slot))
+                                                 );
+                                                 return (
+                                                   <option key={std.id} value={std.id}>
+                                                     {std.nom.toUpperCase()} {std.prenom} ({std.classe}) {isAssignedElseWhere ? '— Déjà affecté' : ''}
+                                                   </option>
+                                                 );
+                                               })}
                                             </select>
                                             {s && <span className="text-[8px] text-slate-400 font-bold uppercase tracking-widest mt-0.5">{s.classe}</span>}
                                          </div>
