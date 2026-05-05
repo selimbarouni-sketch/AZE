@@ -339,12 +339,16 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
           doc.text(`• ${j}`, 20, 195 + i * 8);
       });
 
-      doc.setFontSize(10);
-      doc.setFont("helvetica", "italic");
-      doc.text([
-        "Veuillez vous munir d'une pièce d'identité.",
-        "Présentation 15 minutes avant l'heure indiquée."
-      ], 15, 230);
+      const format = db.config.convocInfoFormat || {};
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(11);
+      doc.text("INFORMATIONS & CONSIGNES :", 15, 220);
+      
+      renderRichText(doc, db.config.txtConvocInfo || "", 20, 227, pageWidth - 35, {
+          baseFontSize: format.fontSize || 10,
+          baseFontName: format.fontName || "helvetica",
+          baseColor: format.fontColor || "#000000"
+      });
 
       const sigY = pageHeight - 45;
       doc.text(`Fait à ${db.config.city || "Djerba"}, le ${new Date().toLocaleDateString('fr-FR')}`, pageWidth - 15, sigY, { align: 'right' });

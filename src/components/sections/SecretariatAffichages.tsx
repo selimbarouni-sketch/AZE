@@ -215,7 +215,7 @@ export function SecretariatAffichages({ db }: SectionProps) {
       activeRooms.forEach((roomName) => {
         const room = db.rooms.find(r => r.nom === roomName) || { nom: roomName, isTT: false } as any;
         
-        let studentsInRoom = [...(db.distribution[roomName] || [])];
+        let studentsInRoom = [...(db.distribution[roomName] || [])].filter(s => getLevelRank(s.classe) === 30);
         if (classFilter !== 'ALL') {
           studentsInRoom = studentsInRoom.filter(s => s.classe === classFilter);
         }
@@ -747,32 +747,66 @@ export function SecretariatAffichages({ db }: SectionProps) {
           doc.setFontSize(22);
           doc.setFont("helvetica", "bold");
           doc.text("RÉCAPITULATIF JOURNALIER DES SURVEILLANTS PAR SALLE", pageWidth / 2, 45, { align: 'center' });
+          const dateStr = new Date(date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase();
           doc.setFontSize(14);
-          doc.text(new Date(date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase(), pageWidth / 2, 75, { align: 'center' });
+          doc.text(dateStr, pageWidth / 2, 75, { align: 'center' });
 
           const dailyExamsIdx = db.exams.map((e, i) => e.date === date ? i : -1).filter(i => i !== -1);
           const tableData: any[] = [];
 
           // Group by Room
-          db.rooms.forEach(room => {
-              const roomExams = dailyExamsIdx.map(eIdx => {
+          db.rooms.filter(r => db.distribution[r.nom]?.length > 0).forEach(room => {
+              const studentsInRoom = db.distribution[room.nom] || [];
+              const roomRows: any[] = [];
+
+              dailyExamsIdx.forEach(eIdx => {
                   const exam = db.exams[eIdx];
-                  const slots = getComputedSlots(exam, (room.isTT ? 'tt' : 'std'));
-                  const surveillants: string[] = [];
+                  const slots = getComputedSlots(exam, room.isTT ? 'tt' : 'std');
+
                   slots.forEach(slot => {
                       const key = `${eIdx}_${room.nom}_${room.isTT ? 'tt' : 'std'}_${slot.originalIdx}`;
                       const surv = db.planning[key];
-                      if (surv) surveillants.push(`${surv} (${slot.start}-${slot.end})`);
-                  });
-                  return surveillants.length > 0 ? { exam, surveillants } : null;
-              }).filter(Boolean);
+                      const personnels: string[] = [];
+                      
+                      if (surv) personnels.push(`[SURV] ${surv.toUpperCase()}`);
 
-              if (roomExams.length > 0) {
-                  roomExams.forEach((re: any, idx) => {
+                      // Check for répétiteurs in this room for this exam
+                      studentsInRoom.forEach(student => {
+                          if (!student.profRepetiteur) return;
+                          
+                          const studentLevel = getLevelRank(student.classe);
+                          const exCat = (exam.category || "").toUpperCase();
+                          let takesExam = false;
+
+                          if (studentLevel === 10 && exCat === 'DNB') takesExam = true;
+                          if (studentLevel === 20 && exCat === 'EAF') takesExam = true;
+                          if (studentLevel === 30 && exCat === 'BAC') {
+                              if (!exam.specialty) takesExam = true;
+                              else if (student.specialty1 === exam.specialty || student.specialty2 === exam.specialty) takesExam = true;
+                          }
+
+                          if (takesExam) {
+                              personnels.push(`[ASSISTANT] ${student.profRepetiteur.toUpperCase()} (pour ${student.nom})`);
+                          }
+                      });
+
+                      if (personnels.length > 0) {
+                          roomRows.push({
+                              exam: exam.name,
+                              slot: `${slot.start} - ${slot.end}`,
+                              personnels: personnels.join('\n')
+                          });
+                      }
+                  });
+              });
+
+              if (roomRows.length > 0) {
+                  roomRows.forEach((row, idx) => {
                       tableData.push([
                           idx === 0 ? room.nom : "",
-                          re.exam.name,
-                          re.surveillants.join("\n")
+                          row.exam,
+                          row.slot,
+                          row.personnels
                       ]);
                   });
               }
@@ -780,12 +814,17 @@ export function SecretariatAffichages({ db }: SectionProps) {
 
           autoTable(doc, {
               startY: 85,
-              head: [['Salle', 'Épreuve', 'Surveillants (Créneaux)']],
+              head: [['Salle', 'Épreuve', 'Créneau', 'Personnels (Surveillants & Assistants)']],
               body: tableData,
               theme: 'grid',
-              headStyles: { fillColor: [31, 41, 55] },
-              styles: { fontSize: 8, cellPadding: 3, overflow: 'linebreak' },
-              columnStyles: { 2: { cellWidth: 100 } }
+              headStyles: { fillColor: [31, 41, 55], halign: 'center' },
+              styles: { fontSize: 8, cellPadding: 4, overflow: 'linebreak', valign: 'middle' },
+              columnStyles: { 
+                  0: { cellWidth: 35, fontStyle: 'bold', halign: 'center' },
+                  1: { cellWidth: 50 },
+                  2: { cellWidth: 35, halign: 'center' },
+                  3: { cellWidth: 120 }
+              }
           });
           
           doc.setFontSize(8); doc.setTextColor(150);
@@ -967,281 +1006,379 @@ export function SecretariatAffichages({ db }: SectionProps) {
   };
 
   const generatePVSallesA3 = () => {
-    if (db.exams.length === 0) {
-        alert("Erreur : Aucune épreuve n'est configurée dans la base de données.");
-        return;
-    } else if (db.students.length === 0) {
-        alert("Erreur : Aucun élève n'est présent dans la base de données.");
-        return;
-    }
-    
-    const hasDistribution = Object.values(db.distribution).some(list => list.length > 0);
-    if (!hasDistribution) {
-        alert("Erreur : Aucune répartition d'élèves n'a été trouvée. Veuillez effectuer la répartition des élèves par salle avant de générer les Procès-Verbaux.");
-        return;
-    }
-
-    const doc = new jsPDF({ orientation: 'landscape', format: 'a3' });
-    const pageWidth = doc.internal.pageSize.getWidth();
-    const pageHeight = doc.internal.pageSize.getHeight();
-    const halfWidth = pageWidth / 2;
-
-    const dates = Array.from(new Set(db.exams.map(e => e.date))).sort();
-
-    const TLE_MAPPING: Record<string, string[]> = {
-        "ADAIEL SAFI RAHMAN": ["MATHS", "SES"],
-        "ANANE DALIA": ["MATHS", "PC"],
-        "BACHAR LINA": ["MATHS", "HGGSP"],
-        "BANNOUR CHAHD": ["MATHS", "PC"],
-        "BANNOUR FATMA": ["MATHS", "PC"],
-        "BARDI HAMZA": ["HGGSP", "SES"],
-        "BEN ACHOUR IMEN": ["MATHS", "SES"],
-        "BEN YAHYA AMNA": ["MATHS", "SES"],
-        "BENZID GHASSEN": ["MATHS", "SES"],
-        "BERKAOUI ALA": ["MATHS", "SVT"],
-        "BOUAOUAJA YASSINE": ["MATHS", "NSI"],
-        "EL HADOUCHI HAMZA": ["MATHS", "NSI"],
-        "EL KATEB BAYA": ["HGGSP", "LLCR"],
-        "EL YOUNSI YOUSSEF": ["MATHS", "NSI"],
-        "ERRAIS ISLEM": ["MATHS", "SES"],
-        "FRANKA AMINE": ["MATHS", "SES"],
-        "GABSI RINED": ["MATHS", "SES"],
-        "JRAD YOUNES": ["PC", "NSI"],
-        "LEHNID BARAA": ["MATHS", "PC"],
-        "MAAMAR AMBRE": ["MATHS", "SVT"],
-        "OUELGHABET LIANNE": ["HGGSP", "SES"],
-        "RAHMANI ISSRA": ["PC", "SVT"],
-        "ROJBI RAYAN": ["MATHS", "NSI"],
-        "SLAMA HIBA": ["HGGSP", "SES"],
-        "TLIBA SARRA": ["MATHS", "SVT"],
-        "TRABELSI MALEK": ["PC", "SVT"],
-        "TRABELSI YASMINE": ["PC", "SVT"],
-        "ZARAA MOHAMED YOUSSEF": ["MATHS", "SES"],
-        "ZLITNI AYMEN": ["MATHS", "NSI"],
-        "ZRIDETTE MERYEM": ["MATHS", "SES"]
-    };
-
-    const getResSpec = (s: any, exam: any) => {
-        if (getLevelRank(s.classe) !== 30) return "";
-        const fullName = `${s.nom.trim().toUpperCase()} ${s.prenom.trim().toUpperCase()}`;
-        const mapping = TLE_MAPPING[fullName];
+        if (db.exams.length === 0) {
+            alert("Erreur : Aucune épreuve n'est configurée dans la base de données.");
+            return;
+        } else if (db.students.length === 0) {
+            alert("Erreur : Aucun élève n'est présent dans la base de données.");
+            return;
+        }
         
-        const examName = exam.name.toLowerCase();
-        
-        // Priority 1: Direct mapping if it's a numbered specialty exam
-        if (examName.includes('spécialité 1') || examName.includes('spé 1')) {
+        const hasDistribution = Object.values(db.distribution).some(list => list.length > 0);
+        if (!hasDistribution) {
+            alert("Erreur : Aucune répartition d'élèves n'a été trouvée. Veuillez effectuer la répartition des élèves par salle avant de générer les Procès-Verbaux.");
+            return;
+        }
+
+        const doc = new jsPDF({ orientation: 'landscape', format: 'a3' });
+        const pageWidth = doc.internal.pageSize.getWidth();
+        const pageHeight = doc.internal.pageSize.getHeight();
+        const halfWidth = pageWidth / 2;
+
+        const dates = Array.from(new Set(db.exams.map(e => e.date))).sort();
+
+        const TLE_MAPPING: Record<string, string[]> = {
+            "ADAIEL SAFI RAHMAN": ["MATHS", "SES"],
+            "ANANE DALIA": ["MATHS", "PC"],
+            "BACHAR LINA": ["MATHS", "HGGSP"],
+            "BANNOUR CHAHD": ["MATHS", "PC"],
+            "BANNOUR FATMA": ["MATHS", "PC"],
+            "BARDI HAMZA": ["HGGSP", "SES"],
+            "BEN ACHOUR IMEN": ["MATHS", "SES"],
+            "BEN YAHYA AMNA": ["MATHS", "SES"],
+            "BENZID GHASSEN": ["MATHS", "SES"],
+            "BERKAOUI ALA": ["MATHS", "SVT"],
+            "BOUAOUAJA YASSINE": ["MATHS", "NSI"],
+            "EL HADOUCHI HAMZA": ["MATHS", "NSI"],
+            "EL KATEB BAYA": ["HGGSP", "LLCR"],
+            "EL YOUNSI YOUSSEF": ["MATHS", "NSI"],
+            "ERRAIS ISLEM": ["MATHS", "SES"],
+            "FRANKA AMINE": ["MATHS", "SES"],
+            "GABSI RINED": ["MATHS", "SES"],
+            "JRAD YOUNES": ["PC", "NSI"],
+            "LEHNID BARAA": ["MATHS", "PC"],
+            "MAAMAR AMBRE": ["MATHS", "SVT"],
+            "OUELGHABET LIANNE": ["HGGSP", "SES"],
+            "RAHMANI ISSRA": ["PC", "SVT"],
+            "ROJBI RAYAN": ["MATHS", "NSI"],
+            "SLAMA HIBA": ["HGGSP", "SES"],
+            "TLIBA SARRA": ["MATHS", "SVT"],
+            "TRABELSI MALEK": ["PC", "SVT"],
+            "TRABELSI YASMINE": ["PC", "SVT"],
+            "ZARAA MOHAMED YOUSSEF": ["MATHS", "SES"],
+            "ZLITNI AYMEN": ["MATHS", "NSI"],
+            "ZRIDETTE MERYEM": ["MATHS", "SES"]
+        };
+
+        const getResSpec = (s: any, exam: any) => {
+            if (getLevelRank(s.classe) !== 30) return "";
+            const fullName = `${s.nom.trim().toUpperCase()} ${s.prenom.trim().toUpperCase()}`;
+            const mapping = TLE_MAPPING[fullName];
+            
+            const examName = exam.name.toLowerCase();
+            
+            if (examName.includes('spécialité 1') || examName.includes('spé 1')) {
+                return mapping ? mapping[0] : (s.specialty1 || s.specialty || "-");
+            }
+            if (examName.includes('spécialité 2') || examName.includes('spé 2')) {
+                return mapping ? mapping[1] : (s.specialty2 || "-");
+            }
+
+            let choice = s.specialtyChoice?.[exam.name];
+            if (choice) return choice;
+
+            if (mapping) {
+                if (examName.includes(mapping[0].toLowerCase())) return mapping[0];
+                if (mapping[1] && examName.includes(mapping[1].toLowerCase())) return mapping[1];
+            }
+
             return mapping ? mapping[0] : (s.specialty1 || s.specialty || "-");
-        }
-        if (examName.includes('spécialité 2') || examName.includes('spé 2')) {
-            return mapping ? mapping[1] : (s.specialty2 || "-");
-        }
+        };
 
-        // Priority 2: Student's explicit choice for this exam
-        let choice = s.specialtyChoice?.[exam.name];
-        if (choice) return choice;
+        db.exams.forEach((exam) => {
+            if (examFilter !== 'ALL' && exam.name !== examFilter) return;
+            if (exam.name.toLowerCase().includes('dictée')) return; 
+            const dayIdx = dates.indexOf(exam.date);
 
-        // Priority 3: Fuzzy match mapping to exam name
-        if (mapping) {
-            if (examName.includes(mapping[0].toLowerCase())) return mapping[0];
-            if (mapping[1] && examName.includes(mapping[1].toLowerCase())) return mapping[1];
-        }
+            db.rooms.filter(r => db.distribution[r.nom]?.length > 0).forEach((room) => {
+                if (roomFilter !== 'ALL' && room.nom !== roomFilter) return;
 
-        // Default: Specialty 1 for Tle as requested
-        return mapping ? mapping[0] : (s.specialty1 || s.specialty || "-");
-    };
+                let students = [...(db.distribution[room.nom] || [])].filter(s => {
+                    const rank = getLevelRank(s.classe);
+                    if (exam.category === 'BAC' && rank !== 30) return false;
+                    if (exam.category === 'EAF' && rank !== 20) return false;
+                    if (exam.category === 'DNB' && rank !== 10) return false;
 
-    db.exams.forEach((exam) => {
-        if (examFilter !== 'ALL' && exam.name !== examFilter) return;
-        if (exam.name.toLowerCase().includes('dictée')) return; 
-        const dayIdx = dates.indexOf(exam.date);
+                    if (rank === 30 && exam.specialty) {
+                        const spec = getResSpec(s, exam);
+                        if (spec && spec.toUpperCase() !== exam.specialty.toUpperCase()) return false;
+                    }
+                    return true;
+                });
 
-        db.rooms.filter(r => db.distribution[r.nom]?.length > 0).forEach((room) => {
-            if (roomFilter !== 'ALL' && room.nom !== roomFilter) return;
-
-            let students = [...(db.distribution[room.nom] || [])].filter(s => {
-                const rank = getLevelRank(s.classe);
-                if (exam.category === 'BAC' && rank !== 30) return false;
-                if (exam.category === 'EAF' && rank !== 20) return false;
-                if (exam.category === 'DNB' && rank !== 10) return false;
-
-                if (rank === 30 && exam.specialty) {
-                    const spec = getResSpec(s, exam);
-                    if (spec && spec.toUpperCase() !== exam.specialty.toUpperCase()) return false;
+                if (classFilter !== 'ALL') {
+                    students = students.filter(s => s.classe === classFilter);
                 }
-                return true;
-            });
 
-            if (classFilter !== 'ALL') {
-                students = students.filter(s => s.classe === classFilter);
-            }
+                if (students.length === 0) return;
 
-            if (students.length === 0) return;
+                const sessionSeed = `${exam.date}_${exam.name}_${room.nom}`;
+                const sortedStudents = shuffleArray(students, sessionSeed);
 
-            const sessionSeed = `${exam.date}_${exam.name}_${room.nom}`;
-            const sortedStudents = shuffleArray(students, sessionSeed);
+                doc.addPage();
 
-            doc.addPage();
+                // Colors & Styling Constants (Indigo / Teal theme)
+                const primaryColor: [number, number, number] = [30, 41, 59];   // Slate-800
+                const accentColor: [number, number, number] = [13, 148, 136];  // Teal-600
+                const lightBg: [number, number, number] = [240, 253, 250];     // Teal-50
 
-            // RECTO - DROITE (Page 1 - Front Cover)
-            const rightX = halfWidth + halfWidth / 2;
-            
-            if (db.config.logo) {
-                try { doc.addImage(db.config.logo, 'PNG', halfWidth + (halfWidth - 80)/2, 20, 80, 12); } catch(e){}
-            }
-
-            doc.setFontSize(26); doc.setFont("helvetica", "bold");
-            doc.text("PROCÈS-VERBAL DE SALLE", rightX, 60, { align: 'center' });
-            
-            doc.setFontSize(16);
-            doc.text(`${db.config.schoolName}`, rightX, 80, { align: 'center' });
-            doc.text(`${db.config.examType} - SESSION ${db.config.year}`, rightX, 90, { align: 'center' });
-
-            doc.setDrawColor(0); doc.setLineWidth(1);
-            doc.rect(halfWidth + 40, 110, halfWidth - 80, 40);
-            doc.setFontSize(30);
-            doc.text(`SALLE ${room.nom}`, rightX, 137, { align: 'center' });
-
-            const getEndTime = (start: string, durationMin: number) => {
-                const [h, m] = start.split(':').map(Number);
-                const d = new Date();
-                d.setHours(h, m + durationMin);
-                return `${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}`;
-            };
-
-            const endStd = getEndTime(exam.time, exam.durStd);
-            const endTT = getEndTime(exam.timeTT, exam.durTT);
-
-            doc.setFontSize(14);
-            const rightMarginX = halfWidth + 20;
-            doc.text(`ÉPREUVE : ${exam.name.toUpperCase()}`, rightMarginX, 170);
-            doc.text(`DATE : ${new Date(exam.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase()}`, rightMarginX, 180);
-            doc.text(`HORAIRE : ${exam.time} - ${endStd} / ${exam.timeTT} - ${endTT} (TT)`, rightMarginX, 190);
-            doc.text(`EFFECTIF : ${sortedStudents.length} élèves`, rightMarginX, 200);
-
-            // RECTO - GAUCHE (Page 4 - Instructions/Notes)
-            const leftCenterX = halfWidth / 2;
-            doc.setFontSize(18); doc.setFont("helvetica", "bold");
-            doc.text("CONSIGNES DE SURVEILLANCE", leftCenterX, 30, { align: 'center' });
-            doc.setFontSize(10); doc.setFont("helvetica", "normal");
-            const instructions = [
-                "- Vérifier l'identité des candidats (carte d'identité ou carnet).",
-                "- Faire émarger les candidats avant le début de l'épreuve.",
-                "- Aucun candidat ne doit sortir avant la fin de la première heure.",
-                "- Ramasser les copies et les compter devant les candidats.",
-                "- Signaler tout incident au secrétariat immédiatement.",
-                "",
-                "NOTES / INCIDENTS :",
-                "________________________________________________________________________",
-                "________________________________________________________________________",
-                "________________________________________________________________________"
-            ];
-            instructions.forEach((line, i) => doc.text(line, 20, 45 + (i*10)));
-
-            // Fold line
-            doc.setDrawColor(200); doc.setLineWidth(0.1);
-            doc.line(halfWidth, 0, halfWidth, pageHeight);
-
-            // VERSO (Page 2 & 3 - Inside)
-            doc.addPage();
-            doc.line(halfWidth, 0, halfWidth, pageHeight);
-
-            // Page 2 (Left): Seating Plan
-            doc.setFontSize(16); doc.setFont("helvetica", "bold");
-            doc.text("PLAN DE SALLE", halfWidth / 2, 25, { align: 'center' });
-            
-            const count = sortedStudents.length;
-            const cols = count > 50 ? 7 : (count > 40 ? 6 : (count > 25 ? 5 : 4));
-            const cellW = (halfWidth - 30) / cols;
-            const cellH = count > 55 ? 10 : (count > 45 ? 12 : (count > 35 ? 15 : 18));
-            
-            const startY = 35;
-            
-            sortedStudents.forEach((s, idx) => {
-                const cIdx = idx % cols;
-                const rIdx = Math.floor(idx / cols);
-                const px = 15 + (cIdx * cellW);
-                const py = startY + (rIdx * cellH);
+                // RECTO - DROITE (Page 1 - Front Cover)
+                const rightX = halfWidth + halfWidth / 2;
                 
-                doc.setDrawColor(200); doc.setLineWidth(0.1);
-                doc.rect(px + 1, py + 1, cellW - 2, cellH - 2);
-                
-                doc.setFontSize(count > 50 ? 5.5 : (count > 40 ? 6.5 : 7.5));
-                doc.text(s.nom.toUpperCase(), px + cellW/2, py + (cellH * 0.35), { align: 'center' });
-                doc.setFontSize(count > 50 ? 4 : (count > 40 ? 5 : 6));
-                doc.text(s.prenom, px + cellW/2, py + (cellH * 0.65), { align: 'center' });
-                
-                const spec = getResSpec(s, exam);
-                if (spec && spec !== "-") {
-                    doc.setFontSize(count > 50 ? 3.5 : (count > 40 ? 4.5 : 5.5));
-                    doc.setFont("helvetica", "italic");
-                    doc.text(spec.toUpperCase(), px + cellW/2, py + (cellH * 0.9), { align: 'center' });
-                    doc.setFont("helvetica", "bold"); 
+                // Header decoration (Geometric Canva style)
+                doc.setFillColor(primaryColor[0], primaryColor[1], primaryColor[2]);
+                doc.rect(halfWidth, 0, halfWidth, 15, 'F');
+                doc.setFillColor(accentColor[0], accentColor[1], accentColor[2]);
+                doc.rect(pageWidth - 60, 0, 60, 15, 'F');
+
+                if (db.config.logo) {
+                    try { doc.addImage(db.config.logo, 'PNG', halfWidth + (halfWidth - 80)/2, 25, 80, 12); } catch(e){}
                 }
-            });
 
-            // Page 3 (Right): Emargement
-            const tableBody = sortedStudents.map((s, i) => {
-                const spec = getResSpec(s, exam);
-                const classLabel = s.classe.replace('Terminale', 'Term').replace('1ere', '1ère').replace('2nde', '2nd');
-                const rowLabel = getLevelRank(s.classe) === 30 ? (spec && spec !== "-" ? `${classLabel} (${spec})` : classLabel) : s.classe;
+                doc.setFontSize(28); doc.setFont("helvetica", "bold");
+                doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
+                doc.text("PROCÈS-VERBAL DE SALLE", rightX, 65, { align: 'center' });
                 
-                return [
-                  i+1,
-                  `${s.nom.toUpperCase()} ${s.prenom}`,
-                  rowLabel,
-                  s.tt ? "OUI" : "NON",
-                  ""
-                ];
-            });
+                // Decorative underline
+                doc.setDrawColor(accentColor[0], accentColor[1], accentColor[2]); doc.setLineWidth(1.5);
+                doc.line(rightX - 60, 68, rightX + 60, 68);
 
-            autoTable(doc, {
-                startY: 40,
-                margin: { left: halfWidth + 10 },
-                tableWidth: halfWidth - 20,
-                head: [['#', 'NOM ET PRÉNOM', 'SPÉ / CLASSE', 'TT', 'SIGNATURE']],
-                body: tableBody,
-                theme: 'grid',
-                styles: { 
-                    fontSize: sortedStudents.length > 55 ? 4 : (sortedStudents.length > 40 ? 5 : (sortedStudents.length > 30 ? 6 : 7)), 
-                    cellPadding: sortedStudents.length > 55 ? 0.5 : (sortedStudents.length > 40 ? 0.8 : (sortedStudents.length > 30 ? 1.5 : 2)) 
-                },
-                headStyles: { 
-                    fillColor: [50, 50, 50], 
-                    halign: 'center', 
-                    fontSize: sortedStudents.length > 30 ? 6 : 7 
-                },
-                columnStyles: { 
-                    0: { cellWidth: 8 },
-                    4: { minCellHeight: sortedStudents.length > 55 ? 5 : (sortedStudents.length > 40 ? 7 : (sortedStudents.length > 30 ? 8 : 10)) } 
-                }
-            });
+                doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
+                doc.setFontSize(16);
+                doc.text(`${db.config.schoolName}`, rightX, 85, { align: 'center' });
+                doc.setFont("helvetica", "normal");
+                doc.text(`${db.config.examType} - SESSION ${db.config.year}`, rightX, 95, { align: 'center' });
 
-            doc.setFontSize(10);
-            const printDate = db.config.printDate || new Date().toLocaleDateString('fr-FR');
-            doc.setFont("helvetica", "normal");
-            doc.text(`Fait à ${db.config.city || "Djerba"}, le ${printDate}`, halfWidth + 15, pageHeight - 35);
+                // Main Hall Box
+                doc.setDrawColor(primaryColor[0], primaryColor[1], primaryColor[2]); doc.setLineWidth(0.5);
+                doc.setFillColor(lightBg[0], lightBg[1], lightBg[2]);
+                doc.rect(halfWidth + 40, 115, halfWidth - 80, 45, 'FD');
+                
+                doc.setFontSize(42); doc.setFont("helvetica", "bold");
+                doc.setTextColor(accentColor[0], accentColor[1], accentColor[2]);
+                const rawRoomNom = room.nom.replace(/SALLE/gi, "").trim().toUpperCase();
+                const roomLabel = `SALLE ${rawRoomNom}`;
+                doc.text(roomLabel, rightX, 147, { align: 'center' });
 
-            doc.setFont("helvetica", "bold");
-            doc.text("VISA SURVEILLANTS :", halfWidth + 15, pageHeight - 25);
-            doc.line(halfWidth + 55, pageHeight - 25, halfWidth + 120, pageHeight - 25);
+                const getEndTime = (start: string, durationMin: number) => {
+                    const [h, m] = start.split(':').map(Number);
+                    const d = new Date();
+                    d.setHours(h, m + durationMin);
+                    return `${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}`;
+                };
 
-            // Signature Chef
-            if (!db.config.hideVisa) {
-                const visaX = pageWidth - 60;
-                doc.setFontSize(10);
+                const endStd = getEndTime(exam.time, exam.durStd);
+                const endTT = getEndTime(exam.timeTT, exam.durTT);
+
+                doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
+                doc.setFontSize(14);
+                const rightMarginX = halfWidth + 25;
+                
+                // Info Section
                 doc.setFont("helvetica", "bold");
-                doc.text(db.config.director.civ, visaX, pageHeight - 35, { align: 'center' });
-                if (db.config.signatureImage) {
-                    try { doc.addImage(db.config.signatureImage, 'PNG', visaX - 20, pageHeight - 32, 40, 20); } catch(e){}
-                }
-                doc.text(db.config.director.name, visaX, pageHeight - 10, { align: 'center' });
-            }
-        });
-    });
+                doc.text("DÉTAILS DE L'ÉPREUVE", rightMarginX, 175);
+                doc.setDrawColor(accentColor[0], accentColor[1], accentColor[2]); doc.setLineWidth(1);
+                doc.line(rightMarginX, 178, pageWidth - 25, 178);
+                
+                doc.setFontSize(12);
+                const infoLabels = [
+                    { l: "ÉPREUVE :", v: exam.name.toUpperCase() },
+                    { l: "DATE :", v: new Date(exam.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase() },
+                    { l: "HORAIRE :", v: `${exam.time} - ${endStd} / ${exam.timeTT} - ${endTT} (TT)` },
+                    { l: "EFFECTIF :", v: `${sortedStudents.length} élèves` }
+                ];
 
-    doc.deletePage(1);
-    doc.save(`PV_SALLES_A3_${db.config.examType}.pdf`);
-  };
+                infoLabels.forEach((item, idx) => {
+                    doc.setFont("helvetica", "normal");
+                    doc.text(item.l, rightMarginX, 188 + (idx * 10));
+                    doc.setFont("helvetica", "bold");
+                    doc.text(item.v, rightMarginX + 35, 188 + (idx * 10));
+                });
+
+                // RECTO - GAUCHE (Page 4 - Instructions/Notes)
+                const leftCenterX = halfWidth / 2;
+                
+                doc.setFillColor(primaryColor[0], primaryColor[1], primaryColor[2]);
+                doc.rect(0, 0, halfWidth, 15, 'F');
+                doc.setFillColor(accentColor[0], accentColor[1], accentColor[2]);
+                doc.rect(0, 0, 40, 15, 'F');
+
+                doc.setFontSize(18); doc.setFont("helvetica", "bold");
+                doc.setTextColor(accentColor[0], accentColor[1], accentColor[2]);
+                doc.text("CONSIGNES DE SURVEILLANCE", leftCenterX, 30, { align: 'center' });
+                
+                doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
+                doc.setFontSize(10); doc.setFont("helvetica", "normal");
+                const instructionsSurv = [
+                    "• Vérifier l'identité des candidats (pièce d'identité ou carnet).",
+                    "• Faire émarger les candidats avant le début de l'épreuve.",
+                    "• Aucun candidat ne doit sortir avant la fin de la première heure.",
+                    "• Ramasser les copies et les compter devant les candidats avant leur sortie.",
+                    "• Signaler tout incident au secrétariat immédiatement."
+                ];
+                instructionsSurv.forEach((line, i) => doc.text(line, 25, 45 + (i*8)));
+
+                doc.setFontSize(18); doc.setFont("helvetica", "bold");
+                doc.setTextColor(accentColor[0], accentColor[1], accentColor[2]);
+                doc.text("CONSIGNES CANDIDATS", leftCenterX, 95, { align: 'center' });
+                
+                doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
+                doc.setFontSize(10); doc.setFont("helvetica", "normal");
+                const instructionsCand = [
+                    "• Éteindre les téléphones et les ranger dans les sacs au fond de la salle.",
+                    "• Ne garder sur la table que le matériel autorisé.",
+                    "• Ne pas communiquer avec les autres candidats.",
+                    "• Utiliser uniquement les feuilles de brouillon fournies.",
+                    "• Remplir soigneusement l'en-tête de la copie."
+                ];
+                instructionsCand.forEach((line, i) => doc.text(line, 25, 110 + (i*8)));
+
+                doc.setFontSize(18); doc.setFont("helvetica", "bold");
+                doc.setTextColor(accentColor[0], accentColor[1], accentColor[2]);
+                doc.text("NOTES / INCIDENTS / OBSERVATIONS", leftCenterX, 155, { align: 'center' });
+                doc.setDrawColor(accentColor[0], accentColor[1], accentColor[2]); doc.setLineWidth(0.3);
+                for(let i=0; i<10; i++) {
+                    doc.line(25, 168 + (i*10), halfWidth - 25, 168 + (i*10));
+                }
+
+                // Fold line
+                doc.setDrawColor(200); doc.setLineWidth(0.1);
+                doc.line(halfWidth, 0, halfWidth, pageHeight);
+
+                // VERSO (Page 2 & 3 - Inside)
+                doc.addPage();
+                
+                // Header accent for verso
+                doc.setFillColor(primaryColor[0], primaryColor[1], primaryColor[2]);
+                doc.rect(0, 0, pageWidth, 15, 'F');
+                doc.setFillColor(accentColor[0], accentColor[1], accentColor[2]);
+                doc.rect(halfWidth - 20, 0, 40, 15, 'F');
+                
+                doc.line(halfWidth, 0, halfWidth, pageHeight);
+
+                // Page 2 (Left): Seating Plan
+                doc.setFontSize(20); doc.setFont("helvetica", "bold");
+                doc.setTextColor(accentColor[0], accentColor[1], accentColor[2]);
+                doc.text("PLAN DE SALLE", halfWidth / 2, 35, { align: 'center' });
+                
+                doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
+                const cols = 3; 
+                const cellW = (halfWidth - 40) / cols;
+                const startY_Plan = 45;
+                const availableH = pageHeight - startY_Plan - 15;
+                const rowsCount = Math.ceil(sortedStudents.length / cols);
+                const cellH = rowsCount > 0 ? Math.min(26, availableH / rowsCount) : 26;
+                
+                sortedStudents.forEach((s, idx) => {
+                    const cIdx = idx % cols;
+                    const rIdx = Math.floor(idx / cols);
+                    const px = 20 + (cIdx * cellW);
+                    const py = startY_Plan + (rIdx * cellH);
+                    
+                    doc.setDrawColor(accentColor[0], accentColor[1], accentColor[2]); doc.setLineWidth(0.5);
+                    doc.setFillColor(255, 255, 255);
+                    doc.rect(px + 2, py + 2, cellW - 4, cellH - 4, 'FD');
+                    
+                    const nameFontSize = cellH < 15 ? 7 : (cellH < 20 ? 8 : 10);
+                    doc.setFontSize(nameFontSize); doc.setFont("helvetica", "bold");
+                    doc.text(s.nom.toUpperCase(), px + cellW/2, py + (cellH * 0.45), { align: 'center' });
+                    
+                    if (cellH > 10) {
+                        doc.setFontSize(nameFontSize - 1); doc.setFont("helvetica", "normal");
+                        doc.text(s.prenom, px + cellW/2, py + (cellH * 0.68), { align: 'center' });
+                    }
+                    
+                    const spec = getResSpec(s, exam);
+                    if (spec && spec !== "-" && cellH > 15) {
+                        doc.setFontSize(7);
+                        doc.setFont("helvetica", "italic");
+                        doc.setTextColor(accentColor[0], accentColor[1], accentColor[2]);
+                        doc.text(spec.toUpperCase(), px + cellW/2, py + (cellH * 0.88), { align: 'center' });
+                        doc.setFont("helvetica", "normal"); 
+                        doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
+                    }
+                });
+
+                // Page 3 (Right): Emargement
+                doc.setFontSize(20); doc.setFont("helvetica", "bold");
+                doc.setTextColor(accentColor[0], accentColor[1], accentColor[2]);
+                doc.text("LISTE D'ÉMARGEMENT", halfWidth + halfWidth / 2, 35, { align: 'center' });
+                doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
+
+                const tableBody = sortedStudents.map((s, i) => {
+                    const spec = getResSpec(s, exam);
+                    const classLabel = s.classe.replace('Terminale', 'Term').replace('1ere', '1ère').replace('2nde', '2nd');
+                    const rowLabel = getLevelRank(s.classe) === 30 ? (spec && spec !== "-" ? `${classLabel} (${spec})` : classLabel) : s.classe;
+                    
+                    return [
+                      i+1,
+                      `${s.nom.toUpperCase()} ${s.prenom}`,
+                      rowLabel,
+                      s.tt ? "OUI" : "NON",
+                      ""
+                    ];
+                });
+
+                autoTable(doc, {
+                    startY: 45,
+                    margin: { left: halfWidth + 10 },
+                    tableWidth: halfWidth - 20,
+                    head: [['#', 'NOM ET PRÉNOM', 'SPÉ / CLASSE', 'TT', 'SIGNATURE']],
+                    body: tableBody,
+                    theme: 'grid',
+                    styles: { 
+                        fontSize: sortedStudents.length > 55 ? 5 : (sortedStudents.length > 40 ? 6.5 : 8.5), 
+                        cellPadding: sortedStudents.length > 55 ? 0.8 : 1.8,
+                        textColor: primaryColor,
+                        lineColor: [200, 200, 200],
+                        lineWidth: 0.1
+                    },
+                    headStyles: { 
+                        fillColor: accentColor, 
+                        textColor: 255,
+                        halign: 'center', 
+                        fontSize: 8,
+                        fontStyle: 'bold'
+                    },
+                    columnStyles: { 
+                        0: { cellWidth: 8, halign: 'center' },
+                        1: { cellWidth: 50 },
+                        2: { cellWidth: 35, halign: 'center' },
+                        3: { cellWidth: 10, halign: 'center' },
+                        4: { minCellHeight: sortedStudents.length > 55 ? 5 : (sortedStudents.length > 45 ? 7 : 10) } 
+                    }
+                });
+
+                doc.setFontSize(11);
+                const printDate = db.config.printDate || new Date().toLocaleDateString('fr-FR');
+                doc.setFont("helvetica", "normal");
+                doc.text(`Fait à ${db.config.city || "Djerba"}, le ${printDate}`, halfWidth + 15, pageHeight - 45);
+
+                doc.setFont("helvetica", "bold");
+                doc.text("VISA SURVEILLANTS :", halfWidth + 15, pageHeight - 35);
+                doc.setDrawColor(accentColor[0], accentColor[1], accentColor[2]); doc.setLineWidth(0.5);
+                doc.line(halfWidth + 60, pageHeight - 35, halfWidth + 140, pageHeight - 35);
+
+                // Signature Chef
+                if (!db.config.hideVisa) {
+                    const visaX = pageWidth - 60;
+                    doc.setFontSize(12);
+                    doc.setFont("helvetica", "bold");
+                    doc.setTextColor(accentColor[0], accentColor[1], accentColor[2]);
+                    doc.text(db.config.director.civ, visaX, pageHeight - 45, { align: 'center' });
+                    doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
+                    if (db.config.signatureImage) {
+                        try { doc.addImage(db.config.signatureImage, 'PNG', visaX - 25, pageHeight - 40, 50, 20); } catch(e){}
+                    }
+                    doc.text(db.config.director.name, visaX, pageHeight - 15, { align: 'center' });
+                }
+
+            });
+        });
+
+        doc.deletePage(1);
+        doc.save(`PV_SALLES_A3_STYLED_${db.config.examType}.pdf`);
+    };
 
   const generateEtiquettesSession = (cat: 'DNB' | 'BAC' | 'EAF' | 'ALL' = 'ALL') => {
     const hasDistribution = Object.values(db.distribution).some(list => list.length > 0);

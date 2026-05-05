@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { DB, Teacher, Exam, Slot } from '../../types';
 import { Calendar, HelpCircle, UserCheck, Trash2, FileText, LayoutGrid, Wand2, AlertTriangle, Printer, Search } from 'lucide-react';
-import { cn, getComputedSlots, toMin, addMinutes, DEFAULT_TEACHER_INFO, renderRichText } from '../../lib/utils';
+import { cn, getComputedSlots, toMin, addMinutes, DEFAULT_TEACHER_INFO, renderRichText, getLevelRank } from '../../lib/utils';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import ReactQuill from 'react-quill-new';
@@ -27,6 +27,8 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
   const [nbVolants, setNbVolants] = useState(2);
   const [showAllDays, setShowAllDays] = useState(false);
   const [teacherSearch, setTeacherSearch] = useState('');
+  const [catFilter, setCatFilter] = useState<'ALL' | 'DNB' | 'EAF' | 'BAC'>('ALL');
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
 
   const toTime = (m: number) => {
     const h = Math.floor(m / 60) % 24;
@@ -42,52 +44,138 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
     );
   }, [db.teachers, teacherSearch]);
 
-  const teachersWorkload = useMemo(() => {
-    const workload: Record<string, number> = {};
-    db.teachers.forEach(t => workload[`${t.nom} ${t.prenom}`] = 0);
+  const getTeacherTasks = (teacher: Teacher, db: DB) => {
+    const fullName = `${teacher.nom} ${teacher.prenom}`.toUpperCase();
+    const tasks: any[] = [];
+    const dailyIntervals: Record<string, { start: number, end: number }[]> = {};
 
-    const datasetsToSearch = [{ planning: db.planning, exams: db.exams }];
+    const add = (date: string, start: number, end: number, label: string, room: string) => {
+      if (!dailyIntervals[date]) dailyIntervals[date] = [];
+      dailyIntervals[date].push({ start, end });
+      tasks.push({ date, start: toTime(start), end: toTime(end), label, room, startMin: start });
+    };
 
-    datasetsToSearch.forEach((dataset: any) => {
-      Object.entries(dataset.planning || {}).forEach(([key, name]) => {
-        if (!name) return;
-        const parts = key.split('_');
-        if (parts.length < 4) return;
-        
-        const isVolant = parts[1] === 'VOLANT';
-        if (isVolant) return;
+    // 1. From planning table
+    Object.entries(db.planning).forEach(([key, name]) => {
+      if (!name || name.toString().toUpperCase() !== fullName) return;
+      if (key.includes('VOLANT')) return;
 
-        const examIdx = parseInt(parts[0]);
-        const exam = dataset.exams?.[examIdx];
-        if (!exam) return;
-        
-        // Skip excluded exams (like Saturday/Philo as requested by use case)
-        if (exam.excludeFromAutoPlanning) return;
+      const parts = key.split('_');
+      const eIdx = parseInt(parts[0]);
+      const exam = db.exams[eIdx];
+      if (!exam) return;
 
-        let type: string;
-        let slotIdx: number;
+      const rNom = parts[1];
+      const type = parts[2];
+      const sIdx = parseInt(parts[3]);
+      const slots = getComputedSlots(exam, type as 'std' | 'tt');
+      const slot = slots.find(s => s.originalIdx === sIdx);
 
-        type = parts[2];
-        slotIdx = parseInt(parts[3]);
-        
-        const slots = getComputedSlots(exam, type as 'std' | 'tt');
-        const slot = slots.find(s => s.originalIdx === slotIdx);
-        if (slot) {
-          const tName = name as string;
-          workload[tName] = (workload[tName] || 0) + (toMin(slot.end) - toMin(slot.start));
+      if (slot) {
+        // Filter [BAC] PHILOSOPHIE as requested before
+        const isPhiloBAC = (exam.category === 'BAC' && (exam.name || "").toUpperCase().includes('PHILOSOPHIE'));
+        if (isPhiloBAC) {
+            const tNom = (teacher.nom || "").toUpperCase().trim();
+            if (tNom !== 'ADDAD' && tNom !== 'HAJ YEDDER') return;
+        }
+
+        add(
+          exam.date, 
+          toMin(slot.start), 
+          toMin(slot.end), 
+          exam.category ? `[${exam.category}] ${exam.name}` : exam.name, 
+          rNom
+        );
+      }
+    });
+
+    // 2. From "Accompagnateur" (profRepetiteur) settings
+    db.students.filter(s => (s.profRepetiteur || "").trim().toUpperCase() === fullName).forEach(student => {
+      db.exams.forEach(exam => {
+        const studentLevel = getLevelRank(student.classe);
+        const exCat = (exam.category || "").toUpperCase();
+        let takesExam = false;
+
+        if (studentLevel === 10 && exCat === 'DNB') takesExam = true;
+        else if (studentLevel === 20 && exCat === 'EAF') takesExam = true;
+        else if (studentLevel === 30 && exCat === 'BAC') {
+          if (!exam.specialty) takesExam = true;
+          else if (student.specialty1 === exam.specialty || student.specialty2 === exam.specialty) takesExam = true;
+        }
+
+        if (takesExam) {
+          const type = student.tt ? 'tt' : 'std';
+          getComputedSlots(exam, type).forEach(slot => {
+            // Check if already added via planning to avoid duplicates in the table
+            const exists = tasks.some(t => t.date === exam.date && t.start === slot.start && t.end === slot.end && t.room.includes(exam.forcedRoom || ""));
+            if (!exists) {
+              add(
+                exam.date,
+                toMin(slot.start),
+                toMin(slot.end),
+                `ACC. ${student.nom.toUpperCase()} ${student.prenom}`,
+                `SALLE ${exam.forcedRoom || 'À CONF.'}`
+              );
+            }
+          });
         }
       });
     });
+
+    // Calculate total merged durations
+    let totalMins = 0;
+    Object.keys(dailyIntervals).forEach(date => {
+      const intervals = dailyIntervals[date];
+      if (intervals.length === 0) return;
+      intervals.sort((a,b) => a.start - b.start);
+      const merged = [];
+      let curr = { ...intervals[0] };
+      for(let i=1; i<intervals.length; i++) {
+        const next = intervals[i];
+        if (next.start <= curr.end) {
+          curr.end = Math.max(curr.end, next.end);
+        } else {
+          merged.push(curr);
+          curr = { ...next };
+        }
+      }
+      merged.push(curr);
+      totalMins += merged.reduce((acc, itv) => acc + (itv.end - itv.start), 0);
+    });
+
+    // Sort tasks by date then time
+    tasks.sort((a,b) => {
+      const dComp = a.date.localeCompare(b.date);
+      if (dComp !== 0) return dComp;
+      return a.start.localeCompare(b.start);
+    });
+
+    return { tasks, totalMins };
+  };
+
+  const teachersWorkload = useMemo(() => {
+    const workload: Record<string, number> = {};
+    db.teachers.forEach(t => {
+      const { totalMins } = getTeacherTasks(t, db);
+      workload[`${t.nom} ${t.prenom}`] = totalMins;
+    });
     return workload;
-  }, [db.planning, db.exams, db.teachers, (db as any).datasets]);
+  }, [db.planning, db.exams, db.teachers, db.students]);
 
   const sortedDates = useMemo(() => [...new Set(db.exams.map(e => e.date))].sort(), [db.exams]);
   const firstDay = sortedDates[0];
 
   const filteredExams = useMemo(() => {
-    if (showAllDays) return db.exams.map((e, i) => ({ ...e, originalIdx: i }));
-    return db.exams.map((e, i) => ({ ...e, originalIdx: i })).filter(e => e.date === firstDay);
-  }, [db.exams, showAllDays, firstDay]);
+    let base = db.exams.map((e, i) => ({ ...e, originalIdx: i }));
+    if (!showAllDays) {
+      const day = selectedDate || firstDay;
+      base = base.filter(e => e.date === day);
+    }
+    if (catFilter !== 'ALL') {
+      base = base.filter(e => (e.category || "").toUpperCase().includes(catFilter));
+    }
+    return base;
+  }, [db.exams, showAllDays, firstDay, catFilter, selectedDate]);
 
   const generatePDF = (format: 'a4' | 'a3' = 'a4', allDays: boolean = false) => {
     const doc = new jsPDF({ orientation: 'landscape', format: format });
@@ -238,21 +326,84 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
     // --- PAGE 2: TEACHER WORKLOAD / DISPONIBILITÉS ---
     doc.addPage();
     const workload: Record<string, { assigned: number; matiere: string }> = {};
-    db.teachers.forEach(t => workload[`${t.nom} ${t.prenom}`] = { assigned: 0, matiere: t.matiere });
+    const teacherDailyIntervals: Record<string, Record<string, { start: number, end: number }[]>> = {};
+
+    db.teachers.forEach(t => {
+      const name = `${t.nom} ${t.prenom}`;
+      workload[name] = { assigned: 0, matiere: t.matiere };
+      teacherDailyIntervals[name] = {};
+    });
+
+    const addInterval = (teacherName: string, date: string, start: number, end: number) => {
+      if (!teacherDailyIntervals[teacherName]) return;
+      if (!teacherDailyIntervals[teacherName][date]) teacherDailyIntervals[teacherName][date] = [];
+      teacherDailyIntervals[teacherName][date].push({ start, end });
+    };
 
     Object.entries(db.planning).forEach(([key, name]) => {
-      // name is the teacher name
       if (!name || key.includes('VOLANT')) return;
       const parts = key.split('_');
       const exIdx = parseInt(parts[0]);
       const exam = db.exams[exIdx];
       if (!exam) return;
+      
       const type = parts[2] as 'std' | 'tt';
       const sIdx = parseInt(parts[3]);
       const slot = getComputedSlots(exam, type).find(s => s.originalIdx === sIdx);
       if (slot && workload[name]) {
-        workload[name].assigned += (toMin(slot.end) - toMin(slot.start));
+        addInterval(name, exam.date, toMin(slot.start), toMin(slot.end));
       }
+    });
+
+    // --- ADD: Repetitive sessions ---
+    db.students.filter(s => s.profRepetiteur).forEach(student => {
+      const fullName = student.profRepetiteur?.trim().toUpperCase();
+      if (!fullName) return;
+      const tName = Object.keys(teacherDailyIntervals).find(k => k.toUpperCase() === fullName);
+      if (!tName) return;
+
+      db.exams.forEach((exam) => {
+        const studentLevel = getLevelRank(student.classe);
+        const exCat = (exam.category || "").toUpperCase();
+        let takesExam = false;
+        if (studentLevel === 10 && exCat === 'DNB') takesExam = true;
+        if (studentLevel === 20 && exCat === 'EAF') takesExam = true;
+        if (studentLevel === 30 && exCat === 'BAC') {
+            if (!exam.specialty) takesExam = true;
+            else if (student.specialty1 === exam.specialty || student.specialty2 === exam.specialty) takesExam = true;
+        }
+        if (takesExam) {
+            const type = student.tt ? 'tt' : 'std';
+            getComputedSlots(exam, type).forEach(slot => {
+                addInterval(tName, exam.date, toMin(slot.start), toMin(slot.end));
+            });
+        }
+      });
+    });
+
+    // Sum up the merged durations for each teacher
+    Object.keys(workload).forEach(tn => {
+      const daily = teacherDailyIntervals[tn];
+      let total = 0;
+      Object.keys(daily).forEach(d => {
+        const intervals = daily[d];
+        if (intervals.length === 0) return;
+        intervals.sort((a,b) => a.start - b.start);
+        const merged = [];
+        let curr = { ...intervals[0] };
+        for(let i=1; i<intervals.length; i++) {
+          const next = intervals[i];
+          if (next.start <= curr.end) {
+            curr.end = Math.max(curr.end, next.end);
+          } else {
+            merged.push(curr);
+            curr = { ...next };
+          }
+        }
+        merged.push(curr);
+        total += merged.reduce((acc, itv) => acc + (itv.end - itv.start), 0);
+      });
+      workload[tn].assigned = total;
     });
 
     const getAvails = (name: string) => {
@@ -344,9 +495,12 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
   };
 
   const generateTeacherPlanningPDF = () => {
-    const teachersWithPlanning = db.teachers.filter(t => 
-      Object.values(db.planning).includes(`${t.nom} ${t.prenom}`)
-    );
+    const teachersWithPlanning = db.teachers.filter(t => {
+      const name = `${t.nom} ${t.prenom}`.toUpperCase();
+      const hasStandard = Object.values(db.planning).some(v => v && v.toString().toUpperCase() === name);
+      const isRepetiteur = db.students.some(s => (s.profRepetiteur || "").trim().toUpperCase() === name);
+      return hasStandard || isRepetiteur;
+    });
 
     if (teachersWithPlanning.length === 0) {
       alert("Aucun professeur n'est encore affecté au planning.");
@@ -359,7 +513,8 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
 
     teachersWithPlanning.filter(t => t && t.nom).sort((a,b) => (a.nom || "").localeCompare(b.nom || "")).forEach((teacher, idx) => {
       if (idx > 0) doc.addPage();
-      const fullName = `${teacher.nom} ${teacher.prenom}`;
+      
+      const { tasks, totalMins } = getTeacherTasks(teacher, db);
 
       // Header - Logo - Centered (Format 604x91 respecté)
       if (db.config.logo) {
@@ -394,73 +549,20 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
       doc.setFontSize(14);
       doc.text(`Destinataire : ${teacher.civ} ${teacher.nom.toUpperCase()} ${teacher.prenom}`, 22, 91);
 
-      const tableData: any[] = [];
-      let totalMins = 0;
+      if (tasks.length === 0) return;
 
-      Object.entries(db.planning).forEach(([key, name]) => {
-        if (name === fullName) {
-          const parts = key.split('_');
-          const isVolant = parts[1] === 'VOLANT';
-          const eIdx = parseInt(parts[0]);
-          const exam = db.exams[eIdx];
-          
-          if (!exam) return;
-          
-          // Filter [BAC] PHILOSOPHIE for specific teachers
-          const isPhiloBAC = (exam.category === 'BAC' && exam.name.toUpperCase().includes('PHILOSOPHIE'));
-          if (isPhiloBAC) {
-            const tNom = (teacher.nom || "").toUpperCase().trim();
-            if (tNom !== 'ADDAD' && tNom !== 'HAJ YEDDER') return;
-          }
-          
-          let rNom: string;
-          let type: string;
-          let sIdx: string;
-
-          if (isVolant) {
-             rNom = "VOLANT (Couloir)"; 
-             type = 'std';
-             sIdx = parts[3];
-          } else {
-             rNom = parts[1];
-             type = parts[2];
-             sIdx = parts[3];
-          }
-
-          const slots = getComputedSlots(exam, type as 'std' | 'tt');
-          const slot = slots.find(s => s.originalIdx === parseInt(sIdx));
-          
-          if (slot) {
-            const duration = toMin(slot.end) - toMin(slot.start);
-            if (!isVolant) {
-              totalMins += duration;
-            }
-
-            tableData.push([
-              new Date(exam.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
-              slot.start,
-              slot.end,
-              exam.category ? `[${exam.category}] ${exam.name}` : exam.name,
-              rNom
-            ]);
-          }
-        }
-      });
-
-      // Sort by date then time
-      tableData.sort((a,b) => {
-        const d1 = a[0];
-        const d2 = b[0];
-        if (d1 !== d2) return d1.localeCompare(d2);
-        return a[1].localeCompare(b[1]);
-      });
-
-      if (tableData.length === 0) return;
+      const finalRows = tasks.map(t => [
+        new Date(t.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
+        t.start,
+        t.end,
+        t.label,
+        t.room
+      ]);
 
       autoTable(doc, {
         startY: 110,
         head: [['Date', 'Début', 'Fin', 'Épreuve', 'Salle']],
-        body: tableData,
+        body: finalRows,
         theme: 'grid',
         headStyles: { fillColor: [31, 41, 55], textColor: 255, fontStyle: 'bold', halign: 'center' },
         styles: { fontSize: 10, cellPadding: 5, halign: 'center' },
@@ -473,7 +575,7 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
       const m = totalMins % 60;
       doc.setFont("helvetica", "bold");
       doc.setFontSize(10);
-      doc.text(`Total heures de surveillance (hors volant) : ${h}h${m.toString().padStart(2, '0')}`, pageWidth - 15, tableFinalY + 10, { align: 'right' });
+      doc.text(`Total heures de surveillance : ${h}h${m.toString().padStart(2, '0')}`, pageWidth - 15, tableFinalY + 10, { align: 'right' });
 
       const finalY = tableFinalY + 20;
 
@@ -537,50 +639,13 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
     doc.setFont("helvetica", "normal");
     doc.text(`${db.config.examType} - Session ${db.config.year}`, pageWidth / 2, 48, { align: 'center' });
 
-    const teachersWorkload: Record<string, { assigned: number }> = {};
-    db.teachers.forEach(t => teachersWorkload[`${t.nom} ${t.prenom}`] = { assigned: 0 });
-
-    const datasetsToSearch = [{ planning: db.planning, exams: db.exams }];
-
-    datasetsToSearch.forEach((dataset: any) => {
-      Object.entries(dataset.planning || {}).forEach(([key, name]) => {
-        if (!name) return;
-        const parts = key.split('_');
-        const examIdx = parseInt(parts[0]);
-        const exam = dataset.exams?.[examIdx];
-        if (!exam) return;
-
-        let typeStr: string;
-        let sIdxStr: string;
-
-        const isVolant = parts[1] === 'VOLANT';
-
-        if (isVolant) {
-          if (parts.length === 5) {
-            typeStr = parts[2];
-            sIdxStr = parts[3];
-          } else {
-            typeStr = 'std';
-            sIdxStr = parts[2];
-          }
-        } else {
-          typeStr = parts[2];
-          sIdxStr = parts[3];
-        }
-
-        // Exclude Volants from workload total
-        if (isVolant) return;
-
-        const slots = getComputedSlots(exam, typeStr as 'std' | 'tt');
-        const slot = slots.find(s => s.originalIdx === parseInt(sIdxStr));
-        if (slot) {
-          const duration = toMin(slot.end) - toMin(slot.start);
-          const tName = name as string;
-          if (!teachersWorkload[tName]) teachersWorkload[tName] = { assigned: 0 };
-          teachersWorkload[tName].assigned += duration;
-        }
-      });
-    });
+    const stats = db.teachers.map(t => {
+      const { totalMins } = getTeacherTasks(t, db);
+      return {
+        name: `${t.nom} ${t.prenom}`,
+        totalMins
+      };
+    }).sort((a,b) => b.totalMins - a.totalMins);
 
     const formatH = (mins: number) => {
       const h = Math.floor(mins / 60);
@@ -588,13 +653,11 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
       return `${h}h${m.toString().padStart(2, '0')}`;
     };
 
-    const tableData = Object.entries(teachersWorkload)
-      .sort((a,b) => b[1].assigned - a[1].assigned)
-      .map(([name, stats]) => [
-        name.toUpperCase(),
-        formatH(stats.assigned),
-        stats.assigned > 0 ? "Assigné" : "Non assigné"
-      ]);
+    const tableData = stats.map(s => [
+      s.name.toUpperCase(),
+      formatH(s.totalMins),
+      s.totalMins > 0 ? "Assigné" : "Non assigné"
+    ]);
 
     autoTable(doc, {
       startY: 60,
@@ -887,6 +950,43 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
         }
     }
 
+    // 2. Accompagnement (Répétiteur) Conflict Check
+    // If THIS teacher is an accompagnateur for ANY student who is taking an exam right now
+    const accompanyingStudent = db.students.find(s => {
+       const repName = (s.profRepetiteur || "").trim().toUpperCase();
+       return repName === teacherName.toUpperCase();
+    });
+
+    if (accompanyingStudent) {
+       // Check if this student takes any exam at this overlapping time
+       const conflictingRepExam = db.exams.find((ex, exIdx) => {
+          if (ex.date !== exam.date) return false;
+          
+          const studentLevel = getLevelRank(accompanyingStudent.classe);
+          const exCat = (ex.category || "").toUpperCase();
+          let takesExam = false;
+          if (studentLevel === 10 && exCat === 'DNB') takesExam = true;
+          if (studentLevel === 20 && exCat === 'EAF') takesExam = true;
+          if (studentLevel === 30 && exCat === 'BAC') {
+             if (!ex.specialty) takesExam = true;
+             else if (accompanyingStudent.specialty1 === ex.specialty || accompanyingStudent.specialty2 === ex.specialty) takesExam = true;
+          }
+          if (!takesExam) return false;
+
+          const type = accompanyingStudent.tt ? 'tt' : 'std';
+          const slots = getComputedSlots(ex, type);
+          return slots.some(s => {
+             const oStart = toMin(s.start);
+             const oEnd = toMin(s.end);
+             return Math.max(cStart, oStart) < Math.min(cEnd, oEnd);
+          });
+       });
+
+       if (conflictingRepExam) {
+          return `ACCOMPAGNEMENT : Doit accompagner ${accompanyingStudent.nom.toUpperCase()} pour ${conflictingRepExam.name}`;
+       }
+    }
+
     return null;
   };
 
@@ -1141,16 +1241,16 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
                                     return (balancingWorkload[nameA] || 0) - (balancingWorkload[nameB] || 0);
                                 });
 
-                              const selected = sortedTeachers[0];
-                              if (selected) {
-                                const selectedName = `${selected.nom} ${selected.prenom}`;
-                                if (!getTeacherConflict(selectedName, examIdx, type as 'std' | 'tt', originalSlotIdx, key, newPlanning)) {
-                                  newPlanning[key] = selectedName;
-                                  balancingWorkload[selectedName] = (balancingWorkload[selectedName] || 0) + (toMin(slot.end) - toMin(slot.start));
-                                }
-                              }
-                            }
-                          });
+                      const selected = sortedTeachers[0];
+                      if (selected) {
+                        const selectedName = `${selected.nom} ${selected.prenom}`;
+                        if (!getTeacherConflict(selectedName, examIdx, type as 'std' | 'tt', originalSlotIdx, key, newPlanning)) {
+                          newPlanning[key] = selectedName;
+                          balancingWorkload[selectedName] = (balancingWorkload[selectedName] || 0) + (toMin(slot.end) - toMin(slot.start));
+                        }
+                      }
+                    }
+                  });
 
                           // Auto-assign Volants (Skip if exam should not have volants like Philosophy)
                           if (!exam.excludeFromAutoPlanning) {
@@ -1200,55 +1300,122 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
                 onClick={() => {
                   updateDb(prev => {
                      const newPlanning = { ...prev.planning };
-                     const workload: Record<string, number> = { ...teachersWorkload };
-                     const totalMin = Object.values(workload).reduce((a: number, b: number) => a + b, 0);
-                     const avgMin = totalMin / (prev.teachers.length || 1);
+                     
+                     // Helper to calculate workload specifically for this session
+                     const getWorkload = (plan: Record<string, string>) => {
+                        const wl: Record<string, number> = {};
+                        const teacherSlotsDurations: Record<string, Record<string, number>> = {};
+
+                        prev.teachers.forEach(t => {
+                           const name = `${t.nom} ${t.prenom}`;
+                           wl[name] = 0;
+                            teacherSlotsDurations[name] = {};
+                        });
+
+                        Object.entries(plan).forEach(([key, name]) => {
+                           if (!name || key.includes('VOLANT')) return;
+                           const parts = key.split('_');
+                           const eIdx = parseInt(parts[0]);
+                           const exam = prev.exams[eIdx];
+                           if (!exam || exam.excludeFromAutoPlanning) return;
+                           const type = parts[2] as 'std' | 'tt';
+                           const sIdx = parseInt(parts[3]);
+                           const slots = getComputedSlots(exam, type);
+                           const slot = slots.find(s => s.originalIdx === sIdx);
+                           if (slot && teacherSlotsDurations[name]) {
+                             const slotKey = `${exam.date}_${slot.start}`;
+                             const duration = toMin(slot.end) - toMin(slot.start);
+                             teacherSlotsDurations[name][slotKey] = Math.max(teacherSlotsDurations[name][slotKey] || 0, duration);
+                           }
+                        });
+
+                        // Add repetitive workload to balancing
+                        prev.students.filter(s => s.profRepetiteur).forEach(student => {
+                           const fullName = student.profRepetiteur?.trim().toUpperCase();
+                           if (!fullName) return;
+                            const tKey = Object.keys(teacherSlotsDurations).find(k => k.toUpperCase() === fullName);
+                           if (!tKey) return;
+
+                           prev.exams.forEach((exam, examIdx) => {
+                              const studentLevel = getLevelRank(student.classe);
+                              const exCat = (exam.category || "").toUpperCase();
+                              let takesExam = false;
+                              if (studentLevel === 10 && exCat === 'DNB') takesExam = true;
+                              if (studentLevel === 20 && exCat === 'EAF') takesExam = true;
+                              if (studentLevel === 30 && exCat === 'BAC') {
+                                 if (!exam.specialty) takesExam = true;
+                                 else if (student.specialty1 === exam.specialty || student.specialty2 === exam.specialty) takesExam = true;
+                              }
+                              if (!takesExam) return;
+
+                              const type = student.tt ? 'tt' : 'std';
+                              const slots = getComputedSlots(exam, type);
+                              slots.forEach(slot => {
+                                const slotIdx = slot.originalIdx ?? 0;
+                                const slotKey = `${exam.date}_${slot.start}`;
+                                
+                                const duration = toMin(slot.end) - toMin(slot.start);
+                                teacherSlotsDurations[tKey][slotKey] = Math.max(teacherSlotsDurations[tKey][slotKey] || 0, duration);
+                              });
+                           });
+                        });
+
+                         Object.keys(wl).forEach(name => {
+                            wl[name] = Object.values(teacherSlotsDurations[name]).reduce((a, b) => a + b, 0);
+                         });
+                         return wl;
+                     };
+
+                     let wl = getWorkload(newPlanning);
+                     let totalMin = Object.values(wl).reduce((a: number, b: number) => a + b, 0);
+                     let avgMin = totalMin / (prev.teachers.length || 1);
                      
                      let changes = 0;
-                     const maxIterations = 100;
+                     const maxIterations = 200;
                      
                      for(let iter=0; iter < maxIterations; iter++) {
-                       const sorted = Object.entries(workload).sort((a: [string, number], b: [string, number]) => b[1] - a[1]);
-                       let madeChange = false;
-                       
-                       for(let i=0; i < Math.min(10, sorted.length); i++) {
-                          const overworked = sorted[i];
-                          if (overworked[1] < avgMin + 15) continue; 
+                        const sorted = Object.entries(wl).sort((a, b) => b[1] - a[1]);
+                        let madeChange = false;
+                        
+                        // Try to swap from most overworked to most underworked
+                        for(let i=0; i < sorted.length; i++) {
+                           const [overworkedName, overDur] = sorted[i];
+                           if (overDur < avgMin + 30) break; // If current top is close to average, stop
 
-                          const entries = Object.entries(newPlanning).filter(([k,v]) => v === overworked[0]);
-                          for(const [key, name] of entries) {
-                             const parts = key.split('_');
-                             if (parts[1] === 'VOLANT') continue;
-                             const eIdx = parseInt(parts[0]);
-                             const exam = prev.exams[eIdx];
-                             if (exam.excludeFromAutoPlanning) continue;
+                           // Find an assignment to swap
+                           const assignments = Object.entries(newPlanning).filter(([k, v]) => v === overworkedName && !k.includes('VOLANT'));
+                           for(const [key, name] of assignments) {
+                              const parts = key.split('_');
+                              const eIdx = parseInt(parts[0]);
+                              const type = parts[2] as 'std' | 'tt';
+                              const sIdx = parseInt(parts[3]);
+                              const slots = getComputedSlots(prev.exams[eIdx], type);
+                              const slot = slots.find(s => s.originalIdx === sIdx);
+                              if (!slot) continue;
+                              const dur = toMin(slot.end) - toMin(slot.start);
 
-                             const type = parts[2];
-                             const sIdx = parseInt(parts[3]);
-                             const slot = getComputedSlots(exam, type as 'std' | 'tt').find(s => s.originalIdx === sIdx);
-                             if (!slot) continue;
-                             const dur = toMin(slot.end) - toMin(slot.start);
-                             
-                             const potential = sorted.slice(-30).reverse();
-                             for(const [uname, uwork] of potential) {
-                                if (uname === overworked[0]) continue;
-                                if (Number(uwork) + dur < Number(overworked[1]) - 15) {
-                                  if (!getTeacherConflict(uname, eIdx, type as 'std' | 'tt', sIdx, key, newPlanning)) {
-                                    newPlanning[key] = uname;
-                                    workload[overworked[0]] -= dur;
-                                    workload[uname] += dur;
+                              // Find someone underworked who can take THIS slot
+                              const candidates = Object.entries(wl).sort((a, b) => a[1] - b[1]);
+                              for(const [candName, candDur] of candidates) {
+                                 if (candName === overworkedName) continue;
+                                 if (candDur + dur > overDur - 15) continue; // Not worth the swap
+
+                                 if (!getTeacherConflict(candName, eIdx, type, sIdx, key, newPlanning)) {
+                                    newPlanning[key] = candName;
+                                    wl[overworkedName] -= dur;
+                                    wl[candName] += dur;
                                     changes++;
                                     madeChange = true;
                                     break;
-                                  }
-                                }
-                             }
-                             if (madeChange) break;
-                          }
-                          if (madeChange) break;
-                       }
-                       if (!madeChange) break;
+                                 }
+                              }
+                              if (madeChange) break;
+                           }
+                           if (madeChange) break;
+                        }
+                        if (!madeChange) break;
                      }
+
                      if (changes > 0) alert(`${changes} ajustements effectués pour équilibrer les heures.`);
                      else alert("Le planning est déjà équilibré ou aucun ajustement supplémentaire n'est possible.");
                      return { ...prev, planning: newPlanning };
@@ -1279,25 +1446,64 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
                   className="bg-transparent border-none outline-none text-xs font-bold text-slate-700 w-48 placeholder:text-slate-300 placeholder:font-normal"
                 />
               </div>
-
-              <div className="flex items-center gap-3 px-4 py-2 bg-slate-50 rounded-2xl border border-slate-100 shadow-inner">
-             <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Voir tous les jours</span>
-             <button 
-               onClick={() => setShowAllDays(!showAllDays)}
-               className={cn(
-                 "w-10 h-5 rounded-full transition-all relative",
-                 showAllDays ? "bg-indigo-600" : "bg-slate-300"
-               )}
-             >
-               <div className={cn(
-                 "absolute top-1 w-3 h-3 bg-white rounded-full transition-all",
-                 showAllDays ? "left-6" : "left-1"
-               )} />
-             </button>
           </div>
-        </div>
 
         <div className="flex flex-wrap items-center gap-8 mb-8">
+           <div className="flex flex-col gap-2">
+              <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Catégorie d'Épreuve</span>
+              <select 
+                value={catFilter}
+                onChange={(e) => setCatFilter(e.target.value as any)}
+                className="bg-white border border-slate-200 rounded-xl py-2 px-3 text-[10px] font-black uppercase tracking-widest focus:ring-2 focus:ring-indigo-500 outline-none shadow-sm"
+              >
+                <option value="ALL">TOUTES LES CATÉGORIES</option>
+                <option value="DNB">DNB (3ème)</option>
+                <option value="EAF">EAF (1ère)</option>
+                <option value="BAC">BAC (Terminale)</option>
+              </select>
+           </div>
+
+           <div className="flex flex-col gap-2">
+              <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Affichage Chronologique</span>
+              <div className="flex items-center bg-slate-50 rounded-2xl p-1.5 border border-slate-100 shadow-inner w-fit">
+                <button 
+                  onClick={() => setShowAllDays(false)}
+                  className={cn(
+                    "px-4 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all",
+                    !showAllDays ? "bg-white text-indigo-600 shadow-sm border border-indigo-50" : "text-slate-400 hover:text-slate-500"
+                  )}
+                >
+                  Un seul jour
+                </button>
+                <button 
+                  onClick={() => setShowAllDays(true)}
+                  className={cn(
+                    "px-4 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all",
+                    showAllDays ? "bg-white text-indigo-600 shadow-sm border border-indigo-50" : "text-slate-400 hover:text-slate-500"
+                  )}
+                >
+                  Toute la session
+                </button>
+              </div>
+           </div>
+
+           {!showAllDays && sortedDates.length > 1 && (
+             <div className="flex flex-col gap-2">
+                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Date Sélectionnée</span>
+                <select 
+                  value={selectedDate || firstDay}
+                  onChange={(e) => setSelectedDate(e.target.value)}
+                  className="bg-white border border-slate-200 rounded-xl py-2 px-3 text-[10px] font-black uppercase tracking-widest focus:ring-2 focus:ring-indigo-500 outline-none shadow-sm"
+                >
+                  {sortedDates.map(date => (
+                    <option key={date} value={date}>
+                      {new Date(date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}
+                    </option>
+                  ))}
+                </select>
+             </div>
+           )}
+           
            <div className="flex flex-col gap-2">
               <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Surveillants / Salle</span>
               <div className="flex items-center bg-slate-50 rounded-2xl p-1.5 border border-slate-100 shadow-inner w-fit">
@@ -1667,6 +1873,56 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
                     </tr>
                   )}
 
+                  {/* Accompagnateurs row */}
+                  <tr className="bg-indigo-50/10">
+                    <td className="py-5 px-6">
+                      <div className="font-black text-indigo-700 uppercase tracking-tighter text-sm mb-1">Accompagnateurs</div>
+                      <div className="text-[8px] text-indigo-500 font-bold uppercase tracking-widest">Profs Répétiteurs</div>
+                    </td>
+                    {gridCols.map((col, colIdx) => {
+                      // Check which teachers are busy accompanying students in this matching slot
+                      const accompanyingProfNames: string[] = [];
+                      db.students.filter(s => s.profRepetiteur).forEach(student => {
+                        const takesSlot = db.exams.some((exam, exIdx) => {
+                          if (exIdx !== examIdx) return false;
+                          const studentLevel = getLevelRank(student.classe);
+                          const exCat = (exam.category || "").toUpperCase();
+                          let takesExam = false;
+                          if (studentLevel === 10 && exCat === 'DNB') takesExam = true;
+                          if (studentLevel === 20 && exCat === 'EAF') takesExam = true;
+                          if (studentLevel === 30 && exCat === 'BAC') {
+                             if (!exam.specialty) takesExam = true;
+                             else if (student.specialty1 === exam.specialty || student.specialty2 === exam.specialty) takesExam = true;
+                          }
+                          if (!takesExam) return false;
+                          
+                          const type = student.tt ? 'tt' : 'std';
+                          const slots = getComputedSlots(exam, type);
+                          return slots.some(s => (toMin(s.start) <= toMin(col.start) && toMin(s.end) >= toMin(col.end)));
+                        });
+
+                        if (takesSlot) {
+                          accompanyingProfNames.push(`${student.profRepetiteur?.toUpperCase()} (Pour ${student.nom.toUpperCase()})`);
+                        }
+                      });
+
+                      const uniqueProfNames = Array.from(new Set(accompanyingProfNames));
+
+                      return (
+                        <td key={colIdx} className="p-3 border-l border-slate-100/50 align-top">
+                          <div className="flex flex-col gap-1">
+                            {uniqueProfNames.map((name, i) => (
+                              <div key={i} className="text-[9px] font-bold text-indigo-600 bg-indigo-50 py-1 px-2 rounded-lg truncate">
+                                {name}
+                              </div>
+                            ))}
+                            {uniqueProfNames.length === 0 && <span className="text-[9px] text-slate-200">-</span>}
+                          </div>
+                        </td>
+                      );
+                    })}
+                  </tr>
+
                   {/* Available Teachers row */}
                   <tr className="bg-slate-50/10">
                     <td className="py-5 px-6">
@@ -1683,11 +1939,33 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
                         Object.entries(db.planning).forEach(([key, name]) => {
                           if (!name) return;
                           const parts = key.split('_');
-                          // key format: examIdx_roomNom_type_slotIdx_survIdx
-                          // OR: examIdx_VOLANT_slotIdx_vIdx
                           if (parseInt(parts[0]) === examIdx && parts[parts.length-2] === String(sIdx)) {
                             assignedNames.add(name);
                           }
+                        });
+
+                        // AND Find accompanying teachers for THIS SLOT specifically
+                        db.students.filter(s => s.profRepetiteur).forEach(student => {
+                           const takesSlot = db.exams.some((exam, exIdx) => {
+                              if (exIdx !== examIdx) return false;
+                              const studentLevel = getLevelRank(student.classe);
+                              const exCat = (exam.category || "").toUpperCase();
+                              let takesExam = false;
+                              if (studentLevel === 10 && exCat === 'DNB') takesExam = true;
+                              if (studentLevel === 20 && exCat === 'EAF') takesExam = true;
+                              if (studentLevel === 30 && exCat === 'BAC') {
+                                 if (!exam.specialty) takesExam = true;
+                                 else if (student.specialty1 === exam.specialty || student.specialty2 === exam.specialty) takesExam = true;
+                              }
+                              if (!takesExam) return false;
+                              const type = student.tt ? 'tt' : 'std';
+                              const s = getComputedSlots(exam, type).find(s => (toMin(s.start) <= toMin(col.start) && toMin(s.end) >= toMin(col.end)));
+                              return !!s;
+                           });
+                           if (takesSlot && student.profRepetiteur) {
+                              const profKey = Object.keys(teachersWorkload).find(k => k.toUpperCase() === student.profRepetiteur?.toUpperCase());
+                              if (profKey) assignedNames.add(profKey);
+                           }
                         });
 
                         const available = filteredTeachers
@@ -1701,7 +1979,9 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
                               {available.map((name, i) => (
                                 <div key={i} className="flex items-center justify-between gap-2 bg-white px-2 py-1 rounded-lg border border-slate-100 shadow-sm">
                                   <span className="text-[9px] font-bold text-slate-600 truncate uppercase tracking-tighter">{name}</span>
-                                  <span className="text-[8px] text-indigo-500 font-mono font-bold whitespace-nowrap">{(teachersWorkload[name] || 0)}m</span>
+                                  <span className="text-[8px] text-indigo-500 font-mono font-bold whitespace-nowrap">
+                                    {Math.floor((teachersWorkload[name] || 0) / 60)}h{((teachersWorkload[name] || 0) % 60).toString().padStart(2, '0')}
+                                  </span>
                                 </div>
                               ))}
                               {available.length === 0 && <span className="text-[9px] text-slate-300 italic">Aucun prof dispo</span>}

@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { DB, Student, Teacher, Jury, OralConfig } from '../../types';
-import { Zap, Clock, Users, MapPin, Wand2, Trash2, Printer, Plus, Trash, UserCheck, Calendar } from 'lucide-react';
-import { cn } from '../../lib/utils';
+import { Zap, Clock, Users, MapPin, Wand2, Trash2, Printer, Plus, Trash, UserCheck, Calendar, ChevronUp, ChevronDown } from 'lucide-react';
+import { cn, getLevelRank, renderRichText } from '../../lib/utils';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 
@@ -38,7 +38,7 @@ export function OralExams({ db, updateDb }: SectionProps) {
   const updateOralConfig = (changes: Partial<OralConfig>) => {
     updateDb(prev => ({
       ...prev,
-      oralConfig: { ...oralConfig, ...changes }
+      oralConfig: { ...(prev.oralConfig || oralConfig), ...changes }
     }));
   };
 
@@ -61,6 +61,264 @@ export function OralExams({ db, updateDb }: SectionProps) {
     updateOralConfig({
       juries: (oralConfig.juries || []).map(j => j.id === id ? { ...j, ...charges } : j)
     });
+  };
+
+  const moveSlot = (juryId: string, fromIndex: number, toIndex: number) => {
+    const juries = [...oralConfig.juries];
+    const jury = juries.find(j => j.id === juryId);
+    if (!jury) return;
+    
+    const slots = [...jury.slots];
+    const [moved] = slots.splice(fromIndex, 1);
+    slots.splice(toIndex, 0, moved);
+    
+    // Recalculate times based on order? Or just swap studentIds?
+    // User wants to change "order of passage", so swapping studentIds is safer if times are fixed.
+    // Or if times should stay the same, just swap the studentIds/content.
+    
+    // Let's swap specifically the studentId/content while keeping start/end fixed to the slot position
+    const fromStudentId = jury.slots[fromIndex].studentId;
+    const toStudentId = jury.slots[toIndex].studentId;
+    
+    jury.slots[fromIndex].studentId = toStudentId;
+    jury.slots[toIndex].studentId = fromStudentId;
+
+    updateOralConfig({ juries });
+    syncOralPlanning(juries);
+  };
+
+  const syncOralPlanning = (juries: Jury[]) => {
+    const oralPlanning: Record<string, any> = {};
+    juries.forEach(jury => {
+        jury.slots.forEach(slot => {
+            if (slot.studentId) {
+                oralPlanning[slot.studentId] = {
+                    studentId: slot.studentId,
+                    time: slot.start,
+                    room: jury.room,
+                    jury: jury.teachers,
+                    type: oralConfig.type,
+                    date: slot.date
+                };
+            }
+        });
+    });
+    updateDb(prev => ({ ...prev, oralPlanning: { ...(prev.oralPlanning || {}), ...oralPlanning } }));
+  };
+
+  const addSlot = (juryId: string) => {
+    const juries = [...oralConfig.juries];
+    const jury = juries.find(j => j.id === juryId);
+    if (!jury) return;
+
+    const lastSlot = jury.slots[jury.slots.length - 1];
+    let nextStart = oralConfig.startTime;
+    let nextEnd = "09:00";
+    let nextDate = oralConfig.dates[0];
+
+    if (lastSlot) {
+        nextDate = lastSlot.date;
+        const [h, m] = lastSlot.end.split(':').map(Number);
+        const total = h * 60 + m + oralConfig.breakTime;
+        nextStart = `${Math.floor(total/60).toString().padStart(2, '0')}:${(total%60).toString().padStart(2, '0')}`;
+        const endTotal = total + oralConfig.durationPassage;
+        nextEnd = `${Math.floor(endTotal/60).toString().padStart(2, '0')}:${(endTotal%60).toString().padStart(2, '0')}`;
+    }
+
+    jury.slots.push({
+        date: nextDate,
+        start: nextStart,
+        end: nextEnd,
+        studentId: undefined
+    });
+    updateOralConfig({ juries });
+  };
+
+  const removeSlot = (juryId: string, idx: number) => {
+    const juries = [...oralConfig.juries];
+    const jury = juries.find(j => j.id === juryId);
+    if (!jury) return;
+    jury.slots.splice(idx, 1);
+    updateOralConfig({ juries });
+    syncOralPlanning(juries);
+  };
+
+  const updateSlot = (juryId: string, idx: number, changes: any) => {
+    const juries = [...oralConfig.juries];
+    const jury = juries.find(j => j.id === juryId);
+    if (!jury) return;
+    jury.slots[idx] = { ...jury.slots[idx], ...changes };
+    updateOralConfig({ juries });
+    syncOralPlanning(juries);
+  };
+
+  const clearAllPlanning = () => {
+    if (window.confirm("Voulez-vous vraiment vider tout le planning (jurys et créneaux) ?")) {
+      updateOralConfig({ juries: [] });
+      updateDb(prev => ({ ...prev, oralPlanning: {} }));
+    }
+  };
+
+  const autoAssignStudents = () => {
+    const juries = [...oralConfig.juries];
+    // Get students matching the level
+    const students = db.students.filter(std => {
+       const level = getLevelRank(std.classe);
+       if (oralConfig.type === 'Français' && level !== 20) return false;
+       if (oralConfig.type === 'DNB' && level !== 10) return false;
+       if (oralConfig.type === 'Grand Oral' && level !== 30) return false;
+       return true;
+    }).sort(() => Math.random() - 0.5); // SHUFFLE: Mélanger les élèves
+
+    // Get all free slots across all juries
+    let availableSlots: { jIdx: number, sIdx: number }[] = [];
+    juries.forEach((j, jIdx) => {
+      j.slots.forEach((s, sIdx) => {
+        if (!s.studentId) {
+          availableSlots.push({ jIdx, sIdx });
+        }
+      });
+    });
+
+    // Sort slots by date and time
+    availableSlots.sort((a, b) => {
+      const sA = juries[a.jIdx].slots[a.sIdx];
+      const sB = juries[b.jIdx].slots[b.sIdx];
+      const dComp = sA.date.localeCompare(sB.date);
+      if (dComp !== 0) return dComp;
+      return sA.start.localeCompare(sB.start);
+    });
+
+    // Assign students to slots
+    let assignedCount = 0;
+    students.forEach(student => {
+      // Check if student already assigned to ANY slot in this oral config
+      const alreadyAssigned = juries.some(j => j.slots.some(s => s.studentId === student.id));
+      if (alreadyAssigned) return;
+
+      if (assignedCount < availableSlots.length) {
+        const { jIdx, sIdx } = availableSlots[assignedCount];
+        juries[jIdx].slots[sIdx].studentId = student.id;
+        assignedCount++;
+      }
+    });
+
+    updateOralConfig({ juries });
+    syncOralPlanning(juries);
+  };
+
+  const applyEAFSessionTemplate = () => {
+    const eafDate = '2026-05-12';
+    
+    // Get appropriate students (trying 1ere then 2nde)
+    let availableStudents = db.students.filter(std => getLevelRank(std.classe) === 20)
+      .sort(() => Math.random() - 0.5);
+    
+    if (availableStudents.length === 0) {
+      availableStudents = db.students.filter(std => getLevelRank(std.classe) <= 20)
+        .sort(() => Math.random() - 0.5);
+    }
+
+    if (availableStudents.length === 0) {
+      alert("Aucun élève de 1ère ou 2nde trouvé pour l'EAF.");
+      return;
+    }
+
+    const studentsByJury = {
+      '202': [
+        'AMER Meriem', 'AROUAY Chahd', 'BALALIOUI Inès', 
+        'BANNOUR Ghalia', 'BANOUSKOU Billel', 'BARBOUCHI Dhya',
+        'BAROUNI Yasmine', 'BEN FRAJ Nermine', 'BEN HADDADA Adam', 'BEN HAJ YOUSSEF Riyad', 'BEN HASSEN Meriem'
+      ],
+      '204': [
+        'BOUCHADEKH Mouadh', 'BOUJELBEN Haithem', 'BOUJELBEN Sirine',
+        'CHAHBANI Mayar', 'DEBOUBA Farah', 'BEN KHELIFA Salma',
+        'BEN MABROUK Nourcine', 'BEN SALAH Hend', 'BEN YOUSSEF Aous', 'BEN YOUSSEF Saber', 'BEN ZAYED Ines'
+      ],
+      '203': [
+        'DHOUAFLI Mohamed Amine', 'ELOREF Kamel', 'GUECHI Leen Yasmin',
+        'HAMROUNI Mehdi', 'HAMROUNI Youssef', 'MEDI Noah',
+        'MILADI Ala', 'NEJI Oumayma', 'NEJI Rana', 'RAZGALLAH Emna', 'SAOUD Mohamed Khalil', 'SOUSSI Myriam'
+      ]
+    };
+
+    const timeSlots = [
+      '08:35', '09:05', '09:35', // Matin 1
+      '10:45', '11:15', '11:45', // Matin 2
+      '14:00', '14:30', '15:00', '15:30', '16:00', '16:30' // Après-midi
+    ];
+
+    let studentPointer = 0;
+    
+    // Assign some teachers if available
+    const availableTeachers = [...(db.teachers || [])].sort(() => Math.random() - 0.5);
+    let teacherPointer = 0;
+
+    const newJuries: Jury[] = Object.entries(studentsByJury).map(([room, stList], jIdx) => {
+      const slots = timeSlots.map((startTime) => {
+        if (studentPointer >= availableStudents.length) return null;
+        
+        const student = availableStudents[studentPointer++];
+        const [h, m] = startTime.split(':').map(Number);
+        const endTotal = h * 60 + m + 20;
+        const endTimeStr = `${Math.floor(endTotal/60).toString().padStart(2, '0')}:${(endTotal%60).toString().padStart(2, '0')}`;
+        
+        return {
+          date: eafDate,
+          start: startTime,
+          end: endTimeStr,
+          studentId: student.id
+        };
+      }).filter(Boolean) as any[];
+
+      const juryTeachers: string[] = [];
+      if (teacherPointer < availableTeachers.length) {
+        juryTeachers.push(`${availableTeachers[teacherPointer].nom} ${availableTeachers[teacherPointer].prenom}`);
+        teacherPointer++;
+      }
+
+      return {
+        id: Math.random().toString(36).substr(2, 9),
+        name: `Jury ${room}`,
+        room: room,
+        teachers: juryTeachers,
+        slots
+      };
+    });
+
+    const oralPlanning: Record<string, any> = {};
+    newJuries.forEach(jury => {
+      jury.slots.forEach(slot => {
+        if (slot.studentId) {
+          oralPlanning[slot.studentId] = {
+            studentId: slot.studentId,
+            time: slot.start,
+            room: jury.room,
+            jury: jury.teachers,
+            type: 'Français',
+            date: slot.date
+          };
+        }
+      });
+    });
+
+    updateDb(prev => ({
+      ...prev,
+      oralConfig: {
+        ...(prev.oralConfig || {}),
+        type: 'Français',
+        dates: [eafDate],
+        durationPrep: 30,
+        durationPassage: 20,
+        startTime: '08:35',
+        endTime: '16:45',
+        juries: newJuries
+      },
+      oralPlanning: { ...(prev.oralPlanning || {}), ...oralPlanning }
+    }));
+
+    setActiveTab('planning');
+    alert("Session EAF du 12/05 appliquée avec succès. Planning généré et professeurs affectés.");
   };
 
   const generateOralPlanning = () => {
@@ -124,7 +382,8 @@ export function OralExams({ db, updateDb }: SectionProps) {
                });
                studentPointer++;
                currentTotal += oralConfig.durationPassage + oralConfig.breakTime;
-               if (currentTotal >= 12 * 60 && currentTotal < 13.5 * 60) currentTotal = 13.5 * 60;
+               if (currentTotal >= 595 && currentTotal < 650) currentTotal = 650;
+               if (currentTotal >= 725 && currentTotal < 840) currentTotal = 840;
              } else {
                 // Try next jury for this student, or move to next student? 
                 // Simple logic: if doesn't match this jury, skip for this time/jury slot
@@ -152,7 +411,8 @@ export function OralExams({ db, updateDb }: SectionProps) {
             });
             studentPointer++;
             currentTotal += rotation;
-            if (currentTotal >= 12 * 60 && currentTotal < 13.5 * 60) currentTotal = 13.5 * 60;
+            if (currentTotal >= 595 && currentTotal < 650) currentTotal = 650;
+            if (currentTotal >= 725 && currentTotal < 840) currentTotal = 840;
           }
         });
       });
@@ -178,7 +438,8 @@ export function OralExams({ db, updateDb }: SectionProps) {
                 studentPointer++;
             }
             currentTotal += oralConfig.durationPassage + oralConfig.breakTime;
-            if (currentTotal >= 12 * 60 && currentTotal < 13.5 * 60) currentTotal = 13.5 * 60;
+            if (currentTotal >= 595 && currentTotal < 650) currentTotal = 650;
+            if (currentTotal >= 725 && currentTotal < 840) currentTotal = 840;
         }
       });
     }
@@ -248,31 +509,46 @@ export function OralExams({ db, updateDb }: SectionProps) {
 
       doc.setFont("helvetica", "normal");
       const dateStr = plan.date ? new Date(plan.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : "???";
-      doc.text(`Date : ${dateStr}`, 20, 110);
-      doc.text(`Lieu : ${db.config.schoolName}`, 20, 120);
+      doc.text(`DATE : ${dateStr.toUpperCase()}`, 20, 110);
+      doc.text(`LIEU : SALLE ${plan.room}`, 20, 120);
       
       doc.setFillColor(245, 247, 250);
-      doc.rect(15, 130, pageWidth - 30, 40, 'F');
-      doc.rect(15, 130, pageWidth - 30, 40);
+      doc.rect(15, 130, pageWidth - 30, 55, 'F');
+      doc.rect(15, 130, pageWidth - 30, 55);
       
       doc.setFont("helvetica", "bold");
-      doc.text(`Heure de passage : ${plan.time}`, 25, 145);
-      doc.text(`Salle de passage : ${plan.room}`, 25, 160);
-
-      doc.text("Membres du Jury :", 15, 185);
-      doc.setFont("helvetica", "normal");
-      (plan.jury || []).forEach((j: string, i: number) => {
-          doc.text(`• ${j}`, 20, 195 + i * 8);
-      });
-
-      const notice = [
-          "Information : Pièce d'identité ou carnet de correspondance obligatoire.",
-          `Présentation au secrétariat 15 minutes avant le passage.`,
-          oralConfig.durationPrep > 0 ? `Préparation de ${oralConfig.durationPrep} minutes incluse.` : ""
-      ].filter(Boolean);
       doc.setFontSize(10);
-      doc.setFont("helvetica", "italic");
-      doc.text(notice, 15, 230);
+      const [h, m] = plan.time.split(':').map(Number);
+      const total = h * 60 + m;
+      const formatTime = (mins: number) => {
+        const hh = Math.floor(mins/60);
+        const mm = mins % 60;
+        return `${hh.toString().padStart(2, '0')}:${mm.toString().padStart(2, '0')}`;
+      };
+
+      const accueilTime = formatTime(total - 35);
+      const prepStart = formatTime(total - 30);
+      const prepEnd = plan.time;
+      const passageEnd = formatTime(total + 20);
+
+      doc.text(`CRÉNEAUX HORAIRES :`, 25, 142);
+      doc.setFont("helvetica", "normal");
+      doc.text(`• HEURE D'ACCUEIL : ${accueilTime}`, 30, 152);
+      doc.text(`• HEURE DE DÉBUT DE PRÉPARATION : ${prepStart} à ${prepEnd}`, 30, 162);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(12);
+      doc.text(`• HEURE DE PASSAGE : ${plan.time} à ${passageEnd}`, 30, 175);
+      
+      const format = db.config.convocInfoFormat || {};
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(11);
+      doc.text("INFORMATIONS & CONSIGNES :", 15, 205);
+      
+      renderRichText(doc, db.config.txtConvocInfo || "", 20, 212, pageWidth - 35, {
+          baseFontSize: format.fontSize || 10,
+          baseFontName: format.fontName || "helvetica",
+          baseColor: format.fontColor || "#000000"
+      });
 
       doc.setTextColor(0);
       doc.setFont("helvetica", "normal");
@@ -355,7 +631,7 @@ export function OralExams({ db, updateDb }: SectionProps) {
       });
 
       doc.setFontSize(11);
-      doc.text("Nous vous remercions de bien vouloir vous présenter 15 minutes avant le début des épreuves pour la mise en place et d'éventuelles consignes de dernière minute.", 15, currentY + 10, { maxWidth: pageWidth - 30 });
+      doc.text("Nous vous remercions de bien vouloir vous présenter à 08h00 pour la mise en place et d'éventuelles consignes de dernière minute.", 15, currentY + 10, { maxWidth: pageWidth - 30 });
 
       const sigY = pageHeight - 45;
       doc.text(`Fait à ${db.config.city || "Djerba"}, le ${new Date().toLocaleDateString('fr-FR')}`, pageWidth - 15, sigY, { align: 'right' });
@@ -374,69 +650,120 @@ export function OralExams({ db, updateDb }: SectionProps) {
   };
 
   const generatePDFGlobalPlanning = () => {
-    const doc = new jsPDF('landscape');
+    const doc = new jsPDF('p', 'mm', 'a4');
     const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
 
-    doc.setFontSize(18);
-    doc.text(`PLANNING GLOBAL : ${oralConfig.type}`, pageWidth / 2, 20, { align: 'center' });
+    doc.setFontSize(22);
+    doc.setFont("helvetica", "bold");
+    doc.text(`PLANNING GLOBAL : ${oralConfig.type.toUpperCase()}`, pageWidth / 2, 25, { align: 'center' });
+    
     doc.setFontSize(10);
-    doc.text(`Session ${db.config.year} - ${db.config.schoolName}`, pageWidth / 2, 27, { align: 'center' });
+    doc.setFont("helvetica", "normal");
+    doc.text(`SESSION ${db.config.year} - ${db.config.schoolName}`, pageWidth / 2, 32, { align: 'center' });
+
+    let currentY = 45;
 
     (oralConfig.dates || []).forEach((date, dIdx) => {
-       if (dIdx > 0) doc.addPage('landscape');
+       if (dIdx > 0) {
+         doc.addPage();
+         currentY = 25;
+       }
+       
        doc.setFontSize(14);
        doc.setFont("helvetica", "bold");
-       doc.text(`DATE : ${new Date(date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}`, 15, 40);
+       const dateStr = new Date(date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+       doc.text(`DATE : ${dateStr.toUpperCase()}`, 15, currentY);
+       currentY += 10;
 
-       const tableBody: any[] = [];
-       // Get all unique times for this day
-       const times = Array.from(new Set(oralConfig.juries.flatMap(j => j.slots.filter(s => s.date === date).map(s => s.start)))).sort();
+       oralConfig.juries.forEach((jury, jIdx) => {
+         const daySlots = (jury.slots || []).filter(s => s.date === date).sort((a, b) => a.start.localeCompare(b.start));
+         if (daySlots.length === 0) return;
 
-       times.forEach(time => {
-          const row: any[] = [time];
-          oralConfig.juries.forEach(jury => {
-             const slot = jury.slots.find(s => s.date === date && s.start === time);
-             if (slot?.studentId) {
-                const s = db.students.find(x => x.id === slot.studentId);
-                row.push(s ? `${s.nom} (${s.classe})` : "???");
-             } else {
-                row.push("-");
-             }
-          });
-          tableBody.push(row);
-       });
-
-       autoTable(doc, {
-          startY: 45,
-          head: [['Heure', ...oralConfig.juries.map(j => `${j.name}\n(${j.room})`)]],
-          body: tableBody,
-          theme: 'grid',
-          headStyles: { fillColor: [51, 65, 85], fontSize: 8, halign: 'center' },
-          styles: { fontSize: 8, cellPadding: 2 },
-          columnStyles: { 0: { fontStyle: 'bold', halign: 'center', cellWidth: 20 } }
-       });
-
-       // Signature block
-       const finalY = (doc as any).lastAutoTable.finalY + 15;
-       const pageHeight = doc.internal.pageSize.getHeight();
-       if (finalY < pageHeight - 50) {
-         doc.setFontSize(10);
-         doc.setFont("helvetica", "normal");
-         doc.text(`Fait à ${db.config.city || "Djerba"}, le ${new Date().toLocaleDateString('fr-FR')}`, pageWidth - 15, finalY, { align: 'right' });
-         
-         const sigBlockY = finalY + 5;
-         if (db.config.signatureImage) {
-             try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 55, sigBlockY, 35, 18); } catch(e){}
+         // If jury starts too low on page, move to next page
+         if (currentY > pageHeight - 60) {
+           doc.addPage();
+           currentY = 25;
+           doc.setFontSize(14);
+           doc.setFont("helvetica", "bold");
+           doc.text(`DATE : ${dateStr.toUpperCase()} (suite)`, 15, currentY);
+           currentY += 10;
          }
+
+         doc.setFontSize(11);
          doc.setFont("helvetica", "bold");
-         doc.text(db.config.director.name, pageWidth - 15, sigBlockY + 24, { align: 'right' });
-         doc.setFont("helvetica", "normal");
-         doc.text(db.config.director.civ, pageWidth - 15, sigBlockY + 29, { align: 'right' });
+         doc.setFillColor(51, 65, 85);
+         doc.setTextColor(255);
+         doc.rect(15, currentY, pageWidth - 30, 8, 'F');
+         doc.text(`${jury.name} - SALLE ${jury.room} | JURY : ${jury.teachers.join(' / ')}`, pageWidth / 2, currentY + 5.5, { align: 'center' });
+         doc.setTextColor(0);
+         currentY += 8;
+
+         const tableData: any[] = [];
+         daySlots.forEach((slot, sIdx) => {
+            const student = db.students.find(s => s.id === slot.studentId);
+            const [h, m] = slot.start.split(':').map(Number);
+            const total = h * 60 + m;
+            const formatTime = (mins: number) => {
+                const hh = Math.floor(mins/60);
+                const mm = mins % 60;
+                return `${hh.toString().padStart(2, '0')}:${mm.toString().padStart(2, '0')}`;
+            };
+
+            // Add Pauses
+            if (slot.start === '10:45') {
+              tableData.push([{ content: 'PAUSE (09:55 à 10:20)', colSpan: 6, styles: { fillColor: [240, 240, 240], fontStyle: 'bold', halign: 'center' } }]);
+            }
+            if (slot.start === '14:00') {
+              tableData.push([{ content: 'PAUSE DÉJEUNER (12:05 à 13:30)', colSpan: 6, styles: { fillColor: [240, 240, 240], fontStyle: 'bold', halign: 'center' } }]);
+            }
+
+            tableData.push([
+              student?.nom.toUpperCase() || "---",
+              student?.prenom || "---",
+              student?.classe || "---",
+              formatTime(total - 35),
+              `${formatTime(total - 30)} à ${slot.start}`,
+              `${slot.start} à ${slot.end}`,
+            ]);
+         });
+
+         autoTable(doc, {
+            startY: currentY,
+            head: [['Nom', 'Prénom', 'Classe', 'Accueil', 'Préparation', 'Passage']],
+            body: tableData,
+            theme: 'grid',
+            headStyles: { fillColor: [241, 245, 249], textColor: [51, 65, 85], fontSize: 8, fontStyle: 'bold' },
+            styles: { fontSize: 8, cellPadding: 2 },
+            margin: { left: 15, right: 15 }
+         });
+
+         currentY = (doc as any).lastAutoTable.finalY + 15;
+       });
+
+       // Signature at end of day
+       if (currentY > pageHeight - 50) {
+         doc.addPage();
+         currentY = 25;
        }
+       doc.setFontSize(10);
+       doc.setFont("helvetica", "normal");
+       doc.text(`Fait à ${db.config.city || "Djerba"}, le ${new Date().toLocaleDateString('fr-FR')}`, pageWidth - 15, currentY, { align: 'right' });
+       
+       const sigBlockY = currentY + 5;
+       if (db.config.signatureImage) {
+           try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 55, sigBlockY, 35, 18); } catch(e){}
+       }
+       doc.setFont("helvetica", "bold");
+       doc.text(db.config.director.name, pageWidth - 15, sigBlockY + 24, { align: 'right' });
+       doc.setFont("helvetica", "normal");
+       doc.text(db.config.director.civ, pageWidth - 15, sigBlockY + 29, { align: 'right' });
     });
 
     doc.save(`Planning_Global_${oralConfig.type}.pdf`);
   };
+
+  const [planningView, setPlanningView] = useState<'jury' | 'global'>('jury');
 
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-300">
@@ -470,6 +797,15 @@ export function OralExams({ db, updateDb }: SectionProps) {
 
         {activeTab === 'config' && (
           <div className="max-w-4xl mx-auto space-y-10 py-4">
+             <div className="flex justify-center mb-8">
+               <button 
+                 onClick={applyEAFSessionTemplate}
+                 className="flex items-center gap-3 bg-rose-500 text-white px-8 py-4 rounded-2xl font-black uppercase tracking-widest text-xs hover:bg-rose-600 transition-all shadow-lg active:scale-95 group"
+               >
+                 <Zap size={20} className="group-hover:animate-pulse" />
+                 Session EAF du 12/05
+               </button>
+             </div>
              <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                 <div className="space-y-4">
                    <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest">Type d'épreuve</label>
@@ -548,11 +884,19 @@ export function OralExams({ db, updateDb }: SectionProps) {
                 <div className="p-4 bg-white rounded-2xl shadow-sm text-indigo-500">
                     <Zap size={32} />
                 </div>
-                <h4 className="font-bold text-slate-800">Prêt pour la configuration des Jurys ?</h4>
-                <p className="text-sm text-slate-400 max-w-sm">Définissez vos binômes d'examinateurs et les salles affectées dans l'onglet suivant.</p>
-                <button onClick={() => setActiveTab('jurys')} className="mt-2 bg-indigo-600 text-white px-8 py-3 rounded-2xl font-black uppercase tracking-widest text-[10px] hover:bg-indigo-700 transition-all shadow-lg active:scale-95">
-                  Gérer les Jurys
-                </button>
+                <h4 className="font-bold text-slate-800 tracking-tight">Configuration Rapide PDF</h4>
+                <p className="text-sm text-slate-400 max-w-sm">Appliquez automatiquement les horaires et les pauses (09h55 & 12h05) du PDF du 12/05/2026.</p>
+                <div className="flex flex-wrap justify-center gap-4">
+                   <button onClick={applyEAFSessionTemplate} className="mt-2 bg-indigo-600 text-white px-8 py-3 rounded-2xl font-black uppercase tracking-widest text-[10px] hover:bg-indigo-700 transition-all shadow-lg active:scale-95">
+                     Appliquer Session EAF 12/05
+                   </button>
+                   <button onClick={() => setActiveTab('jurys')} className="mt-2 bg-white text-slate-600 border border-slate-200 px-8 py-3 rounded-2xl font-black uppercase tracking-widest text-[10px] hover:bg-slate-50 transition-all shadow-sm">
+                     Gérer les Jurys
+                   </button>
+                   <button onClick={clearAllPlanning} className="mt-2 bg-rose-50 text-rose-600 border border-rose-100 px-8 py-3 rounded-2xl font-black uppercase tracking-widest text-[10px] hover:bg-rose-100 transition-all shadow-sm flex items-center gap-2">
+                     <Trash2 size={14} /> Vider le planning
+                   </button>
+                </div>
              </div>
           </div>
         )}
@@ -716,9 +1060,31 @@ export function OralExams({ db, updateDb }: SectionProps) {
              <div className="flex flex-wrap justify-between items-center gap-6">
                 <div className="space-y-1">
                    <h4 className="font-black text-slate-800 uppercase tracking-tighter text-lg">Planning de Passage</h4>
-                   <p className="text-xs text-slate-400 font-medium">Récapitulatif chronologique par jury</p>
+                   <div className="flex bg-slate-100 p-1 rounded-lg gap-1 w-fit mt-2">
+                     <button 
+                        onClick={() => setPlanningView('jury')}
+                        className={cn(
+                          "px-4 py-1.5 rounded-md text-[9px] font-black uppercase tracking-widest transition-all",
+                          planningView === 'jury' ? "bg-white text-indigo-600 shadow-sm" : "text-slate-400"
+                        )}
+                     >Par Jury</button>
+                     <button 
+                        onClick={() => setPlanningView('global')}
+                        className={cn(
+                          "px-4 py-1.5 rounded-md text-[9px] font-black uppercase tracking-widest transition-all",
+                          planningView === 'global' ? "bg-white text-indigo-600 shadow-sm" : "text-slate-400"
+                        )}
+                     >Vue Globale</button>
+                   </div>
                 </div>
                 <div className="flex flex-wrap justify-end gap-3">
+                    <button 
+                      onClick={autoAssignStudents}
+                      disabled={oralConfig.juries.length === 0}
+                      className="flex items-center gap-3 bg-indigo-600 text-white px-6 py-3 rounded-2xl font-black uppercase tracking-widest text-[10px] hover:bg-indigo-700 transition-all shadow-md active:scale-95 disabled:opacity-30"
+                    >
+                      <Wand2 size={16} /> Affectation Auto
+                    </button>
                     <button 
                       onClick={generatePDFGlobalPlanning}
                       disabled={oralConfig.juries.length === 0}
@@ -744,8 +1110,67 @@ export function OralExams({ db, updateDb }: SectionProps) {
              </div>
 
              {oralConfig.juries && oralConfig.juries.some(j => j.slots && j.slots.length > 0) ? (
-               <div className="grid grid-cols-1 gap-12">
-                 {(oralConfig.juries || []).filter(j => j.slots && j.slots.length > 0).map(jury => (
+                <div className="space-y-12">
+                  {planningView === 'global' ? (
+                     <div className="overflow-hidden border border-slate-100 rounded-[2.5rem] shadow-sm bg-white">
+                        <table className="w-full text-sm">
+                           <thead className="bg-slate-50/50">
+                              <tr>
+                                 <th className="py-4 px-6 text-left text-[10px] font-black uppercase tracking-widest text-slate-400">Heure</th>
+                                 <th className="py-4 px-6 text-left text-[10px] font-black uppercase tracking-widest text-slate-400">Jury / Salle</th>
+                                 <th className="py-4 px-6 text-left text-[10px] font-black uppercase tracking-widest text-slate-400">Candidat</th>
+                                 <th className="py-4 px-6 text-left text-[10px] font-black uppercase tracking-widest text-slate-400">Classe</th>
+                              </tr>
+                           </thead>
+                           <tbody className="divide-y divide-slate-50">
+                              {(oralConfig.dates || []).map(date => (
+                                 <React.Fragment key={date}>
+                                    <tr className="bg-slate-100/50">
+                                       <td colSpan={4} className="py-2 px-6 text-[10px] font-black uppercase tracking-widest text-slate-500">
+                                          {new Date(date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}
+                                       </td>
+                                    </tr>
+                                    {Array.from(new Set(oralConfig.juries.flatMap(j => (j.slots || []).filter(s => s.date === date).map(s => s.start)))).sort().map(time => (
+                                       <React.Fragment key={time}>
+                                          {time === '10:45' && (
+                                            <tr className="bg-slate-50/50">
+                                              <td colSpan={4} className="py-2 px-6 text-center text-[10px] font-black uppercase tracking-widest text-slate-400">
+                                                — Pause : 09:55 à 10:20 —
+                                              </td>
+                                            </tr>
+                                          )}
+                                          {time === '14:00' && (
+                                            <tr className="bg-slate-50/50">
+                                              <td colSpan={4} className="py-2 px-6 text-center text-[10px] font-black uppercase tracking-widest text-slate-400">
+                                                — Pause Déjeuner : 12:05 à 13:30 —
+                                              </td>
+                                            </tr>
+                                          )}
+                                          {oralConfig.juries.map(jury => {
+                                             const slot = (jury.slots || []).find(s => s.date === date && s.start === time);
+                                             if (!slot) return null;
+                                             const s = db.students.find(x => x.id === slot.studentId);
+                                             return (
+                                                <tr key={`${jury.id}-${time}`} className="hover:bg-slate-50 transition-colors">
+                                                   <td className="py-3 px-6 font-mono text-[11px] font-bold text-indigo-600">{time}</td>
+                                                   <td className="py-3 px-6 text-[10px] font-bold text-slate-600">{jury.name} ({jury.room})</td>
+                                                   <td className="py-3 px-6 text-xs font-black text-slate-800">
+                                                     {s ? `${s.nom.toUpperCase()} ${s.prenom}` : <span className="text-slate-300 italic">Libre</span>}
+                                                   </td>
+                                                   <td className="py-3 px-6 text-[10px] font-bold text-slate-400 uppercase">{s?.classe || "---"}</td>
+                                                </tr>
+                                             );
+                                          })}
+                                       </React.Fragment>
+                                    ))}
+                                 </React.Fragment>
+                              ))}
+                           </tbody>
+                        </table>
+                     </div>
+                  ) : (
+                    <div className="grid grid-cols-1 gap-12">
+                      {(oralConfig.juries || []).filter(j => j.slots && j.slots.length > 0).map(jury => (
                    <div key={jury.id} className="space-y-4">
                       <div className="flex flex-wrap items-center gap-4 px-2">
                          <div className="px-5 py-2 bg-slate-800 text-white rounded-xl text-xs font-black uppercase tracking-widest">{jury.name}</div>
@@ -757,49 +1182,130 @@ export function OralExams({ db, updateDb }: SectionProps) {
                         <table className="w-full text-sm">
                            <thead className="bg-slate-50/50">
                               <tr>
-                                 <th className="py-4 px-8 text-left text-[10px] font-black uppercase tracking-widest text-slate-400 border-b border-slate-50">Date & Horaire</th>
-                                 <th className="py-4 px-6 text-left text-[10px] font-black uppercase tracking-widest text-slate-400 border-b border-slate-50">Élève</th>
-                                 <th className="py-4 px-6 text-left text-[10px] font-black uppercase tracking-widest text-slate-400 border-b border-slate-50">Statut</th>
+                                 <th className="py-4 px-6 text-left text-[10px] font-black uppercase tracking-widest text-slate-400 border-b border-slate-50 w-16">Ordre</th>
+                                 <th className="py-4 px-6 text-left text-[10px] font-black uppercase tracking-widest text-slate-400 border-b border-slate-50">Candidat</th>
+                                 <th className="py-4 px-6 text-left text-[10px] font-black uppercase tracking-widest text-slate-400 border-b border-slate-50">Accueil</th>
+                                 <th className="py-4 px-6 text-left text-[10px] font-black uppercase tracking-widest text-slate-400 border-b border-slate-50">Préparation</th>
+                                 <th className="py-4 px-6 text-left text-[10px] font-black uppercase tracking-widest text-slate-400 border-b border-slate-50">Passage</th>
+                                 <th className="py-4 px-6 text-left text-[10px] font-black uppercase tracking-widest text-slate-400 border-b border-slate-50 px-2 text-right">Actions</th>
                               </tr>
                            </thead>
                            <tbody className="divide-y divide-slate-50 bg-white">
                               {(jury.slots || []).map((slot, sIdx) => {
                                  const s = db.students.find(x => x.id === slot.studentId);
+                                 
+                                 const [h, m] = slot.start.split(':').map(Number);
+                                 const total = h * 60 + m;
+                                 const formatHours = (mins: number) => {
+                                   const hh = Math.floor(mins/60);
+                                   const mm = mins % 60;
+                                   return `${hh.toString().padStart(2, '0')}:${mm.toString().padStart(2, '0')}`;
+                                 };
+
+                                 const accueil = formatHours(total - 35);
+                                 const prepStart = formatHours(total - 30);
+                                 const prepEnd = slot.start;
+
                                  return (
-                                   <tr key={sIdx} className="hover:bg-indigo-50/20 transition-colors">
-                                      <td className="py-4 px-8">
-                                         <div className="flex items-center gap-3">
-                                            <div className="p-2 bg-slate-50 rounded-lg text-slate-400">
-                                               <Clock size={14} />
-                                            </div>
-                                            <div className="flex flex-col">
-                                               <span className="text-[9px] font-black text-indigo-400 uppercase tracking-widest">{new Date(slot.date).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })}</span>
-                                               <span className="font-mono font-bold text-slate-700">{slot.start} - {slot.end}</span>
-                                            </div>
+                                   <React.Fragment key={sIdx}>
+                                     {slot.start === '10:45' && (
+                                       <tr className="bg-slate-50/50">
+                                         <td colSpan={6} className="py-2 px-6 text-center text-[10px] font-black uppercase tracking-widest text-slate-400">
+                                           — Pause : 09:55 à 10:20 —
+                                         </td>
+                                       </tr>
+                                     )}
+                                     {slot.start === '14:00' && (
+                                       <tr className="bg-slate-50/50">
+                                         <td colSpan={6} className="py-2 px-6 text-center text-[10px] font-black uppercase tracking-widest text-slate-400">
+                                           — Pause Déjeuner : 12:05 à 13:30 —
+                                         </td>
+                                       </tr>
+                                     )}
+                                     <tr key={sIdx} className="hover:bg-indigo-50/20 transition-colors">
+                                      <td className="py-4 px-6">
+                                         <div className="flex flex-col items-center gap-0.5">
+                                            <button 
+                                              disabled={sIdx === 0}
+                                              onClick={() => moveSlot(jury.id, sIdx, sIdx - 1)}
+                                              className="p-1 hover:bg-slate-100 rounded disabled:opacity-30 text-indigo-500"
+                                            >
+                                              <ChevronUp size={14} />
+                                            </button>
+                                            <span className="text-[10px] font-black text-slate-400 leading-none">{sIdx + 1}</span>
+                                            <button 
+                                              disabled={sIdx === jury.slots.length - 1}
+                                              onClick={() => moveSlot(jury.id, sIdx, sIdx + 1)}
+                                              className="p-1 hover:bg-slate-100 rounded disabled:opacity-30 text-indigo-500"
+                                            >
+                                              <ChevronDown size={14} />
+                                            </button>
                                          </div>
                                       </td>
                                       <td className="py-4 px-6">
-                                         {s ? (
-                                           <div className="flex flex-col">
-                                              <span className="font-black text-slate-800 uppercase tracking-tight">{s.nom} {s.prenom}</span>
-                                              <span className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">{s.classe}</span>
-                                           </div>
-                                         ) : <span className="text-slate-300 italic">Libre</span>}
+                                         <div className="flex flex-col">
+                                            <select
+                                              value={slot.studentId || ""}
+                                              onChange={e => updateSlot(jury.id, sIdx, { studentId: e.target.value })}
+                                              className="text-xs font-bold text-slate-800 bg-transparent border-none p-0 focus:ring-0 w-full"
+                                            >
+                                               <option value="">(Libre)</option>
+                                               {db.students.filter(std => {
+                                                  const level = getLevelRank(std.classe);
+                                                  if (oralConfig.type === 'Français' && level !== 20) return false;
+                                                  if (oralConfig.type === 'DNB' && level !== 10) return false;
+                                                  if (oralConfig.type === 'Grand Oral' && level !== 30) return false;
+                                                  return true;
+                                               }).sort((a,b) => a.nom.localeCompare(b.nom)).map(std => (
+                                                 <option key={std.id} value={std.id}>{std.nom.toUpperCase()} {std.prenom} ({std.classe})</option>
+                                               ))}
+                                            </select>
+                                            {s && <span className="text-[8px] text-slate-400 font-bold uppercase tracking-widest mt-0.5">{s.classe}</span>}
+                                         </div>
                                       </td>
                                       <td className="py-4 px-6">
-                                         <span className="inline-flex items-center gap-2 px-3 py-1 bg-emerald-50 text-emerald-600 rounded-full text-[9px] font-black uppercase tracking-widest">
-                                            <UserCheck size={10} /> Détaché de classe
-                                         </span>
+                                         <span className="font-mono text-[11px] font-bold text-slate-600">{accueil}</span>
+                                      </td>
+                                      <td className="py-4 px-6">
+                                         <span className="font-mono text-[10px] text-slate-500">{prepStart} à {prepEnd}</span>
+                                      </td>
+                                      <td className="py-4 px-6">
+                                         <div className="flex flex-col">
+                                            <input 
+                                              type="time" 
+                                              value={slot.start} 
+                                              onChange={e => updateSlot(jury.id, sIdx, { start: e.target.value })}
+                                              className="text-xs font-mono font-black text-indigo-700 bg-transparent border-none p-0 focus:ring-0"
+                                            />
+                                            <span className="text-[8px] text-slate-300 font-bold uppercase tracking-widest">Fin: {slot.end}</span>
+                                         </div>
+                                      </td>
+                                      <td className="py-4 px-6 text-right">
+                                         <button 
+                                           onClick={() => removeSlot(jury.id, sIdx)}
+                                           className="p-2 text-slate-300 hover:text-rose-500 transition-colors"
+                                         >
+                                            <Trash2 size={16} />
+                                         </button>
                                       </td>
                                    </tr>
-                                 );
+                                  </React.Fragment>
+                                );
                               })}
                            </tbody>
                         </table>
                       </div>
+                      <button 
+                        onClick={() => addSlot(jury.id)}
+                        className="flex items-center gap-2 mt-2 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all"
+                      >
+                         <Plus size={14} /> Ajouter un créneau
+                      </button>
                    </div>
                  ))}
-               </div>
+                 </div>
+               )}
+             </div>
              ) : (
                <div className="py-24 flex flex-col items-center gap-6 bg-slate-50/50 rounded-[3rem] border-2 border-dashed border-slate-100">
                   <div className="p-5 bg-white rounded-full shadow-sm text-slate-200">

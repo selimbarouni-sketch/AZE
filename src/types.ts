@@ -158,7 +158,7 @@ export interface OralConfig {
   endTime: string;
   durationPrep: number; // in minutes
   durationPassage: number; // in minutes
-  breakTime: number; // in minutes
+  breakTime?: number; // in minutes
   juries: Jury[];
 }
 

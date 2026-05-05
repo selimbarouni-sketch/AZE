@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 // Import corrected for React 18/19 compatibility
 import { DB } from '../../types';
 import { Mail, GraduationCap, Printer, AlertCircle, ClipboardCheck } from 'lucide-react';
-import { cn, getComputedSlots, toMin, DEFAULT_TEACHER_INFO, renderRichText } from '../../lib/utils';
+import { cn, getComputedSlots, toMin, DEFAULT_TEACHER_INFO, renderRichText, getLevelRank } from '../../lib/utils';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import ReactQuill from 'react-quill-new';
@@ -167,7 +167,7 @@ export function ConvocTeachers({ db, updateDb }: SectionProps) {
       doc.text(`Destinataire : ${teacher.civ} ${teacher.nom.toUpperCase()} ${teacher.prenom}`, 22, 91);
 
       const tableData: any[] = [];
-      let totalMins = 0;
+      const slotDurations: Record<string, number> = {};
 
       Object.entries(db.planning).forEach(([key, name]) => {
         if (name === fullName) {
@@ -211,10 +211,10 @@ export function ConvocTeachers({ db, updateDb }: SectionProps) {
           
           if (slot) {
             const duration = toMin(slot.end) - toMin(slot.start);
-            // Only count non-volant hours in the total as requested
-            if (!isVolant) {
-              totalMins += duration;
-            }
+            if (isVolant) return; // Skip "volant" slots in convocation table as requested
+
+            const slotKey = `${eIdx}_${slot.originalIdx ?? 0}`;
+            slotDurations[slotKey] = Math.max(slotDurations[slotKey] || 0, duration);
 
             tableData.push([
               new Date(exam.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
@@ -226,6 +226,51 @@ export function ConvocTeachers({ db, updateDb }: SectionProps) {
           }
         }
       });
+
+      // --- NEW: Add "Prof Répétiteur" sessions ---
+      const repetitiveFor = db.students.filter(s => {
+        const repName = (s.profRepetiteur || "").trim().toUpperCase();
+        return repName === fullName.toUpperCase();
+      });
+
+      repetitiveFor.forEach(student => {
+        db.exams.forEach((exam, examIdx) => {
+          const studentLevel = getLevelRank(student.classe);
+          const exCat = (exam.category || "").toUpperCase();
+          const isDNB = exCat === 'DNB';
+          const isEAF = exCat === 'EAF';
+          const isBAC = exCat === 'BAC';
+
+          let takesExam = false;
+          if (studentLevel === 10 && isDNB) takesExam = true;
+          if (studentLevel === 20 && isEAF) takesExam = true;
+          if (studentLevel === 30 && isBAC) {
+            if (!exam.specialty) takesExam = true;
+            else if (student.specialty1 === exam.specialty || student.specialty2 === exam.specialty) takesExam = true;
+          }
+
+          if (takesExam) {
+            const type = student.tt ? 'tt' : 'std';
+            const slots = getComputedSlots(exam, type);
+            slots.forEach(slot => {
+              const dur = toMin(slot.end) - toMin(slot.start);
+              const slotIdx = slot.originalIdx ?? 0;
+              const slotKey = `${examIdx}_${slotIdx}`;
+              slotDurations[slotKey] = Math.max(slotDurations[slotKey] || 0, dur);
+              
+              tableData.push([
+                new Date(exam.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
+                slot.start,
+                slot.end,
+                `ACC. ${student.nom.toUpperCase()} ${student.prenom}`,
+                `SALLE ${exam.forcedRoom || 'À CONF.'}`
+              ]);
+            });
+          }
+        });
+      });
+      // --- END NEW ---
+      const totalMins = Object.values(slotDurations).reduce((a, b) => a + b, 0);
 
       // Sort by date then time
       tableData.sort((a,b) => {

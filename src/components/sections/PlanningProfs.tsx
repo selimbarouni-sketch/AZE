@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { DB, Teacher, Exam } from '../../types';
 import { Users, LayoutGrid, CheckCircle, Clock, Printer } from 'lucide-react';
-import { cn, toMin, getComputedSlots } from '../../lib/utils';
+import { cn, toMin, getComputedSlots, getLevelRank } from '../../lib/utils';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 
@@ -16,52 +16,91 @@ export function PlanningProfs({ db, updateDb }: SectionProps) {
 
   const teachersWorkload = useMemo(() => {
     const workload: Record<string, { assigned: number }> = {};
+    const teacherSlotsDurations: Record<string, Record<string, number>> = {};
     
     // Initialize
     db.teachers.forEach(t => {
-      workload[`${t.nom} ${t.prenom}`] = { assigned: 0 };
+      const name = `${t.nom} ${t.prenom}`;
+      workload[name] = { assigned: 0 };
+      teacherSlotsDurations[name] = {};
     });
 
     const datasetsToSearch = [{ planning: db.planning, exams: db.exams }];
 
     datasetsToSearch.forEach((dataset: any) => {
       // Calculate assigned hours from planning
-      Object.entries(dataset.planning || {}).forEach(([key, teacherName]) => {
-        if (!teacherName) return;
-        
-        const parts = key.split('_');
-        const examIdx = parseInt(parts[0]);
-        const exam = dataset.exams?.[examIdx];
-        if (!exam) return;
+        Object.entries(dataset.planning || {}).forEach(([key, value]) => {
+          if (!value) return;
+          const name = value as string;
+          
+          const parts = key.split('_');
+          const examIdx = parseInt(parts[0]);
+          const exam = dataset.exams?.[examIdx];
+          if (!exam) return;
 
-        // Skip excluded exams (like Saturday/Philo) from stats if requested, 
-        // to be consistent with convocations
-        if (exam.excludeFromAutoPlanning) return;
+          if (exam.excludeFromAutoPlanning) return;
 
-        const isVolant = parts[1] === 'VOLANT';
-        if (isVolant) return;
+          const isVolant = parts[1] === 'VOLANT';
+          if (isVolant) return;
 
-        let typeStr: string;
-        let sIdxStr: string;
+          const type = parts[2];
+          const sIdx = parseInt(parts[3]);
 
-        typeStr = parts[2];
-        sIdxStr = parts[3];
-
-        const slots = getComputedSlots(exam, typeStr as 'std' | 'tt');
-        const slot = slots.find(s => s.originalIdx === parseInt(sIdxStr));
-        
-        if (slot) {
-          const duration = toMin(slot.end) - toMin(slot.start);
-          const tName = teacherName as string;
-          if (workload[tName]) {
-            workload[tName].assigned += duration;
+          const slots = getComputedSlots(exam, type as 'std' | 'tt');
+          const slot = slots.find(s => s.originalIdx === sIdx);
+          
+          if (slot && teacherSlotsDurations[name]) {
+            const slotKey = `${examIdx}_${slot.originalIdx ?? 0}`;
+            const duration = toMin(slot.end) - toMin(slot.start);
+            teacherSlotsDurations[name][slotKey] = Math.max(teacherSlotsDurations[name][slotKey] || 0, duration);
           }
-        }
-      });
+        });
+    });
+
+    // --- ADD: Repetitive sessions ---
+    db.students.filter(s => s.profRepetiteur).forEach(student => {
+       const fullName = student.profRepetiteur?.trim().toUpperCase();
+       if (!fullName) return;
+       
+       const teacherKey = Object.keys(teacherSlotsDurations).find(k => k.toUpperCase() === fullName);
+       if (!teacherKey) return;
+
+       db.exams.forEach((exam, examIdx) => {
+          const studentLevel = getLevelRank(student.classe);
+          const exCat = (exam.category || "").toUpperCase();
+          const isDNB = exCat === 'DNB';
+          const isEAF = exCat === 'EAF';
+          const isBAC = exCat === 'BAC';
+
+          let takesExam = false;
+          if (studentLevel === 10 && isDNB) takesExam = true;
+          if (studentLevel === 20 && isEAF) takesExam = true;
+          if (studentLevel === 30 && isBAC) {
+            if (!exam.specialty) takesExam = true;
+            else if (student.specialty1 === exam.specialty || student.specialty2 === exam.specialty) takesExam = true;
+          }
+
+          if (takesExam) {
+            const type = student.tt ? 'tt' : 'std';
+            const slots = getComputedSlots(exam, type);
+            slots.forEach(slot => {
+              const slotIdx = slot.originalIdx ?? 0;
+              const slotKey = `${examIdx}_${slotIdx}`;
+              const duration = toMin(slot.end) - toMin(slot.start);
+              teacherSlotsDurations[teacherKey][slotKey] = Math.max(teacherSlotsDurations[teacherKey][slotKey] || 0, duration);
+            });
+          }
+       });
+    });
+
+    // Sum up
+    Object.keys(workload).forEach(name => {
+      const slots = teacherSlotsDurations[name];
+      workload[name].assigned = Object.values(slots).reduce((a, b) => a + b, 0);
     });
 
     return workload;
-  }, [db.teachers, db.planning, db.exams, (db as any).datasets]);
+  }, [db.teachers, db.planning, db.exams, db.students, (db as any).datasets]);
 
   const formatDuration = (mins: number) => {
     const h = Math.floor(mins / 60);
@@ -110,6 +149,37 @@ export function PlanningProfs({ db, updateDb }: SectionProps) {
         if (!grid[slotKey]) grid[slotKey] = [];
         grid[slotKey].push(`${name} (${rNom})`);
     });
+
+    // --- ADD: Repetitive sessions to grid ---
+    db.students.filter(s => s.profRepetiteur).forEach(student => {
+       const fullName = student.profRepetiteur?.trim().toUpperCase();
+       if (!fullName) return;
+
+       db.exams.forEach((exam, examIdx) => {
+          const studentLevel = getLevelRank(student.classe);
+          const exCat = (exam.category || "").toUpperCase();
+          let takesExam = false;
+          if (studentLevel === 10 && exCat === 'DNB') takesExam = true;
+          if (studentLevel === 20 && exCat === 'EAF') takesExam = true;
+          if (studentLevel === 30 && exCat === 'BAC') {
+             if (!exam.specialty) takesExam = true;
+             else if (student.specialty1 === exam.specialty || student.specialty2 === exam.specialty) takesExam = true;
+          }
+          if (!takesExam) return;
+
+          const type = student.tt ? 'tt' : 'std';
+          const slots = getComputedSlots(exam, type);
+          slots.forEach(slot => {
+            const slotKey = `${examIdx}_${type}_${slot.originalIdx ?? 0}`;
+            if (!grid[slotKey]) grid[slotKey] = [];
+            const display = `${fullName} (ACC. ${student.nom.toUpperCase()})`;
+            if (!grid[slotKey].includes(display)) {
+              grid[slotKey].push(display);
+            }
+          });
+       });
+    });
+    // --- END ADD ---
 
     return { allSlots, grid };
   }, [db.exams, db.planning, viewMode, showAllDays]);
@@ -330,24 +400,6 @@ export function PlanningProfs({ db, updateDb }: SectionProps) {
               <Printer size={16} />
               IMPRIMER MATRICIEL A3
             </button>
-          )}
-
-          {viewMode === 'planning' && (
-            <div className="flex items-center gap-3 px-4 py-2 bg-slate-50 rounded-2xl border border-slate-100 shadow-inner">
-               <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none">Tous les jours</span>
-               <button 
-                 onClick={() => setShowAllDays(!showAllDays)}
-                 className={cn(
-                   "w-10 h-5 rounded-full transition-all relative",
-                   showAllDays ? "bg-indigo-600" : "bg-slate-300"
-                 )}
-               >
-                 <div className={cn(
-                   "absolute top-1 w-3 h-3 bg-white rounded-full transition-all",
-                   showAllDays ? "left-6" : "left-1"
-                 )} />
-               </button>
-            </div>
           )}
         </div>
       </div>
