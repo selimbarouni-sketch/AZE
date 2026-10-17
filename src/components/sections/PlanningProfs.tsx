@@ -115,7 +115,7 @@ export function PlanningProfs({ db, updateDb }: SectionProps) {
   const matrixData = useMemo(() => {
     if (viewMode !== 'planning') return null;
 
-    const allSlots: { examIdx: number, type: 'std' | 'tt', slotIdx: number, label: string, date: string, start: string }[] = [];
+    const allSlots: { examIdx: number, type: 'std' | 'tt', slotIdx: number, label: string, date: string, start: string, end: string }[] = [];
     
     const sortedDates = [...new Set(db.exams.map(e => e.date))].sort();
     const firstDay = sortedDates[0];
@@ -132,7 +132,8 @@ export function PlanningProfs({ db, updateDb }: SectionProps) {
                     slotIdx: s.originalIdx ?? sIdx,
                     label: `${exam.name} (${type.toUpperCase()})`,
                     date: exam.date,
-                    start: s.start
+                    start: s.start,
+                    end: s.end
                 });
             });
         });

@@ -64,8 +64,11 @@ export function Students({ db, updateDb }: SectionProps) {
       const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
       const jsonData = XLSX.utils.sheet_to_json(firstSheet);
 
+      // « Prénom » contient « nom » : la colonne Nom ne doit jamais être une colonne Prénom
       const findKey = (row: any, keywords: string[]) => {
-        return Object.keys(row).find(k => keywords.some(kw => k.toLowerCase().includes(kw)));
+        const isFirstName = (k: string) => /pr[ée]nom|first/i.test(k);
+        const wantsLastName = keywords.includes('nom');
+        return Object.keys(row).find(k => keywords.some(kw => k.toLowerCase().includes(kw)) && !(wantsLastName && isFirstName(k)));
       };
 
       const newStudents: Student[] = jsonData.map((row: any) => {
@@ -93,11 +96,15 @@ export function Students({ db, updateDb }: SectionProps) {
         };
       }).filter(s => s.nom !== "");
 
+      // Jamais de doublon silencieux : les élèves déjà présents (nom, prénom, classe) sont ignorés
+      const key = s => `${s.nom}|${s.prenom}|${s.classe}`.toUpperCase();
+      const known = new Set(db.students.map(key));
+      const fresh = newStudents.filter(s => { const k = key(s); if (known.has(k)) return false; known.add(k); return true; });
       updateDb(prev => ({
         ...prev,
-        students: [...prev.students, ...newStudents]
+        students: [...prev.students, ...fresh]
       }));
-      alert(`${newStudents.length} élèves importés.`);
+      alert(`${fresh.length} élèves importés.` + (fresh.length < newStudents.length ? `\n${newStudents.length - fresh.length} doublon(s) ignoré(s). Pour mettre à jour des fiches existantes, utilisez Données > Assistant d'import.` : ''));
     };
     reader.readAsArrayBuffer(file);
     e.target.value = '';

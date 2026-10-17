@@ -407,3 +407,18 @@ export function teacherDuties(ctx: PlanningContext, name: string): Need[] {
     .filter((x): x is Need => !!x)
     .sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start);
 }
+
+/** Occupations des examinateurs d'oral : surveillances de la session, autres sessions (hors jurys de la session). */
+export function examinerBusy(ctx: PlanningContext): Map<string, Busy[]> {
+  const busy = externalBusy({ ...ctx, oralConfig: undefined });
+  const needsByKey = new Map(buildNeeds(ctx, ctx).map(n => [n.key, n]));
+  Object.entries(ctx.planning).forEach(([key, name]) => {
+    if (!name) return;
+    const w = keyWindow(key, ctx, needsByKey);
+    if (!w) return;
+    const k = norm(name);
+    if (!busy.has(k)) busy.set(k, []);
+    busy.get(k)!.push({ date: w.date, start: w.start, end: w.end, label: `surveillance ${w.examName} (${w.room || 'volant'})` });
+  });
+  return busy;
+}

@@ -27,9 +27,19 @@ import { ResultsDatavis } from './components/sections/ResultsDatavis';
 import { ResultsSimul } from './components/sections/ResultsSimul';
 import { OralExams } from './components/sections/OralExams';
 
-import { DB, Config, Student, Room, Teacher, CorrectorSetting, SubjectCorrections, Lot, Exam, ExamDataset } from './types';
+import { Dashboard } from './components/pilotage/Dashboard';
+import { Sessions } from './components/pilotage/Sessions';
+import { PublicationControl } from './components/pilotage/PublicationControl';
+import { History } from './components/pilotage/History';
+import { ImportWizard } from './components/pilotage/ImportWizard';
+import { SurveillanceEngine } from './components/pilotage/SurveillanceEngine';
+import { OralEngine } from './components/pilotage/OralEngine';
+import { Incidents } from './components/pilotage/Incidents';
+
+import { DB, Exam, ExamDataset } from './types';
 import { DEFAULT_LABELS, cn } from './lib/utils';
-import { Save, FileInput } from 'lucide-react';
+import { migrateDb, pickDataset, withAudit } from './domain/store';
+import { Save, FileInput, Menu, X } from 'lucide-react';
 
 const STORAGE_KEY = 'OrgaExamCollege_State_v2'; // Changed key to force clean state if needed, or I can migrate
 
@@ -80,7 +90,20 @@ const INITIAL_DB: DB = {
 };
 
 export default function App() {
+  const [migrationNotes, setMigrationNotes] = useState<string[]>([]);
+  const [storageError, setStorageError] = useState<string | null>(null);
   const [db, setDb] = useState<DB>(() => {
+    const loaded = loadInitialDb();
+    const { db: migrated, notes } = migrateDb(loaded);
+    if (notes.length && loaded.schemaVersion !== migrated.schemaVersion) {
+      // Copie de sécurité de la version précédente avant toute écriture au nouveau format
+      try { localStorage.setItem(`${STORAGE_KEY}_backup_v${loaded.schemaVersion || 1}`, JSON.stringify(loaded)); } catch { /* quota */ }
+      setTimeout(() => setMigrationNotes(notes), 0);
+    }
+    return migrated;
+  });
+
+  function loadInitialDb(): DB {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved) {
       try {
@@ -108,14 +131,21 @@ export default function App() {
       }
     }
     return INITIAL_DB;
-  });
+  }
 
-  const [activeSection, setActiveSection] = useState('config');
+  const [activeSection, setActiveSectionRaw] = useState('dashboard');
+  const [menuOpen, setMenuOpen] = useState(false);
+  const setActiveSection = (id: string) => { setActiveSectionRaw(id); setMenuOpen(false); };
   const [lastUnsavedTime, setLastUnsavedTime] = useState<number | null>(null);
 
   // Auto-save to localStorage
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+      setStorageError(null);
+    } catch (e) {
+      setStorageError("La sauvegarde automatique a échoué (espace du navigateur saturé). Exportez le projet (.json) immédiatement.");
+    }
   }, [db]);
 
   const updateDb = useCallback((updater: (prev: DB) => DB) => {
@@ -129,18 +159,8 @@ export default function App() {
           datasets[currentActiveKey] = createEmptyDataset(currentActiveKey);
       }
 
-      // Sync active dataset with the properties we just updated in 'next' (which is the flat view)
-      const datasetProps: ExamDataset = {
-        students: next.students,
-        distribution: next.distribution,
-        planning: next.planning,
-        oralPlanning: next.oralPlanning,
-        exams: next.exams,
-        corrections: next.corrections,
-        locked: next.locked
-      };
-
-      datasets[currentActiveKey] = datasetProps;
+      // Synchronise la session active avec la vue à plat (tous les champs de session, oraux compris)
+      datasets[currentActiveKey] = pickDataset(next);
 
       return {
         ...next,
@@ -177,9 +197,14 @@ export default function App() {
     reader.onload = (event) => {
       try {
         const parsed = JSON.parse(event.target?.result as string);
-        // Basic validation could be added here
-        updateDb(() => parsed);
-        alert("Projet chargé avec succès !");
+        if (!parsed || typeof parsed !== 'object' || !parsed.config || !Array.isArray(parsed.rooms) || !Array.isArray(parsed.teachers)) {
+          alert("Ce fichier n'est pas une sauvegarde valide de l'application.");
+          return;
+        }
+        if (!confirm("Charger ce projet remplacera les données affichées. Pensez à sauvegarder le projet actuel avant. Continuer ?")) return;
+        const { db: migrated, notes } = migrateDb({ ...INITIAL_DB, ...parsed, datasets: parsed.datasets || INITIAL_DB.datasets });
+        updateDb(() => withAudit(migrated, 'Restauration d\'une sauvegarde', file.name));
+        alert("Projet chargé avec succès !" + (notes.length ? "\n\n" + notes.join("\n") : ""));
       } catch (err) {
         alert("Erreur lors de la lecture du fichier de sauvegarde.");
       }
@@ -190,6 +215,14 @@ export default function App() {
 
   const renderContent = () => {
     switch (activeSection) {
+      case 'dashboard': return <Dashboard db={db} updateDb={updateDb} go={setActiveSection} />;
+      case 'sessions': return <Sessions db={db} updateDb={updateDb} />;
+      case 'publication': return <PublicationControl db={db} updateDb={updateDb} go={setActiveSection} />;
+      case 'historique': return <History db={db} updateDb={updateDb} />;
+      case 'import': return <ImportWizard db={db} updateDb={updateDb} />;
+      case 'moteur-surveillance': return <SurveillanceEngine db={db} updateDb={updateDb} />;
+      case 'moteur-oraux': return <OralEngine db={db} updateDb={updateDb} />;
+      case 'incidents': return <Incidents db={db} updateDb={updateDb} />;
       case 'config': return <Configuration db={db} updateDb={updateDb} />;
       case 'data-eleves': return <Students db={db} updateDb={updateDb} />;
       case 'data-salles': return <Rooms db={db} updateDb={updateDb} />;
@@ -216,7 +249,7 @@ export default function App() {
       case 'sec-oral-config': return <OralExams db={db} updateDb={updateDb} />;
       case 'sec-oral-eleves': return <OralExams db={db} updateDb={updateDb} />;
       case 'sec-oral-jurys': return <OralExams db={db} updateDb={updateDb} />;
-      default: return <Configuration db={db} updateDb={updateDb} />;
+      default: return <Dashboard db={db} updateDb={updateDb} go={setActiveSection} />;
     }
   };
 
@@ -235,7 +268,11 @@ export default function App() {
       db.config.theme === 'olive' ? "bg-[#fdfbf7] text-[#3f6212]" :
       "bg-slate-50 text-slate-900"
     )}>
+ {menuOpen && <div className="fixed inset-0 bg-slate-900/40 z-30 lg:hidden" onClick={() => setMenuOpen(false)} />}
+      <div className={cn("fixed inset-y-0 left-0 z-40 transition-transform lg:static lg:translate-x-0 flex", menuOpen ? "translate-x-0" : "-translate-x-full")}>
       <Sidebar 
+        sessionLabel={db.session?.label || db.uiState.activeDataset}
+        sessionStatus={db.session?.status}
         activeSection={activeSection} 
         setActiveSection={setActiveSection} 
         examType={db.config.examType} 
@@ -244,10 +281,29 @@ export default function App() {
         theme={db.config.theme}
         isAdmin={db.uiState.isAdmin}
       />
-      
-      <main className="flex-1 flex flex-col overflow-hidden">
+      </div>
+
+      <main className="flex-1 flex flex-col overflow-hidden min-w-0">
+        <div className="lg:hidden flex items-center gap-3 px-4 py-3 border-b border-slate-200 bg-white">
+          <button onClick={() => setMenuOpen(o => !o)} className="p-2 rounded-lg hover:bg-slate-100" aria-label="Menu">
+            {menuOpen ? <X size={20} /> : <Menu size={20} />}
+          </button>
+          <span className="font-bold text-sm truncate">{db.session?.label || db.uiState.activeDataset}</span>
+        </div>
         {/* Scrollable Content Container */}
-        <div className="flex-1 p-8 overflow-y-auto">
+        <div className="flex-1 p-4 md:p-8 overflow-y-auto">
+          {storageError && (
+            <div role="alert" className="mb-4 p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm font-bold">{storageError}</div>
+          )}
+          {migrationNotes.length > 0 && (
+            <div className="mb-4 p-4 rounded-xl bg-sky-50 border border-sky-200 text-sky-900 text-sm">
+              <div className="flex justify-between gap-4">
+                <strong>Vos données ont été mises à jour vers le nouveau format. Une copie de l'ancienne version est conservée dans le navigateur.</strong>
+                <button onClick={() => setMigrationNotes([])} aria-label="Fermer"><X size={16} /></button>
+              </div>
+              <ul className="list-disc ml-5 mt-2">{migrationNotes.map((n, i) => <li key={i}>{n}</li>)}</ul>
+            </div>
+          )}
           {renderContent()}
           
           {/* Footer actions for saving/loading projects */}

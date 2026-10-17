@@ -22,6 +22,11 @@ export function Configuration({ db, updateDb }: SectionProps) {
   };
 
   const handleConfigChange = (field: string, value: any) => {
+    const templated = ['Examen Blanc (DNB/BAC/EAF)', 'DNB Blanc', 'BAC Blanc', 'EAF Blanc'];
+    if (field === 'examType' && templated.includes(value) && db.exams.length > 0 &&
+        !confirm(`Le type « ${value} » remplace la liste des épreuves de la session par un modèle. Les surveillances déjà saisies (liées aux épreuves) deviendront incohérentes.\n\nOK : remplacer les épreuves\nAnnuler : ne rien changer`)) {
+      return;
+    }
     updateDb(prev => {
       let nextDb = {
         ...prev,

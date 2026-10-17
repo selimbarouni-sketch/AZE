@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 // Import corrected for React 18/19 compatibility
 import { DB } from '../../types';
+import { markGenerated } from '../../lib/reports';
 import { Mail, GraduationCap, Printer, AlertCircle, ClipboardCheck } from 'lucide-react';
 import { cn, getComputedSlots, toMin, DEFAULT_TEACHER_INFO, renderRichText, getLevelRank } from '../../lib/utils';
 import { jsPDF } from 'jspdf';
@@ -341,6 +342,7 @@ export function ConvocTeachers({ db, updateDb }: SectionProps) {
     });
 
     doc.save(`Convocations_Surveillants_${db.config.examType}.pdf`);
+    updateDb(markGenerated('convocations-surveillants'));
   };
 
   return (

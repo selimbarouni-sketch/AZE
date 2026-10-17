@@ -165,8 +165,8 @@ export function runChecks(ctx: PlanningContext, session?: SessionMeta): CheckGro
   if (!gen['convocations-surveillants']) docs.push('Convocations des surveillants non générées');
   if (session?.generatedFingerprints) {
     const obs = obsoleteConvocations(session.generatedFingerprints, computeFingerprints(ctx));
-    if (obs.students.length) docs.push(`${obs.students.length} convocation(s) candidat obsolète(s) depuis la dernière génération`);
-    if (obs.teachers.length) docs.push(`${obs.teachers.length} convocation(s) surveillant obsolète(s) depuis la dernière génération`);
+    if (obs.students.length) docs.push(`${obs.students.length} convocation(s) candidat à (re)générer : contenu modifié ou jamais généré`);
+    if (obs.teachers.length) docs.push(`${obs.teachers.length} convocation(s) surveillant à (re)générer : contenu modifié ou jamais généré`);
   }
   push('documents', 'Les documents nécessaires ont été générés et sont à jour', 'bloquant', docs);
 

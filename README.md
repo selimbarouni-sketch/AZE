@@ -1,20 +1,34 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
-</div>
+# Orga Examens – LFI Victor Hugo Djerba
 
-# Run and deploy your AI Studio app
+Plateforme d'organisation des examens blancs (DNB, baccalauréat, EAF écrits et oraux) :
+sessions, imports, répartition des candidats, surveillances, oraux, convocations, documents,
+contrôle avant publication, versions et journal.
 
-This contains everything you need to run your app locally.
+## Lancer en local
 
-View your app in AI Studio: https://ai.studio/apps/11bcacd9-bd14-4127-a867-ff25f4503284
+Prérequis : Node.js 20+.
 
-## Run Locally
+```bash
+npm install
+npm run dev      # http://localhost:3000
+npm test         # tests automatisés des règles de planification
+npm run lint     # vérification TypeScript
+npm run build    # version de production (dossier dist/)
+```
 
-**Prerequisites:**  Node.js
+## Parcours type
 
+1. **Sessions d'examen** : créer/ouvrir la session (DNB blanc, bac blanc, EAF) et indiquer l'utilisateur.
+2. **Données > Assistant d'import** : importer candidats, enseignants, salles (modèles Excel fournis).
+3. **Configuration** : épreuves, horaires, durées, salles forcées.
+4. **Répartition** : répartition automatique (capacité, tiers-temps, niveaux), retouches manuelles.
+5. **Planning > Moteur de surveillance** : générer, rééquilibrer, verrouiller.
+6. **Épreuve orale > Planification automatique** : créneaux et attribution des candidats.
+7. **Convocations / Secrétariat** : générer les documents.
+8. **Contrôle & publication** : vérifier, valider, publier ; republier après modification.
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+Architecture, audit et migration : voir [MIGRATION.md](MIGRATION.md).
+
+> Les données sont enregistrées dans le navigateur du poste utilisé. Exportez régulièrement le
+> projet (bouton « Sauvegarder Projet »). Le passage à une base serveur sécurisée est décrit dans
+> MIGRATION.md.

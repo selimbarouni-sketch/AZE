@@ -16,9 +16,16 @@ import {
   ChevronDown,
   ChevronRight,
   ShieldCheck,
-  FileText
+  FileText,
+  LayoutDashboard,
+  Layers,
+  ClipboardCheck,
+  History as HistoryIcon,
+  AlertOctagon
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { STATUS_LABELS } from '../../domain/store';
+import type { SessionStatus } from '../../types';
 
 interface SidebarProps {
   activeSection: string;
@@ -28,9 +35,11 @@ interface SidebarProps {
   logo?: string;
   theme?: string;
   isAdmin?: boolean;
+  sessionLabel?: string;
+  sessionStatus?: SessionStatus;
 }
 
-export function Sidebar({ activeSection, setActiveSection, examType, year, logo, theme, isAdmin = true }: SidebarProps) {
+export function Sidebar({ activeSection, setActiveSection, examType, year, logo, theme, isAdmin = true, sessionLabel, sessionStatus }: SidebarProps) {
   const [openSubmenus, setOpenSubmenus] = useState<Record<string, boolean>>({
     data: false,
     planning: false,
@@ -118,11 +127,18 @@ export function Sidebar({ activeSection, setActiveSection, examType, year, logo,
               "text-lg font-black tracking-tight leading-tight",
               isMidnight ? "text-slate-100" : "text-slate-800"
           )}>G.E. BAROUNI</span>
-          <span className="text-[10px] uppercase tracking-widest text-slate-400 font-bold">{examType} {year}</span>
+          <span className="text-[10px] uppercase tracking-widest text-slate-400 font-bold">{sessionLabel || examType} {year}</span>
+          {sessionStatus && <span className="text-[10px] font-bold text-indigo-500">{STATUS_LABELS[sessionStatus]}</span>}
         </div>
       </div>
 
-      <nav className="flex-1 px-4 py-2 space-y-1 pb-10">
+      <nav className="flex-1 px-4 py-2 space-y-1 pb-10" aria-label="Navigation principale">
+        <p className="px-4 pt-2 pb-1 text-[10px] font-black uppercase tracking-widest text-slate-400">Pilotage</p>
+        <MenuItem id="dashboard" label="Tableau de bord" icon={LayoutDashboard} />
+        <MenuItem id="sessions" label="Sessions d'examen" icon={Layers} />
+        <MenuItem id="publication" label="Contrôle & publication" icon={ClipboardCheck} />
+        <MenuItem id="historique" label="Versions & journal" icon={HistoryIcon} />
+        <p className="px-4 pt-4 pb-1 text-[10px] font-black uppercase tracking-widest text-slate-400">Organisation</p>
         <MenuItem id="config" label="Configuration" icon={Settings} />
         
         {isAdmin && (
@@ -134,6 +150,7 @@ export function Sidebar({ activeSection, setActiveSection, examType, year, logo,
                     "mt-1 space-y-1 ml-1 border-l-2",
                     isMidnight ? "border-slate-800" : "border-slate-100"
                 )}>
+                  <SubmenuItem id="import" label="Assistant d'import" />
                   <SubmenuItem id="data-eleves" label="Personnes" />
                   <SubmenuItem id="data-salles" label="Salles" />
                   <SubmenuItem id="data-profs" label="Équipe" />
@@ -152,6 +169,7 @@ export function Sidebar({ activeSection, setActiveSection, examType, year, logo,
                     "mt-1 space-y-1 ml-1 border-l-2",
                     isMidnight ? "border-slate-800" : "border-slate-100"
                 )}>
+                  <SubmenuItem id="moteur-surveillance" label="Moteur de surveillance" />
                   <SubmenuItem id="planning-rooms" label="Par Salles" />
                   <SubmenuItem id="planning-profs" label="Par Profs" />
                 </div>
@@ -176,6 +194,8 @@ export function Sidebar({ activeSection, setActiveSection, examType, year, logo,
         {(examType.includes('DNB') || examType.includes('BAC') || examType.includes('EAF')) && (
           <MenuItem id="sec-affichages" label="Secrétariat" icon={ShieldCheck} />
         )}
+
+        <MenuItem id="incidents" label="Absences & incidents" icon={AlertOctagon} />
 
         {/* <MenuItem id="corr-repartition" label="Corrections" icon={Briefcase} /> */}
 
@@ -202,6 +222,7 @@ export function Sidebar({ activeSection, setActiveSection, examType, year, logo,
                 "mt-1 space-y-1 ml-1 border-l-2",
                 isMidnight ? "border-slate-800" : "border-slate-100"
             )}>
+              <SubmenuItem id="moteur-oraux" label="Planification automatique" />
               <SubmenuItem id="sec-oral-config" label="Configuration" />
               <SubmenuItem id="sec-oral-eleves" label="Élèves" />
               <SubmenuItem id="sec-oral-jurys" label="Jurys" />

@@ -67,13 +67,9 @@ export function OralExams({ db, updateDb }: SectionProps) {
   };
 
   const moveSlot = (juryId: string, fromIndex: number, toIndex: number) => {
-    const juries = [...oralConfig.juries];
+    const juries = oralConfig.juries.map(j => ({ ...j, slots: j.slots.map(s => ({ ...s })) }));
     const jury = juries.find(j => j.id === juryId);
-    if (!jury) return;
-    
-    const slots = [...jury.slots];
-    const [moved] = slots.splice(fromIndex, 1);
-    slots.splice(toIndex, 0, moved);
+    if (!jury || !jury.slots[fromIndex] || !jury.slots[toIndex]) return;
     
     // Recalculate times based on order? Or just swap studentIds?
     // User wants to change "order of passage", so swapping studentIds is safer if times are fixed.
@@ -106,11 +102,12 @@ export function OralExams({ db, updateDb }: SectionProps) {
             }
         });
     });
-    updateDb(prev => ({ ...prev, oralPlanning: { ...(prev.oralPlanning || {}), ...oralPlanning } }));
+    // Reconstruit entièrement : un candidat retiré d'un créneau ne garde pas d'entrée obsolète
+    updateDb(prev => ({ ...prev, oralPlanning }));
   };
 
   const addSlot = (juryId: string) => {
-    const juries = [...oralConfig.juries];
+    const juries = oralConfig.juries.map(j => ({ ...j, teachers: [...j.teachers], slots: j.slots.map(s => ({ ...s })) }));
     const jury = juries.find(j => j.id === juryId);
     if (!jury) return;
 
@@ -138,7 +135,7 @@ export function OralExams({ db, updateDb }: SectionProps) {
   };
 
   const removeSlot = (juryId: string, idx: number) => {
-    const juries = [...oralConfig.juries];
+    const juries = oralConfig.juries.map(j => ({ ...j, teachers: [...j.teachers], slots: j.slots.map(s => ({ ...s })) }));
     const jury = juries.find(j => j.id === juryId);
     if (!jury) return;
     jury.slots.splice(idx, 1);
@@ -147,7 +144,7 @@ export function OralExams({ db, updateDb }: SectionProps) {
   };
 
   const updateSlot = (juryId: string, idx: number, changes: any) => {
-    const juries = [...oralConfig.juries];
+    const juries = oralConfig.juries.map(j => ({ ...j, teachers: [...j.teachers], slots: j.slots.map(s => ({ ...s })) }));
     
     // Exclusive allocation: if student is already in another slot, remove them from there
     if (changes.studentId) {
@@ -188,7 +185,7 @@ export function OralExams({ db, updateDb }: SectionProps) {
   };
 
   const autoAssignStudents = () => {
-    const juries = [...oralConfig.juries];
+    const juries = oralConfig.juries.map(j => ({ ...j, teachers: [...j.teachers], slots: j.slots.map(s => ({ ...s })) }));
     // Get students matching the level
     const students = db.students.filter(std => {
        const level = getLevelRank(std.classe);
@@ -380,7 +377,7 @@ export function OralExams({ db, updateDb }: SectionProps) {
 
     const studentsByJury: Record<string, Student[]> = {};
     const students = [...filteredStudents].sort((a,b) => a.nom.localeCompare(b.nom));
-    const juries = [...oralConfig.juries];
+    const juries = oralConfig.juries.map(j => ({ ...j, teachers: [...j.teachers], slots: j.slots.map(s => ({ ...s })) }));
     
     // Reset slots
     juries.forEach(j => j.slots = []);
@@ -450,7 +447,8 @@ export function OralExams({ db, updateDb }: SectionProps) {
             }
         });
     });
-    updateDb(prev => ({ ...prev, oralPlanning: { ...(prev.oralPlanning || {}), ...oralPlanning } }));
+    // Reconstruit entièrement : un candidat retiré d'un créneau ne garde pas d'entrée obsolète
+    updateDb(prev => ({ ...prev, oralPlanning }));
 
     alert(`Planning généré.`);
   };

@@ -229,8 +229,8 @@ describe('Scénario 9 – Changement d\'horaire après génération des convocat
       documentsGeneratedAt: { 'convocations-eleves': 'x', 'convocations-surveillants': 'x' }, generatedFingerprints: before,
     });
     expect(group(checks, 'documents').issues).toEqual([
-      '5 convocation(s) candidat obsolète(s) depuis la dernière génération',
-      '1 convocation(s) surveillant obsolète(s) depuis la dernière génération',
+      '5 convocation(s) candidat à (re)générer : contenu modifié ou jamais généré',
+      '1 convocation(s) surveillant à (re)générer : contenu modifié ou jamais généré',
     ]);
   });
 });

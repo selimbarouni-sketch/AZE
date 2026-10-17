@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { DB, Student, Room } from '../../types';
 import { Puzzle, Lock, Unlock, Zap, Save, Trash2, FileText, CheckCircle } from 'lucide-react';
 import { cn, getLevelRank } from '../../lib/utils';
+import { distributeCandidates } from '../../domain/distribution';
+import { withAudit } from '../../domain/store';
 import { jsPDF } from 'jspdf';
 import 'jspdf-autotable';
 
@@ -70,64 +72,18 @@ export function Organization({ db, updateDb }: SectionProps) {
   };
 
   const autoDistribute = () => {
-    // Basic auto distribution logic
-    updateDb(prev => {
-      const distribution: Record<string, Student[]> = {};
-      const students = [...prev.students].sort((a, b) => {
-        const rankA = getLevelRank(a.classe);
-        const rankB = getLevelRank(b.classe);
-        if (rankA !== rankB) return rankA - rankB;
-        return a.nom.localeCompare(b.nom);
-      });
-      
-      // Separate TT and Std
-      const ttStudents = students.filter(s => s.tt);
-      const stdStudents = students.filter(s => !s.tt);
-
-      // Separate TT and Std Rooms
-      const ttRooms = prev.rooms.filter(r => r.isTT || r.isAmen).sort((a,b) => (a.nom).localeCompare(b.nom));
-      const stdRooms = prev.rooms.filter(r => !r.isTT && !r.isAmen).sort((a,b) => (a.nom).localeCompare(b.nom));
-
-      let ttIdx = 0;
-      ttStudents.forEach(s => {
-        while (ttIdx < ttRooms.length) {
-          const room = ttRooms[ttIdx];
-          if (!distribution[room.nom]) distribution[room.nom] = [];
-          if (distribution[room.nom].length < room.capacite) {
-            distribution[room.nom].push(s);
-            return;
-          }
-          ttIdx++;
-        }
-      });
-
-      let stdIdx = 0;
-      stdStudents.forEach(s => {
-        while (stdIdx < stdRooms.length) {
-          const room = stdRooms[stdIdx];
-          if (!distribution[room.nom]) distribution[room.nom] = [];
-          if (distribution[room.nom].length < room.capacite) {
-            distribution[room.nom].push(s);
-            return;
-          }
-          stdIdx++;
-        }
-        // If standard rooms full, try TT rooms if they have space
-        let backupIdx = 0;
-        while (backupIdx < ttRooms.length) {
-            const room = ttRooms[backupIdx];
-            if (!distribution[room.nom]) distribution[room.nom] = [];
-            if (distribution[room.nom].length < room.capacite) {
-              distribution[room.nom].push(s);
-              return;
-            }
-            backupIdx++;
-          }
-      });
-
-      return { ...prev, distribution };
-    });
-    alert("Répartition automatique terminée !");
+    // Moteur src/domain/distribution.ts : capacité au créneau près, salles TT, niveaux séparés
+    const res = distributeCandidates(db.students, db.rooms, db.exams, db.distribution, db.distributionLocks || {}, { mode: 'reconstruire' });
+    const lines = [
+      `${res.placedCount} candidat(s) placé(s), ${res.moved.length} changement(s) de salle.`,
+      res.unplaced.length ? `\n${res.unplaced.length} candidat(s) NON placé(s) :` : '',
+      ...res.unplaced.slice(0, 10).map(u => `- ${u.student.nom} ${u.student.prenom} : ${u.reason}`),
+      res.unplaced.length > 10 ? `… et ${res.unplaced.length - 10} autre(s).` : '',
+      res.unplaced.length ? `\nSolutions : ${[...new Set(res.unplaced.flatMap(u => u.suggestions))].join(' / ')}` : '',
+      '\nAppliquer cette répartition ?',
+    ].filter(Boolean).join('\n');
+    if (!confirm(lines)) return;
+    updateDb(prev => withAudit({ ...prev, distribution: res.distribution }, 'Répartition automatique', `${res.placedCount} placé(s), ${res.unplaced.length} non placé(s)`));
   };
 
   // Helper to find students not in any room

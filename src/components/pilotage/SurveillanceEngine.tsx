@@ -1,0 +1,182 @@
+import React, { useMemo, useState } from 'react';
+import { Wand2, Scale, Lock, Unlock, Download, Printer, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { PageProps, Page, Card, Stat, Badge, Button, Field, DataTable, inputCls, hours, frDate } from './ui';
+import { contextFromDb, teacherName } from '../../domain/context';
+import { SurveillanceResult, buildNeeds, buildReport, generateSurveillance, keyWindow, teacherDuties } from '../../domain/surveillance';
+import { fmtMin } from '../../domain/enrollment';
+import { can, isFrozen, isReadOnly, withAudit } from '../../domain/store';
+import { exportXlsx, pdfTable } from '../../lib/reports';
+import { Teacher } from '../../types';
+
+export function SurveillanceEngine({ db, updateDb }: PageProps) {
+  const role = db.uiState.currentRole;
+  const ctx = useMemo(() => contextFromDb(db), [db]);
+  const needs = useMemo(() => buildNeeds(ctx, ctx), [ctx]);
+  const current = useMemo(() => buildReport(ctx, db.planning, needs), [ctx, db.planning, needs]);
+  const [proposal, setProposal] = useState<SurveillanceResult | null>(null);
+  const [unav, setUnav] = useState({ teacher: '', date: '', start: '08:00', end: '12:00', motif: '' });
+  const report = proposal?.report || current;
+  const readOnly = isReadOnly(db.session) || !can(role, 'generer');
+
+  const run = (mode: 'completer' | 'reequilibrer') => setProposal(generateSurveillance(ctx, { mode }));
+
+  const apply = () => {
+    if (!proposal) return;
+    if (isFrozen(db.session) && !confirm('Session publiée : appliquer ces changements rendra des convocations obsolètes (elles seront listées dans Contrôle & publication). Continuer ?')) return;
+    updateDb(prev => withAudit({ ...prev, planning: proposal.planning }, 'Application du moteur de surveillance', `${proposal.changes.length} modification(s), couverture ${Math.round(proposal.report.coverage * 100)} %`));
+    setProposal(null);
+  };
+
+  const lockAll = (lock: boolean) => updateDb(prev => withAudit({
+    ...prev,
+    planningLocks: lock ? Object.fromEntries(Object.entries(prev.planning).filter(([, v]) => v).map(([k]) => [k, true])) : {},
+  }, lock ? 'Verrouillage de toutes les surveillances' : 'Déverrouillage de toutes les surveillances'));
+
+  const updateTeacher = (id: Teacher['id'], patch: Partial<Teacher>) =>
+    updateDb(prev => ({ ...prev, teachers: prev.teachers.map(t => (t.id === id ? { ...t, ...patch } : t)) }));
+
+  const addUnav = () => {
+    const t = db.teachers.find(x => String(x.id) === unav.teacher);
+    if (!t || !unav.date || unav.end <= unav.start) return alert('Choisissez un enseignant, une date et une plage horaire valide.');
+    updateTeacher(t.id, { unavailabilitySlots: [...(t.unavailabilitySlots || []), { date: unav.date, start: unav.start, end: unav.end, motif: unav.motif }] });
+    updateDb(prev => withAudit(prev, 'Indisponibilité ajoutée', `${teacherName(t)} le ${unav.date} ${unav.start}-${unav.end}`));
+  };
+
+  const needsByKey = new Map(needs.map(n => [n.key, n]));
+  const rowsFor = (planning: Record<string, string>) => Object.entries(planning).filter(([, v]) => v).map(([k, v]) => {
+    const w = keyWindow(k, ctx, needsByKey);
+    return { k, v, w };
+  }).filter(r => r.w).sort((a, b) => a.w!.date.localeCompare(b.w!.date) || a.w!.start - b.w!.start || String(a.w!.room).localeCompare(String(b.w!.room)));
+
+  const exportExcel = () => exportXlsx(`Surveillances_${db.uiState.activeDataset}.xlsx`, [
+    { name: 'Affectations', rows: [['Date', 'Début', 'Fin', 'Épreuve', 'Salle', 'Type', 'Poste', 'Enseignant', 'Verrouillé'], ...rowsFor(db.planning).map(({ k, v, w }) => [w!.date, fmtMin(w!.start), fmtMin(w!.end), w!.examName, w!.room || 'Volant', w!.type === 'tt' ? 'Tiers-temps' : 'Standard', w!.post + 1, v, db.planningLocks?.[k] ? 'oui' : ''])] },
+    { name: 'Service enseignants', rows: [['Enseignant', 'Surveillances', 'Heures', 'Volants', 'Heures volant'], ...current.perTeacher.map(t => [t.name, t.count, Math.round(t.minutes / 6) / 10, t.volants, Math.round(t.volantMinutes / 6) / 10])] },
+    { name: 'Postes vacants', rows: [['Date', 'Début', 'Fin', 'Épreuve', 'Salle', 'Poste'], ...needs.filter(n => !db.planning[n.key]).map(n => [n.date, fmtMin(n.start), fmtMin(n.end), n.examName, n.room || 'Volant', n.post + 1])] },
+  ]);
+
+  const exportService = () => pdfTable(db, 'Tableau de service des surveillances', ['Enseignant', 'Date', 'Horaire', 'Épreuve', 'Salle'],
+    [], {
+      filename: `Tableau_service_${db.uiState.activeDataset}.pdf`,
+      groups: db.teachers.map(t => ({ t, d: teacherDuties(ctx, teacherName(t)) })).filter(x => x.d.length).sort((a, b) => teacherName(a.t).localeCompare(teacherName(b.t)))
+        .map(({ t, d }) => ({ title: `${t.civ} ${teacherName(t)} – ${d.filter(x => !x.volant).length} surveillance(s), ${hours(d.filter(x => !x.volant).reduce((s, x) => s + x.end - x.start, 0))}`, body: d.map(x => [teacherName(t), frDate(x.date), `${fmtMin(x.start)} – ${fmtMin(x.end)}`, x.examName, x.room || 'Volant']) })),
+    });
+
+  const exportSignature = () => {
+    const byDate = new Map<string, ReturnType<typeof rowsFor>>();
+    rowsFor(db.planning).forEach(r => { if (!byDate.has(r.w!.date)) byDate.set(r.w!.date, []); byDate.get(r.w!.date)!.push(r); });
+    pdfTable(db, 'Émargement des surveillants', ['Horaire', 'Épreuve', 'Salle', 'Surveillant', 'Signature arrivée', 'Signature départ'], [], {
+      filename: `Emargement_surveillants_${db.uiState.activeDataset}.pdf`, landscape: true,
+      groups: [...byDate.entries()].map(([date, list]) => ({ title: frDate(date), body: list.map(({ v, w }) => [`${fmtMin(w!.start)} – ${fmtMin(w!.end)}`, w!.examName, w!.room || 'Volant', v, '', '']) })),
+    });
+  };
+
+  return (
+    <Page title="Moteur de surveillance" subtitle="Affectation automatique des enseignants : disponibilités, conflits, pauses, maximum, équité. Les affectations verrouillées sont toujours conservées." icon={Wand2}
+      actions={<>
+        <Button variant="secondary" onClick={exportExcel}><Download size={16} />Excel</Button>
+        <Button variant="secondary" onClick={exportService}><Printer size={16} />Tableau de service</Button>
+        <Button variant="secondary" onClick={exportSignature}><Printer size={16} />Émargement surveillants</Button>
+      </>}>
+      <Card title="Paramètres">
+        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <Field label="Surveillants par salle (défaut)" hint="Modifiable salle par salle dans Données > Salles">
+            <input type="number" min={1} className={inputCls} value={db.config.nbSurv} disabled={readOnly} onChange={e => updateDb(p => ({ ...p, config: { ...p.config, nbSurv: Math.max(1, Number(e.target.value) || 1) } }))} />
+          </Field>
+          <Field label="Volants par créneau">
+            <input type="number" min={0} className={inputCls} value={db.config.nbVolants ?? 2} disabled={readOnly} onChange={e => updateDb(p => ({ ...p, config: { ...p.config, nbVolants: Math.max(0, Number(e.target.value) || 0) } }))} />
+          </Field>
+          <Field label="Pause minimale entre deux surveillances (min)">
+            <input type="number" min={0} className={inputCls} value={db.config.minBreakBetweenSurv ?? 0} disabled={readOnly} onChange={e => updateDb(p => ({ ...p, config: { ...p.config, minBreakBetweenSurv: Math.max(0, Number(e.target.value) || 0) } }))} />
+          </Field>
+          <Field label="Règle de discipline">
+            <label className="flex items-center gap-2 text-sm mt-2">
+              <input type="checkbox" checked={db.config.ruleNoOwnSubject !== false} disabled={readOnly} onChange={e => updateDb(p => ({ ...p, config: { ...p.config, ruleNoOwnSubject: e.target.checked } }))} />
+              Ne pas surveiller une épreuve de sa discipline
+            </label>
+          </Field>
+        </div>
+        <div className="flex flex-wrap gap-2 mt-5">
+          <Button disabled={readOnly} onClick={() => run('completer')}><Wand2 size={16} />Générer les surveillances</Button>
+          <Button disabled={readOnly} variant="secondary" onClick={() => run('reequilibrer')}><Scale size={16} />Rééquilibrer les surveillances</Button>
+          <span className="flex-1" />
+          <Button disabled={readOnly} variant="ghost" onClick={() => lockAll(true)}><Lock size={14} />Tout verrouiller</Button>
+          <Button disabled={readOnly} variant="ghost" onClick={() => lockAll(false)}><Unlock size={14} />Tout déverrouiller</Button>
+        </div>
+        <p className="text-xs text-slate-500 mt-2">« Générer » complète les postes vacants sans toucher aux affectations existantes. « Rééquilibrer » recalcule toutes les affectations non verrouillées. Rien n'est appliqué avant votre validation.</p>
+      </Card>
+
+      {proposal && (
+        <div className="p-4 rounded-2xl border border-indigo-200 bg-indigo-50 flex flex-wrap items-center gap-3">
+          <strong className="flex-1">Proposition : {proposal.changes.length} modification(s). Vérifiez ci-dessous puis appliquez.</strong>
+          <Button variant="secondary" onClick={() => setProposal(null)}>Annuler</Button>
+          <Button onClick={apply} disabled={!proposal.changes.length}><CheckCircle2 size={16} />Appliquer</Button>
+        </div>
+      )}
+
+      <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-6 gap-3">
+        <Stat label={proposal ? 'Couverture proposée' : 'Couverture'} value={`${Math.round(report.coverage * 100)} %`} tone={report.coverage === 1 ? 'good' : 'warn'} hint={`${report.covered}/${report.needs} postes (volants compris)`} />
+        <Stat label="Postes impossibles" value={report.uncovered.length} tone={report.uncovered.length ? 'bad' : 'good'} />
+        <Stat label="Enseignants non affectés" value={report.unassignedTeachers.length} />
+        <Stat label="Charge min / max" value={`${hours(report.minMinutes)} / ${hours(report.maxMinutes)}`} hint="hors volants et exclus" />
+        <Stat label="Total heures" value={hours(report.perTeacher.reduce((a, t) => a + t.minutes, 0))} />
+        <Stat label="Verrouillées" value={Object.keys(db.planningLocks || {}).length} />
+      </div>
+
+      {report.uncovered.length > 0 && (
+        <Card title={<span className="flex items-center gap-2"><AlertTriangle size={18} className="text-rose-600" />Créneaux impossibles à couvrir</span>}>
+          <DataTable rows={report.uncovered} pageSize={20}
+            columns={[
+              { key: 'd', label: 'Date', render: u => `${frDate(u.need.date)} ${fmtMin(u.need.start)}-${fmtMin(u.need.end)}`, sort: u => `${u.need.date}${u.need.start}` },
+              { key: 'e', label: 'Épreuve', render: u => u.need.examName },
+              { key: 'r', label: 'Poste', render: u => `${u.need.room || 'Volant'} ${u.need.type === 'tt' ? '(TT)' : ''} n°${u.need.post + 1}` },
+              { key: 'why', label: 'Pourquoi aucun enseignant ?', render: u => <span className="text-xs text-slate-600">{Object.entries(u.reasons).sort((a, b) => b[1] - a[1]).map(([r, n]) => `${r} (${n})`).join(' · ') || 'Aucun enseignant défini'}</span> },
+            ]} />
+          <p className="text-xs text-slate-500 mt-2">Solutions : ajouter des enseignants disponibles, réduire le nombre de surveillants requis, autoriser la discipline, ou déplacer l'épreuve.</p>
+        </Card>
+      )}
+
+      <Card title="Charge par enseignant">
+        <DataTable rows={report.perTeacher} search={t => t.name} pageSize={30}
+          columns={[
+            { key: 'n', label: 'Enseignant', render: t => <span className="font-semibold">{t.name}</span>, sort: t => t.name },
+            { key: 'c', label: 'Surveillances', render: t => t.count, sort: t => t.count },
+            { key: 'h', label: 'Heures', render: t => hours(t.minutes), sort: t => t.minutes },
+            { key: 'v', label: 'Volants', render: t => t.volants ? `${t.volants} (${hours(t.volantMinutes)})` : '–', sort: t => t.volants },
+            { key: 'm', label: 'Maximum', render: t => { const te = db.teachers.find(x => teacherName(x) === t.name); return te ? <input aria-label={`Maximum ${t.name}`} type="number" min={0} className={inputCls + ' w-20'} disabled={readOnly} value={te.maxSurveillances ?? ''} onChange={e => updateTeacher(te.id, { maxSurveillances: e.target.value === '' ? undefined : Math.max(0, Number(e.target.value)) })} /> : '–'; } },
+            { key: 'x', label: 'Exclu de l\'auto', render: t => { const te = db.teachers.find(x => teacherName(x) === t.name); return te ? <input aria-label={`Exclure ${t.name}`} type="checkbox" disabled={readOnly} checked={!!te.excludeFromAutoPlanning} onChange={e => updateTeacher(te.id, { excludeFromAutoPlanning: e.target.checked })} /> : <Badge tone="bad">inconnu</Badge>; } },
+          ]} />
+      </Card>
+
+      <Card title="Indisponibilités ponctuelles">
+        <div className="grid sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
+          <Field label="Enseignant"><select className={inputCls} value={unav.teacher} onChange={e => setUnav({ ...unav, teacher: e.target.value })}><option value="">Choisir…</option>{[...db.teachers].sort((a, b) => teacherName(a).localeCompare(teacherName(b))).map(t => <option key={t.id} value={String(t.id)}>{teacherName(t)}</option>)}</select></Field>
+          <Field label="Date"><input type="date" className={inputCls} value={unav.date} onChange={e => setUnav({ ...unav, date: e.target.value })} /></Field>
+          <Field label="De"><input type="time" className={inputCls} value={unav.start} onChange={e => setUnav({ ...unav, start: e.target.value })} /></Field>
+          <Field label="À"><input type="time" className={inputCls} value={unav.end} onChange={e => setUnav({ ...unav, end: e.target.value })} /></Field>
+          <Field label="Motif"><input className={inputCls} value={unav.motif} onChange={e => setUnav({ ...unav, motif: e.target.value })} /></Field>
+          <Button disabled={readOnly} onClick={addUnav}>Ajouter</Button>
+        </div>
+        <ul className="mt-4 text-sm divide-y divide-slate-100">
+          {db.teachers.flatMap(t => (t.unavailabilitySlots || []).map((u, i) => (
+            <li key={`${t.id}-${i}`} className="py-1.5 flex items-center gap-3">
+              <span className="font-semibold">{teacherName(t)}</span><span>{frDate(u.date)} {u.start}-{u.end}</span><span className="text-slate-500">{u.motif}</span>
+              <span className="flex-1" />
+              {!readOnly && <Button variant="ghost" onClick={() => updateTeacher(t.id, { unavailabilitySlots: (t.unavailabilitySlots || []).filter((_, j) => j !== i) })}>Retirer</Button>}
+            </li>
+          )))}
+        </ul>
+      </Card>
+
+      {proposal && proposal.changes.length > 0 && (
+        <Card title="Détail des modifications proposées">
+          <DataTable rows={proposal.changes.map(c => ({ ...c, w: keyWindow(c.key, ctx, needsByKey) }))} pageSize={30}
+            columns={[
+              { key: 'w', label: 'Créneau', render: c => c.w ? `${frDate(c.w.date)} ${fmtMin(c.w.start)} – ${c.w.examName} – ${c.w.room || 'Volant'}${c.w.type === 'tt' ? ' (TT)' : ''} n°${c.w.post + 1}` : c.key, sort: c => c.w ? `${c.w.date}${c.w.start}` : c.key },
+              { key: 'b', label: 'Avant', render: c => c.before || '–' },
+              { key: 'a', label: 'Après', render: c => <strong>{c.after || '– (libéré)'}</strong> },
+            ]} />
+        </Card>
+      )}
+    </Page>
+  );
+}
