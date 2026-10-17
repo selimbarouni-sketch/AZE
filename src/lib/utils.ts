@@ -63,6 +63,15 @@ export function getNoteHGEMC(student: Student, splitHGEMC: boolean = false): num
 
 export function getLevelRank(classe: string): number {
   const c = (classe || "").toLowerCase().trim();
+  // Le niveau est d'abord lu en tête du nom de classe (« 1G3 » est une 1ère, pas une 3e)
+  if (/^(t\b|t[a-z]?\d|tle|term)/.test(c) || c.includes('terminale')) return 30;
+  if (c.includes('premi')) return 20;
+  if (c.includes('seconde')) return 15;
+  const lead = c.match(/^(\d)/);
+  if (lead) {
+    const ranks: Record<string, number> = { '3': 10, '1': 20, '2': 15, '4': 8, '5': 6, '6': 4 };
+    if (ranks[lead[1]] !== undefined) return ranks[lead[1]];
+  }
   if (c.includes('3')) return 10; // 3ème
   if (c.includes('1')) return 20; // 1ère
   if (c.startsWith('t') || c.includes('term') || c.includes('tle')) return 30; // Terminale
