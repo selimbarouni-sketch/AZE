@@ -1,20 +1,42 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
-</div>
+# Gestion des examens – LFI Victor Hugo Djerba
 
-# Run and deploy your AI Studio app
+Plateforme d'organisation des examens blancs (DNB, baccalauréat, EAF écrits et oraux) :
+sessions, imports, répartition des candidats, surveillances, oraux, convocations, documents,
+contrôle avant publication, versions et journal.
 
-This contains everything you need to run your app locally.
+## Lancer en local
 
-View your app in AI Studio: https://ai.studio/apps/11bcacd9-bd14-4127-a867-ff25f4503284
+Prérequis : Node.js 20+.
 
-## Run Locally
+```bash
+npm install
+npm run dev      # http://localhost:3000
+npm test         # tests automatisés des règles de planification
+npm run lint     # vérification TypeScript
+npm run build    # version de production (dossier dist/)
+```
 
-**Prerequisites:**  Node.js
+## Connexion
 
+Au premier lancement, l'application demande de créer le compte administrateur. L'administrateur
+crée ensuite les comptes (Aide > Comptes utilisateurs) : administrateur, direction, secrétariat ou
+consultation. Pour des comptes communs à tous les postes, voir MIGRATION.md, section 5 (Firebase).
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+## Parcours type
+
+1. **Sessions d'examen** : créer/ouvrir la session (DNB blanc, bac blanc, EAF) et indiquer l'utilisateur.
+2. **Préparer > Import de données** : importer candidats, enseignants, salles (modèles Excel fournis).
+3. **Préparer > Établissement & épreuves** : épreuves, horaires, durées, salles forcées.
+4. **Planifier > Répartition dans les salles** : répartition automatique (capacité, tiers-temps, niveaux), retouches manuelles.
+5. **Planifier > Surveillances : génération** : générer, rééquilibrer, verrouiller.
+6. **Planifier > Oraux : planification auto** : créneaux et attribution des candidats.
+7. **Documents** : générer les documents.
+8. **Contrôle & publication** : vérifier, valider, publier ; republier après modification.
+
+Pour découvrir l'outil sans toucher à vos données : **Aide > Jeu de test** (données fictives et scénarios guidés).
+
+Architecture, audit et migration : voir [MIGRATION.md](MIGRATION.md).
+
+> Les données sont enregistrées dans le navigateur du poste utilisé. Exportez régulièrement le
+> projet (bouton « Sauvegarder Projet »). Le passage à une base serveur sécurisée est décrit dans
+> MIGRATION.md.

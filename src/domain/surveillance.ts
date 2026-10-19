@@ -1,0 +1,435 @@
+/**
+ * Moteur d'affectation des surveillants.
+ *
+ * Règles obligatoires (jamais contournées par la génération automatique) :
+ *  1. un enseignant n'est jamais à deux endroits au même moment (toutes sessions et oraux compris) ;
+ *  2. jamais pendant une indisponibilité ni hors de ses plages de disponibilité ;
+ *  3. chaque salle reçoit le nombre de surveillants configuré (sinon : signalé comme non couvert) ;
+ *  4. les horaires suivent les durées réelles des candidats de la salle (tiers-temps, spécialités) ;
+ *  5. pause minimale entre deux surveillances, nombre maximal de surveillances ;
+ *  6. règles d'établissement : pas de surveillance dans sa discipline, pas de professeur de
+ *     lettres au français du DNB, enseignant accompagnateur d'un candidat indisponible.
+ * Les affectations verrouillées sont toujours conservées.
+ */
+import { Exam, Teacher } from '../types';
+import { PlanningContext, DatasetView, teacherName } from './context';
+import { SlotType, candidateWindows, examWindows, overlaps, roomIndex, seatFor, timeToMinSafe } from './enrollment';
+import { parseKey, roomKey, volantKey } from './planningKeys';
+
+export interface Need {
+  key: string;
+  examIdx: number;
+  examName: string;
+  room: string | null;
+  volant: boolean;
+  type: SlotType;
+  slotIdx: number;
+  post: number;
+  date: string;
+  start: number;
+  end: number;
+  /** Épreuve gérée manuellement (exclue de l'auto-planning). */
+  manual: boolean;
+}
+
+export interface Busy { date: string; start: number; end: number; label: string }
+
+const norm = (s: string) => (s || '').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+
+/** Besoins de surveillance d'une session : un poste par surveillant requis, par salle et créneau. */
+export function buildNeeds(view: DatasetView, ctx: Pick<PlanningContext, 'rooms' | 'config'>): Need[] {
+  const rooms = roomIndex(view.distribution);
+  const roomByName = new Map(ctx.rooms.map(r => [r.nom, r]));
+  const defaultSurv = ctx.config.nbSurv || 1;
+  const nbVolants = ctx.config.nbVolants ?? 2;
+  const needs: Need[] = [];
+
+  view.exams.forEach((exam, examIdx) => {
+    // (salle, type, créneau) -> fenêtre couvrant tous les candidats présents
+    const groups = new Map<string, { room: string; type: SlotType; slotIdx: number; date: string; start: number; end: number }>();
+    view.students.forEach(s => {
+      const room = seatFor(s.id, exam, rooms);
+      if (!room) return;
+      candidateWindows(s, exam).forEach(w => {
+        const g = `${room}\u0000${w.type}\u0000${w.slotIdx}`;
+        const cur = groups.get(g);
+        if (!cur) groups.set(g, { room, type: w.type, slotIdx: w.slotIdx, date: w.date, start: w.start, end: w.end });
+        else { cur.start = Math.min(cur.start, w.start); cur.end = Math.max(cur.end, w.end); }
+      });
+    });
+
+    // Salle mixte (ex. salle forcée) : les surveillants de la salle restent jusqu'à la fin
+    // du tiers-temps, sans postes supplémentaires.
+    [...groups.entries()].forEach(([k, g]) => {
+      if (g.type !== 'tt') return;
+      const std = groups.get(`${g.room}\u0000std\u0000${g.slotIdx}`);
+      if (!std) return;
+      std.start = Math.min(std.start, g.start);
+      std.end = Math.max(std.end, g.end);
+      groups.delete(k);
+    });
+
+    const manual = !!exam.excludeFromAutoPlanning;
+    const volantSlots = new Map<number, { date: string; start: number; end: number }>();
+    [...groups.values()]
+      .sort((a, b) => a.room.localeCompare(b.room, 'fr', { numeric: true }) || a.type.localeCompare(b.type) || a.slotIdx - b.slotIdx)
+      .forEach(g => {
+        const nb = roomByName.get(g.room)?.nbSurv || defaultSurv;
+        for (let post = 0; post < nb; post++) {
+          needs.push({
+            key: roomKey(examIdx, g.room, g.type, g.slotIdx, post),
+            examIdx, examName: exam.name, room: g.room, volant: false, type: g.type,
+            slotIdx: g.slotIdx, post, date: g.date, start: g.start, end: g.end, manual,
+          });
+        }
+        if (g.type === 'std') {
+          const v = volantSlots.get(g.slotIdx);
+          if (!v) volantSlots.set(g.slotIdx, { date: g.date, start: g.start, end: g.end });
+          else { v.start = Math.min(v.start, g.start); v.end = Math.max(v.end, g.end); }
+        }
+      });
+
+    if (!manual) {
+      volantSlots.forEach((w, slotIdx) => {
+        for (let post = 0; post < nbVolants; post++) {
+          needs.push({
+            key: volantKey(examIdx, slotIdx, post), examIdx, examName: exam.name, room: null, volant: true,
+            type: 'std', slotIdx, post, date: w.date, start: w.start, end: w.end, manual,
+          });
+        }
+      });
+    }
+  });
+  return needs;
+}
+
+/** Fenêtre horaire d'une clé de planning (besoin calculé, sinon horaire théorique de l'épreuve). */
+export function keyWindow(key: string, view: DatasetView, needsByKey: Map<string, Need>): Need | null {
+  const n = needsByKey.get(key);
+  if (n) return n;
+  const pk = parseKey(key);
+  if (!pk) return null;
+  const exam = view.exams[pk.examIdx];
+  if (!exam) return null;
+  const w = examWindows(exam, pk.type).find(x => x.slotIdx === pk.slotIdx) || examWindows(exam, pk.type)[0];
+  if (!w) return null;
+  return {
+    key, examIdx: pk.examIdx, examName: exam.name, room: pk.room, volant: pk.volant, type: pk.type,
+    slotIdx: pk.slotIdx, post: pk.post, date: w.date, start: w.start, end: w.end, manual: !!exam.excludeFromAutoPlanning,
+  };
+}
+
+/** Occupations d'un enseignant hors de la session courante : autres sessions et jurys d'oral. */
+export function externalBusy(ctx: PlanningContext): Map<string, Busy[]> {
+  const busy = new Map<string, Busy[]>();
+  const add = (name: string, b: Busy) => {
+    const k = norm(name);
+    if (!busy.has(k)) busy.set(k, []);
+    busy.get(k)!.push(b);
+  };
+  ctx.others.forEach(view => {
+    const needs = new Map(buildNeeds(view, ctx).map(n => [n.key, n]));
+    Object.entries(view.planning).forEach(([key, name]) => {
+      if (!name) return;
+      const w = keyWindow(key, view, needs);
+      if (w) add(name, { date: w.date, start: w.start, end: w.end, label: `${view.name} – ${w.examName} (${w.room || 'volant'})` });
+    });
+  });
+  [ctx as DatasetView, ...ctx.others].forEach(view => {
+    (view.oralConfig?.juries || []).forEach(j => {
+      (j.slots || []).forEach(s => {
+        const start = timeToMinSafe(s.start), end = timeToMinSafe(s.end);
+        if (!s.date || end <= start) return;
+        j.teachers.forEach(t => add(t, { date: s.date, start, end, label: `${view.name} – jury ${j.name}` }));
+      });
+    });
+  });
+  // Accompagnement : l'enseignant accompagnateur est pris pendant les épreuves de son élève
+  ctx.students.forEach(s => {
+    if (!s.profRepetiteur) return;
+    ctx.exams.forEach(exam => {
+      candidateWindows(s, exam).forEach(w => add(s.profRepetiteur!, {
+        date: w.date, start: w.start, end: w.end, label: `Accompagnement de ${s.nom} (${exam.name})`,
+      }));
+    });
+  });
+  return busy;
+}
+
+const SUBJECT_GROUPS = [
+  ['MATH'], ['FRANCAIS', 'LETTRES'], ['HISTOIRE', 'GEO', 'EMC'], ['SVT', 'PHYSIQUE', 'CHIMIE', 'SCIENCES'],
+  ['TECHNO'], ['ANGLAIS', 'ENGLISH'], ['ESPAGNOL', 'SPANISH'], ['ARABE', 'ARABIC'], ['PHILO'],
+];
+
+/** Règles d'établissement (discipline). Renvoie un motif ou null. */
+export function subjectRule(teacher: Teacher, exam: Exam, ruleNoOwnSubject = true): string | null {
+  const mat = norm(teacher.matiere);
+  const ex = norm(`${exam.name} ${exam.discipline || ''}`);
+  const isOral = ex.includes('ORAL');
+  if (ruleNoOwnSubject && !isOral && SUBJECT_GROUPS.some(g => g.some(k => ex.includes(k)) && g.some(k => mat.includes(k)))) {
+    return `Discipline de l'épreuve (${teacher.matiere})`;
+  }
+  const isDNBFr = (exam.category === 'DNB' || (exam.category === 'Autre' && ex.includes('DNB'))) && ex.includes('FRANCAIS');
+  if (isDNBFr && (mat.includes('FRANCAIS') || mat.includes('LETTRES'))) return 'Professeur de lettres (français du DNB)';
+  return null;
+}
+
+/** Disponibilité déclarée de l'enseignant pour un intervalle. */
+export function availabilityRule(t: Teacher, w: { date: string; start: number; end: number }): string | null {
+  const un = (t.unavailabilitySlots || []).find(u => overlaps({ date: u.date, start: timeToMinSafe(u.start), end: timeToMinSafe(u.end) }, w));
+  if (un) return `Indisponible (${un.motif || `${un.start}-${un.end}`})`;
+  if (t.availabilitySlots && t.availabilitySlots.length > 0) {
+    const day = t.availabilitySlots.filter(s => s.date === w.date);
+    if (day.length === 0) return 'Indisponible ce jour';
+    if (!day.some(s => w.start >= timeToMinSafe(s.start) && w.end <= timeToMinSafe(s.end))) return 'Hors plages de disponibilité';
+  } else if (t.availability === 'morning' && w.end > 13 * 60) return "Indisponible l'après-midi";
+  else if (t.availability === 'afternoon' && w.start < 13 * 60) return 'Indisponible le matin';
+  return null;
+}
+
+export interface TeacherReport { name: string; count: number; minutes: number; volants: number; volantMinutes: number }
+
+export interface SurveillanceReport {
+  perTeacher: TeacherReport[];
+  unassignedTeachers: string[];
+  uncovered: { need: Need; reasons: Record<string, number> }[];
+  needs: number;
+  covered: number;
+  coverage: number; // 0..1
+  minMinutes: number;
+  maxMinutes: number;
+}
+
+export interface SurveillanceResult {
+  planning: Record<string, string>;
+  changes: { key: string; before?: string; after?: string }[];
+  report: SurveillanceReport;
+}
+
+export interface SurveillanceOptions {
+  /** completer : garder toutes les affectations existantes ; reequilibrer : ne garder que les verrouillées. */
+  mode: 'completer' | 'reequilibrer';
+  /** Poids des volants dans l'équilibrage (les volants ne comptent pas dans les heures, règle historique). */
+  volantWeight: number;
+  /** Nombre de passes d'amélioration locale. */
+  passes: number;
+}
+
+const DEFAULT_OPTIONS: SurveillanceOptions = { mode: 'completer', volantWeight: 0.5, passes: 6 };
+
+interface Slot { key: string; date: string; start: number; end: number; room: string | null }
+
+/** État courant d'affectation pendant l'optimisation. */
+class State {
+  byTeacher = new Map<string, Slot[]>();
+  load = new Map<string, number>();
+  count = new Map<string, number>();
+  constructor(private weight: (n: Need) => number) {}
+  add(name: string, n: Need) {
+    const k = norm(name);
+    if (!this.byTeacher.has(k)) this.byTeacher.set(k, []);
+    this.byTeacher.get(k)!.push({ key: n.key, date: n.date, start: n.start, end: n.end, room: n.room });
+    this.load.set(k, (this.load.get(k) || 0) + this.weight(n));
+    this.count.set(k, (this.count.get(k) || 0) + 1);
+  }
+  remove(name: string, n: Need) {
+    const k = norm(name);
+    this.byTeacher.set(k, (this.byTeacher.get(k) || []).filter(s => s.key !== n.key));
+    this.load.set(k, (this.load.get(k) || 0) - this.weight(n));
+    this.count.set(k, (this.count.get(k) || 0) - 1);
+  }
+}
+
+export function generateSurveillance(ctx: PlanningContext, options: Partial<SurveillanceOptions> = {}): SurveillanceResult {
+  const opts = { ...DEFAULT_OPTIONS, ...options };
+  const needs = buildNeeds(ctx, ctx);
+  const needsByKey = new Map(needs.map(n => [n.key, n]));
+  const external = externalBusy(ctx);
+  const minBreak = ctx.config.minBreakBetweenSurv ?? 0;
+  const ruleOwn = ctx.config.ruleNoOwnSubject !== false;
+  const teachers = [...ctx.teachers].sort((a, b) => teacherName(a).localeCompare(teacherName(b)));
+  const byName = new Map(teachers.map(t => [norm(teacherName(t)), t]));
+  const weight = (n: Need) => (n.end - n.start) * (n.volant ? opts.volantWeight : 1);
+  const state = new State(weight);
+  const planning: Record<string, string> = {};
+
+  // 1. Affectations conservées
+  Object.entries(ctx.planning).forEach(([key, name]) => {
+    if (!name) return;
+    const need = needsByKey.get(key);
+    const locked = !!ctx.planningLocks[key];
+    const keep = locked || opts.mode === 'completer' || !need || need.manual;
+    if (!keep) return;
+    planning[key] = name;
+    const w = need || keyWindow(key, ctx, needsByKey);
+    if (w) state.add(name, w);
+  });
+
+  /** Motif d'inéligibilité d'un enseignant pour un poste, ou null. */
+  const ineligible = (t: Teacher, n: Need): string | null => {
+    if (t.excludeFromAutoPlanning) return 'Exclu de la planification automatique';
+    const k = norm(teacherName(t));
+    const a = availabilityRule(t, n);
+    if (a) return a;
+    const ext = (external.get(k) || []).find(b => overlaps(b, n));
+    if (ext) return `Déjà occupé : ${ext.label}`;
+    const mine = state.byTeacher.get(k) || [];
+    if (mine.some(s => overlaps(s, n))) return 'Déjà affecté sur ce créneau';
+    if (minBreak > 0 && mine.some(s => s.date === n.date && !overlaps(s, n) && Math.max(s.start - n.end, n.start - s.end) < minBreak)) {
+      return `Pause inférieure à ${minBreak} min`;
+    }
+    if (t.maxSurveillances !== undefined && t.maxSurveillances !== null && (state.count.get(k) || 0) >= t.maxSurveillances) {
+      return `Maximum de ${t.maxSurveillances} surveillance(s) atteint`;
+    }
+    const exam = ctx.exams[n.examIdx];
+    const sr = exam ? subjectRule(t, exam, ruleOwn) : null;
+    if (sr) return sr;
+    return null;
+  };
+
+  const cost = (t: Teacher, n: Need): number => {
+    const k = norm(teacherName(t));
+    let c = state.load.get(k) || 0;
+    const mine = state.byTeacher.get(k) || [];
+    const adjacent = mine.filter(s => s.date === n.date && Math.max(s.start - n.end, n.start - s.end) <= 15);
+    adjacent.forEach(s => { c += s.room && s.room === n.room ? 10 : 40; });
+    if (t.noHSE) c += 60;
+    const exam = ctx.exams[n.examIdx];
+    const mat = norm(t.matiere);
+    const cat = (exam?.category || '').toUpperCase();
+    if ((cat === 'DNB' && /3E|3EME|3°/.test(mat)) || (cat === 'BAC' && /TLE|TERM/.test(mat)) || (cat === 'EAF' && /1ERE|1E\b/.test(mat))) c -= 20;
+    return c;
+  };
+
+  // 2. Postes à pourvoir, du plus contraint au moins contraint
+  const open = needs.filter(n => !n.manual && !planning[n.key]);
+  const eligibleCount = new Map(open.map(n => [n.key, teachers.filter(t => !ineligible(t, n)).length]));
+  open.sort((a, b) => (eligibleCount.get(a.key)! - eligibleCount.get(b.key)!) || a.date.localeCompare(b.date) || a.start - b.start || a.key.localeCompare(b.key));
+
+  open.forEach(n => {
+    let best: Teacher | null = null;
+    let bestCost = Infinity;
+    for (const t of teachers) {
+      if (ineligible(t, n)) continue;
+      const c = cost(t, n);
+      if (c < bestCost) { best = t; bestCost = c; }
+    }
+    if (best) {
+      planning[n.key] = teacherName(best);
+      state.add(planning[n.key], n);
+    }
+  });
+
+  // 3. Amélioration locale : déplacer un poste d'un enseignant chargé vers un moins chargé
+  const movable = (key: string) => !ctx.planningLocks[key] && needsByKey.has(key) && !needsByKey.get(key)!.manual
+    && (opts.mode === 'reequilibrer' || !ctx.planning[key]);
+  for (let pass = 0; pass < opts.passes; pass++) {
+    let improved = false;
+    const keys = Object.keys(planning).filter(movable)
+      .sort((a, b) => (state.load.get(norm(planning[b])) || 0) - (state.load.get(norm(planning[a])) || 0) || a.localeCompare(b));
+    for (const key of keys) {
+      const n = needsByKey.get(key)!;
+      const from = planning[key];
+      const fromLoad = state.load.get(norm(from)) || 0;
+      state.remove(from, n);
+      let target: Teacher | null = null;
+      let targetLoad = Infinity;
+      for (const t of teachers) {
+        const k = norm(teacherName(t));
+        if (k === norm(from)) continue;
+        const l = state.load.get(k) || 0;
+        if (l + weight(n) >= fromLoad) continue; // doit réduire l'écart
+        if (l >= targetLoad || ineligible(t, n)) continue;
+        target = t; targetLoad = l;
+      }
+      if (target) {
+        planning[key] = teacherName(target);
+        state.add(planning[key], n);
+        improved = true;
+      } else {
+        state.add(from, n);
+      }
+    }
+    if (!improved) break;
+  }
+
+  // 4. Rapport
+  const changes: SurveillanceResult['changes'] = [];
+  new Set([...Object.keys(ctx.planning), ...Object.keys(planning)]).forEach(key => {
+    const before = ctx.planning[key] || undefined;
+    const after = planning[key] || undefined;
+    if (before !== after) changes.push({ key, before, after });
+  });
+
+  const uncovered = needs.filter(n => !planning[n.key]).map(n => {
+    const reasons: Record<string, number> = {};
+    teachers.forEach(t => {
+      const r = n.manual ? 'Épreuve en planification manuelle' : ineligible(t, n);
+      if (r) reasons[r] = (reasons[r] || 0) + 1;
+    });
+    return { need: n, reasons };
+  });
+
+  return { planning, changes, report: buildReport(ctx, planning, needs, uncovered) };
+}
+
+export function buildReport(
+  ctx: PlanningContext,
+  planning: Record<string, string>,
+  needs: Need[] = buildNeeds(ctx, ctx),
+  uncovered?: SurveillanceReport['uncovered'],
+): SurveillanceReport {
+  const needsByKey = new Map(needs.map(n => [n.key, n]));
+  const per = new Map<string, TeacherReport>();
+  ctx.teachers.forEach(t => per.set(norm(teacherName(t)), { name: teacherName(t), count: 0, minutes: 0, volants: 0, volantMinutes: 0 }));
+  Object.entries(planning).forEach(([key, name]) => {
+    if (!name) return;
+    const w = keyWindow(key, ctx, needsByKey);
+    if (!w) return;
+    const k = norm(name);
+    if (!per.has(k)) per.set(k, { name, count: 0, minutes: 0, volants: 0, volantMinutes: 0 });
+    const r = per.get(k)!;
+    if (w.volant) { r.volants++; r.volantMinutes += w.end - w.start; } else { r.count++; r.minutes += w.end - w.start; }
+  });
+  const perTeacher = [...per.values()].sort((a, b) => a.name.localeCompare(b.name));
+  const covered = needs.filter(n => planning[n.key]).length;
+  const active = perTeacher.filter(r => byNameExists(ctx, r.name)).map(r => r.minutes);
+  return {
+    perTeacher,
+    unassignedTeachers: perTeacher.filter(r => r.count + r.volants === 0).map(r => r.name),
+    uncovered: uncovered || needs.filter(n => !planning[n.key]).map(need => ({ need, reasons: {} })),
+    needs: needs.length,
+    covered,
+    coverage: needs.length ? covered / needs.length : 1,
+    minMinutes: active.length ? Math.min(...active) : 0,
+    maxMinutes: active.length ? Math.max(...active) : 0,
+  };
+}
+
+const byNameExists = (ctx: PlanningContext, name: string) =>
+  ctx.teachers.some(t => norm(teacherName(t)) === norm(name) && !t.excludeFromAutoPlanning);
+
+/** Liste des surveillances d'un enseignant (pour convocations et contrôles). */
+export function teacherDuties(ctx: PlanningContext, name: string): Need[] {
+  const needsByKey = new Map(buildNeeds(ctx, ctx).map(n => [n.key, n]));
+  return Object.entries(ctx.planning)
+    .filter(([, v]) => v && norm(v) === norm(name))
+    .map(([k]) => keyWindow(k, ctx, needsByKey))
+    .filter((x): x is Need => !!x)
+    .sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start);
+}
+
+/** Occupations des examinateurs d'oral : surveillances de la session, autres sessions (hors jurys de la session). */
+export function examinerBusy(ctx: PlanningContext): Map<string, Busy[]> {
+  const busy = externalBusy({ ...ctx, oralConfig: undefined });
+  const needsByKey = new Map(buildNeeds(ctx, ctx).map(n => [n.key, n]));
+  Object.entries(ctx.planning).forEach(([key, name]) => {
+    if (!name) return;
+    const w = keyWindow(key, ctx, needsByKey);
+    if (!w) return;
+    const k = norm(name);
+    if (!busy.has(k)) busy.set(k, []);
+    busy.get(k)!.push({ date: w.date, start: w.start, end: w.end, label: `surveillance ${w.examName} (${w.room || 'volant'})` });
+  });
+  return busy;
+}

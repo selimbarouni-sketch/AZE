@@ -22,6 +22,11 @@ export function Configuration({ db, updateDb }: SectionProps) {
   };
 
   const handleConfigChange = (field: string, value: any) => {
+    const templated = ['Examen Blanc (DNB/BAC/EAF)', 'DNB Blanc', 'BAC Blanc', 'EAF Blanc'];
+    if (field === 'examType' && templated.includes(value) && db.exams.length > 0 &&
+        !confirm(`Le type « ${value} » remplace la liste des épreuves de la session par un modèle. Les surveillances déjà saisies (liées aux épreuves) deviendront incohérentes.\n\nOK : remplacer les épreuves\nAnnuler : ne rien changer`)) {
+      return;
+    }
     updateDb(prev => {
       let nextDb = {
         ...prev,
@@ -133,62 +138,9 @@ export function Configuration({ db, updateDb }: SectionProps) {
     }));
   };  return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-300">
-      <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-100">
-        <div className="flex items-center justify-between mb-6">
-          <div className="flex items-center gap-3">
-            <Plus className="text-emerald-600" size={24} />
-            <h3 className="text-xl font-bold text-slate-800 tracking-tight">Installation Rapide</h3>
-          </div>
-          <button 
-            onClick={() => {
-              if(!confirm("Cela va ajouter des élèves et professeurs de test. Continuer ?")) return;
-              updateDb(prev => ({
-                ...prev,
-                students: [
-                  ...prev.students,
-                  { id: 't1', nom: 'DUBOIS', prenom: 'Lucas', classe: 'Terminale A', sexe: 'M', tt: false, specialty1: 'Mathématiques', specialty2: 'NSI', specialty: 'Mathématiques', grades: {} },
-                  { id: 't2', nom: 'MARTIN', prenom: 'Emma', classe: 'Terminale A', sexe: 'F', tt: true, specialty1: 'Mathématiques', specialty2: 'SVT', specialty: 'Mathématiques', grades: {} },
-                  { id: 't3', nom: 'LEFEBVRE', prenom: 'Hugo', classe: 'Terminale B', sexe: 'M', tt: false, specialty1: 'HGGSP', specialty2: 'SES', specialty: 'HGGSP', grades: {} },
-                  { id: 't4', nom: 'MOREAU', prenom: 'Léa', classe: 'Terminale B', sexe: 'F', tt: false, specialty1: 'HLP', specialty2: 'LLCE', specialty: 'HLP', grades: {} },
-                  { id: 't5', nom: 'PETIT', prenom: 'Arthur', classe: 'Terminale C', sexe: 'M', tt: false, specialty1: 'PC', specialty2: 'Mathématiques', specialty: 'PC', grades: {} },
-                  { id: 's1', nom: 'GARCIA', prenom: 'Chloé', classe: '1ère 1', sexe: 'F', tt: false, grades: {} },
-                  { id: 's2', nom: 'ROUX', prenom: 'Nathan', classe: '1ère 1', sexe: 'M', tt: false, grades: {} },
-                  { id: 's3', nom: 'VINCENT', prenom: 'Zoe', classe: '1ère 2', sexe: 'F', tt: true, grades: {} },
-                  { id: 's4', nom: 'FOURNIER', prenom: 'Louis', classe: '1ère 2', sexe: 'M', tt: false, grades: {} },
-                  { id: 's5', nom: 'DURAND', prenom: 'Jade', classe: '1ère 3', sexe: 'F', tt: false, grades: {} },
-                  { id: 's6', nom: 'MULLER', prenom: 'Enzo', classe: '1ère 3', sexe: 'M', tt: false, grades: {} },
-                  { id: 'f1', nom: 'LAMBERT', prenom: 'Manon', classe: '2nde 1', sexe: 'F', tt: false, grades: {} },
-                  { id: 'f2', nom: 'BERNARD', prenom: 'Axel', classe: '2nde 1', sexe: 'M', tt: false, grades: {} },
-                  { id: 'f3', nom: 'THOMAS', prenom: 'Sarah', classe: '2nde 2', sexe: 'F', tt: false, grades: {} },
-                  { id: 'f4', nom: 'BONNET', prenom: 'Tom', classe: '2nde 2', sexe: 'M', tt: true, grades: {} },
-                  { id: 'f5', nom: 'MICHEL', prenom: 'Louna', classe: '2nde 3', sexe: 'F', tt: false, grades: {} },
-                  { id: 'f6', nom: 'RICHARD', prenom: 'Rayan', classe: '2nde 3', sexe: 'M', tt: false, grades: {} },
-                  { id: 'f7', nom: 'HENRY', prenom: 'Inès', classe: '2nde 4', sexe: 'F', tt: false, grades: {} },
-                  { id: 'f8', nom: 'BOUTIN', prenom: 'Marius', classe: '2nde 4', sexe: 'M', tt: false, grades: {} },
-                  { id: 'f9', nom: 'FONTAINE', prenom: 'Alice', classe: '2nde 5', sexe: 'F', tt: false, grades: {} }
-                ],
-                teachers: [
-                  ...prev.teachers,
-                  { id: 'p1', nom: 'BAROUNI', prenom: 'Selim', civ: 'M.', matiere: 'Mathématiques', availability: 'full', availabilitySlots: [] },
-                  { id: 'p2', nom: 'ZIDANE', prenom: 'Zinedine', civ: 'M.', matiere: 'EPS', availability: 'full', availabilitySlots: [] },
-                  { id: 'p3', nom: 'CURIE', prenom: 'Marie', civ: 'Mme', matiere: 'PC', availability: 'full', availabilitySlots: [] },
-                  { id: 'p4', nom: 'MOLIERE', prenom: 'Jean-Baptiste', civ: 'M.', matiere: 'Français', availability: 'full', availabilitySlots: [] },
-                  { id: 'p5', nom: 'NAPOLEON', prenom: 'Bonaparte', civ: 'M.', matiere: 'Histoire-Géo', availability: 'full', availabilitySlots: [] },
-                  { id: 'p6', nom: 'DA VINCI', prenom: 'Leonardo', civ: 'M.', matiere: 'Arts Plastiques', availability: 'full', availabilitySlots: [] },
-                  { id: 'p7', nom: 'LOVELACE', prenom: 'Ada', civ: 'Mme', matiere: 'NSI', availability: 'full', availabilitySlots: [] },
-                  { id: 'p8', nom: 'VOLTAIRE', prenom: 'François', civ: 'M.', matiere: 'Philosophie', availability: 'full', availabilitySlots: [] },
-                  { id: 'p9', nom: 'PASTEUR', prenom: 'Louis', civ: 'M.', matiere: 'SVT', availability: 'full', availabilitySlots: [] },
-                  { id: 'p10', nom: 'HUGO', prenom: 'Victor', civ: 'M.', matiere: 'Français', availability: 'full', availabilitySlots: [] }
-                ]
-              }));
-              alert("20 élèves et 10 professeurs de test ajoutés avec succès !");
-            }}
-            className="flex items-center gap-2 px-4 py-2 bg-emerald-600 text-white rounded-xl text-xs font-bold hover:bg-emerald-700 transition-all shadow-lg shadow-emerald-100"
-          >
-            <Users size={16} />
-            Générer données de test (Élèves & Profs)
-          </button>
-        </div>
+      <div className="p-4 rounded-2xl border border-sky-200 bg-sky-50 text-sm text-sky-900">
+        Données d'essai : utilisez <strong>Aide &gt; Jeu de test</strong> (jeu complet DNB, bac et EAF, sans mélange avec vos données).
+        La sauvegarde et la restauration du projet se font avec les boutons en bas de chaque page.
       </div>
 
       <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-100">
@@ -797,89 +749,6 @@ export function Configuration({ db, updateDb }: SectionProps) {
               ))}
             </tbody>
           </table>
-        </div>
-      </div>
-      <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-100">
-        <div className="flex items-center gap-3 mb-6">
-          <Download className="text-indigo-600" size={24} />
-          <h3 className="text-xl font-bold text-slate-800 tracking-tight">Mode Hors Ligne & Export</h3>
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-          <div className="p-6 bg-slate-50 rounded-[2rem] border border-slate-100">
-             <p className="text-xs font-black text-slate-400 uppercase tracking-[0.2em] mb-3">Fonctionnement</p>
-             <p className="text-sm text-slate-600 leading-relaxed">
-               Gestion Examen BAROUNI est une application <strong>100% locale</strong>. Toutes vos données sont stockées de manière sécurisée dans la mémoire de votre navigateur (LocalStorage). 
-               Aucune donnée ne quitte votre ordinateur.
-             </p>
-             <div className="mt-4 flex items-center gap-2 text-emerald-600 font-bold text-xs uppercase tracking-widest">
-                <CheckCircle size={14} />
-                Prêt pour le travail sans connexion
-             </div>
-          </div>
-          <div className="space-y-4">
-             <p className="text-xs font-black text-slate-400 uppercase tracking-[0.2em]">Travailler 100% Hors Ligne</p>
-             <p className="text-sm text-slate-500">
-               Pour installer l'application sur un ordinateur sans internet, suivez le guide ci-dessous.
-             </p>
-             
-             <div className="p-4 bg-amber-50 rounded-2xl border border-amber-100 mb-4">
-                <h4 className="text-xs font-bold text-amber-800 uppercase mb-2 flex items-center gap-2">
-                   <Clock size={14} /> Guide d'installation rapide
-                </h4>
-                <ol className="text-[11px] text-amber-900 space-y-1 list-decimal ml-4">
-                   <li>Installez <b>Node.js</b> (LTS) depuis nodejs.org</li>
-                   <li>Exportez ce projet en <b>ZIP</b> (Menu Settings en haut)</li>
-                   <li>Extrayez le ZIP et ouvrez un terminal dans le dossier</li>
-                   <li>Lancez <code>npm install</code> puis <code>npm run dev</code></li>
-                </ol>
-             </div>
-
-             <button 
-                onClick={() => {
-                  const d = new Date();
-                  const filename = `Gestion_Examen_BAROUNI_Backup_${d.toISOString().slice(0,10)}.json`;
-                  const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
-                  const url = URL.createObjectURL(blob);
-                  const a = document.createElement('a');
-                  a.href = url;
-                  a.download = filename;
-                  a.click();
-                  URL.revokeObjectURL(url);
-                }}
-                className="w-full flex items-center justify-center gap-2 bg-indigo-600 text-white py-3 px-6 rounded-2xl font-bold hover:bg-indigo-700 transition-all shadow-lg shadow-indigo-100"
-             >
-                <Save size={18} />
-                Exporter ma base de données (.json)
-             </button>
-             <button 
-                onClick={() => {
-                  const input = document.createElement('input');
-                  input.type = 'file';
-                  input.accept = 'application/json';
-                  input.onchange = (e: any) => {
-                    const file = e.target.files[0];
-                    if (file) {
-                      const reader = new FileReader();
-                      reader.onload = (ev) => {
-                        try {
-                          const data = JSON.parse(ev.target?.result as string);
-                          if (confirm("Attention : cela va écraser vos données actuelles. Continuer ?")) {
-                            updateDb(() => data);
-                            alert("Base de données restaurée avec succès !");
-                          }
-                        } catch(err) { alert("Erreur lors de la lecture du fichier."); }
-                      };
-                      reader.readAsText(file);
-                    }
-                  };
-                  input.click();
-                }}
-                className="w-full flex items-center justify-center gap-2 bg-white text-indigo-600 border border-indigo-200 py-3 px-6 rounded-2xl font-bold hover:bg-indigo-50 transition-all font-mono text-[10px]"
-             >
-                <Upload size={14} />
-                Restaurer une sauvegarde (.json)
-             </button>
-          </div>
         </div>
       </div>
     </div>

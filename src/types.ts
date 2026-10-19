@@ -55,6 +55,11 @@ export interface Config {
   theme?: 'azure' | 'organic' | 'nordic' | 'soft' | 'slate' | 'midnight' | 'menthe' | 'neige' | 'olive' | 'sepia';
   headTitle?: "Le Principal" | "La Principale" | "Le Proviseur" | "La Proviseure" | "Le Chef d'Établissement" | "La Cheffe d'Établissement";
   printDate?: string;
+  nbVolants?: number;
+  /** Pause minimale (min) entre deux surveillances d'un même enseignant. */
+  minBreakBetweenSurv?: number;
+  /** Interdire de surveiller une épreuve de sa propre discipline (règle historique). */
+  ruleNoOwnSubject?: boolean;
 }
 
 export interface Slot {
@@ -79,6 +84,10 @@ export interface Exam {
   category?: 'DNB' | 'BAC' | 'EAF' | 'Autre';
   forcedRoom?: string;
   excludeFromAutoPlanning?: boolean;
+  /** Identifiant stable (attribué par la migration). */
+  id?: string;
+  /** Discipline de l'épreuve, utilisée par la règle « pas de surveillance dans sa propre discipline ». */
+  discipline?: string;
 }
 
 export interface Student {
@@ -99,6 +108,12 @@ export interface Student {
   specialty2?: string;
   specialtyChoice?: Record<string, string>; // Maps date string or exam index to specialty name
   profRepetiteur?: string;
+  /** Identifiant établissement (INE…) conservé tel quel à l'import. */
+  ine?: string;
+  /** Inscriptions explicites (identifiants d'épreuves). Si défini, remplace les règles automatiques. */
+  epreuves?: string[];
+  /** Épreuves dont le candidat est dispensé. */
+  dispenses?: string[];
 }
 
 export interface Room {
@@ -110,6 +125,8 @@ export interface Room {
   nbSurv?: number;
   isSpecial?: boolean;
   layoutCols?: number;
+  accessible?: boolean;
+  contraintes?: string;
 }
 
 export interface Teacher {
@@ -121,6 +138,12 @@ export interface Teacher {
   noHSE?: boolean;
   availability?: 'full' | 'morning' | 'afternoon';
   availabilitySlots?: { date: string; start: string; end: string }[];
+  unavailabilitySlots?: { date: string; start: string; end: string; motif?: string }[];
+  maxSurveillances?: number;
+  classes?: string[];
+  fonctions?: string;
+  excludeFromAutoPlanning?: boolean;
+  email?: string;
 }
 
 export interface CorrectorSetting {
@@ -175,6 +198,54 @@ export interface ExamDataset {
   };
   locked: Record<string, boolean>;
   specialtyTLE?: Record<string, string[]>;
+  /** Affectations de surveillance verrouillées (clé de planning). */
+  planningLocks?: Record<string, boolean>;
+  /** Candidats dont la salle est verrouillée. */
+  distributionLocks?: Record<string, boolean>;
+  session?: SessionMeta;
+  incidents?: Incident[];
+}
+
+export type SessionStatus = 'brouillon' | 'preparation' | 'valide' | 'publie' | 'termine' | 'archive';
+
+export interface SessionMeta {
+  label: string;
+  year: string;
+  examType: 'DNB' | 'BAC' | 'EAF' | 'MIXTE';
+  status: SessionStatus;
+  startDate?: string;
+  endDate?: string;
+  /** Empreintes des convocations au moment de la publication. */
+  publishedFingerprints?: { students: Record<string, string>; teachers: Record<string, string> };
+  publishedAt?: string;
+  publishedBy?: string;
+  derogations?: { checkId: string; justification: string; by: string; at: string }[];
+  documentsGeneratedAt?: Record<string, string>;
+  /** Empreintes des convocations lors de leur dernière génération. */
+  generatedFingerprints?: { students: Record<string, string>; teachers: Record<string, string> };
+}
+
+export interface Incident {
+  id: string;
+  date: string;
+  type: 'absence' | 'retard' | 'incident' | 'amenagement';
+  studentId?: string;
+  teacherName?: string;
+  examIdx?: number;
+  description: string;
+  createdAt: string;
+  createdBy: string;
+}
+
+export type UserRole = 'admin' | 'direction' | 'secretariat' | 'consultation';
+
+export interface AuditEntry {
+  at: string;
+  by: string;
+  role: UserRole;
+  dataset: string;
+  action: string;
+  details?: string;
 }
 
 export interface DB extends ExamDataset {
@@ -186,5 +257,11 @@ export interface DB extends ExamDataset {
     activeDataset: string;
     locked: Record<string, boolean>; // Global locks if needed
     isAdmin: boolean;
+    currentUser?: string;
+    currentRole?: UserRole;
+    /** Menu réduit aux étapes principales (par défaut). */
+    simpleMode?: boolean;
   };
+  audit?: AuditEntry[];
+  schemaVersion?: number;
 }

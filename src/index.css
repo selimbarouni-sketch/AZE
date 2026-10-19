@@ -152,3 +152,11 @@
 .editor-container .ql-editor p {
   margin-bottom: 0.5em;
 }
+
+/* Impression : uniquement le contenu de la page (guide, tableaux) */
+@media print {
+  aside, .no-print { display: none !important; }
+  body, html, #root, main, main > div { height: auto !important; overflow: visible !important; }
+  main > div { padding: 0 !important; }
+  .break-inside-avoid { break-inside: avoid; }
+}

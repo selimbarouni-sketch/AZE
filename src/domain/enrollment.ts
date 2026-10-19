@@ -1,0 +1,125 @@
+/**
+ * Inscriptions des candidats aux épreuves et calcul de leurs horaires réels.
+ *
+ * Reprend exactement les règles historiques de l'application (niveau de classe,
+ * catégorie d'épreuve, spécialités de Terminale, durée selon la spécialité choisie)
+ * et ajoute les inscriptions explicites (`student.epreuves`) et les dispenses.
+ */
+import { Exam, Student } from '../types';
+import { getComputedSlots, getLevelRank, timeToMin } from '../lib/utils';
+
+export type SlotType = 'std' | 'tt';
+
+export interface TimeWindow {
+  date: string;
+  start: number; // minutes depuis minuit
+  end: number;
+  slotIdx: number;
+  type: SlotType;
+}
+
+/** Conversion « HH:MM » → minutes, tolérante aux valeurs vides. */
+export const timeToMinSafe = (t?: string): number => (t && /^\d{1,2}:\d{2}/.test(t) ? timeToMin(t) : 0);
+
+export const fmtMin = (m: number): string =>
+  `${Math.floor(m / 60).toString().padStart(2, '0')}h${(m % 60).toString().padStart(2, '0')}`;
+
+export const fmtHHMM = (m: number): string =>
+  `${Math.floor(m / 60).toString().padStart(2, '0')}:${(m % 60).toString().padStart(2, '0')}`;
+
+export function overlaps(a: { date: string; start: number; end: number }, b: { date: string; start: number; end: number }): boolean {
+  return a.date === b.date && Math.max(a.start, b.start) < Math.min(a.end, b.end);
+}
+
+export const isTT = (s: Student) => !!(s.tt || s.tiersTemps);
+
+export const studentType = (s: Student): SlotType => (isTT(s) ? 'tt' : 'std');
+
+/** L'élève passe-t-il cette épreuve ? */
+export function takesExam(student: Student, exam: Exam): boolean {
+  if (exam.id && student.dispenses?.includes(exam.id)) return false;
+  if (student.epreuves && student.epreuves.length > 0) {
+    return !!exam.id && student.epreuves.includes(exam.id);
+  }
+  const level = getLevelRank(student.classe);
+  const cat = (exam.category || '').toUpperCase();
+  if (level === 10 && cat !== 'DNB') return false;
+  if (level === 20 && cat !== 'EAF') return false;
+  if (level === 30 && cat !== 'BAC') return false;
+  // Niveaux sans examen (2nde, collège hors 3e) : aucune épreuve
+  if (level !== 10 && level !== 20 && level !== 30) return false;
+  // La dictée DNB ne figure pas sur les convocations (règle historique)
+  if (cat === 'DNB' && exam.name.toLowerCase().includes('dictée')) return false;
+  if (level === 30 && student.specialtyChoice && student.specialtyChoice[exam.name]) return true;
+  if (level === 30 && exam.specialty) {
+    const s1 = (student.specialty1 || '').toUpperCase().trim();
+    const s2 = (student.specialty2 || '').toUpperCase().trim();
+    const ex = exam.specialty.toUpperCase().trim();
+    if (ex && ex !== s1 && ex !== s2) return false;
+  }
+  return true;
+}
+
+/** Durée propre à la spécialité choisie (règle historique des convocations). */
+export function specialtyDuration(student: Student, exam: Exam): number | undefined {
+  if (getLevelRank(student.classe) !== 30) return undefined;
+  const choice = student.specialtyChoice?.[exam.name];
+  if (!choice) return undefined;
+  const c = choice.toLowerCase().trim();
+  let d: number | undefined;
+  if (c.includes('svt') || c.includes('pc') || c.includes('physique') || c.includes('chimie') || c.includes('nsi')) d = 210;
+  else if (c.includes('math') || c.includes('philo') || c.includes('hggsp') || c.includes('ses') || c.includes('llce')) d = 240;
+  if (d === undefined) return undefined;
+  return isTT(student) ? Math.round(d * 1.333) : d;
+}
+
+/** Créneaux de l'épreuve pour un type de candidat (sans surcharge de durée). */
+export function examWindows(exam: Exam, type: SlotType, durationOverride?: number): TimeWindow[] {
+  if (!exam.date || !exam.time) return [];
+  return getComputedSlots(exam, type, durationOverride).map((s: any) => ({
+    date: exam.date,
+    start: timeToMin(s.start),
+    end: timeToMin(s.end),
+    slotIdx: s.originalIdx ?? 0,
+    type,
+  }));
+}
+
+/** Horaires réels d'un candidat pour une épreuve (vide s'il ne la passe pas). */
+export function candidateWindows(student: Student, exam: Exam): TimeWindow[] {
+  if (!takesExam(student, exam)) return [];
+  return examWindows(exam, studentType(student), specialtyDuration(student, exam));
+}
+
+/** Index élève → salle à partir de la répartition historique (salle unique par session). */
+export function roomIndex(distribution: Record<string, Student[]>): Map<string, string> {
+  const idx = new Map<string, string>();
+  Object.entries(distribution || {}).forEach(([room, list]) => {
+    (list || []).forEach(s => {
+      if (!idx.has(s.id)) idx.set(s.id, room);
+    });
+  });
+  return idx;
+}
+
+/** Salle où le candidat compose une épreuve (salle forcée prioritaire). */
+export function seatFor(studentId: string, exam: Exam, rooms: Map<string, string>): string | undefined {
+  return exam.forcedRoom || rooms.get(studentId);
+}
+
+/** Pic d'occupation simultanée d'une liste d'intervalles d'une même journée. */
+export function peakOccupancy(intervals: { start: number; end: number }[]): { peak: number; at: number } {
+  const events: [number, number][] = [];
+  intervals.forEach(i => {
+    events.push([i.start, 1]);
+    events.push([i.end, -1]);
+  });
+  // Les fins avant les débuts à instant égal (intervalles semi-ouverts)
+  events.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  let cur = 0, peak = 0, at = 0;
+  for (const [t, d] of events) {
+    cur += d;
+    if (cur > peak) { peak = cur; at = t; }
+  }
+  return { peak, at };
+}

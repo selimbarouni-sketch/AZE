@@ -1,10 +1,14 @@
 import React, { useState, useMemo } from 'react';
 import { DB, Teacher, Exam, Slot } from '../../types';
-import { Calendar, HelpCircle, UserCheck, Trash2, FileText, LayoutGrid, Wand2, AlertTriangle, Printer, Search } from 'lucide-react';
+import { Calendar, HelpCircle, UserCheck, Trash2, FileText, LayoutGrid, Wand2, AlertTriangle, Printer, Search, Lock, Unlock } from 'lucide-react';
 import { cn, getComputedSlots, toMin, addMinutes, DEFAULT_TEACHER_INFO, renderRichText, getLevelRank } from '../../lib/utils';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import ReactQuill from 'react-quill-new';
+import { generateSurveillance } from '../../domain/surveillance';
+import { contextFromDb } from '../../domain/context';
+import { isFrozen, withAudit } from '../../domain/store';
+import { markGenerated } from '../../lib/reports';
 
 interface SectionProps {
   db: DB;
@@ -24,7 +28,8 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
   };
 
   const [nbSurveillants, setNbSurveillants] = useState(db.config.nbSurv);
-  const [nbVolants, setNbVolants] = useState(2);
+  const nbVolants = db.config.nbVolants ?? 2;
+  const setNbVolants = (n: number) => updateDb(prev => ({ ...prev, config: { ...prev.config, nbVolants: n } }));
   const [showAllDays, setShowAllDays] = useState(false);
   const [teacherSearch, setTeacherSearch] = useState('');
   const [catFilter, setCatFilter] = useState<'ALL' | 'DNB' | 'EAF' | 'BAC'>('ALL');
@@ -619,6 +624,7 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
     });
 
     doc.save(`Convocations_Surveillants_${db.config.examType}.pdf`);
+    updateDb(markGenerated('convocations-surveillants'));
   };
 
   const generateSynthesisPDF = () => {
@@ -770,6 +776,10 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
   };
 
   const handleSurvChange = (key: string, teacherName: string) => {
+    if (db.planningLocks?.[key]) {
+      alert("Cette affectation est verrouillée. Déverrouillez-la avant de la modifier.");
+      return;
+    }
     updateDb(prev => ({
       ...prev,
       planning: {
@@ -777,6 +787,41 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
         [key]: teacherName
       }
     }));
+  };
+
+  const toggleLock = (key: string) => {
+    updateDb(prev => {
+      const locks = { ...(prev.planningLocks || {}) };
+      if (locks[key]) delete locks[key]; else locks[key] = true;
+      return { ...prev, planningLocks: locks };
+    });
+  };
+
+  /** Moteur d'affectation (src/domain/surveillance.ts) : aperçu puis confirmation. */
+  const runSurveillanceEngine = (mode: 'completer' | 'reequilibrer') => {
+    if (db.teachers.length === 0) {
+      alert("Veuillez d'abord ajouter des professeurs.");
+      return;
+    }
+    if (isFrozen(db.session) && !confirm("Cette session est publiée : toute modification rendra des convocations obsolètes. Continuer ?")) return;
+    const res = generateSurveillance(contextFromDb(db), { mode });
+    const r = res.report;
+    const msg = [
+      mode === 'completer' ? 'Générer les surveillances' : 'Rééquilibrer les surveillances (verrous conservés)',
+      '',
+      `Modifications proposées : ${res.changes.length}`,
+      `Couverture : ${Math.round(r.coverage * 100)} % (${r.covered}/${r.needs} postes)`,
+      `Postes impossibles à couvrir : ${r.uncovered.length}`,
+      `Charge par enseignant : ${Math.round(r.minMinutes / 60 * 10) / 10} h à ${Math.round(r.maxMinutes / 60 * 10) / 10} h`,
+      '',
+      'Le détail (conflits, enseignants non affectés) est dans Planifier > Surveillances : génération.',
+      res.changes.length ? 'Appliquer ces modifications ?' : '',
+    ].join('\n');
+    if (!res.changes.length) { alert(msg + "\nAucune modification n'est nécessaire."); return; }
+    if (!confirm(msg)) return;
+    updateDb(prev => withAudit({ ...prev, planning: res.planning },
+      mode === 'completer' ? 'Génération des surveillances' : 'Rééquilibrage des surveillances',
+      `${res.changes.length} modification(s), couverture ${Math.round(r.coverage * 100)} %`));
   };
 
   const getFilteredTeachersForChoice = (exam: Exam, type: 'std' | 'tt', slotIdx: number, currentKey: string, currentVal: string) => {
@@ -1097,199 +1142,8 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
              </button>
 
              <button 
-                onClick={() => {
-                  const teachers = [...db.teachers].sort(() => Math.random() - 0.5);
-                  if (teachers.length === 0) {
-                    alert("Veuillez d'abord ajouter des professeurs.");
-                    return;
-                  }
-
-                  updateDb(prev => {
-                    const newPlanning = { ...prev.planning };
-                    
-                    // 1. Clean assignments for Mme ADDAD and Mme HAJ YEDDER from non-Philosophy exams
-                    // (Unless the user specifically manually assigned them, but the request was to 'correct' them)
-                    Object.entries(newPlanning).forEach(([key, name]) => {
-                      if (name) {
-                        const n = (name as string).toUpperCase();
-                        if (n.includes('ADDAD') || n.includes('HAJ YEDDER')) {
-                          const [examIdxStr] = key.split('_');
-                          const exam = prev.exams[parseInt(examIdxStr)];
-                          if (exam && !exam.excludeFromAutoPlanning) {
-                            delete newPlanning[key];
-                          }
-                        }
-                      }
-                    });
-
-                    // 2. We need a workload that INCLUDES volants for balancing purposes during auto-planning
-                    const balancingWorkload: Record<string, number> = {};
-                    prev.teachers.forEach(t => balancingWorkload[`${t.nom} ${t.prenom}`] = 0);
-                    
-                    // Initial calculation from existing/cleaned planning
-                    Object.entries(newPlanning).forEach(([key, name]) => {
-                      if (!name) return;
-                      const parts = key.split('_');
-                      const examIdx = parseInt(parts[0]);
-                      const exam = prev.exams[examIdx];
-                      if (!exam) return;
-                      
-                      let type: string;
-                      let sIdx: number;
-                      const isVolant = parts[1] === 'VOLANT';
-                      if (isVolant) return; // Don't count volants in balancing as requested
-
-                      if (parts.length === 5) {
-                        type = parts[2];
-                        sIdx = parseInt(parts[3]);
-                      } else {
-                        type = parts[2];
-                        sIdx = parseInt(parts[3]);
-                      }
-                      
-                      const slots = getComputedSlots(exam, type as 'std' | 'tt');
-                      const slot = slots.find(s => s.originalIdx === sIdx);
-                      if (slot) {
-                         balancingWorkload[name as string] = (balancingWorkload[name as string] || 0) + (toMin(slot.end) - toMin(slot.start));
-                      }
-                    });
-                    
-                    // Identify the first day of exams
-                    const sortedDates = [...new Set(prev.exams.map(e => e.date))].sort();
-                    const firstDay = sortedDates[0];
-
-                    prev.exams.forEach((exam, examIdx) => {
-                      if (exam.excludeFromAutoPlanning) return;
-                      
-                      const exCat = (exam.category || "").toUpperCase();
-
-                      const rooms = sortedRooms.filter(room => {
-                        if (room.isSpecial) return false;
-                        
-                        // Restrict rooms based on exam level
-                        const students = prev.distribution[room.nom] || [];
-                        const has3eme = students.some(s => (s.classe || "").includes('3'));
-                        const hasTerm = students.some(s => (s.classe || "").includes('T') || (s.classe || "").includes('TERM'));
-                        const has1ere = students.some(s => (s.classe || "").includes('1'));
-
-                        if (exCat === 'DNB') return has3eme;
-                        if (exCat === 'BAC') return hasTerm;
-                        if (exCat === 'EAF') return has1ere;
-                        
-                        // If no students and no specific category, we avoid using it automatically
-                        // to prevent assigning teachers to empty rooms of other levels
-                        return false; 
-                      });
-
-                      ['std', 'tt'].forEach(type => {
-                        const slots = getComputedSlots(exam, type as 'std' | 'tt');
-                        slots.forEach((slot, sIdx) => {
-                          const originalSlotIdx = slot.originalIdx || 0;
-                          
-                          rooms.filter(r => (type === 'tt' && (r.isTT || r.isAmen)) || (type === 'std' && !r.isTT && !r.isAmen)).forEach(room => {
-                            const roomSurvLimit = room.nbSurv || prev.config.nbSurv;
-                            for (let survIdx = 0; survIdx < roomSurvLimit; survIdx++) {
-                              const key = `${examIdx}_${room.nom}_${type}_${originalSlotIdx}_${survIdx}`;
-                              if (newPlanning[key]) continue; 
-
-                              const getTeacherScore = (teacher: Teacher, exam: Exam) => {
-                                let score = 0;
-                                const mat = (teacher.matiere || "").toUpperCase();
-                                const exName = (exam.name || "").toUpperCase();
-                                const exCat = (exam.category || "").toUpperCase();
-                            
-                                // Level matching preference (Vastly increased score)
-                                if (exCat === 'DNB' || exName.includes('3EME') || exName.includes('3E') || exName.includes('3°')) {
-                                    if (mat.includes('3EME') || mat.includes('3E') || mat.includes('3°')) score += 100;
-                                }
-                                if (exCat === 'BAC' || exName.includes('TLE') || exName.includes('TERM')) {
-                                    if (mat.includes('TLE') || mat.includes('TERM') || mat.includes('T°')) score += 100;
-                                }
-                                if (exCat === 'EAF' || exName.includes('1ERE') || exName.includes('PREMIERE')) {
-                                    if (mat.includes('1ERE') || mat.includes('1E') || mat.includes('1°')) score += 100;
-                                }
-                            
-                                // Subject matching preference
-                                const subjects = ['FRANCAIS', 'MATH', 'HISTOIRE', 'GEO', 'SCIENCES', 'ANGLAIS', 'ESPAGNOL', 'ARABE', 'PHILO', 'SVT', 'PHYSIQUE', 'CHIMIE', 'EPS', 'MUSIQUE', 'ARTS'];
-                                subjects.forEach(s => {
-                                    if (exName.includes(s) && mat.includes(s)) score += 50;
-                                });
-                            
-                                return score;
-                              };
-
-                              const sortedTeachers = [...teachers]
-                                .filter(t => {
-                                    const tName = `${t.nom} ${t.prenom}`.toUpperCase();
-                                    // Exclude them from auto-planning so user can manage them manually as requested
-                                    return !tName.includes('ADDAD') && !tName.includes('HAJ YEDDER');
-                                })
-                                .sort((a, b) => {
-                                    const nameA = `${a.nom} ${a.prenom}`;
-                                    const nameB = `${b.nom} ${b.prenom}`;
-
-                                    const conflictA = getTeacherConflict(nameA, examIdx, type as 'std' | 'tt', originalSlotIdx, key, newPlanning);
-                                    const conflictB = getTeacherConflict(nameB, examIdx, type as 'std' | 'tt', originalSlotIdx, key, newPlanning);
-                                    
-                                    if (conflictA && !conflictB) return 1;
-                                    if (!conflictA && conflictB) return -1;
-                                    
-                                    const scoreA = getTeacherScore(a, exam);
-                                    const scoreB = getTeacherScore(b, exam);
-                                    if (scoreA !== scoreB) return scoreB - scoreA;
-                                    
-                                    return (balancingWorkload[nameA] || 0) - (balancingWorkload[nameB] || 0);
-                                });
-
-                      const selected = sortedTeachers[0];
-                      if (selected) {
-                        const selectedName = `${selected.nom} ${selected.prenom}`;
-                        if (!getTeacherConflict(selectedName, examIdx, type as 'std' | 'tt', originalSlotIdx, key, newPlanning)) {
-                          newPlanning[key] = selectedName;
-                          balancingWorkload[selectedName] = (balancingWorkload[selectedName] || 0) + (toMin(slot.end) - toMin(slot.start));
-                        }
-                      }
-                    }
-                  });
-
-                          // Auto-assign Volants (Skip if exam should not have volants like Philosophy)
-                          if (!exam.excludeFromAutoPlanning) {
-                            for (let vIdx = 0; vIdx < nbVolants; vIdx++) {
-                               const vKey = `${examIdx}_VOLANT_${originalSlotIdx}_${vIdx}`;
-                               if (newPlanning[vKey]) continue;
-                               const sortedTeachers = [...teachers]
-                                  .filter(t => {
-                                      const tName = `${t.nom} ${t.prenom}`.toUpperCase();
-                                      return !tName.includes('ADDAD') && !tName.includes('HAJ YEDDER');
-                                  })
-                                  .sort((a, b) => {
-                                  const nameA = `${a.nom} ${a.prenom}`;
-                                  const nameB = `${b.nom} ${b.prenom}`;
-                                  const conflictA = getTeacherConflict(nameA, examIdx, 'std', originalSlotIdx, vKey, newPlanning);
-                                  const conflictB = getTeacherConflict(nameB, examIdx, 'std', originalSlotIdx, vKey, newPlanning);
-                                  
-                                  if (conflictA && !conflictB) return 1;
-                                  if (!conflictA && conflictB) return -1;
-                                  
-                                  return (balancingWorkload[nameA] || 0) - (balancingWorkload[nameB] || 0);
-                               });
-                               const selected = sortedTeachers[0];
-                               if (selected) {
-                                 const selectedName = `${selected.nom} ${selected.prenom}`;
-                                 if (!getTeacherConflict(selectedName, examIdx, 'std', originalSlotIdx, vKey, newPlanning)) {
-                                   newPlanning[vKey] = selectedName;
-                                   // Volants do not count in total surveillance hours as per user request
-                                 }
-                               }
-                            }
-                          }
-                        });
-                      });
-                    });
-                    return { ...prev, planning: newPlanning };
-                  });
-                  alert("Auto-Planning généré avec succès !");
-                }}
+                onClick={() => runSurveillanceEngine('completer')}
+                title="Complète les postes vacants sans modifier les affectations existantes"
                 className="flex items-center gap-2 bg-indigo-600 text-white px-5 py-2.5 rounded-xl font-bold hover:bg-indigo-700 transition-all shadow-md shadow-indigo-100 active:scale-95 text-xs"
               >
                 <Wand2 size={16} />
@@ -1297,130 +1151,8 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
              </button>
 
              <button 
-                onClick={() => {
-                  updateDb(prev => {
-                     const newPlanning = { ...prev.planning };
-                     
-                     // Helper to calculate workload specifically for this session
-                     const getWorkload = (plan: Record<string, string>) => {
-                        const wl: Record<string, number> = {};
-                        const teacherSlotsDurations: Record<string, Record<string, number>> = {};
-
-                        prev.teachers.forEach(t => {
-                           const name = `${t.nom} ${t.prenom}`;
-                           wl[name] = 0;
-                            teacherSlotsDurations[name] = {};
-                        });
-
-                        Object.entries(plan).forEach(([key, name]) => {
-                           if (!name || key.includes('VOLANT')) return;
-                           const parts = key.split('_');
-                           const eIdx = parseInt(parts[0]);
-                           const exam = prev.exams[eIdx];
-                           if (!exam || exam.excludeFromAutoPlanning) return;
-                           const type = parts[2] as 'std' | 'tt';
-                           const sIdx = parseInt(parts[3]);
-                           const slots = getComputedSlots(exam, type);
-                           const slot = slots.find(s => s.originalIdx === sIdx);
-                           if (slot && teacherSlotsDurations[name]) {
-                             const slotKey = `${exam.date}_${slot.start}`;
-                             const duration = toMin(slot.end) - toMin(slot.start);
-                             teacherSlotsDurations[name][slotKey] = Math.max(teacherSlotsDurations[name][slotKey] || 0, duration);
-                           }
-                        });
-
-                        // Add repetitive workload to balancing
-                        prev.students.filter(s => s.profRepetiteur).forEach(student => {
-                           const fullName = student.profRepetiteur?.trim().toUpperCase();
-                           if (!fullName) return;
-                            const tKey = Object.keys(teacherSlotsDurations).find(k => k.toUpperCase() === fullName);
-                           if (!tKey) return;
-
-                           prev.exams.forEach((exam, examIdx) => {
-                              const studentLevel = getLevelRank(student.classe);
-                              const exCat = (exam.category || "").toUpperCase();
-                              let takesExam = false;
-                              if (studentLevel === 10 && exCat === 'DNB') takesExam = true;
-                              if (studentLevel === 20 && exCat === 'EAF') takesExam = true;
-                              if (studentLevel === 30 && exCat === 'BAC') {
-                                 if (!exam.specialty) takesExam = true;
-                                 else if (student.specialty1 === exam.specialty || student.specialty2 === exam.specialty) takesExam = true;
-                              }
-                              if (!takesExam) return;
-
-                              const type = student.tt ? 'tt' : 'std';
-                              const slots = getComputedSlots(exam, type);
-                              slots.forEach(slot => {
-                                const slotIdx = slot.originalIdx ?? 0;
-                                const slotKey = `${exam.date}_${slot.start}`;
-                                
-                                const duration = toMin(slot.end) - toMin(slot.start);
-                                teacherSlotsDurations[tKey][slotKey] = Math.max(teacherSlotsDurations[tKey][slotKey] || 0, duration);
-                              });
-                           });
-                        });
-
-                         Object.keys(wl).forEach(name => {
-                            wl[name] = Object.values(teacherSlotsDurations[name]).reduce((a, b) => a + b, 0);
-                         });
-                         return wl;
-                     };
-
-                     let wl = getWorkload(newPlanning);
-                     let totalMin = Object.values(wl).reduce((a: number, b: number) => a + b, 0);
-                     let avgMin = totalMin / (prev.teachers.length || 1);
-                     
-                     let changes = 0;
-                     const maxIterations = 200;
-                     
-                     for(let iter=0; iter < maxIterations; iter++) {
-                        const sorted = Object.entries(wl).sort((a, b) => b[1] - a[1]);
-                        let madeChange = false;
-                        
-                        // Try to swap from most overworked to most underworked
-                        for(let i=0; i < sorted.length; i++) {
-                           const [overworkedName, overDur] = sorted[i];
-                           if (overDur < avgMin + 30) break; // If current top is close to average, stop
-
-                           // Find an assignment to swap
-                           const assignments = Object.entries(newPlanning).filter(([k, v]) => v === overworkedName && !k.includes('VOLANT'));
-                           for(const [key, name] of assignments) {
-                              const parts = key.split('_');
-                              const eIdx = parseInt(parts[0]);
-                              const type = parts[2] as 'std' | 'tt';
-                              const sIdx = parseInt(parts[3]);
-                              const slots = getComputedSlots(prev.exams[eIdx], type);
-                              const slot = slots.find(s => s.originalIdx === sIdx);
-                              if (!slot) continue;
-                              const dur = toMin(slot.end) - toMin(slot.start);
-
-                              // Find someone underworked who can take THIS slot
-                              const candidates = Object.entries(wl).sort((a, b) => a[1] - b[1]);
-                              for(const [candName, candDur] of candidates) {
-                                 if (candName === overworkedName) continue;
-                                 if (candDur + dur > overDur - 15) continue; // Not worth the swap
-
-                                 if (!getTeacherConflict(candName, eIdx, type, sIdx, key, newPlanning)) {
-                                    newPlanning[key] = candName;
-                                    wl[overworkedName] -= dur;
-                                    wl[candName] += dur;
-                                    changes++;
-                                    madeChange = true;
-                                    break;
-                                 }
-                              }
-                              if (madeChange) break;
-                           }
-                           if (madeChange) break;
-                        }
-                        if (!madeChange) break;
-                     }
-
-                     if (changes > 0) alert(`${changes} ajustements effectués pour équilibrer les heures.`);
-                     else alert("Le planning est déjà équilibré ou aucun ajustement supplémentaire n'est possible.");
-                     return { ...prev, planning: newPlanning };
-                  });
-                }}
+                onClick={() => runSurveillanceEngine('reequilibrer')}
+                title="Recalcule toutes les affectations non verrouillées pour équilibrer les charges"
                 className="flex items-center gap-2 bg-emerald-600 text-white px-5 py-2.5 rounded-xl font-bold hover:bg-emerald-700 transition-all shadow-md shadow-emerald-100 active:scale-95 text-xs text-nowrap"
               >
                 <LayoutGrid size={16} />
@@ -1428,7 +1160,13 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
              </button>
              
              <button 
-                onClick={() => { if(confirm("Vider le planning ?")) updateDb(prev => ({...prev, planning: {}})) }}
+                onClick={() => {
+                  if (!confirm("Vider le planning ? Les affectations verrouillées sont conservées.")) return;
+                  updateDb(prev => withAudit({
+                    ...prev,
+                    planning: Object.fromEntries(Object.entries(prev.planning).filter(([k]) => prev.planningLocks?.[k])),
+                  }, 'Planning vidé', 'Affectations non verrouillées supprimées'));
+                }}
                 className="p-2.5 text-slate-300 hover:text-rose-500 hover:bg-rose-50 rounded-xl transition-all"
                 title="Tout effacer"
              >
@@ -1794,6 +1532,17 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
                                             <option value={currentVal}>{currentVal}</option>
                                           )}
                                         </select>
+                                        {currentVal && (
+                                          <button
+                                            type="button"
+                                            onClick={() => toggleLock(key)}
+                                            title={db.planningLocks?.[key] ? "Affectation verrouillée : conservée par les optimisations" : "Verrouiller cette affectation"}
+                                            aria-label={db.planningLocks?.[key] ? "Déverrouiller" : "Verrouiller"}
+                                            className={cn("absolute top-1/2 -translate-y-1/2 right-1 p-1 rounded-md", db.planningLocks?.[key] ? "text-amber-600 bg-amber-50" : "text-slate-300 hover:text-slate-500")}
+                                          >
+                                            {db.planningLocks?.[key] ? <Lock size={10} /> : <Unlock size={10} />}
+                                          </button>
+                                        )}
                                         {conflict && (
                                           <div className="absolute -top-1 -right-1 z-10 p-0.5 bg-rose-500 text-white rounded-full shadow-sm animate-bounce">
                                             <AlertTriangle size={10} />

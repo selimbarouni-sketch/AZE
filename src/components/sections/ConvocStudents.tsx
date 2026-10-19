@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { DB } from '../../types';
+import { markGenerated } from '../../lib/reports';
 import { Mail, FileText, Printer, AlertTriangle, ClipboardCheck } from 'lucide-react';
 import { cn, getComputedSlots, getLevelRank, shuffleArray, DEFAULT_STUDENT_INFO, renderRichText } from '../../lib/utils';
 import { jsPDF } from 'jspdf';
@@ -272,6 +273,7 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
     });
 
     doc.save(`Convocations_Eleves_${db.config.examType}.pdf`);
+    updateDb(markGenerated('convocations-eleves', students.map(s => s.id)));
   };
 
   const generateOralConvocations = () => {

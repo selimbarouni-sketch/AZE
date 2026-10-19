@@ -1,0 +1,24 @@
+rules_version = '2';
+// Gestion des examens : comptes. Le rôle est dans utilisateurs/{uid}.roles.
+// Création et modification des comptes uniquement par les fonctions serveur (administrateurs).
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function connecte() { return request.auth != null; }
+    function profil() { return get(/databases/$(database)/documents/utilisateurs/$(request.auth.uid)).data; }
+    function admin() { return connecte() && profil().actif == true && 'admin' in profil().roles; }
+
+    match /utilisateurs/{uid} {
+      allow read: if (connecte() && request.auth.uid == uid) || admin();
+      // La personne peut seulement indiquer qu'elle a changé son mot de passe provisoire.
+      allow update: if connecte() && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['mustChangePassword'])
+        && request.resource.data.mustChangePassword == false;
+      allow create, delete: if false;
+    }
+
+    // Tout le reste est fermé tant que les données d'examen ne sont pas stockées sur le serveur.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

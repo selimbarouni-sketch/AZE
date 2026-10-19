@@ -1,4 +1,4 @@
-# Guide d'Installation Hors-Ligne - Gestion Examen BAROUNI
+# Guide d'Installation Hors-Ligne - Gestion des examens
 
 Ce document vous explique comment faire fonctionner cette application directement sur votre ordinateur, sans connexion internet.
 
@@ -31,8 +31,8 @@ L'application nécessite un environnement appelé **Node.js** pour fonctionner.
 
 ## 5. Transférer vos données
 Comme l'application est locale, elle utilise la mémoire de votre navigateur.
-1. Sur la version web : allez dans **Configuration** -> **Exporter ma base de données (.json)**.
-2. Sur votre version locale : allez dans **Configuration** -> **Restaurer une sauvegarde (.json)** et sélectionnez le fichier téléchargé.
+1. Sur la version web : cliquez **Sauvegarder Projet** (en bas de chaque page).
+2. Sur votre version locale : cliquez **Charger Projet (.json)** et sélectionnez le fichier téléchargé.
 
 ---
 **Note :** Pour fermer l'application, fermez simplement la fenêtre noire ou appuyez sur `Ctrl+C` dans le terminal.

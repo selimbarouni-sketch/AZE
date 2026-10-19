@@ -25,8 +25,11 @@ export function Teachers({ db, updateDb }: SectionProps) {
       const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
       const jsonData = XLSX.utils.sheet_to_json(firstSheet);
 
+      // « Prénom » contient « nom » : la colonne Nom ne doit jamais être une colonne Prénom
       const findKey = (row: any, keywords: string[]) => {
-        return Object.keys(row).find(k => keywords.some(kw => k.toLowerCase().includes(kw)));
+        const isFirstName = (k: string) => /pr[ée]nom|first/i.test(k);
+        const wantsLastName = keywords.includes('nom');
+        return Object.keys(row).find(k => keywords.some(kw => k.toLowerCase().includes(kw)) && !(wantsLastName && isFirstName(k)));
       };
 
        const newTeachers: Teacher[] = jsonData.map((row: any) => {
@@ -47,11 +50,14 @@ export function Teachers({ db, updateDb }: SectionProps) {
         };
       }).filter(t => t.nom !== "");
 
+      const key = t => `${t.nom}|${t.prenom}`.toUpperCase();
+      const known = new Set(db.teachers.map(key));
+      const fresh = newTeachers.filter(t => { const k = key(t); if (known.has(k)) return false; known.add(k); return true; });
       updateDb(prev => ({
         ...prev,
-        teachers: [...prev.teachers, ...newTeachers]
+        teachers: [...prev.teachers, ...fresh]
       }));
-      alert(`${newTeachers.length} professeurs importés.`);
+      alert(`${fresh.length} professeurs importés.` + (fresh.length < newTeachers.length ? `\n${newTeachers.length - fresh.length} doublon(s) ignoré(s).` : ''));
     };
     reader.readAsArrayBuffer(file);
     e.target.value = '';
