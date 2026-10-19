@@ -1,5 +1,5 @@
 {
-  "name": "Gestion Examen BAROUNI",
+  "name": "Gestion des examens",
   "description": "Système de gestion et d'organisation des examens (DNB, Bac, Concours) avec planification des surveillances, répartition des élèves et analyse des résultats.",
   "requestFramePermissions": [],
   "majorCapabilities": []

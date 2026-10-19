@@ -1,4 +1,4 @@
-# Guide d'Installation Hors-Ligne - Gestion Examen BAROUNI
+# Guide d'Installation Hors-Ligne - Gestion des examens
 
 Ce document vous explique comment faire fonctionner cette application directement sur votre ordinateur, sans connexion internet.
 

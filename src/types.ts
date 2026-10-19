@@ -259,6 +259,8 @@ export interface DB extends ExamDataset {
     isAdmin: boolean;
     currentUser?: string;
     currentRole?: UserRole;
+    /** Menu réduit aux étapes principales (par défaut). */
+    simpleMode?: boolean;
   };
   audit?: AuditEntry[];
   schemaVersion?: number;

@@ -19,7 +19,7 @@ export function Page({ title, subtitle, icon: Icon, actions, children }: { title
             {subtitle && <p className="text-sm text-slate-500">{subtitle}</p>}
           </div>
         </div>
-        {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+        {actions && <div className="flex flex-wrap gap-2 no-print">{actions}</div>}
       </header>
       {children}
     </div>

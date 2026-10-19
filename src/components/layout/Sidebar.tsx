@@ -22,7 +22,8 @@ import {
   ClipboardCheck,
   History as HistoryIcon,
   AlertOctagon,
-  FlaskConical
+  FlaskConical,
+  BookOpen
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { STATUS_LABELS } from '../../domain/store';
@@ -40,9 +41,11 @@ interface SidebarProps {
   sessionStatus?: SessionStatus;
   currentUser?: string;
   roleLabel?: string;
+  simple?: boolean;
+  onToggleSimple?: () => void;
 }
 
-export function Sidebar({ activeSection, setActiveSection, examType, year, logo, theme, isAdmin = true, sessionLabel, sessionStatus, currentUser, roleLabel }: SidebarProps) {
+export function Sidebar({ activeSection, setActiveSection, examType, year, logo, theme, isAdmin = true, sessionLabel, sessionStatus, currentUser, roleLabel, simple = false, onToggleSimple }: SidebarProps) {
   const [openSubmenus, setOpenSubmenus] = useState<Record<string, boolean>>({
     data: false,
     planning: false,
@@ -127,21 +130,51 @@ export function Sidebar({ activeSection, setActiveSection, examType, year, logo,
         {logo ? (
           <img src={logo} alt="Logo" className="h-10 w-10 object-contain rounded-lg" referrerPolicy="no-referrer" />
         ) : (
-          <div className="h-10 w-10 rounded-lg bg-indigo-600 flex items-center justify-center text-white font-bold text-lg italic shadow-indigo-200 shadow-lg">B</div>
+          <div className="h-10 w-10 rounded-lg bg-indigo-600 flex items-center justify-center text-white font-black text-sm shadow-indigo-200 shadow-lg" aria-hidden="true">GE</div>
         )}
         <div className="flex flex-col">
           <span className={cn(
-              "text-lg font-black tracking-tight leading-tight",
+              "text-base font-black tracking-tight leading-tight",
               isMidnight ? "text-slate-100" : "text-slate-800"
-          )}>G.E. BAROUNI</span>
+          )}>Gestion des examens</span>
           <span className="text-[10px] uppercase tracking-widest text-slate-400 font-bold">{sessionLabel || examType} {year}</span>
           {sessionStatus && <span className="text-[10px] font-bold text-indigo-500">{STATUS_LABELS[sessionStatus]}</span>}
         </div>
       </div>
 
+      {simple ? (
+      <nav className="flex-1 px-4 py-2 space-y-0.5 pb-6" aria-label="Navigation principale">
+        <Section label="Accueil" />
+        <MenuItem id="guide" label="Guide pas à pas" icon={BookOpen} />
+        <MenuItem id="dashboard" label="Tableau de bord" icon={LayoutDashboard} />
+        <Section label="Les étapes" />
+        <MenuItem id="sessions" label="1. Session" icon={Layers} />
+        {isAdmin && (
+          <>
+            <MenuItem id="import" label="2. Importer les données" icon={Box} />
+            <MenuItem id="config" label="3. Épreuves et horaires" icon={Settings} />
+            <MenuItem id="organization" label="4. Répartir dans les salles" icon={Puzzle} />
+            <MenuItem id="moteur-surveillance" label="5. Surveillances" icon={Calendar} />
+            <MenuItem id="moteur-oraux" label="6. Oraux" icon={Zap} />
+          </>
+        )}
+        <MenuItem id="convoc-eleves" label="7. Documents" icon={Mail} />
+        {['convoc-eleves', 'convoc-profs', 'sec-affichages'].includes(activeSection) && (
+          <div className={cn("ml-1 border-l-2", isMidnight ? "border-slate-800" : "border-slate-100")}>
+            <SubmenuItem id="convoc-eleves" label="Convocations élèves" />
+            <SubmenuItem id="convoc-profs" label="Convocations surveillants" />
+            <SubmenuItem id="sec-affichages" label="Documents du secrétariat" />
+          </div>
+        )}
+        <MenuItem id="publication" label="8. Contrôler et publier" icon={ClipboardCheck} />
+        <Section label="Aide" />
+        <MenuItem id="test" label="Jeu de test" icon={FlaskConical} />
+      </nav>
+      ) : (
       <nav className="flex-1 px-4 py-2 space-y-0.5 pb-10" aria-label="Navigation principale">
         {/* Une entrée par fonction, rangées dans l'ordre du travail. */}
         <Section label="Pilotage" />
+        <MenuItem id="guide" label="Guide pas à pas" icon={BookOpen} />
         <MenuItem id="dashboard" label="Tableau de bord" icon={LayoutDashboard} />
         <MenuItem id="sessions" label="Sessions d'examen" icon={Layers} />
         <MenuItem id="publication" label="Contrôle & publication" icon={ClipboardCheck} />
@@ -191,6 +224,15 @@ export function Sidebar({ activeSection, setActiveSection, examType, year, logo,
         <Section label="Aide" />
         <MenuItem id="test" label="Jeu de test" icon={FlaskConical} />
       </nav>
+      )}
+
+      {onToggleSimple && (
+        <div className="px-4 pb-4">
+          <button onClick={onToggleSimple} className={cn("w-full text-xs font-bold py-2 rounded-xl border transition-colors", isMidnight ? "border-slate-700 text-slate-300 hover:bg-slate-800" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>
+            {simple ? 'Afficher tous les menus' : 'Revenir au mode simple'}
+          </button>
+        </div>
+      )}
       
       <div className={cn(
           "p-6 border-t",

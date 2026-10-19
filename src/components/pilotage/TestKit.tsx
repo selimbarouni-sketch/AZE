@@ -92,6 +92,7 @@ export function TestKit({ db, updateDb }: PageProps) {
           <Button variant="secondary" onClick={copy}><Copy size={16} />{copied ? 'Copié !' : 'Copier le rapport'}</Button>
           <Button variant="secondary" onClick={() => download('Rapport_de_test.txt', report(), 'text/plain')}><Download size={16} />Télécharger</Button>
         </>}>
+        <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-3 mb-3">Les chemins de menu indiqués correspondent au menu complet : cliquez « Afficher tous les menus » en bas du menu.</p>
         <p className="text-sm text-slate-600 mb-4">Faites les scénarios dans l'ordre. Pour chacun, indiquez OK ou Problème et décrivez ce que vous avez vu. Copiez ensuite le rapport et collez-le dans la conversation.</p>
         <div className="space-y-3">
           {SCENARIOS.map(s => {

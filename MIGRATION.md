@@ -1,4 +1,4 @@
-# Refonte Orga Examens – audit, architecture et migration
+# Refonte Gestion des examens – audit, architecture et migration
 
 Document de suivi de la refonte de la plateforme d'organisation des examens blancs (DNB, bac, EAF)
 du LFI Victor Hugo de Djerba.

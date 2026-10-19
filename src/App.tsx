@@ -36,6 +36,7 @@ import { SurveillanceEngine } from './components/pilotage/SurveillanceEngine';
 import { OralEngine } from './components/pilotage/OralEngine';
 import { Incidents } from './components/pilotage/Incidents';
 import { TestKit } from './components/pilotage/TestKit';
+import { Guide } from './components/pilotage/Guide';
 
 import { DB, Exam, ExamDataset } from './types';
 import { DEFAULT_LABELS, cn } from './lib/utils';
@@ -136,7 +137,7 @@ export default function App() {
     return INITIAL_DB;
   }
 
-  const [activeSection, setActiveSectionRaw] = useState('dashboard');
+  const [activeSection, setActiveSectionRaw] = useState(() => (db.uiState.simpleMode === false ? 'dashboard' : 'guide'));
   const [menuOpen, setMenuOpen] = useState(false);
   const setActiveSection = (id: string) => { setActiveSectionRaw(id); setMenuOpen(false); };
   const [lastUnsavedTime, setLastUnsavedTime] = useState<number | null>(null);
@@ -180,7 +181,7 @@ export default function App() {
   const handleGlobalSave = () => {
     const d = new Date();
     const dateStr = `${d.getFullYear()}-${(d.getMonth() + 1).toString().padStart(2, '0')}-${d.getDate().toString().padStart(2, '0')}`;
-    const filename = `${dateStr} - Sauvegarde Orga Exam College.json`;
+    const filename = `${dateStr} - Sauvegarde Gestion des examens.json`;
     
     const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -227,6 +228,7 @@ export default function App() {
       case 'moteur-oraux': return <OralEngine db={db} updateDb={updateDb} go={setActiveSection} />;
       case 'incidents': return <Incidents db={db} updateDb={updateDb} />;
       case 'test': return <TestKit db={db} updateDb={updateDb} />;
+      case 'guide': return <Guide db={db} updateDb={updateDb} go={setActiveSection} />;
       case 'config': return <Configuration db={db} updateDb={updateDb} />;
       case 'data-eleves': return <Students db={db} updateDb={updateDb} go={setActiveSection} />;
       case 'data-salles': return <Rooms db={db} updateDb={updateDb} />;
@@ -253,7 +255,7 @@ export default function App() {
       case 'sec-oral-config': return <OralExams db={db} updateDb={updateDb} go={setActiveSection} />;
       case 'sec-oral-eleves': return <OralExams db={db} updateDb={updateDb} go={setActiveSection} />;
       case 'sec-oral-jurys': return <OralExams db={db} updateDb={updateDb} go={setActiveSection} />;
-      default: return <Dashboard db={db} updateDb={updateDb} go={setActiveSection} />;
+      default: return <Guide db={db} updateDb={updateDb} go={setActiveSection} />;
     }
   };
 
@@ -279,6 +281,8 @@ export default function App() {
         sessionStatus={db.session?.status}
         currentUser={db.uiState.currentUser}
         roleLabel={db.uiState.currentRole ? ROLE_LABELS[db.uiState.currentRole] : undefined}
+        simple={db.uiState.simpleMode !== false}
+        onToggleSimple={() => setDb(prev => ({ ...prev, uiState: { ...prev.uiState, simpleMode: prev.uiState.simpleMode === false } }))}
         activeSection={activeSection} 
         setActiveSection={setActiveSection} 
         examType={db.config.examType} 
@@ -290,7 +294,7 @@ export default function App() {
       </div>
 
       <main className="flex-1 flex flex-col overflow-hidden min-w-0">
-        <div className="lg:hidden flex items-center gap-3 px-4 py-3 border-b border-slate-200 bg-white">
+        <div className="lg:hidden flex items-center gap-3 px-4 py-3 border-b border-slate-200 bg-white no-print">
           <button onClick={() => setMenuOpen(o => !o)} className="p-2 rounded-lg hover:bg-slate-100" aria-label="Menu">
             {menuOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
@@ -302,7 +306,7 @@ export default function App() {
             <div role="alert" className="mb-4 p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm font-bold">{storageError}</div>
           )}
           {migrationNotes.length > 0 && (
-            <div className="mb-4 p-4 rounded-xl bg-sky-50 border border-sky-200 text-sky-900 text-sm">
+            <div className="mb-4 p-4 rounded-xl bg-sky-50 border border-sky-200 text-sky-900 text-sm no-print">
               <div className="flex justify-between gap-4">
                 <strong>Vos données ont été mises à jour vers le nouveau format. Une copie de l'ancienne version est conservée dans le navigateur.</strong>
                 <button onClick={() => setMigrationNotes([])} aria-label="Fermer"><X size={16} /></button>
@@ -313,7 +317,7 @@ export default function App() {
           {renderContent()}
           
           {/* Footer actions for saving/loading projects */}
-          <div className="mt-12 pt-8 border-t border-slate-200">
+          <div className="mt-12 pt-8 border-t border-slate-200 no-print">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-2xl">
               <button 
                 onClick={handleGlobalSave}

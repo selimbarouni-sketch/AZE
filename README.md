@@ -1,4 +1,4 @@
-# Orga Examens – LFI Victor Hugo Djerba
+# Gestion des examens – LFI Victor Hugo Djerba
 
 Plateforme d'organisation des examens blancs (DNB, baccalauréat, EAF écrits et oraux) :
 sessions, imports, répartition des candidats, surveillances, oraux, convocations, documents,
