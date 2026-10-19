@@ -1,6 +1,6 @@
 # Gestion des examens – Guide d'utilisation
 
-Ce guide est aussi disponible dans l'application : **Accueil > Guide pas à pas**. Dans l'application, chaque étape affiche son état (fait, à faire, à corriger) et un bouton qui ouvre le bon écran.
+Ce guide est aussi disponible dans l'application : **Aide > Guide pas à pas** (en bas du menu). Dans l'application, chaque étape affiche son état (fait, à faire, à corriger) et un bouton qui ouvre le bon écran.
 
 ## Les deux affichages
 

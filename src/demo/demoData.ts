@@ -5,6 +5,7 @@
  */
 import { DB, Exam, ExamDataset, Room, SessionMeta, Student, Teacher } from '../types';
 import { DEFAULT_LABELS } from '../lib/utils';
+import { SCHEMA_VERSION } from '../domain/store';
 
 const NOMS = ['AMARA', 'BEN ALI', 'BERNARD', 'BOUAZIZ', 'CHARFI', 'DAOUD', 'DUBOIS', 'DURAND', 'FERCHICHI', 'GARCIA', 'GHARBI', 'HAMDI', 'JEBALI', 'KAROUI', 'LAMBERT', 'LEROUX', 'MANSOURI', 'MARTIN', 'MEJRI', 'MOREAU', 'NASRI', 'PETIT', 'RIAHI', 'ROUSSEAU', 'SAIDI', 'SFAR', 'TRABELSI', 'VIDAL', 'ZAOUALI', 'ZRIBI'];
 const PRENOMS_F = ['Amira', 'Chloé', 'Emma', 'Ines', 'Jade', 'Lina', 'Louise', 'Maya', 'Nour', 'Rania', 'Salma', 'Yasmine'];
@@ -150,7 +151,7 @@ export function buildDemoDb(): DB {
     datasets: { [DEMO_KEYS.dnb]: dnb, [DEMO_KEYS.bac]: bac, [DEMO_KEYS.eaf]: eaf },
     uiState: { activeDataset: DEMO_KEYS.dnb, locked: { teachers: false, rooms: false }, isAdmin: true, currentUser: 'Testeur', currentRole: 'admin' },
     audit: [],
-    schemaVersion: 2,
+    schemaVersion: SCHEMA_VERSION,
   };
 }
 

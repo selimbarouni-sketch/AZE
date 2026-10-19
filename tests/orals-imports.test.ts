@@ -162,7 +162,8 @@ describe('Sessions et migration', () => {
 
   it('migre sans perte : identifiants d\'épreuves, clés de volants, exclusions historiques', () => {
     const { db, notes } = migrateDb(legacy());
-    expect(db.schemaVersion).toBe(2);
+    expect(db.schemaVersion).toBe(3);
+    expect(Object.values(db.datasets).every(d => d.session?.status === 'preparation')).toBe(true);
     expect(db.exams[0].id).toBeTruthy();
     expect(db.planning).toEqual({ '0_VOLANT_std_0_1': 'B Y', '0_101_std_0_0': 'B Y' });
     expect(db.teachers[0].excludeFromAutoPlanning).toBe(true);
@@ -184,5 +185,17 @@ describe('Sessions et migration', () => {
     expect(back.students.map(s => s.classe)).toEqual(['3A']);
     expect(Object.keys(back.planning)).toHaveLength(2);
     expect(pickDataset(back).students).toHaveLength(1);
+  });
+});
+
+describe('Schéma 3', () => {
+  it('une base déjà au schéma 2 avec des sessions « brouillon » passe « en préparation »', () => {
+    const v2 = { ...migrateDb({ config: { year: '2026', examType: 'DNB Blanc' }, rooms: [], teachers: [], students: [], distribution: {}, planning: {}, exams: [], corrections: { settings: {}, lots: {} }, locked: {}, datasets: {}, uiState: { activeDataset: 'DNB Blanc', locked: {}, isAdmin: true } } as any).db };
+    const back: any = { ...v2, schemaVersion: 2, session: { ...v2.session, status: 'brouillon' } };
+    back.datasets = { 'DNB Blanc': { ...v2.datasets['DNB Blanc'], session: { ...v2.datasets['DNB Blanc'].session, status: 'brouillon' } } };
+    const { db } = migrateDb(back);
+    expect(db.schemaVersion).toBe(3);
+    expect(db.session?.status).toBe('preparation');
+    expect(db.datasets['DNB Blanc'].session?.status).toBe('preparation');
   });
 });
