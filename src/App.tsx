@@ -35,10 +35,11 @@ import { ImportWizard } from './components/pilotage/ImportWizard';
 import { SurveillanceEngine } from './components/pilotage/SurveillanceEngine';
 import { OralEngine } from './components/pilotage/OralEngine';
 import { Incidents } from './components/pilotage/Incidents';
+import { TestKit } from './components/pilotage/TestKit';
 
 import { DB, Exam, ExamDataset } from './types';
 import { DEFAULT_LABELS, cn } from './lib/utils';
-import { migrateDb, pickDataset, withAudit } from './domain/store';
+import { migrateDb, pickDataset, withAudit, ROLE_LABELS } from './domain/store';
 import { Save, FileInput, Menu, X } from 'lucide-react';
 
 const STORAGE_KEY = 'OrgaExamCollege_State_v2'; // Changed key to force clean state if needed, or I can migrate
@@ -95,7 +96,9 @@ export default function App() {
   const [db, setDb] = useState<DB>(() => {
     const loaded = loadInitialDb();
     const { db: migrated, notes } = migrateDb(loaded);
-    if (notes.length && loaded.schemaVersion !== migrated.schemaVersion) {
+    // Bandeau et copie de sécurité seulement s'il existait des données enregistrées
+    const hadSavedData = (() => { try { return !!localStorage.getItem(STORAGE_KEY); } catch { return false; } })();
+    if (hadSavedData && notes.length && loaded.schemaVersion !== migrated.schemaVersion) {
       // Copie de sécurité de la version précédente avant toute écriture au nouveau format
       try { localStorage.setItem(`${STORAGE_KEY}_backup_v${loaded.schemaVersion || 1}`, JSON.stringify(loaded)); } catch { /* quota */ }
       setTimeout(() => setMigrationNotes(notes), 0);
@@ -221,15 +224,16 @@ export default function App() {
       case 'historique': return <History db={db} updateDb={updateDb} />;
       case 'import': return <ImportWizard db={db} updateDb={updateDb} />;
       case 'moteur-surveillance': return <SurveillanceEngine db={db} updateDb={updateDb} />;
-      case 'moteur-oraux': return <OralEngine db={db} updateDb={updateDb} />;
+      case 'moteur-oraux': return <OralEngine db={db} updateDb={updateDb} go={setActiveSection} />;
       case 'incidents': return <Incidents db={db} updateDb={updateDb} />;
+      case 'test': return <TestKit db={db} updateDb={updateDb} />;
       case 'config': return <Configuration db={db} updateDb={updateDb} />;
-      case 'data-eleves': return <Students db={db} updateDb={updateDb} />;
+      case 'data-eleves': return <Students db={db} updateDb={updateDb} go={setActiveSection} />;
       case 'data-salles': return <Rooms db={db} updateDb={updateDb} />;
       case 'data-profs': return <Teachers db={db} updateDb={updateDb} />;
       case 'data-amenagements': return <SpecialArrangements db={db} updateDb={updateDb} />;
       case 'data-specialties': return <SpecialtyTLE db={db} updateDb={updateDb} />;
-      case 'organization': return <Organization db={db} updateDb={updateDb} />;
+      case 'organization': return <Organization db={db} updateDb={updateDb} go={setActiveSection} />;
       case 'planning-rooms': return <PlanningRooms db={db} updateDb={updateDb} />;
       case 'planning-profs': return <PlanningProfs db={db} updateDb={updateDb} />;
       case 'convoc-eleves': return <ConvocStudents db={db} updateDb={updateDb} />;
@@ -246,9 +250,9 @@ export default function App() {
       case 'res-releves': return <ResultsReleves db={db} updateDb={updateDb} />;
       case 'res-datavis': return <ResultsDatavis db={db} updateDb={updateDb} />;
       case 'res-simul': return <ResultsSimul db={db} updateDb={updateDb} />;
-      case 'sec-oral-config': return <OralExams db={db} updateDb={updateDb} />;
-      case 'sec-oral-eleves': return <OralExams db={db} updateDb={updateDb} />;
-      case 'sec-oral-jurys': return <OralExams db={db} updateDb={updateDb} />;
+      case 'sec-oral-config': return <OralExams db={db} updateDb={updateDb} go={setActiveSection} />;
+      case 'sec-oral-eleves': return <OralExams db={db} updateDb={updateDb} go={setActiveSection} />;
+      case 'sec-oral-jurys': return <OralExams db={db} updateDb={updateDb} go={setActiveSection} />;
       default: return <Dashboard db={db} updateDb={updateDb} go={setActiveSection} />;
     }
   };
@@ -273,6 +277,8 @@ export default function App() {
       <Sidebar 
         sessionLabel={db.session?.label || db.uiState.activeDataset}
         sessionStatus={db.session?.status}
+        currentUser={db.uiState.currentUser}
+        roleLabel={db.uiState.currentRole ? ROLE_LABELS[db.uiState.currentRole] : undefined}
         activeSection={activeSection} 
         setActiveSection={setActiveSection} 
         examType={db.config.examType} 

@@ -58,6 +58,17 @@ export function buildNeeds(view: DatasetView, ctx: Pick<PlanningContext, 'rooms'
       });
     });
 
+    // Salle mixte (ex. salle forcée) : les surveillants de la salle restent jusqu'à la fin
+    // du tiers-temps, sans postes supplémentaires.
+    [...groups.entries()].forEach(([k, g]) => {
+      if (g.type !== 'tt') return;
+      const std = groups.get(`${g.room}\u0000std\u0000${g.slotIdx}`);
+      if (!std) return;
+      std.start = Math.min(std.start, g.start);
+      std.end = Math.max(std.end, g.end);
+      groups.delete(k);
+    });
+
     const manual = !!exam.excludeFromAutoPlanning;
     const volantSlots = new Map<number, { date: string; start: number; end: number }>();
     [...groups.values()]

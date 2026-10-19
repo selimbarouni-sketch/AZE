@@ -24,7 +24,7 @@ export function OralEngine({ db, updateDb, go }: PageProps) {
   if (!cfg || !(cfg.juries || []).length || !(cfg.dates || []).length) {
     return (
       <Page title="Planification automatique des oraux" icon={Mic}>
-        <Card><p className="text-sm">Définissez d'abord le type d'oral, les dates, les horaires et les jurys (commissions, salles, examinateurs) dans <Button variant="secondary" onClick={() => go?.('sec-oral-config')}>Épreuve orale &gt; Configuration</Button></p></Card>
+        <Card><p className="text-sm">Définissez d'abord le type d'oral, les dates, les horaires et les jurys (commissions, salles, examinateurs) dans <Button variant="secondary" onClick={() => go?.('sec-oral-config')}>Oraux : jurys et créneaux</Button></p></Card>
       </Page>
     );
   }

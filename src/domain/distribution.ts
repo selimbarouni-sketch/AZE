@@ -176,7 +176,7 @@ export function distributeCandidates(
       reason = isTT(s)
         ? 'Aucune salle tiers-temps ou aménagée n\'est définie.'
         : 'Aucune salle standard n\'est définie.';
-      suggestions.push(isTT(s) ? 'Créer une salle tiers-temps (Données > Salles).' : 'Créer une salle standard (Données > Salles).');
+      suggestions.push(isTT(s) ? 'Créer une salle tiers-temps (Préparer > Salles).' : 'Créer une salle standard (Préparer > Salles).');
     } else {
       const o = lastOverflow as { room: string; date: string; at: number; peak: number } | null;
       reason = o

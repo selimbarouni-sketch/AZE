@@ -8,6 +8,7 @@ import ReactQuill from 'react-quill-new';
 import { generateSurveillance } from '../../domain/surveillance';
 import { contextFromDb } from '../../domain/context';
 import { isFrozen, withAudit } from '../../domain/store';
+import { markGenerated } from '../../lib/reports';
 
 interface SectionProps {
   db: DB;
@@ -623,6 +624,7 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
     });
 
     doc.save(`Convocations_Surveillants_${db.config.examType}.pdf`);
+    updateDb(markGenerated('convocations-surveillants'));
   };
 
   const generateSynthesisPDF = () => {
@@ -812,7 +814,7 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
       `Postes impossibles à couvrir : ${r.uncovered.length}`,
       `Charge par enseignant : ${Math.round(r.minMinutes / 60 * 10) / 10} h à ${Math.round(r.maxMinutes / 60 * 10) / 10} h`,
       '',
-      'Le détail (conflits, enseignants non affectés) est dans Planning > Moteur de surveillance.',
+      'Le détail (conflits, enseignants non affectés) est dans Planifier > Surveillances : génération.',
       res.changes.length ? 'Appliquer ces modifications ?' : '',
     ].join('\n');
     if (!res.changes.length) { alert(msg + "\nAucune modification n'est nécessaire."); return; }

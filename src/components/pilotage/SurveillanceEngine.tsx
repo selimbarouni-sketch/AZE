@@ -79,7 +79,7 @@ export function SurveillanceEngine({ db, updateDb }: PageProps) {
       </>}>
       <Card title="Paramètres">
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <Field label="Surveillants par salle (défaut)" hint="Modifiable salle par salle dans Données > Salles">
+          <Field label="Surveillants par salle (défaut)" hint="Modifiable salle par salle dans Préparer > Salles">
             <input type="number" min={1} className={inputCls} value={db.config.nbSurv} disabled={readOnly} onChange={e => updateDb(p => ({ ...p, config: { ...p.config, nbSurv: Math.max(1, Number(e.target.value) || 1) } }))} />
           </Field>
           <Field label="Volants par créneau">

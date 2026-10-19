@@ -337,3 +337,14 @@ describe('Fenêtres candidats', () => {
     expect(candidateWindows(tt, e)[0].end - candidateWindows(tt, e)[0].start).toBe(280);
   });
 });
+
+describe('Salle mixte', () => {
+  it('standard et tiers-temps dans la même salle : mêmes surveillants jusqu\'à la fin du tiers-temps', () => {
+    const s = [...classOf('TG1', 10), ...classOf('TG2', 2, 2)];
+    const philo = exam('Philosophie', '2026-05-13', '08:00', 240, 'BAC', { forcedRoom: 'Poly' });
+    const c = ctx({ students: s, exams: [philo], rooms: [room('A', 30), room('Poly', 100, { nbSurv: 2 })], distribution: { A: s } });
+    const needs = buildNeeds(c, c);
+    expect(needs.map(n => [n.room, n.type])).toEqual([['Poly', 'std'], ['Poly', 'std']]);
+    expect(needs[0].end - needs[0].start).toBe(320);
+  });
+});

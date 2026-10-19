@@ -10,9 +10,10 @@ import 'jspdf-autotable';
 interface SectionProps {
   db: DB;
   updateDb: (updater: (prev: DB) => DB) => void;
+  go?: (section: string) => void;
 }
 
-export function Organization({ db, updateDb }: SectionProps) {
+export function Organization({ db, updateDb, go }: SectionProps) {
   const [sourceRoom, setSourceRoom] = useState<string | null>(null);
   const [draggedStudent, setDraggedStudent] = useState<Student | null>(null);
   const [filterSpec, setFilterSpec] = useState<string>('ALL');
@@ -162,7 +163,7 @@ export function Organization({ db, updateDb }: SectionProps) {
              </select>
           </div>
 
-          <button className="flex items-center gap-2 bg-white text-slate-700 border border-slate-200 px-5 py-2.5 rounded-xl font-bold hover:bg-slate-50 transition-all shadow-sm active:scale-95 ml-auto">
+          <button onClick={() => go ? go('sec-affichages') : alert("Les listes d'affichage sont dans Documents > Documents du secrétariat.")} title="Ouvre Documents du secrétariat (listes de portes, émargements)" className="flex items-center gap-2 bg-white text-slate-700 border border-slate-200 px-5 py-2.5 rounded-xl font-bold hover:bg-slate-50 transition-all shadow-sm active:scale-95 ml-auto">
             <FileText size={18} />
             Listes d'affichage
           </button>

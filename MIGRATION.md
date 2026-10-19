@@ -67,7 +67,42 @@ Automatique au premier chargement (schéma 1 → 2), sans perte :
 - métadonnées de session (statut, année, type) ajoutées ;
 - les fichiers `.json` exportés par l'ancienne version se rechargent normalement (migrés à l'ouverture).
 
-## 4. Ce qui reste à faire (non réalisé à ce stade)
+## 4. Audit des doublons dans les menus et options (19/10/2026)
+
+**Corrigé**
+
+| Doublon / défaut | Correction |
+|---|---|
+| Menu « Épreuve orale » : 3 entrées (Configuration, Élèves, Jurys) ouvrant la même page | Une seule entrée « Oraux : jurys et créneaux » (les onglets restent dans la page) |
+| Trois planifications automatiques des oraux (« Générer le planning automatique », « Affectation Auto » aléatoire, moteur) | Les deux anciens boutons ouvrent le moteur unique « Oraux : planification auto » |
+| Bouton « Setup EAF (3 Groupes) » avec trois noms d'enseignants écrits en dur | Supprimé |
+| « Installation Rapide » (Configuration) : ajoutait des élèves fictifs **dans les vraies données**, avec des identifiants fixes | Supprimé, remplacé par Aide > Jeu de test (données séparées, sauvegarde automatique avant chargement) |
+| Sauvegarde/restauration en double (Configuration et bas de page) ; la restauration de Configuration écrasait sans vérifier ni migrer le fichier | Une seule : boutons en bas de page (vérification + migration) |
+| Menu en sous-menus repliés, libellés ambigus (« Personnes », « Équipe », « Par Salles »…) | Menu à plat, une entrée par fonction, dans l'ordre du travail : Pilotage, 1. Préparer, 2. Planifier, 3. Documents, 4. Suivi, Aide |
+| « Listes d'affichage » (Répartition) : bouton sans action | Ouvre Documents du secrétariat |
+| « Étiquettes » (Élèves) : « Fonctionnalité en cours d'intégration » | Ouvre Préparer > Aménagements, où les étiquettes sont gérées |
+| Deux générateurs de convocations surveillants produisant le **même nom de fichier** ; un seul était pris en compte par le contrôle avant publication | Les deux sont désormais pris en compte (décision à prendre ci-dessous) |
+
+**À décider (non supprimé : vous choisissez le document à garder)**
+
+| Fonction | Emplacements |
+|---|---|
+| Convocations des surveillants | Documents > Convocations surveillants & jurys (« Convocations Surveillance ») · Planifier > Surveillances : grille par salle (« Convocations Profs (1/page) ») |
+| Convocations d'oral des élèves | Documents > Convocations élèves (« Convocations Orales ») · Oraux : jurys et créneaux (« Convocations Élèves ») |
+| Convocations d'oral des examinateurs | Documents > Convocations surveillants & jurys (« Convocations Orales ») · Oraux : jurys et créneaux (« Convocations Profs ») |
+| Pochette d'organisation | Documents > Convocations élèves (« Pochette Orga ») · Documents du secrétariat (« Pochette Organisation ») |
+| PV de salle A3 | Documents > Convocations élèves (« PV Salles ») · Documents du secrétariat (« PV Salles A3 ») |
+| Pochettes par salle | Documents > Convocations élèves (« Pochettes Salles ») · Documents du secrétariat (« Générer Pochettes », par matière) |
+| Charge horaire des enseignants | Surveillances : génération (tableau + PDF « Tableau de service ») · grille par salle (« Récap Heures Profs ») · vue par enseignant (« Synthèse ») |
+| Import élèves / enseignants | Préparer > Import de données (complet) · bouton « Importer » des pages Élèves et Enseignants (rapide, doublons ignorés) |
+| Type d'examen | Préparer > Établissement & épreuves (« Évaluation », modèle d'épreuves) · Pilotage > Sessions (type de la session) |
+
+Complémentaires, pas des doublons : disponibilités (page Enseignants) et indisponibilités ponctuelles
+(Surveillances : génération) ; « Générer / Rééquilibrer » de la grille par salle (raccourcis vers le même moteur).
+
+Code mort (non accessible depuis le menu) : `ExportEDT.tsx`, `Corrections.tsx`.
+
+## 5. Ce qui reste à faire (non réalisé à ce stade)
 
 1. **Base de données serveur et authentification** – indispensable pour la confidentialité exigée.
    Aujourd'hui les rôles sont un réglage local : ils évitent les erreurs de manipulation mais
@@ -83,11 +118,11 @@ Automatique au premier chargement (schéma 1 → 2), sans perte :
 4. Les identifiants d'épreuves sont stables mais les clés de planning historiques restent indexées par
    position : ne réordonnez pas les épreuves après avoir saisi des surveillances.
 
-## 5. Vérification
+## 6. Vérification
 
 ```bash
 npm install
 npm run lint   # tsc --noEmit
-npm test       # 38 tests : scénarios DNB, bac, EAF, conflits, verrous, imports, migration, perf
+npm test       # 44 tests : scénarios DNB, bac, EAF, conflits, verrous, imports, migration, perf
 npm run build
 ```

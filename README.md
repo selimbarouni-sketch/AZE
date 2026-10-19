@@ -19,13 +19,15 @@ npm run build    # version de production (dossier dist/)
 ## Parcours type
 
 1. **Sessions d'examen** : créer/ouvrir la session (DNB blanc, bac blanc, EAF) et indiquer l'utilisateur.
-2. **Données > Assistant d'import** : importer candidats, enseignants, salles (modèles Excel fournis).
-3. **Configuration** : épreuves, horaires, durées, salles forcées.
-4. **Répartition** : répartition automatique (capacité, tiers-temps, niveaux), retouches manuelles.
-5. **Planning > Moteur de surveillance** : générer, rééquilibrer, verrouiller.
-6. **Épreuve orale > Planification automatique** : créneaux et attribution des candidats.
-7. **Convocations / Secrétariat** : générer les documents.
+2. **Préparer > Import de données** : importer candidats, enseignants, salles (modèles Excel fournis).
+3. **Préparer > Établissement & épreuves** : épreuves, horaires, durées, salles forcées.
+4. **Planifier > Répartition dans les salles** : répartition automatique (capacité, tiers-temps, niveaux), retouches manuelles.
+5. **Planifier > Surveillances : génération** : générer, rééquilibrer, verrouiller.
+6. **Planifier > Oraux : planification auto** : créneaux et attribution des candidats.
+7. **Documents** : générer les documents.
 8. **Contrôle & publication** : vérifier, valider, publier ; republier après modification.
+
+Pour découvrir l'outil sans toucher à vos données : **Aide > Jeu de test** (données fictives et scénarios guidés).
 
 Architecture, audit et migration : voir [MIGRATION.md](MIGRATION.md).
 

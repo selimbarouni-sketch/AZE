@@ -8,9 +8,12 @@ import autoTable from 'jspdf-autotable';
 interface SectionProps {
   db: DB;
   updateDb: (updater: (prev: DB) => DB) => void;
+  go?: (section: string) => void;
 }
 
-export function OralExams({ db, updateDb }: SectionProps) {
+export function OralExams({ db, updateDb, go }: SectionProps) {
+  // Une seule planification automatique dans l'application : Planifier > Oraux : planification auto
+  const openEngine = () => go ? go('moteur-oraux') : alert("Utilisez le menu Planifier > Oraux : planification auto.");
   const [activeTab, setActiveTab] = useState<'config' | 'jurys' | 'planning'>('config');
   
   const defaultOralConfig: OralConfig = {
@@ -295,7 +298,7 @@ export function OralExams({ db, updateDb }: SectionProps) {
     });
 
     setActiveTab('jurys');
-    alert("Template EAF appliqué. Utilisez 'Générer le planning automatique' pour répartir les élèves.");
+    alert("Template EAF appliqué. Utilisez Planifier > Oraux : planification auto pour répartir les élèves.");
   };
 
   const applyGrandOralTemplate = () => {
@@ -909,24 +912,7 @@ export function OralExams({ db, updateDb }: SectionProps) {
              <div className="flex justify-between items-center px-2">
                 <div className="flex items-center gap-4">
                    <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{(oralConfig.juries || []).length} Jury(s) configuré(s)</div>
-                   {oralConfig.type === 'Français' && oralConfig.juries.length === 0 && (
-                     <button 
-                       onClick={() => {
-                         const teachers = ["Mme NOEL", "MME ELManaa", "Mme ADDAD"];
-                         const newJuries = teachers.map((name, i) => ({
-                           id: Math.random().toString(36).substr(2, 9),
-                           name: `Commission ${i + 1}`,
-                           room: "",
-                           teachers: [name],
-                           slots: []
-                         }));
-                         updateOralConfig({ juries: newJuries });
-                       }}
-                       className="flex items-center gap-2 bg-indigo-50 text-indigo-600 px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-indigo-100 transition-all border border-indigo-100 shadow-sm"
-                     >
-                       <Zap size={14} /> Setup EAF (3 Groupes)
-                     </button>
-                   )}
+                   
                 </div>
                 <button onClick={addJury} className="flex items-center gap-2 bg-slate-800 text-white px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-slate-900 transition-all shadow-md">
                    <Plus size={16} /> Ajouter un Jury
@@ -1058,7 +1044,7 @@ export function OralExams({ db, updateDb }: SectionProps) {
              
              {oralConfig.juries.length > 0 && (
                <div className="flex justify-center pt-10">
-                  <button onClick={generateOralPlanning} className="flex items-center gap-3 bg-indigo-600 text-white px-10 py-4 rounded-2xl font-black uppercase tracking-[0.1em] text-xs hover:bg-indigo-700 transition-all shadow-xl shadow-indigo-100 active:scale-95 group">
+                  <button onClick={openEngine} title="Ouvre la planification automatique (règles configurables)" className="flex items-center gap-3 bg-indigo-600 text-white px-10 py-4 rounded-2xl font-black uppercase tracking-[0.1em] text-xs hover:bg-indigo-700 transition-all shadow-xl shadow-indigo-100 active:scale-95 group">
                      <Wand2 size={20} className="group-hover:rotate-12 transition-transform" />
                      Générer le planning automatique
                   </button>
@@ -1091,7 +1077,7 @@ export function OralExams({ db, updateDb }: SectionProps) {
                 </div>
                 <div className="flex flex-wrap justify-end gap-3">
                     <button 
-                      onClick={autoAssignStudents}
+                      onClick={openEngine}
                       disabled={oralConfig.juries.length === 0}
                       className="flex items-center gap-3 bg-indigo-600 text-white px-6 py-3 rounded-2xl font-black uppercase tracking-widest text-[10px] hover:bg-indigo-700 transition-all shadow-md active:scale-95 disabled:opacity-30"
                     >

@@ -21,7 +21,8 @@ import {
   Layers,
   ClipboardCheck,
   History as HistoryIcon,
-  AlertOctagon
+  AlertOctagon,
+  FlaskConical
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { STATUS_LABELS } from '../../domain/store';
@@ -37,9 +38,11 @@ interface SidebarProps {
   isAdmin?: boolean;
   sessionLabel?: string;
   sessionStatus?: SessionStatus;
+  currentUser?: string;
+  roleLabel?: string;
 }
 
-export function Sidebar({ activeSection, setActiveSection, examType, year, logo, theme, isAdmin = true, sessionLabel, sessionStatus }: SidebarProps) {
+export function Sidebar({ activeSection, setActiveSection, examType, year, logo, theme, isAdmin = true, sessionLabel, sessionStatus, currentUser, roleLabel }: SidebarProps) {
   const [openSubmenus, setOpenSubmenus] = useState<Record<string, boolean>>({
     data: false,
     planning: false,
@@ -58,11 +61,15 @@ export function Sidebar({ activeSection, setActiveSection, examType, year, logo,
     }));
   };
 
+  const Section = ({ label }: { label: string }) => (
+    <p className="px-4 pt-4 pb-1 text-[10px] font-black uppercase tracking-widest text-slate-400">{label}</p>
+  );
+
   const MenuItem = ({ id, label, icon: Icon, onClick }: any) => (
     <button
       onClick={onClick || (() => setActiveSection(id))}
       className={cn(
-        "flex items-center w-full px-4 py-3 text-sm font-medium rounded-xl transition-all",
+        "flex items-center w-full px-4 py-2 text-sm font-medium rounded-xl transition-all text-left",
         activeSection === id 
           ? (isMidnight ? "bg-slate-800 text-indigo-400 shadow-sm" : "bg-indigo-50 text-indigo-700 shadow-sm")
           : (isMidnight ? "text-slate-400 hover:text-slate-200 hover:bg-slate-800/50" : "text-slate-500 hover:text-slate-700 hover:bg-slate-50")
@@ -132,103 +139,57 @@ export function Sidebar({ activeSection, setActiveSection, examType, year, logo,
         </div>
       </div>
 
-      <nav className="flex-1 px-4 py-2 space-y-1 pb-10" aria-label="Navigation principale">
-        <p className="px-4 pt-2 pb-1 text-[10px] font-black uppercase tracking-widest text-slate-400">Pilotage</p>
+      <nav className="flex-1 px-4 py-2 space-y-0.5 pb-10" aria-label="Navigation principale">
+        {/* Une entrée par fonction, rangées dans l'ordre du travail. */}
+        <Section label="Pilotage" />
         <MenuItem id="dashboard" label="Tableau de bord" icon={LayoutDashboard} />
         <MenuItem id="sessions" label="Sessions d'examen" icon={Layers} />
         <MenuItem id="publication" label="Contrôle & publication" icon={ClipboardCheck} />
         <MenuItem id="historique" label="Versions & journal" icon={HistoryIcon} />
-        <p className="px-4 pt-4 pb-1 text-[10px] font-black uppercase tracking-widest text-slate-400">Organisation</p>
-        <MenuItem id="config" label="Configuration" icon={Settings} />
-        
+
         {isAdmin && (
           <>
-            <div className="py-2">
-              <SubmenuHeader label="Données" icon={Box} menuKey="data" />
-              {openSubmenus.data && (
-                <div className={cn(
-                    "mt-1 space-y-1 ml-1 border-l-2",
-                    isMidnight ? "border-slate-800" : "border-slate-100"
-                )}>
-                  <SubmenuItem id="import" label="Assistant d'import" />
-                  <SubmenuItem id="data-eleves" label="Personnes" />
-                  <SubmenuItem id="data-salles" label="Salles" />
-                  <SubmenuItem id="data-profs" label="Équipe" />
-                  <SubmenuItem id="data-amenagements" label="Aménagements" />
-                  <SubmenuItem id="data-specialties" label="Spécialités Tle" />
-                </div>
-              )}
-            </div>
+            <Section label="1. Préparer" />
+            <MenuItem id="config" label="Établissement & épreuves" icon={Settings} />
+            <MenuItem id="import" label="Import de données" icon={Box} />
+            <MenuItem id="data-eleves" label="Élèves" icon={GraduationCap} />
+            <MenuItem id="data-profs" label="Enseignants" icon={Users} />
+            <MenuItem id="data-salles" label="Salles" icon={School} />
+            <MenuItem id="data-amenagements" label="Aménagements" icon={Accessibility} />
+            <MenuItem id="data-specialties" label="Spécialités de Terminale" icon={FileText} />
 
-            <MenuItem id="organization" label="Répartition" icon={Puzzle} />
-
-            <div className="py-2">
-              <SubmenuHeader label="Planning" icon={Calendar} menuKey="planning" />
-              {openSubmenus.planning && (
-                <div className={cn(
-                    "mt-1 space-y-1 ml-1 border-l-2",
-                    isMidnight ? "border-slate-800" : "border-slate-100"
-                )}>
-                  <SubmenuItem id="moteur-surveillance" label="Moteur de surveillance" />
-                  <SubmenuItem id="planning-rooms" label="Par Salles" />
-                  <SubmenuItem id="planning-profs" label="Par Profs" />
-                </div>
-              )}
-            </div>
+            <Section label="2. Planifier" />
+            <MenuItem id="organization" label="Répartition dans les salles" icon={Puzzle} />
+            <MenuItem id="moteur-surveillance" label="Surveillances : génération" icon={Calendar} />
+            <MenuItem id="planning-rooms" label="Surveillances : grille par salle" icon={Calendar} />
+            <MenuItem id="planning-profs" label="Surveillances : vue par enseignant" icon={Users} />
+            <MenuItem id="sec-oral-config" label="Oraux : jurys et créneaux" icon={Zap} />
+            <MenuItem id="moteur-oraux" label="Oraux : planification auto" icon={Zap} />
           </>
         )}
 
-        <div className="py-2">
-          <SubmenuHeader label="Convocations" icon={Mail} menuKey="convoc" />
-          {openSubmenus.convoc && (
-            <div className={cn(
-                "mt-1 space-y-1 ml-1 border-l-2",
-                isMidnight ? "border-slate-800" : "border-slate-100"
-            )}>
-              <SubmenuItem id="convoc-eleves" label="Élèves" />
-              <SubmenuItem id="convoc-profs" label="Professeurs" />
-            </div>
-          )}
-        </div>
+        <Section label="3. Documents" />
+        <MenuItem id="convoc-eleves" label="Convocations élèves" icon={Mail} />
+        <MenuItem id="convoc-profs" label="Convocations surveillants & jurys" icon={Mail} />
+        <MenuItem id="sec-affichages" label="Documents du secrétariat" icon={ShieldCheck} />
 
-        {(examType.includes('DNB') || examType.includes('BAC') || examType.includes('EAF')) && (
-          <MenuItem id="sec-affichages" label="Secrétariat" icon={ShieldCheck} />
-        )}
-
+        <Section label="4. Suivi" />
         <MenuItem id="incidents" label="Absences & incidents" icon={AlertOctagon} />
-
-        {/* <MenuItem id="corr-repartition" label="Corrections" icon={Briefcase} /> */}
-
-        <div className="py-2">
+        <div>
           <SubmenuHeader label="Résultats" icon={BarChart} menuKey="results" />
           {openSubmenus.results && (
-            <div className={cn(
-                "mt-1 space-y-1 ml-1 border-l-2",
-                isMidnight ? "border-slate-800" : "border-slate-100"
-            )}>
-              <SubmenuItem id="res-import" label="Import Notes" />
-              <SubmenuItem id="res-analyse" label="Analyse Stats" />
+            <div className={cn("mt-1 space-y-1 ml-1 border-l-2", isMidnight ? "border-slate-800" : "border-slate-100")}>
+              <SubmenuItem id="res-import" label="Import des notes" />
+              <SubmenuItem id="res-analyse" label="Analyse statistique" />
               <SubmenuItem id="res-releves" label="Relevés" />
-              <SubmenuItem id="res-datavis" label="DataVis" />
-              <SubmenuItem id="res-simul" label="Simulation" />
+              <SubmenuItem id="res-datavis" label="Graphiques" />
+              <SubmenuItem id="res-simul" label="Simulation DNB" />
             </div>
           )}
         </div>
 
-        <div className="py-2">
-          <SubmenuHeader label="Épreuve Orale" icon={Zap} menuKey="oral" />
-          {openSubmenus.oral && (
-            <div className={cn(
-                "mt-1 space-y-1 ml-1 border-l-2",
-                isMidnight ? "border-slate-800" : "border-slate-100"
-            )}>
-              <SubmenuItem id="moteur-oraux" label="Planification automatique" />
-              <SubmenuItem id="sec-oral-config" label="Configuration" />
-              <SubmenuItem id="sec-oral-eleves" label="Élèves" />
-              <SubmenuItem id="sec-oral-jurys" label="Jurys" />
-            </div>
-          )}
-        </div>
+        <Section label="Aide" />
+        <MenuItem id="test" label="Jeu de test" icon={FlaskConical} />
       </nav>
       
       <div className={cn(
@@ -244,8 +205,8 @@ export function Sidebar({ activeSection, setActiveSection, examType, year, logo,
             <p className={cn(
                 "text-sm font-semibold truncate",
                 isMidnight ? "text-slate-100" : "text-slate-800"
-            )}>{isAdmin ? "Administrateur" : "Consultation"}</p>
-            <p className="text-xs text-slate-400">{isAdmin ? "Accès Complet" : "Lecture Seule"}</p>
+            )}>{currentUser || (isAdmin ? "Administrateur" : "Consultation")}</p>
+            <p className="text-xs text-slate-400">{roleLabel || (isAdmin ? "Accès complet" : "Lecture seule")}</p>
           </div>
         </div>
       </div>
