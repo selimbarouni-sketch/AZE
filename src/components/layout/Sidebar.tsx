@@ -141,15 +141,13 @@ export function Sidebar({ activeSection, setActiveSection, examType, year, logo,
               "text-base font-black tracking-tight leading-tight",
               isMidnight ? "text-slate-100" : "text-slate-800"
           )}>Gestion des examens</span>
-          <span className="text-[10px] uppercase tracking-widest text-slate-400 font-bold">{sessionLabel || examType} {year}</span>
-          {sessionStatus && <span className="text-[10px] font-bold text-indigo-500">{STATUS_LABELS[sessionStatus]}</span>}
+          <span className="text-[10px] uppercase tracking-widest text-slate-400 font-bold">{sessionLabel || examType} · {year}</span>
+          {sessionStatus === 'publie' && <span className="text-[10px] font-bold text-emerald-600">{STATUS_LABELS[sessionStatus]}</span>}
         </div>
       </div>
 
       {simple ? (
       <nav className="flex-1 px-4 py-2 space-y-0.5 pb-6" aria-label="Navigation principale">
-        <Section label="Accueil" />
-        <MenuItem id="guide" label="Guide pas à pas" icon={BookOpen} />
         <MenuItem id="dashboard" label="Tableau de bord" icon={LayoutDashboard} />
         <Section label="Les étapes" />
         <MenuItem id="sessions" label="1. Session" icon={Layers} />
@@ -172,6 +170,7 @@ export function Sidebar({ activeSection, setActiveSection, examType, year, logo,
         )}
         <MenuItem id="publication" label="8. Contrôler et publier" icon={ClipboardCheck} />
         <Section label="Aide" />
+        <MenuItem id="guide" label="Guide pas à pas" icon={BookOpen} />
         <MenuItem id="test" label="Jeu de test" icon={FlaskConical} />
         <MenuItem id="comptes" label={isUserAdmin ? 'Comptes utilisateurs' : 'Mon compte'} icon={UserCog} />
       </nav>
@@ -179,7 +178,6 @@ export function Sidebar({ activeSection, setActiveSection, examType, year, logo,
       <nav className="flex-1 px-4 py-2 space-y-0.5 pb-10" aria-label="Navigation principale">
         {/* Une entrée par fonction, rangées dans l'ordre du travail. */}
         <Section label="Pilotage" />
-        <MenuItem id="guide" label="Guide pas à pas" icon={BookOpen} />
         <MenuItem id="dashboard" label="Tableau de bord" icon={LayoutDashboard} />
         <MenuItem id="sessions" label="Sessions d'examen" icon={Layers} />
         <MenuItem id="publication" label="Contrôle & publication" icon={ClipboardCheck} />
@@ -227,6 +225,7 @@ export function Sidebar({ activeSection, setActiveSection, examType, year, logo,
         </div>
 
         <Section label="Aide" />
+        <MenuItem id="guide" label="Guide pas à pas" icon={BookOpen} />
         <MenuItem id="test" label="Jeu de test" icon={FlaskConical} />
         <MenuItem id="comptes" label={isUserAdmin ? 'Comptes utilisateurs' : 'Mon compte'} icon={UserCog} />
       </nav>

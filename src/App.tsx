@@ -147,7 +147,7 @@ export default function App() {
     return INITIAL_DB;
   }
 
-  const [activeSection, setActiveSectionRaw] = useState(() => (db.uiState.simpleMode === false ? 'dashboard' : 'guide'));
+  const [activeSection, setActiveSectionRaw] = useState('dashboard');
   const [menuOpen, setMenuOpen] = useState(false);
   const setActiveSection = (id: string) => { setActiveSectionRaw(id); setMenuOpen(false); };
   const [lastUnsavedTime, setLastUnsavedTime] = useState<number | null>(null);
@@ -275,7 +275,7 @@ export default function App() {
       case 'sec-oral-config': return <OralExams db={db} updateDb={updateDb} go={setActiveSection} />;
       case 'sec-oral-eleves': return <OralExams db={db} updateDb={updateDb} go={setActiveSection} />;
       case 'sec-oral-jurys': return <OralExams db={db} updateDb={updateDb} go={setActiveSection} />;
-      default: return <Guide db={db} updateDb={updateDb} go={setActiveSection} />;
+      default: return <Dashboard db={db} updateDb={updateDb} go={setActiveSection} />;
     }
   };
 

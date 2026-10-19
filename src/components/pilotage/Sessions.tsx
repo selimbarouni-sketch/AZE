@@ -4,6 +4,11 @@ import { PageProps, Page, Card, Badge, Button, Field, inputCls, frDate } from '.
 import { STATUS_LABELS, ROLE_LABELS, canTransition, can, defaultMeta, emptyDataset, nextStatuses, pickDataset, switchDataset, withAudit, newExamId } from '../../domain/store';
 import { SessionMeta, SessionStatus, UserRole, ExamDataset } from '../../types';
 
+const ACTION_LABELS: Record<SessionStatus, string> = {
+  brouillon: 'Repasser en brouillon', preparation: 'Repasser en préparation', valide: 'Valider la session',
+  publie: 'Publier', termine: 'Marquer terminée', archive: 'Archiver',
+};
+
 const TONE: Record<SessionStatus, 'neutral' | 'info' | 'good' | 'warn' | 'bad'> = {
   brouillon: 'neutral', preparation: 'info', valide: 'good', publie: 'good', termine: 'neutral', archive: 'neutral',
 };
@@ -79,7 +84,7 @@ export function Sessions({ db, updateDb }: PageProps) {
                     {['DNB', 'BAC', 'EAF', 'MIXTE'].map(t => <option key={t}>{t}</option>)}
                   </select>
                   {nextStatuses(meta.status).filter(s => s !== 'publie').map(s => (
-                    <Button key={s} variant="secondary" disabled={!can(role, s === 'valide' || s === 'archive' ? 'publier' : 'modifier')} onClick={() => setStatus(key, s)}>→ {STATUS_LABELS[s]}</Button>
+                    <Button key={s} variant="secondary" disabled={!can(role, s === 'valide' || s === 'archive' ? 'publier' : 'modifier')} onClick={() => setStatus(key, s)}>{ACTION_LABELS[s]}</Button>
                   ))}
                   {!active && <Button onClick={() => updateDb(prev => withAudit(switchDataset(prev, key), 'Changement de session active', key))}><Play size={14} />Ouvrir</Button>}
                 </div>

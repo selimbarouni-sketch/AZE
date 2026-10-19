@@ -5,7 +5,7 @@ import { AuditEntry, DB, ExamDataset, SessionMeta, SessionStatus, UserRole } fro
 import { getLevelRank } from '../lib/utils';
 import { normalizeVolantKeys } from './planningKeys';
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 /** Champs propres à une session (le reste de la base est partagé : salles, enseignants, paramètres). */
 export const DATASET_FIELDS = [
@@ -49,7 +49,7 @@ export function defaultMeta(name: string, year: string, d?: Partial<ExamDataset>
   const dates = (d?.exams || []).map(e => e.date).filter(Boolean).sort();
   return {
     label: name, year: year || '', examType,
-    status: (d?.students || []).length ? 'preparation' : 'brouillon',
+    status: 'preparation',
     startDate: dates[0], endDate: dates[dates.length - 1],
   };
 }
@@ -64,6 +64,7 @@ export const newExamId = () => `ex_${Date.now().toString(36)}_${(++idSeq).toStri
 export function migrateDb(input: DB): { db: DB; notes: string[] } {
   const notes: string[] = [];
   if ((input.schemaVersion || 1) >= SCHEMA_VERSION) return { db: input, notes };
+  if ((input.schemaVersion || 1) === 2) return { db: toV3(input), notes };
   let db: DB = { ...input, datasets: { ...(input.datasets || {}) } };
 
   const fixDataset = (name: string, d: ExamDataset): ExamDataset => {
@@ -100,9 +101,16 @@ export function migrateDb(input: DB): { db: DB; notes: string[] } {
   db.config = { ...db.config, nbVolants: db.config.nbVolants ?? 2, ruleNoOwnSubject: db.config.ruleNoOwnSubject ?? true, minBreakBetweenSurv: db.config.minBreakBetweenSurv ?? 0 };
   db.audit = db.audit || [];
   db.uiState = { ...db.uiState, activeDataset: active, currentRole: db.uiState?.currentRole || 'admin', currentUser: db.uiState?.currentUser || 'Administrateur' };
-  db.schemaVersion = SCHEMA_VERSION;
+  db.schemaVersion = 2;
   if (notes.length === 0) notes.push('Données mises à jour vers le nouveau format (aucune perte).');
-  return { db, notes };
+  return { db: toV3(db), notes };
+}
+
+/** Schéma 3 : plus de statut « brouillon » par défaut, les sessions démarrent « en préparation ». */
+function toV3(input: DB): DB {
+  const fix = (d: ExamDataset): ExamDataset => (d.session?.status === 'brouillon' ? { ...d, session: { ...d.session, status: 'preparation' } } : d);
+  const datasets = Object.fromEntries(Object.entries(input.datasets || {}).map(([k, d]) => [k, fix(d)]));
+  return { ...fix(input as DB & ExamDataset) as DB, datasets, schemaVersion: 3 };
 }
 
 export const STATUS_LABELS: Record<SessionStatus, string> = {
@@ -111,7 +119,7 @@ export const STATUS_LABELS: Record<SessionStatus, string> = {
 
 const TRANSITIONS: Record<SessionStatus, SessionStatus[]> = {
   brouillon: ['preparation'],
-  preparation: ['brouillon', 'valide'],
+  preparation: ['valide'],
   valide: ['preparation', 'publie'],
   publie: ['preparation', 'termine'],
   termine: ['archive', 'publie'],
