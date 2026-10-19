@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import * as React from 'react';
 import { Sidebar } from './components/layout/Sidebar';
 import { Configuration } from './components/sections/Configuration';
@@ -37,10 +37,12 @@ import { OralEngine } from './components/pilotage/OralEngine';
 import { Incidents } from './components/pilotage/Incidents';
 import { TestKit } from './components/pilotage/TestKit';
 import { Guide } from './components/pilotage/Guide';
+import { Accounts } from './components/pilotage/Accounts';
+import { useAuth } from './auth/AuthGate';
 
 import { DB, Exam, ExamDataset } from './types';
 import { DEFAULT_LABELS, cn } from './lib/utils';
-import { migrateDb, pickDataset, withAudit, ROLE_LABELS } from './domain/store';
+import { migrateDb, pickDataset, withAudit, ROLE_LABELS, can } from './domain/store';
 import { Save, FileInput, Menu, X } from 'lucide-react';
 
 const STORAGE_KEY = 'OrgaExamCollege_State_v2'; // Changed key to force clean state if needed, or I can migrate
@@ -92,6 +94,14 @@ const INITIAL_DB: DB = {
 };
 
 export default function App() {
+  const { user, logout } = useAuth();
+  // Le rôle effectif vient toujours du compte connecté, jamais des données chargées.
+  const userRef = useRef(user);
+  userRef.current = user;
+  const withUser = (d: DB): DB => ({
+    ...d,
+    uiState: { ...d.uiState, currentUser: userRef.current.nom, currentRole: userRef.current.role, isAdmin: userRef.current.role !== 'consultation' },
+  });
   const [migrationNotes, setMigrationNotes] = useState<string[]>([]);
   const [storageError, setStorageError] = useState<string | null>(null);
   const [db, setDb] = useState<DB>(() => {
@@ -154,7 +164,7 @@ export default function App() {
 
   const updateDb = useCallback((updater: (prev: DB) => DB) => {
     setDb(prev => {
-      const next = updater(prev);
+      const next = withUser(updater(prev));
       const currentActiveKey = next.uiState.activeDataset || next.config.examType || 'DNB Blanc';
       
       // Ensure dataset exists
@@ -177,6 +187,15 @@ export default function App() {
     });
     if (lastUnsavedTime === null) setLastUnsavedTime(Date.now());
   }, [lastUnsavedTime]);
+
+  useEffect(() => {
+    setDb(prev => withAudit(withUser(prev), 'Connexion', `${user.email} (${ROLE_LABELS[user.role]})`));
+  }, [user.uid, user.role]);
+
+  const handleLogout = () => {
+    setDb(prev => withAudit(prev, 'Déconnexion', user.email));
+    setTimeout(logout, 0);
+  };
 
   const handleGlobalSave = () => {
     const d = new Date();
@@ -229,6 +248,7 @@ export default function App() {
       case 'incidents': return <Incidents db={db} updateDb={updateDb} />;
       case 'test': return <TestKit db={db} updateDb={updateDb} />;
       case 'guide': return <Guide db={db} updateDb={updateDb} go={setActiveSection} />;
+      case 'comptes': return <Accounts db={db} updateDb={updateDb} />;
       case 'config': return <Configuration db={db} updateDb={updateDb} />;
       case 'data-eleves': return <Students db={db} updateDb={updateDb} go={setActiveSection} />;
       case 'data-salles': return <Rooms db={db} updateDb={updateDb} />;
@@ -279,8 +299,10 @@ export default function App() {
       <Sidebar 
         sessionLabel={db.session?.label || db.uiState.activeDataset}
         sessionStatus={db.session?.status}
-        currentUser={db.uiState.currentUser}
-        roleLabel={db.uiState.currentRole ? ROLE_LABELS[db.uiState.currentRole] : undefined}
+        currentUser={user.nom}
+        roleLabel={ROLE_LABELS[user.role]}
+        isUserAdmin={user.role === 'admin'}
+        onLogout={handleLogout}
         simple={db.uiState.simpleMode !== false}
         onToggleSimple={() => setDb(prev => ({ ...prev, uiState: { ...prev.uiState, simpleMode: prev.uiState.simpleMode === false } }))}
         activeSection={activeSection} 
@@ -289,7 +311,7 @@ export default function App() {
         year={db.config.year}
         logo={db.config.logo}
         theme={db.config.theme}
-        isAdmin={db.uiState.isAdmin}
+        isAdmin={user.role !== 'consultation'}
       />
       </div>
 
@@ -332,7 +354,7 @@ export default function App() {
                 Sauvegarder Projet
               </button>
               
-              <div className="relative">
+              {can(user.role, 'modifier') && <div className="relative">
                 <label htmlFor="load-project" className="flex items-center justify-center gap-2 w-full py-3 px-4 bg-white border border-slate-200 rounded-xl text-slate-600 font-bold hover:bg-slate-50 cursor-pointer transition-colors shadow-sm">
                   <FileInput size={16} />
                   Charger Projet (.json)
@@ -344,7 +366,7 @@ export default function App() {
                   accept=".json,.data" 
                   onChange={handleLoadFile}
                 />
-              </div>
+              </div>}
             </div>
           </div>
         </div>

@@ -102,11 +102,44 @@ Complémentaires, pas des doublons : disponibilités (page Enseignants) et indis
 
 Code mort (non accessible depuis le menu) : `ExportEDT.tsx`, `Corrections.tsx`.
 
-## 5. Ce qui reste à faire (non réalisé à ce stade)
+## 5. Connexion et comptes (20/10/2026)
 
-1. **Base de données serveur et authentification** – indispensable pour la confidentialité exigée.
-   Aujourd'hui les rôles sont un réglage local : ils évitent les erreurs de manipulation mais
-   **ne protègent pas** les données. Proposition cohérente avec vos autres projets
+Même principe que l'application cantine : pas d'inscription libre, seuls les administrateurs créent
+les comptes (utilisateurs **et** administrateurs), avec un mot de passe provisoire à changer à la
+première connexion. Rôles : administrateur, direction, secrétariat, consultation. Le rôle effectif
+vient toujours du compte connecté (jamais d'un fichier chargé). Déconnexion après 1 h d'inactivité.
+
+**Deux modes, choisis automatiquement :**
+
+| | Mode local (par défaut) | Mode serveur (Firebase) |
+|---|---|---|
+| Activation | Aucune configuration | Variables `VITE_FIREBASE_*` dans Vercel |
+| Premier administrateur | Créé à l'écran au premier lancement | Créé dans la console Firebase (ci-dessous) |
+| Comptes | Propres à chaque poste | Communs à tous les postes |
+| Mots de passe | PBKDF2-SHA-256, jamais en clair, blocage après 5 échecs | Firebase Authentication |
+| Mot de passe oublié | Un administrateur donne un mot de passe provisoire | Lien de réinitialisation par e-mail |
+| Sécurité | Protège l'accès sur un poste partagé ; ne protège pas contre quelqu'un qui manipule le navigateur | Contrôle côté serveur (fonctions + règles Firestore) |
+
+**Passer en mode serveur**
+
+1. Créer un projet Firebase **dédié aux examens** (offre Blaze pour les fonctions), région `europe-west1`.
+   Ne pas réutiliser le projet de la cantine sans fusionner les fichiers `firestore.rules` : le
+   déploiement remplacerait les règles de la cantine.
+2. Activer Authentication > E-mail/Mot de passe et Firestore ; ajouter le domaine Vercel dans
+   Authentication > Paramètres > Domaines autorisés.
+3. Depuis un ordinateur : `npx firebase-tools login`, `npx firebase-tools use <id-du-projet>`,
+   `(cd functions && npm install)`, `npx firebase-tools deploy --only firestore,functions`.
+4. Premier administrateur : créer le compte dans Authentication, puis le document
+   `utilisateurs/{uid}` : `{ email, nom, roles: ["admin"], actif: true }`.
+5. Renseigner les variables de `.env.example` dans Vercel et redéployer.
+
+Les données d'examen restent pour l'instant enregistrées dans le navigateur de chaque poste ;
+leur stockage sur le serveur est l'étape suivante.
+
+## 6. Ce qui reste à faire (non réalisé à ce stade)
+
+1. **Stockage des données d'examen sur le serveur** – la connexion et les comptes existent (section 5),
+   mais les données restent dans le navigateur de chaque poste. Proposition cohérente avec vos autres projets
    (`vh-smart-campus`) : Firebase (Auth + Firestore + règles de sécurité côté serveur), région
    européenne, Vercel conservé pour le site. Les règles métier de `src/domain` sont réutilisables
    telles quelles côté serveur (Cloud Functions) pour valider chaque écriture. Il faut un projet
@@ -118,11 +151,11 @@ Code mort (non accessible depuis le menu) : `ExportEDT.tsx`, `Corrections.tsx`.
 4. Les identifiants d'épreuves sont stables mais les clés de planning historiques restent indexées par
    position : ne réordonnez pas les épreuves après avoir saisi des surveillances.
 
-## 6. Vérification
+## 7. Vérification
 
 ```bash
 npm install
 npm run lint   # tsc --noEmit
-npm test       # 44 tests : scénarios DNB, bac, EAF, conflits, verrous, imports, migration, perf
+npm test       # 51 tests : scénarios DNB, bac, EAF, conflits, verrous, imports, migration, perf
 npm run build
 ```

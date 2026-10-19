@@ -23,7 +23,9 @@ import {
   History as HistoryIcon,
   AlertOctagon,
   FlaskConical,
-  BookOpen
+  BookOpen,
+  UserCog,
+  LogOut
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { STATUS_LABELS } from '../../domain/store';
@@ -43,9 +45,11 @@ interface SidebarProps {
   roleLabel?: string;
   simple?: boolean;
   onToggleSimple?: () => void;
+  isUserAdmin?: boolean;
+  onLogout?: () => void;
 }
 
-export function Sidebar({ activeSection, setActiveSection, examType, year, logo, theme, isAdmin = true, sessionLabel, sessionStatus, currentUser, roleLabel, simple = false, onToggleSimple }: SidebarProps) {
+export function Sidebar({ activeSection, setActiveSection, examType, year, logo, theme, isAdmin = true, sessionLabel, sessionStatus, currentUser, roleLabel, simple = false, onToggleSimple, isUserAdmin = false, onLogout }: SidebarProps) {
   const [openSubmenus, setOpenSubmenus] = useState<Record<string, boolean>>({
     data: false,
     planning: false,
@@ -169,6 +173,7 @@ export function Sidebar({ activeSection, setActiveSection, examType, year, logo,
         <MenuItem id="publication" label="8. Contrôler et publier" icon={ClipboardCheck} />
         <Section label="Aide" />
         <MenuItem id="test" label="Jeu de test" icon={FlaskConical} />
+        <MenuItem id="comptes" label={isUserAdmin ? 'Comptes utilisateurs' : 'Mon compte'} icon={UserCog} />
       </nav>
       ) : (
       <nav className="flex-1 px-4 py-2 space-y-0.5 pb-10" aria-label="Navigation principale">
@@ -223,6 +228,7 @@ export function Sidebar({ activeSection, setActiveSection, examType, year, logo,
 
         <Section label="Aide" />
         <MenuItem id="test" label="Jeu de test" icon={FlaskConical} />
+        <MenuItem id="comptes" label={isUserAdmin ? 'Comptes utilisateurs' : 'Mon compte'} icon={UserCog} />
       </nav>
       )}
 
@@ -242,14 +248,19 @@ export function Sidebar({ activeSection, setActiveSection, examType, year, logo,
           <div className={cn(
               "h-10 w-10 rounded-full border-2 shadow-sm flex items-center justify-center font-bold text-xs",
               isMidnight ? "bg-slate-800 border-slate-700 text-slate-400" : "bg-slate-100 border-white text-slate-400"
-          )}>AD</div>
-          <div className="overflow-hidden">
+          )} aria-hidden="true">{(currentUser || '?').split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase()}</div>
+          <div className="overflow-hidden flex-1">
             <p className={cn(
                 "text-sm font-semibold truncate",
                 isMidnight ? "text-slate-100" : "text-slate-800"
             )}>{currentUser || (isAdmin ? "Administrateur" : "Consultation")}</p>
             <p className="text-xs text-slate-400">{roleLabel || (isAdmin ? "Accès complet" : "Lecture seule")}</p>
           </div>
+          {onLogout && (
+            <button onClick={onLogout} title="Se déconnecter" aria-label="Se déconnecter" className="p-2 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50">
+              <LogOut size={18} />
+            </button>
+          )}
         </div>
       </div>
     </aside>

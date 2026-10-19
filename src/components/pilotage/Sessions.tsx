@@ -52,21 +52,7 @@ export function Sessions({ db, updateDb }: PageProps) {
 
   return (
     <Page title="Sessions d'examen" subtitle="Chaque session (DNB blanc, bac blanc, EAF…) a ses propres candidats, épreuves, répartitions et surveillances. Salles et enseignants sont communs." icon={Layers}>
-      <Card title={<span className="flex items-center gap-2"><UserCog size={18} />Utilisateur courant</span>}>
-        <div className="grid md:grid-cols-3 gap-4">
-          <Field label="Nom (apparaît dans le journal)">
-            <input className={inputCls} value={db.uiState.currentUser || ''} onChange={e => updateDb(prev => ({ ...prev, uiState: { ...prev.uiState, currentUser: e.target.value } }))} />
-          </Field>
-          <Field label="Rôle" hint="Sur ce poste uniquement. La protection réelle des accès nécessite le serveur (voir MIGRATION.md).">
-            <select className={inputCls} value={role} onChange={e => {
-              const r = e.target.value as UserRole;
-              updateDb(prev => withAudit({ ...prev, uiState: { ...prev.uiState, currentRole: r, isAdmin: r === 'admin' || r === 'direction' || r === 'secretariat' } }, 'Changement de rôle', ROLE_LABELS[r]));
-            }}>
-              {(Object.keys(ROLE_LABELS) as UserRole[]).map(r => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
-            </select>
-          </Field>
-        </div>
-      </Card>
+      <p className="text-sm text-slate-600">Connecté(e) : <strong>{db.uiState.currentUser}</strong> – {ROLE_LABELS[role || 'consultation']}. Les comptes et les rôles se gèrent dans Aide &gt; {role === 'admin' ? 'Comptes utilisateurs' : 'Mon compte'}.</p>
 
       <Card title="Sessions">
         <div className="grid gap-3">

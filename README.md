@@ -16,6 +16,12 @@ npm run lint     # vérification TypeScript
 npm run build    # version de production (dossier dist/)
 ```
 
+## Connexion
+
+Au premier lancement, l'application demande de créer le compte administrateur. L'administrateur
+crée ensuite les comptes (Aide > Comptes utilisateurs) : administrateur, direction, secrétariat ou
+consultation. Pour des comptes communs à tous les postes, voir MIGRATION.md, section 5 (Firebase).
+
 ## Parcours type
 
 1. **Sessions d'examen** : créer/ouvrir la session (DNB blanc, bac blanc, EAF) et indiquer l'utilisateur.

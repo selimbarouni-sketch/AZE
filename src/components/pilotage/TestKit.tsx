@@ -3,7 +3,7 @@ import { FlaskConical, Download, Database, Copy, CheckCircle2, XCircle, Circle }
 import { PageProps, Page, Card, Badge, Button, inputCls } from './ui';
 import { SCENARIOS } from '../../demo/scenarios';
 import { buildDemoDb, DEMO_CSV } from '../../demo/demoData';
-import { withAudit } from '../../domain/store';
+import { can, withAudit } from '../../domain/store';
 import { cn } from '../../lib/utils';
 
 type Status = 'non-teste' | 'ok' | 'probleme';
@@ -72,7 +72,7 @@ export function TestKit({ db, updateDb }: PageProps) {
           maximum de surveillances, candidat inscrit à deux épreuves simultanées, examinatrice enseignant dans une classe.
         </p>
         <div className="flex flex-wrap gap-2 items-center">
-          <Button onClick={loadDemo}><Database size={16} />{isDemo ? 'Recharger le jeu de test' : 'Charger le jeu de test'}</Button>
+          <Button onClick={loadDemo} disabled={!can(db.uiState.currentRole, 'modifier')}><Database size={16} />{isDemo ? 'Recharger le jeu de test' : 'Charger le jeu de test'}</Button>
           {isDemo ? <Badge tone="warn">Jeu de test chargé</Badge> : <Badge tone="info">Vos données sont affichées</Badge>}
         </div>
         <p className="text-xs text-slate-500 mt-2">Pour retrouver vos données : bouton « Charger Projet (.json) » en bas de page, avec la sauvegarde téléchargée.</p>
