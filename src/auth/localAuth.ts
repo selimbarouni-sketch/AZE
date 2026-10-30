@@ -4,7 +4,7 @@
  * Protège l'accès à l'application sur un poste partagé ; ne remplace pas un serveur
  * (une personne ayant accès aux outils du navigateur peut lire les données locales).
  */
-import { AppUser, AuthError, AuthProvider, NewUser, checkEmail, checkPassword, normEmail } from './types';
+import { AppUser, AuthError, AuthProvider, NewUser, checkEmail, checkPassword, generateRecoveryCode, normCode, normEmail } from './types';
 
 export interface KeyValueStore { getItem(k: string): string | null; setItem(k: string, v: string): void; removeItem(k: string): void }
 
@@ -12,6 +12,7 @@ interface StoredAccount extends AppUser { salt: string; hash: string; iterations
 
 const ACCOUNTS_KEY = 'GestionExamens_comptes_v1';
 const SESSION_KEY = 'GestionExamens_session_v1';
+const RECOVERY_KEY = 'GestionExamens_secours_v1';
 const MAX_FAILED = 5;
 const LOCK_MS = 5 * 60 * 1000;
 
@@ -70,8 +71,53 @@ export class LocalAuth implements AuthProvider {
   async setupFirstAdmin(u: Omit<NewUser, 'role'>) {
     if (this.read().length) throw new AuthError('Des comptes existent déjà.');
     await this.insert({ ...u, role: 'admin' }, false);
+    const code = await this.storeRecoveryCode();
     const a = this.read()[0];
     this.session.setItem(SESSION_KEY, a.uid);
+    this.emit();
+    return code;
+  }
+
+  // --- Code de secours (mot de passe oublié sans serveur) ---
+  private readRecovery(): { salt: string; hash: string; iterations: number; failed?: number; lockedUntil?: number } | null {
+    try { return JSON.parse(this.store.getItem(RECOVERY_KEY) || 'null'); } catch { return null; }
+  }
+  private async storeRecoveryCode() {
+    const code = generateRecoveryCode();
+    this.store.setItem(RECOVERY_KEY, JSON.stringify(await this.hashNew(normCode(code))));
+    return code;
+  }
+  async hasRecoveryCode() { return !!this.readRecovery(); }
+
+  async renewRecoveryCode() { this.requireAdmin(); return this.storeRecoveryCode(); }
+
+  async recoverPassword(email: string, code?: string, newPassword?: string) {
+    const rec = this.readRecovery();
+    if (!rec) throw new AuthError('Aucun code de secours n\'est enregistré sur ce poste.');
+    if (rec.lockedUntil && rec.lockedUntil > this.now()) throw new AuthError('Trop d\'essais : réessayez dans 5 minutes.');
+    const ok = same(await derive(normCode(code || ''), unb64(rec.salt), rec.iterations), rec.hash);
+    if (!ok) {
+      rec.failed = (rec.failed || 0) + 1;
+      if (rec.failed >= MAX_FAILED) { rec.lockedUntil = this.now() + LOCK_MS; rec.failed = 0; }
+      this.store.setItem(RECOVERY_KEY, JSON.stringify(rec));
+      throw new AuthError('Code de secours incorrect.');
+    }
+    rec.failed = 0; rec.lockedUntil = undefined;
+    this.store.setItem(RECOVERY_KEY, JSON.stringify(rec));
+    const e = checkPassword(newPassword || '');
+    if (e) throw new AuthError(e);
+    const list = this.read();
+    const a = list.find(x => x.email === normEmail(email));
+    if (!a) throw new AuthError('Aucun compte avec cette adresse sur ce poste.');
+    Object.assign(a, await this.hashNew(newPassword!), { mustChangePassword: false, failed: 0, lockedUntil: undefined, actif: true });
+    this.write(list);
+    return 'Mot de passe modifié. Vous pouvez vous connecter.';
+  }
+
+  async resetLocalAccounts() {
+    if (this.readRecovery()) throw new AuthError('Ce poste a un code de secours : utilisez-le pour changer le mot de passe.');
+    this.store.removeItem(ACCOUNTS_KEY);
+    this.session.removeItem(SESSION_KEY);
     this.emit();
   }
 

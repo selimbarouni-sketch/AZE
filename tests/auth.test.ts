@@ -94,3 +94,48 @@ describe('Comptes locaux', () => {
     void b;
   });
 });
+
+describe('Mot de passe oublié (mode local)', () => {
+  it('le premier administrateur reçoit un code de secours qui permet de changer le mot de passe', async () => {
+    const store = mem(), session = mem();
+    const auth = new LocalAuth(store, session, 1000);
+    const code = await auth.setupFirstAdmin({ email: 'admin@lfi.tn', nom: 'Admin', password: 'Admin2026xyz' });
+    expect(code).toMatch(/^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+    expect(JSON.stringify(store.data)).not.toContain(String(code).replace(/-/g, ''));
+    await auth.logout();
+    await expect(auth.recoverPassword('admin@lfi.tn', 'AAAA-BBBB-CCCC-DDDD', 'Nouveau2026ok')).rejects.toThrow('Code de secours incorrect');
+    await expect(auth.resetLocalAccounts()).rejects.toThrow('code de secours');
+    await auth.recoverPassword('ADMIN@lfi.tn', String(code).toLowerCase(), 'Nouveau2026ok');
+    await auth.login('admin@lfi.tn', 'Nouveau2026ok');
+  });
+
+  it('5 codes faux bloquent la récupération 5 minutes', async () => {
+    let t = 0;
+    const auth = new LocalAuth(mem(), mem(), 1000, () => t);
+    const code = String(await auth.setupFirstAdmin({ email: 'a@lfi.tn', nom: 'A', password: 'Admin2026xyz' }));
+    for (let i = 0; i < 5; i++) await auth.recoverPassword('a@lfi.tn', 'FAUX', 'Nouveau2026ok').catch(() => {});
+    await expect(auth.recoverPassword('a@lfi.tn', code, 'Nouveau2026ok')).rejects.toThrow('Trop d');
+    t += 5 * 60 * 1000 + 1;
+    await auth.recoverPassword('a@lfi.tn', code, 'Nouveau2026ok');
+  });
+
+  it('poste configuré sans code de secours : réinitialisation des comptes seulement', async () => {
+    const store = mem(), session = mem();
+    const auth = new LocalAuth(store, session, 1000);
+    await auth.setupFirstAdmin({ email: 'a@lfi.tn', nom: 'A', password: 'Admin2026xyz' });
+    store.removeItem('GestionExamens_secours_v1'); // situation des postes configurés avant cette version
+    store.setItem('OrgaExamCollege_State_v2', '{"donnees":"examens"}');
+    await auth.logout();
+    await auth.resetLocalAccounts();
+    expect(await auth.needsSetup()).toBe(true);
+    expect(store.getItem('OrgaExamCollege_State_v2')).toBe('{"donnees":"examens"}');
+  });
+
+  it('l\'administrateur peut générer un nouveau code ; l\'ancien ne marche plus', async () => {
+    const auth = new LocalAuth(mem(), mem(), 1000);
+    const old = String(await auth.setupFirstAdmin({ email: 'a@lfi.tn', nom: 'A', password: 'Admin2026xyz' }));
+    const fresh = await auth.renewRecoveryCode();
+    await expect(auth.recoverPassword('a@lfi.tn', old, 'Nouveau2026ok')).rejects.toThrow('incorrect');
+    await auth.recoverPassword('a@lfi.tn', fresh, 'Nouveau2026ok');
+  });
+});

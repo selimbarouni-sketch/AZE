@@ -20,6 +20,7 @@ export function Accounts({ updateDb }: PageProps) {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [f, setF] = useState({ nom: '', email: '', role: 'secretariat' as UserRole, password: generatePassword() });
   const [busy, setBusy] = useState(false);
+  const [recovery, setRecovery] = useState<string | null>(null);
 
   const refresh = () => { if (isAdmin) auth.listUsers().then(setUsers).catch(e => setMsg({ ok: false, text: e.message })); };
   useEffect(refresh, [auth, isAdmin]);
@@ -103,6 +104,18 @@ export function Accounts({ updateDb }: PageProps) {
             {(Object.keys(ROLE_LABELS) as UserRole[]).map(r => <li key={r}><strong>{ROLE_LABELS[r]}</strong> : {ROLE_HELP[r]}</li>)}
           </ul>
           <p className="text-xs text-slate-500 mt-2">Les comptes ne sont jamais supprimés (traçabilité) : désactivez-les. Il reste toujours au moins un administrateur actif.</p>
+        </Card>
+      )}
+
+      {isAdmin && auth.mode === 'local' && (
+        <Card title={<span className="flex items-center gap-2"><KeyRound size={18} />Code de secours de ce poste</span>}>
+          <p className="text-sm text-slate-600 mb-3">Il permet de choisir un nouveau mot de passe depuis l'écran de connexion (« Mot de passe oublié ? »). Générer un nouveau code rend l'ancien inutilisable.</p>
+          {recovery
+            ? <div className="space-y-2"><div className="inline-block text-xl font-black font-mono tracking-widest bg-slate-50 border-2 border-dashed border-slate-300 rounded-2xl px-5 py-3 select-all">{recovery}</div><p className="text-sm text-amber-800">Notez-le maintenant : il ne sera plus affiché.</p></div>
+            : <Button variant="secondary" disabled={busy} onClick={() => {
+                if (!confirm('Générer un nouveau code de secours ? L\'ancien ne fonctionnera plus.')) return;
+                run(async () => { setRecovery(await auth.renewRecoveryCode()); return 'Nouveau code de secours généré.'; }, '', 'Nouveau code de secours');
+              }}>Générer un nouveau code de secours</Button>}
         </Card>
       )}
 
