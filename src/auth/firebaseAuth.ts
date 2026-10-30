@@ -48,6 +48,15 @@ export class FirebaseAuth implements AuthProvider {
 
   async needsSetup() { return false; }
   async setupFirstAdmin() { throw new AuthError('En mode serveur, le premier administrateur se crée dans la console Firebase (voir MIGRATION.md).'); }
+  async hasRecoveryCode() { return false; }
+  async renewRecoveryCode(): Promise<string> { throw new AuthError('Sans objet en mode serveur.'); }
+  async resetLocalAccounts() { throw new AuthError('Sans objet en mode serveur.'); }
+  async recoverPassword(email: string) {
+    try { await this.sdk.auth.sendPasswordResetEmail(this.auth, email.trim()); }
+    catch (e) { const m = message(e); if (!/incorrect/.test(m)) throw new AuthError(m); }
+    // Même réponse que le compte existe ou non (ne révèle pas les adresses)
+    return `Si un compte existe pour ${email.trim()}, un lien de réinitialisation vient d'être envoyé.`;
+  }
 
   onSession(cb: (u: AppUser | null) => void) {
     return this.sdk.auth.onAuthStateChanged(this.auth, async fu => {

@@ -117,7 +117,7 @@ vient toujours du compte connecté (jamais d'un fichier chargé). Déconnexion a
 | Premier administrateur | Créé à l'écran au premier lancement | Créé dans la console Firebase (ci-dessous) |
 | Comptes | Propres à chaque poste | Communs à tous les postes |
 | Mots de passe | PBKDF2-SHA-256, jamais en clair, blocage après 5 échecs | Firebase Authentication |
-| Mot de passe oublié | Un administrateur donne un mot de passe provisoire | Lien de réinitialisation par e-mail |
+| Mot de passe oublié | « Mot de passe oublié ? » avec le **code de secours** remis à la création du premier administrateur (ou mot de passe provisoire donné par un autre administrateur) ; postes configurés avant le code de secours : réinitialisation des comptes du poste, sans toucher aux données | Lien de réinitialisation par e-mail |
 | Sécurité | Protège l'accès sur un poste partagé ; ne protège pas contre quelqu'un qui manipule le navigateur | Contrôle côté serveur (fonctions + règles Firestore) |
 
 **Passer en mode serveur**
@@ -156,6 +156,6 @@ leur stockage sur le serveur est l'étape suivante.
 ```bash
 npm install
 npm run lint   # tsc --noEmit
-npm test       # 51 tests : scénarios DNB, bac, EAF, conflits, verrous, imports, migration, perf
+npm test       # 56 tests : scénarios DNB, bac, EAF, conflits, verrous, imports, migration, perf
 npm run build
 ```

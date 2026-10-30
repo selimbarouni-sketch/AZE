@@ -22,7 +22,16 @@ export interface AuthProvider {
   readonly mode: 'local' | 'firebase';
   /** Aucun compte n'existe encore (mode local) : il faut créer le premier administrateur. */
   needsSetup(): Promise<boolean>;
-  setupFirstAdmin(u: Omit<NewUser, 'role'>): Promise<void>;
+  /** Crée le premier administrateur ; en mode local, renvoie le code de secours à conserver. */
+  setupFirstAdmin(u: Omit<NewUser, 'role'>): Promise<string | void>;
+  /** Mot de passe oublié. Local : code de secours + nouveau mot de passe. Firebase : e-mail de réinitialisation. */
+  recoverPassword(email: string, code?: string, newPassword?: string): Promise<string>;
+  /** Mode local : un code de secours existe-t-il sur ce poste ? */
+  hasRecoveryCode(): Promise<boolean>;
+  /** Mode local, postes configurés sans code de secours : efface les comptes (pas les données d'examen). */
+  resetLocalAccounts(): Promise<void>;
+  /** Administrateur : génère un nouveau code de secours (mode local). */
+  renewRecoveryCode(): Promise<string>;
   onSession(cb: (u: AppUser | null) => void): () => void;
   login(email: string, password: string): Promise<void>;
   logout(): Promise<void>;
@@ -60,3 +69,14 @@ export function generatePassword(): string {
   for (let i = 0; i < 4; i++) p += digits[r(digits.length)];
   return p;
 }
+
+/** Code de secours lisible : 4 groupes de 4 caractères sans ambiguïté. */
+export function generateRecoveryCode(): string {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const a = new Uint32Array(16);
+  crypto.getRandomValues(a);
+  const s = Array.from(a, n => chars[n % chars.length]).join('');
+  return s.match(/.{4}/g)!.join('-');
+}
+
+export const normCode = (c: string) => c.toUpperCase().replace(/[^A-Z0-9]/g, '');
