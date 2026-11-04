@@ -164,7 +164,9 @@ export default function App() {
 
   const updateDb = useCallback((updater: (prev: DB) => DB) => {
     setDb(prev => {
-      const next = withUser(updater(prev));
+      const updated = updater(prev);
+      // Préférence d'affichage du poste : conservée même quand on charge d'autres données
+      const next = withUser(updated.uiState?.simpleMode === undefined ? { ...updated, uiState: { ...updated.uiState, simpleMode: prev.uiState.simpleMode } } : updated);
       const currentActiveKey = next.uiState.activeDataset || next.config.examType || 'DNB Blanc';
       
       // Ensure dataset exists
@@ -191,6 +193,23 @@ export default function App() {
   useEffect(() => {
     setDb(prev => withAudit(withUser(prev), 'Connexion', `${user.email} (${ROLE_LABELS[user.role]})`));
   }, [user.uid, user.role]);
+
+  // Installation sur le poste (application installable) et état de la connexion
+  const [installPrompt, setInstallPrompt] = useState<any>(null);
+  const [online, setOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine));
+  useEffect(() => {
+    const onPrompt = (e: Event) => { e.preventDefault(); setInstallPrompt(e); };
+    const up = () => setOnline(true), down = () => setOnline(false);
+    window.addEventListener('beforeinstallprompt', onPrompt);
+    window.addEventListener('online', up); window.addEventListener('offline', down);
+    return () => { window.removeEventListener('beforeinstallprompt', onPrompt); window.removeEventListener('online', up); window.removeEventListener('offline', down); };
+  }, []);
+  const install = async () => {
+    if (!installPrompt) return;
+    installPrompt.prompt();
+    await installPrompt.userChoice.catch(() => null);
+    setInstallPrompt(null);
+  };
 
   const handleLogout = () => {
     setDb(prev => withAudit(prev, 'Déconnexion', user.email));
@@ -324,6 +343,11 @@ export default function App() {
         </div>
         {/* Scrollable Content Container */}
         <div className="flex-1 p-4 md:p-8 overflow-y-auto">
+          {!online && (
+            <div role="status" className="mb-4 p-3 rounded border border-slate-300 bg-white text-slate-700 text-sm no-print">
+              Hors ligne : l'application fonctionne normalement et vos données restent enregistrées sur ce poste.
+            </div>
+          )}
           {storageError && (
             <div role="alert" className="mb-4 p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm font-bold">{storageError}</div>
           )}
@@ -354,6 +378,11 @@ export default function App() {
                 Sauvegarder Projet
               </button>
               
+              {installPrompt && (
+                <button onClick={install} className="flex items-center justify-center gap-2 py-3 px-4 bg-white border border-indigo-300 rounded-xl text-indigo-700 font-bold hover:bg-indigo-50 transition-colors">
+                  Installer l'application sur ce poste
+                </button>
+              )}
               {can(user.role, 'modifier') && <div className="relative">
                 <label htmlFor="load-project" className="flex items-center justify-center gap-2 w-full py-3 px-4 bg-white border border-slate-200 rounded-xl text-slate-600 font-bold hover:bg-slate-50 cursor-pointer transition-colors shadow-sm">
                   <FileInput size={16} />

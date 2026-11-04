@@ -1,10 +1,62 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap');
 @import "tailwindcss";
 
+/*
+ * Charte sobre et institutionnelle, appliquée à toute l'application :
+ * une seule couleur d'accent (bleu marine), coins peu arrondis, pas d'ombres ni
+ * d'animations décoratives, graisses de texte normales, police du système
+ * (disponible hors ligne, aucune police téléchargée).
+ */
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-sans: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --font-serif: Georgia, "Times New Roman", serif;
+  --font-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+
+  --color-indigo-50: #f2f5f9;
+  --color-indigo-100: #e3e9f1;
+  --color-indigo-200: #c6d2e3;
+  --color-indigo-300: #9fb2cc;
+  --color-indigo-400: #6f88ad;
+  --color-indigo-500: #44628c;
+  --color-indigo-600: #1f3a5f;
+  --color-indigo-700: #1a3150;
+  --color-indigo-800: #162842;
+  --color-indigo-900: #111f33;
+  --color-indigo-950: #0b1422;
+
+  --radius-sm: 0.15rem;
+  --radius-md: 0.25rem;
+  --radius-lg: 0.3rem;
+  --radius-xl: 0.35rem;
+  --radius-2xl: 0.4rem;
+  --radius-3xl: 0.45rem;
+
+  --font-weight-black: 700;
+  --font-weight-extrabold: 650;
+
+  --tracking-tighter: 0;
+  --tracking-tight: 0;
+  --tracking-wide: 0.01em;
+  --tracking-wider: 0.02em;
+  --tracking-widest: 0.03em;
+
+  --shadow-xs: 0 0 #0000;
+  --shadow-sm: 0 0 #0000;
+  --shadow-md: 0 0 #0000;
+  --shadow-lg: 0 0 #0000;
+  --shadow-xl: 0 0 #0000;
+  --shadow-2xl: 0 0 #0000;
 }
+
+@layer base {
+  body { background: #f6f7f8; color: #212529; font-size: 15px; }
+  h1, h2 { font-family: var(--font-serif); font-weight: 600; }
+}
+
+/* Pas de capitales forcées sur les libellés, pas d'animations décoratives */
+.uppercase { text-transform: none; }
+.animate-bounce, .animate-pulse, .animate-in { animation: none !important; }
+[class*="active:scale"]:active { transform: none !important; }
+[class*="text-[8px]"], [class*="text-[9px]"], [class*="text-[10px]"] { font-size: 11.5px !important; }
 
 /* Theme Midnight Overrides */
 .theme-midnight {

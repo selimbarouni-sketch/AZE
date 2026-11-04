@@ -5,7 +5,7 @@ import { AuditEntry, DB, ExamDataset, SessionMeta, SessionStatus, UserRole } fro
 import { getLevelRank } from '../lib/utils';
 import { normalizeVolantKeys } from './planningKeys';
 
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 /** Champs propres à une session (le reste de la base est partagé : salles, enseignants, paramètres). */
 export const DATASET_FIELDS = [
@@ -64,7 +64,8 @@ export const newExamId = () => `ex_${Date.now().toString(36)}_${(++idSeq).toStri
 export function migrateDb(input: DB): { db: DB; notes: string[] } {
   const notes: string[] = [];
   if ((input.schemaVersion || 1) >= SCHEMA_VERSION) return { db: input, notes };
-  if ((input.schemaVersion || 1) === 2) return { db: toV3(input), notes };
+  if ((input.schemaVersion || 1) === 3) return { db: toV4(input, notes), notes };
+  if ((input.schemaVersion || 1) === 2) return { db: toV4(toV3(input), notes), notes };
   let db: DB = { ...input, datasets: { ...(input.datasets || {}) } };
 
   const fixDataset = (name: string, d: ExamDataset): ExamDataset => {
@@ -103,7 +104,19 @@ export function migrateDb(input: DB): { db: DB; notes: string[] } {
   db.uiState = { ...db.uiState, activeDataset: active, currentRole: db.uiState?.currentRole || 'admin', currentUser: db.uiState?.currentUser || 'Administrateur' };
   db.schemaVersion = 2;
   if (notes.length === 0) notes.push('Données mises à jour vers le nouveau format (aucune perte).');
-  return { db: toV3(db), notes };
+  return { db: toV4(toV3(db), notes), notes };
+}
+
+/** Schéma 4 : deux surveillants par salle au minimum, seuil de salle séparée pour les aménagements. */
+function toV4(input: DB, notes: string[]): DB {
+  const c = input.config || ({} as DB['config']);
+  if ((c.nbSurv || 1) < 2) notes.push('Règle de l\'établissement appliquée : 2 surveillants par salle (au lieu de ' + (c.nbSurv || 1) + ').');
+  const rooms = (input.rooms || []).map(r => (r.nbSurv !== undefined && r.nbSurv < 2 && !r.isSpecial ? { ...r, nbSurv: 2 } : r));
+  return {
+    ...input, rooms,
+    config: { ...c, nbSurv: Math.max(2, c.nbSurv || 1), minSurvParSalle: c.minSurvParSalle ?? 2, papSeuilSalle: c.papSeuilSalle ?? 4 },
+    schemaVersion: 4,
+  };
 }
 
 /** Schéma 3 : plus de statut « brouillon » par défaut, les sessions démarrent « en préparation ». */

@@ -42,24 +42,23 @@ export function buildNeeds(view: DatasetView, ctx: Pick<PlanningContext, 'rooms'
   const roomByName = new Map(ctx.rooms.map(r => [r.nom, r]));
   const defaultSurv = ctx.config.nbSurv || 1;
   const nbVolants = ctx.config.nbVolants ?? 2;
-  const needs: Need[] = [];
+  interface Group { examIdx: number; room: string; type: SlotType; slotIdx: number; date: string; start: number; end: number; manual: boolean; names: string[] }
+  const all: Group[] = [];
 
   view.exams.forEach((exam, examIdx) => {
     // (salle, type, créneau) -> fenêtre couvrant tous les candidats présents
-    const groups = new Map<string, { room: string; type: SlotType; slotIdx: number; date: string; start: number; end: number }>();
+    const groups = new Map<string, Group>();
     view.students.forEach(s => {
       const room = seatFor(s.id, exam, rooms);
       if (!room) return;
       candidateWindows(s, exam).forEach(w => {
         const g = `${room}\u0000${w.type}\u0000${w.slotIdx}`;
         const cur = groups.get(g);
-        if (!cur) groups.set(g, { room, type: w.type, slotIdx: w.slotIdx, date: w.date, start: w.start, end: w.end });
+        if (!cur) groups.set(g, { examIdx, room, type: w.type, slotIdx: w.slotIdx, date: w.date, start: w.start, end: w.end, manual: !!exam.excludeFromAutoPlanning, names: [exam.name] });
         else { cur.start = Math.min(cur.start, w.start); cur.end = Math.max(cur.end, w.end); }
       });
     });
-
-    // Salle mixte (ex. salle forcée) : les surveillants de la salle restent jusqu'à la fin
-    // du tiers-temps, sans postes supplémentaires.
+    // Salle mixte (ex. salle forcée) : les surveillants restent jusqu'à la fin du tiers-temps
     [...groups.entries()].forEach(([k, g]) => {
       if (g.type !== 'tt') return;
       const std = groups.get(`${g.room}\u0000std\u0000${g.slotIdx}`);
@@ -68,37 +67,73 @@ export function buildNeeds(view: DatasetView, ctx: Pick<PlanningContext, 'rooms'
       std.end = Math.max(std.end, g.end);
       groups.delete(k);
     });
+    all.push(...groups.values());
+  });
 
-    const manual = !!exam.excludeFromAutoPlanning;
-    const volantSlots = new Map<number, { date: string; start: number; end: number }>();
-    [...groups.values()]
-      .sort((a, b) => a.room.localeCompare(b.room, 'fr', { numeric: true }) || a.type.localeCompare(b.type) || a.slotIdx - b.slotIdx)
-      .forEach(g => {
-        const nb = roomByName.get(g.room)?.nbSurv || defaultSurv;
-        for (let post = 0; post < nb; post++) {
-          needs.push({
-            key: roomKey(examIdx, g.room, g.type, g.slotIdx, post),
-            examIdx, examName: exam.name, room: g.room, volant: false, type: g.type,
-            slotIdx: g.slotIdx, post, date: g.date, start: g.start, end: g.end, manual,
-          });
-        }
-        if (g.type === 'std') {
-          const v = volantSlots.get(g.slotIdx);
-          if (!v) volantSlots.set(g.slotIdx, { date: g.date, start: g.start, end: g.end });
-          else { v.start = Math.min(v.start, g.start); v.end = Math.max(v.end, g.end); }
-        }
-      });
+  // Une salle occupée au même moment par plusieurs épreuves (ex. spécialités simultanées)
+  // n'a qu'une équipe de surveillants : les créneaux qui se chevauchent sont fusionnés.
+  const merged: Group[] = [];
+  const byRoomDay = new Map<string, Group[]>();
+  all.forEach(g => {
+    if (g.manual) { merged.push(g); return; }
+    const k = `${g.room}\u0000${g.date}`;
+    if (!byRoomDay.has(k)) byRoomDay.set(k, []);
+    byRoomDay.get(k)!.push(g);
+  });
+  byRoomDay.forEach(list => {
+    list.sort((a, b) => a.start - b.start || a.examIdx - b.examIdx);
+    let cur: Group | null = null;
+    list.forEach(g => {
+      if (cur && g.start < cur.end) {
+        cur.end = Math.max(cur.end, g.end);
+        if (!cur.names.includes(g.names[0])) cur.names.push(g.names[0]);
+        if (g.examIdx < cur.examIdx) { cur.examIdx = g.examIdx; cur.type = g.type; cur.slotIdx = g.slotIdx; }
+      } else {
+        cur = { ...g, names: [...g.names] };
+        merged.push(cur);
+      }
+    });
+  });
 
-    if (!manual) {
-      volantSlots.forEach((w, slotIdx) => {
-        for (let post = 0; post < nbVolants; post++) {
-          needs.push({
-            key: volantKey(examIdx, slotIdx, post), examIdx, examName: exam.name, room: null, volant: true,
-            type: 'std', slotIdx, post, date: w.date, start: w.start, end: w.end, manual,
-          });
-        }
-      });
-    }
+  const needs: Need[] = [];
+  merged
+    .sort((a, b) => a.examIdx - b.examIdx || a.room.localeCompare(b.room, 'fr', { numeric: true }) || a.type.localeCompare(b.type) || a.slotIdx - b.slotIdx)
+    .forEach(g => {
+      const nb = roomByName.get(g.room)?.nbSurv || defaultSurv;
+      for (let post = 0; post < nb; post++) {
+        needs.push({
+          key: roomKey(g.examIdx, g.room, g.type, g.slotIdx, post),
+          examIdx: g.examIdx, examName: g.names.join(' / '), room: g.room, volant: false, type: g.type,
+          slotIdx: g.slotIdx, post, date: g.date, start: g.start, end: g.end, manual: g.manual,
+        });
+      }
+    });
+
+  // Volants : par plage horaire (épreuves simultanées regroupées), pas par épreuve
+  const byDay = new Map<string, Group[]>();
+  merged.filter(g => !g.manual && g.type === 'std').forEach(g => {
+    if (!byDay.has(g.date)) byDay.set(g.date, []);
+    byDay.get(g.date)!.push(g);
+  });
+  byDay.forEach(list => {
+    list.sort((a, b) => a.start - b.start);
+    const blocks: { date: string; start: number; end: number; examIdx: number; slotIdx: number; names: string[] }[] = [];
+    list.forEach(g => {
+      const last = blocks[blocks.length - 1];
+      if (last && g.start < last.end) {
+        last.end = Math.max(last.end, g.end);
+        g.names.forEach(n => { if (!last.names.includes(n)) last.names.push(n); });
+        if (g.examIdx < last.examIdx) { last.examIdx = g.examIdx; last.slotIdx = g.slotIdx; }
+      } else blocks.push({ date: g.date, start: g.start, end: g.end, examIdx: g.examIdx, slotIdx: g.slotIdx, names: [...g.names] });
+    });
+    blocks.forEach(bl => {
+      for (let post = 0; post < nbVolants; post++) {
+        needs.push({
+          key: volantKey(bl.examIdx, bl.slotIdx, post), examIdx: bl.examIdx, examName: bl.names.join(' / '), room: null, volant: true,
+          type: 'std', slotIdx: bl.slotIdx, post, date: bl.date, start: bl.start, end: bl.end, manual: false,
+        });
+      }
+    });
   });
   return needs;
 }
@@ -209,13 +244,13 @@ export interface SurveillanceResult {
 export interface SurveillanceOptions {
   /** completer : garder toutes les affectations existantes ; reequilibrer : ne garder que les verrouillées. */
   mode: 'completer' | 'reequilibrer';
-  /** Poids des volants dans l'équilibrage (les volants ne comptent pas dans les heures, règle historique). */
+  /** Poids des volants dans l'équilibrage (1 : une heure de volant compte comme une heure en salle). */
   volantWeight: number;
   /** Nombre de passes d'amélioration locale. */
   passes: number;
 }
 
-const DEFAULT_OPTIONS: SurveillanceOptions = { mode: 'completer', volantWeight: 0.5, passes: 6 };
+const DEFAULT_OPTIONS: SurveillanceOptions = { mode: 'completer', volantWeight: 1, passes: 8 };
 
 interface Slot { key: string; date: string; start: number; end: number; room: string | null }
 
@@ -353,6 +388,43 @@ export function generateSurveillance(ctx: PlanningContext, options: Partial<Surv
     if (!improved) break;
   }
 
+  // 3 bis. Échanges : un poste long d'un enseignant chargé contre un poste court d'un enseignant
+  // peu chargé, si les deux restent éligibles et que l'écart diminue.
+  for (let pass = 0; pass < opts.passes; pass++) {
+    let improved = false;
+    const loadOf = (name: string) => state.load.get(norm(name)) || 0;
+    const keys = Object.keys(planning).filter(movable);
+    const heavy = [...new Set(keys.map(k => planning[k]))].sort((a, b) => loadOf(b) - loadOf(a));
+    const light = [...heavy].reverse();
+    outer: for (const a of heavy.slice(0, Math.ceil(heavy.length / 3))) {
+      for (const b of light.slice(0, Math.ceil(light.length / 3))) {
+        if (loadOf(a) - loadOf(b) <= 30) continue;
+        const ka = keys.filter(k => planning[k] === a).sort((x, y) => weight(needsByKey.get(y)!) - weight(needsByKey.get(x)!));
+        const kb = keys.filter(k => planning[k] === b).sort((x, y) => weight(needsByKey.get(x)!) - weight(needsByKey.get(y)!));
+        for (const p of ka) for (const q of kb) {
+          const np = needsByKey.get(p)!, nq = needsByKey.get(q)!;
+          const d = weight(np) - weight(nq);
+          if (d <= 0 || Math.abs((loadOf(a) - d) - (loadOf(b) + d)) >= loadOf(a) - loadOf(b)) continue;
+          const ta = byName.get(norm(a)), tb = byName.get(norm(b));
+          if (!ta || !tb) continue;
+          state.remove(a, np); state.remove(b, nq);
+          const okB = !ineligible(tb, np);
+          if (okB) state.add(b, np);
+          const okA = okB && !ineligible(ta, nq);
+          if (okA) {
+            state.add(a, nq);
+            planning[p] = teacherName(tb); planning[q] = teacherName(ta);
+            improved = true;
+            continue outer;
+          }
+          if (okB) state.remove(b, np);
+          state.add(a, np); state.add(b, nq);
+        }
+      }
+    }
+    if (!improved) break;
+  }
+
   // 4. Rapport
   const changes: SurveillanceResult['changes'] = [];
   new Set([...Object.keys(ctx.planning), ...Object.keys(planning)]).forEach(key => {
@@ -393,7 +465,7 @@ export function buildReport(
   });
   const perTeacher = [...per.values()].sort((a, b) => a.name.localeCompare(b.name));
   const covered = needs.filter(n => planning[n.key]).length;
-  const active = perTeacher.filter(r => byNameExists(ctx, r.name)).map(r => r.minutes);
+  const active = perTeacher.filter(r => byNameExists(ctx, r.name)).map(r => r.minutes + r.volantMinutes);
   return {
     perTeacher,
     unassignedTeachers: perTeacher.filter(r => r.count + r.volants === 0).map(r => r.name),

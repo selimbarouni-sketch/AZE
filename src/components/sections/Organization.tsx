@@ -2,7 +2,10 @@ import React, { useState } from 'react';
 import { DB, Student, Room } from '../../types';
 import { Puzzle, Lock, Unlock, Zap, Save, Trash2, FileText, CheckCircle } from 'lucide-react';
 import { cn, getLevelRank } from '../../lib/utils';
-import { distributeCandidates } from '../../domain/distribution';
+import { distributeCandidates, othersOccupancy } from '../../domain/distribution';
+import { contextFromDb } from '../../domain/context';
+import { NIVEAU_LABELS } from '../../domain/enrollment';
+import { RoomLevels } from './RoomLevels';
 import { withAudit } from '../../domain/store';
 import { jsPDF } from 'jspdf';
 import 'jspdf-autotable';
@@ -74,13 +77,18 @@ export function Organization({ db, updateDb, go }: SectionProps) {
 
   const autoDistribute = () => {
     // Moteur src/domain/distribution.ts : capacité au créneau près, salles TT, niveaux séparés
-    const res = distributeCandidates(db.students, db.rooms, db.exams, db.distribution, db.distributionLocks || {}, { mode: 'reconstruire' });
+    // Les salles occupées au même moment par les autres sessions (DNB, bac, EAF) sont prises en compte
+    const res = distributeCandidates(db.students, db.rooms, db.exams, db.distribution, db.distributionLocks || {},
+      { mode: 'reconstruire', papThreshold: db.config.papSeuilSalle ?? 4 }, othersOccupancy(contextFromDb(db).others));
     const lines = [
+      ...res.levels.map(l => `${l.niveau ? NIVEAU_LABELS[l.niveau] : 'Autres'} : ${l.candidats} candidat(s), ${l.amenages} à aménagements${l.salleSeparee ? ' (salle séparée)' : ''}.`),
+      '',
       `${res.placedCount} candidat(s) placé(s), ${res.moved.length} changement(s) de salle.`,
       res.unplaced.length ? `\n${res.unplaced.length} candidat(s) NON placé(s) :` : '',
       ...res.unplaced.slice(0, 10).map(u => `- ${u.student.nom} ${u.student.prenom} : ${u.reason}`),
       res.unplaced.length > 10 ? `… et ${res.unplaced.length - 10} autre(s).` : '',
       res.unplaced.length ? `\nSolutions : ${[...new Set(res.unplaced.flatMap(u => u.suggestions))].join(' / ')}` : '',
+      res.warnings.length ? `\nÀ vérifier :\n${res.warnings.slice(0, 5).join('\n')}` : '',
       '\nAppliquer cette répartition ?',
     ].filter(Boolean).join('\n');
     if (!confirm(lines)) return;
@@ -105,7 +113,8 @@ export function Organization({ db, updateDb, go }: SectionProps) {
   const unassigned = getUnassignedStudents();
 
   return (
-    <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-300">
+    <div className="space-y-8">
+      <RoomLevels db={db} updateDb={updateDb} locked={isLocked} />
       <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-100">
         <div className="flex flex-wrap justify-between items-center gap-6 mb-8 pb-6 border-b border-slate-50">
           <div className="flex items-center gap-3">

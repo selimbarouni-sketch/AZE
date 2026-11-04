@@ -162,7 +162,7 @@ describe('Sessions et migration', () => {
 
   it('migre sans perte : identifiants d\'épreuves, clés de volants, exclusions historiques', () => {
     const { db, notes } = migrateDb(legacy());
-    expect(db.schemaVersion).toBe(3);
+    expect(db.schemaVersion).toBe(4);
     expect(Object.values(db.datasets).every(d => d.session?.status === 'preparation')).toBe(true);
     expect(db.exams[0].id).toBeTruthy();
     expect(db.planning).toEqual({ '0_VOLANT_std_0_1': 'B Y', '0_101_std_0_0': 'B Y' });
@@ -194,7 +194,7 @@ describe('Schéma 3', () => {
     const back: any = { ...v2, schemaVersion: 2, session: { ...v2.session, status: 'brouillon' } };
     back.datasets = { 'DNB Blanc': { ...v2.datasets['DNB Blanc'], session: { ...v2.datasets['DNB Blanc'].session, status: 'brouillon' } } };
     const { db } = migrateDb(back);
-    expect(db.schemaVersion).toBe(3);
+    expect(db.schemaVersion).toBe(4);
     expect(db.session?.status).toBe('preparation');
     expect(db.datasets['DNB Blanc'].session?.status).toBe('preparation');
   });

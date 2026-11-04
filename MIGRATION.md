@@ -136,7 +136,17 @@ vient toujours du compte connecté (jamais d'un fichier chargé). Déconnexion a
 Les données d'examen restent pour l'instant enregistrées dans le navigateur de chaque poste ;
 leur stockage sur le serveur est l'étape suivante.
 
-## 6. Ce qui reste à faire (non réalisé à ce stade)
+## 6. Règles d'examen, sessions simultanées, documents officiels, hors ligne (04/11/2026)
+
+- **Schéma 4** (migration automatique) : 2 surveillants par salle au minimum (`minSurvParSalle`), seuil de salle séparée pour les élèves à aménagements (`papSeuilSalle`, 4).
+- **Répartition** : salles choisies par niveau (`Room.niveaux`), jamais deux niveaux dans une même salle au même moment (y compris avec les autres sessions), élèves à aménagements séparés à partir du seuil.
+- **Surveillances** : une seule équipe par salle quand plusieurs épreuves s'y déroulent en même temps ; volants par plage horaire ; volants comptés dans l'équilibrage ; échanges de postes pour réduire les écarts.
+- **Contrôle avant publication** : capacité et mélange de niveaux toutes sessions confondues, salles choisies pour le niveau, minimum de surveillants, élèves à aménagements.
+- **Documents officiels** (`src/lib/officialDocs.ts`) : convocations candidats et surveillants, PV de présence et d'émargement ; remplacent les anciens générateurs dans les boutons existants.
+- **Style** : charte sobre appliquée par les variables de thème (`src/index.css`), police du système.
+- **Hors ligne et installation** : application installable (PWA, `vite-plugin-pwa`), mise en cache complète, bandeau « Hors ligne ».
+
+## 7. Ce qui reste à faire (non réalisé à ce stade)
 
 1. **Stockage des données d'examen sur le serveur** – la connexion et les comptes existent (section 5),
    mais les données restent dans le navigateur de chaque poste. Proposition cohérente avec vos autres projets
@@ -151,11 +161,11 @@ leur stockage sur le serveur est l'étape suivante.
 4. Les identifiants d'épreuves sont stables mais les clés de planning historiques restent indexées par
    position : ne réordonnez pas les épreuves après avoir saisi des surveillances.
 
-## 7. Vérification
+## 8. Vérification
 
 ```bash
 npm install
 npm run lint   # tsc --noEmit
-npm test       # 56 tests : scénarios DNB, bac, EAF, conflits, verrous, imports, migration, perf
+npm test       # 64 tests : scénarios DNB, bac, EAF, conflits, verrous, imports, migration, perf
 npm run build
 ```

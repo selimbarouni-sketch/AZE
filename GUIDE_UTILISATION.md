@@ -27,3 +27,21 @@ Les données sont enregistrées automatiquement dans le navigateur de l'ordinate
 ## Essayer sans risque
 
 **Aide > Jeu de test** charge des données fictives complètes, avec 13 scénarios guidés. Vos données sont sauvegardées avant le chargement.
+
+## Règles appliquées automatiquement
+
+- **Salles par niveau** : dans « Répartition dans les salles », cochez les salles de la 3e, de la 1re et de la Terminale. Les élèves ne vont que dans les salles de leur niveau ; deux niveaux ne sont jamais dans la même salle au même moment, même entre deux sessions.
+- **Élèves à aménagements (PAP, PPS, tiers-temps, ordinateur…)** : à partir du seuil choisi (4 par défaut) dans un niveau, ils composent dans une salle séparée, de préférence une salle cochée « aménagée ». En dessous, ils restent avec leur classe.
+- **Capacité** : aucune salle ne dépasse son nombre de places, à aucun moment.
+- **Deux surveillants par salle** (modifiable salle par salle), une seule équipe quand plusieurs épreuves ont lieu dans la même salle au même moment ; charge horaire équilibrée entre les enseignants.
+- **PV de présence** (Documents du secrétariat) : une page par salle et par épreuve, en-tête de l'établissement, signatures des candidats et des surveillants, visa de la direction.
+
+## DNB, bac et EAF pendant la même période
+
+Le plus simple : une seule session « mixte » qui contient les trois examens. Si vous gardez des sessions séparées, l'application vérifie quand même les salles et les enseignants d'une session à l'autre.
+
+## Installer l'application et travailler hors ligne
+
+Avec Chrome ou Edge, ouvrez le site puis cliquez « Installer l'application sur ce poste » (bas de page) ou l'icône d'installation de la barre d'adresse. L'application s'ouvre ensuite depuis le menu Démarrer et fonctionne sans internet. Les données restent sur le poste : sauvegardez régulièrement le projet (fichier .json).
+
+**Attention à l'adresse du site** : les données sont liées à l'adresse utilisée. Des données saisies sur une ancienne adresse (par exemple barouni.vercel.app) n'apparaissent pas sur une nouvelle (examenvh.vercel.app) : sur l'ancienne, « Sauvegarder Projet » ; sur la nouvelle, « Charger Projet ».

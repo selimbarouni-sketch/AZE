@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { DB } from '../../types';
 import { markGenerated } from '../../lib/reports';
+import { convocationsEleves } from '../../lib/officialDocs';
 import { Mail, FileText, Printer, AlertTriangle, ClipboardCheck } from 'lucide-react';
 import { cn, getComputedSlots, getLevelRank, shuffleArray, DEFAULT_STUDENT_INFO, renderRichText } from '../../lib/utils';
 import { jsPDF } from 'jspdf';
@@ -110,170 +111,10 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
       return;
     }
 
-    const doc = new jsPDF();
-    const pageWidth = doc.internal.pageSize.getWidth();
-    const pageHeight = doc.internal.pageSize.getHeight();
-
-    students.forEach((student, idx) => {
-      if (idx > 0) doc.addPage();
-
-      // Header - Logo(s) - Centered (Format 604x91 respecté)
-      if (db.config.logo) {
-        const logoWidth = 100;
-        const logoHeight = 15;
-        try {
-          doc.addImage(db.config.logo, 'JPEG', (pageWidth - logoWidth) / 2, 10, logoWidth, logoHeight); 
-        } catch (e) {
-          try { doc.addImage(db.config.logo, 'PNG', (pageWidth - logoWidth) / 2, 10, logoWidth, logoHeight); } catch (e2) {}
-        }
-      }
-
-      doc.setFontSize(14);
-      doc.setFont("helvetica", "bold");
-      doc.text(db.config.schoolName || "", pageWidth / 2, 42, { align: 'center' });
-      
-      doc.setFontSize(9);
-      doc.setFont("helvetica", "normal");
-      doc.text(db.config.examType || "EXAMEN", pageWidth - 15, 30, { align: 'right' });
-      doc.text(`Session ${db.config.year}`, pageWidth - 15, 34, { align: 'right' });
-
-      doc.setFontSize(22);
-      doc.setFont("helvetica", "bold");
-      doc.text("CONVOCATION", pageWidth / 2, 55, { align: 'center' });
-
-      // Student info box
-      doc.setDrawColor(0);
-      doc.setLineWidth(0.5);
-      doc.rect(15, 70, pageWidth - 30, 25);
-      
-      doc.setFontSize(14);
-      doc.setFont("helvetica", "bold");
-      const studentName = `${student.nom.toUpperCase()} ${student.prenom}`;
-      doc.text(`Candidat(e) : ${studentName}`, 20, 78);
-      doc.text(`Classe : ${student.classe}`, pageWidth / 2 + 30, 78);
-      
-      const studentRoom = Object.keys(db.distribution).find(room => 
-        db.distribution[room] && db.distribution[room].some(s => s.id === student.id)
-      ) || "À définir";
-      doc.text(`Salle : ${studentRoom}`, pageWidth / 2 + 30, 88);
-
-      doc.setFontSize(10);
-      doc.setFont("helvetica", "normal");
-      doc.text("Veuillez vous présenter aux épreuves selon le planning ci-dessous :", 15, 105);
-
-      // Exam Table
-      const studentLevel = getLevelRank(student.classe);
-      const studentExams = db.exams.filter(exam => {
-        if (studentLevel === 10 && exam.category !== 'DNB') return false;
-        if (studentLevel === 20 && exam.category !== 'EAF') return false;
-        if (studentLevel === 30 && exam.category !== 'BAC') return false;
-
-        // Skip "Dictée" for DNB as requested
-        if (exam.category === 'DNB' && exam.name.toLowerCase().includes('dictée')) return false;
-        
-        // Custom choice for Terminales
-        if (studentLevel === 30 && student.specialtyChoice && student.specialtyChoice[exam.name]) {
-             return true; 
-        }
-
-        if (studentLevel === 30 && exam.specialty) {
-            const s1 = (student.specialty1 || "").toUpperCase().trim();
-            const s2 = (student.specialty2 || "").toUpperCase().trim();
-            const exSpec = exam.specialty.toUpperCase().trim();
-            if (exSpec && exSpec !== s1 && exSpec !== s2) return false;
-        }
-        return true;
-      });
-
-      const tableData = studentExams.map(exam => {
-        const type = student.tt ? 'tt' : 'std';
-        
-        let durationOverride: number | undefined = undefined;
-        if (studentLevel === 30 && student.specialtyChoice && student.specialtyChoice[exam.name]) {
-             const chosenSpec = student.specialtyChoice[exam.name].toLowerCase().trim();
-             if (chosenSpec.includes('svt') || chosenSpec.includes('pc') || chosenSpec.includes('physique') || chosenSpec.includes('chimie') || chosenSpec.includes('nsi')) {
-                 durationOverride = 210;
-             } else if (chosenSpec.includes('math') || chosenSpec.includes('philo') || chosenSpec.includes('hggsp') || chosenSpec.includes('ses') || chosenSpec.includes('llce')) {
-                 durationOverride = 240;
-             }
-        }
-        
-        const finalDur = durationOverride !== undefined ? (student.tt ? Math.round(durationOverride * 1.333) : durationOverride) : undefined;
-        const slots = getComputedSlots(exam, type, finalDur);
-        const startTime = slots[0].start;
-        const endTime = slots[0].end;
-        
-        const spec = getResSpec(student, exam);
-
-        return [
-          new Date(exam.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }),
-          exam.name,
-          spec.toUpperCase(),
-          exam.forcedRoom || studentRoom,
-          startTime,
-          endTime
-        ];
-      });
-
-      autoTable(doc, {
-        startY: 110,
-        head: [['Date', 'Épreuve', 'Spécialité', 'Salle', 'Début', 'Fin']],
-        body: tableData,
-        theme: 'striped',
-        headStyles: { fillColor: [51, 65, 85], textColor: 255 },
-        styles: { fontSize: 9, cellPadding: 3 },
-        columnStyles: {
-            2: { halign: 'center', fontStyle: 'bold' },
-            3: { halign: 'center' }
-        }
-      });
-
-      let nextY = (doc as any).lastAutoTable.finalY + 15;
-
-      // Instructions
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(11);
-      doc.text("INFORMATIONS :", 15, nextY);
-      
-      const format = db.config.convocInfoFormat || {};
-      const endY = renderRichText(doc, currentConvocInfo, 20, nextY + 7, pageWidth - 35, {
-          baseFontSize: format.fontSize || 10,
-          baseFontName: format.fontName || "helvetica",
-          baseColor: format.fontColor || "#000000"
-      });
-
-      doc.setTextColor(0); // Reset
-
-      // Special labels
-      if (student.labels && student.labels.length > 0) {
-          doc.setDrawColor(255, 230, 150);
-          doc.setFillColor(255, 250, 230);
-          doc.rect(15, Math.min(endY + 5, pageHeight - 75), pageWidth - 100, 15, 'FD');
-          doc.setFont("helvetica", "bold");
-          doc.text("Aménagement(s) mis en œuvre :", 20, Math.min(endY + 11, pageHeight - 69));
-          doc.setFont("helvetica", "normal");
-          doc.text(`• ${student.labels.join(', ')}`, 20, Math.min(endY + 17, pageHeight - 63));
-      }
-
-      // Signature
-      const sigY = pageHeight - 55;
-      const printDate = db.config.printDate || new Date().toLocaleDateString('fr-FR');
-      doc.setFontSize(11);
-      doc.text(`Fait à ${db.config.city || "Djerba"}, le ${printDate}`, pageWidth - 20, sigY, { align: 'right' });
-      doc.setFont("helvetica", "bold");
-      doc.text(`${db.config.director.civ}`, pageWidth - 20, sigY + 8, { align: 'right' });
-      
-      if (db.config.signatureImage) {
-          try {
-              doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 50, sigY + 12, 30, 15);
-          } catch(e) {}
-      }
-      
-      doc.text(`${db.config.director.name}`, pageWidth - 20, sigY + 32, { align: 'right' });
-    });
-
-    doc.save(`Convocations_Eleves_${db.config.examType}.pdf`);
-    updateDb(markGenerated('convocations-eleves', students.map(s => s.id)));
+    // Convocations officielles (src/lib/officialDocs.ts) : en-tête de l'établissement, salle et horaires réels
+    if (convocationsEleves(db, students, `Convocations_candidats_${db.session?.label || db.config.examType}.pdf`)) {
+      updateDb(markGenerated('convocations-eleves', students.map(s => s.id)));
+    }
   };
 
   const generateOralConvocations = () => {
