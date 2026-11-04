@@ -1,5 +1,6 @@
 import React from 'react';
 import { DB } from '../../types';
+import { proceVerbaux } from '../../lib/officialDocs';
 import { LayoutGrid, Printer, Users, ClipboardCheck, BarChart3, FileText, Calendar, BookOpen } from 'lucide-react';
 import { getLevelRank, getComputedSlots, toMin, addMinutes, shuffleArray, cn } from '../../lib/utils';
 import { jsPDF } from 'jspdf';
@@ -20,168 +21,9 @@ export function SecretariatAffichages({ db }: SectionProps) {
   const rooms = Array.from(new Set(db.rooms.map(r => r.nom).filter(Boolean))).sort();
   
   const generateListesEmargement = () => {
-    if (db.exams.length === 0) {
-      alert("Erreur : Aucune épreuve configurée.");
-      return;
-    }
-    if (db.students.length === 0) {
-      alert("Erreur : Aucun élève importé.");
-      return;
-    }
-    const hasDistribution = Object.values(db.distribution).some(list => list.length > 0);
-    if (!hasDistribution) {
-      alert("Erreur : La répartition des élèves par salle n'a pas été effectuée. Allez dans l'onglet 'Répartition' pour répartir les élèves.");
-      return;
-    }
-
-    const doc = new jsPDF({ orientation: 'portrait', format: 'a4' });
-    const pageWidth = doc.internal.pageSize.getWidth();
-    let pageAdded = false;
-
-    db.exams.forEach((exam, eIdx) => {
-      if (examFilter !== 'ALL' && exam.name !== examFilter) return;
-
-      db.rooms.filter(r => db.distribution[r.nom]?.length > 0).forEach((room, rIdx) => {
-        let roomStudents = [...(db.distribution[room.nom] || [])];
-        
-        if (classFilter !== 'ALL') {
-            roomStudents = roomStudents.filter(s => s.classe === classFilter);
-        }
-
-        if (roomStudents.length === 0) return;
-
-        doc.addPage();
-        pageAdded = true;
-
-        // Header - Centered Logo
-        if (db.config.logo) {
-            const logoWidth = 100;
-            const logoHeight = 15;
-            try { 
-                doc.addImage(db.config.logo, 'JPEG', (pageWidth - logoWidth) / 2, 10, logoWidth, logoHeight); 
-            } catch(e){
-                try { doc.addImage(db.config.logo, 'PNG', (pageWidth - logoWidth) / 2, 10, logoWidth, logoHeight); } catch(e2){}
-            }
-        }
-
-        doc.setFontSize(14);
-        doc.setFont("helvetica", "bold");
-        doc.text(db.config.schoolName, pageWidth / 2, 38, { align: 'center' });
-        doc.setFontSize(9);
-        doc.setFont("helvetica", "normal");
-        doc.text(`${db.config.examType} - Session ${db.config.year}`, pageWidth / 2, 43, { align: 'center' });
-        
-        doc.setFontSize(16);
-        doc.setFont("helvetica", "bold");
-        doc.text(`Émargement - ${exam.name}`, 20, 65);
-        doc.setFontSize(14);
-        doc.text(`Salle ${room.nom}`, 20, 75);
-        
-        doc.setFontSize(10);
-        doc.setFont("helvetica", "normal");
-        doc.text(`Date : ${new Date(exam.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}`, 20, 85);
-        
-        const type = room.isTT ? 'tt' : 'std';
-        const slots = (exam.slots as any)[type] || [];
-        const duration = room.isTT ? exam.durTT : exam.durStd;
-        const startTime = room.isTT ? exam.timeTT : exam.time;
-        
-        const getEndTime = (start: string, durationMin: number) => {
-            const [h, m] = start.split(':').map(Number);
-            const date = new Date();
-            date.setHours(h, m + durationMin);
-            return `${date.getHours().toString().padStart(2, '0')}:${date.getMinutes().toString().padStart(2, '0')}`;
-        };
-
-        const slot = slots[0] || { start: startTime, end: getEndTime(startTime, duration) };
-        
-        const sessionSeed = `${exam.date}_${exam.name}_${room.nom}`;
-        const sortedStudents = shuffleArray(roomStudents, sessionSeed);
-
-        doc.setFont("helvetica", "bold");
-        doc.text(`Horaire : ${slot.start} - ${slot.end}`, 20, 93);
-        doc.text(`Effectif Salle : ${sortedStudents.length} élèves`, pageWidth - 20, 93, { align: 'right' });
-
-        const hasTerminale = sortedStudents.some(s => getLevelRank(s.classe) === 30);
-        const head = hasTerminale 
-            ? [['#', 'Nom & Prénom', 'Classe', 'Affectation des Spécialités', 'T.T.', 'Émargement']]
-            : [['#', 'Nom & Prénom', 'Classe', 'T.T.', 'Émargement']];
-
-        const dates = Array.from(new Set(db.exams.map(e => e.date))).sort();
-        const dayIdx = dates.indexOf(exam.date);
-
-        const getResolutionSpec = (s: any) => {
-            const choice = s.specialtyChoice?.[exam.name] || 
-                           Object.entries(s.specialtyChoice || {}).find(([k]) => k.toLowerCase() === exam.name.toLowerCase())?.[1];
-            if (choice) return choice;
-            if (exam.specialty) return exam.specialty;
-            if (dayIdx === 0 && s.specialty1) return s.specialty1;
-            if (dayIdx === 1 && s.specialty2) return s.specialty2;
-            return s.specialty || "-";
-        };
-
-        const body = sortedStudents.map((s, i) => {
-            const rowData = [
-              i + 1,
-              `${s.nom.toUpperCase()} ${s.prenom}`,
-              s.classe.replace('2nde', '2nd').replace('1ere', '1ère').replace('Terminale', 'Term')
-            ];
-            if (hasTerminale) {
-                rowData.push(getLevelRank(s.classe) === 30 ? getResolutionSpec(s) : "-");
-            }
-            rowData.push(s.tt ? 'OUI' : 'NON');
-            rowData.push('');
-            return rowData;
-        });
-
-        const columnStyles: any = hasTerminale ? {
-            0: { cellWidth: 10, halign: 'center' },
-            2: { cellWidth: 20, halign: 'center' },
-            3: { cellWidth: 40 },
-            4: { cellWidth: 15, halign: 'center' },
-            5: { cellWidth: 45, minCellHeight: 12 }
-        } : {
-            0: { cellWidth: 10, halign: 'center' },
-            2: { cellWidth: 30, halign: 'center' },
-            3: { cellWidth: 20, halign: 'center' },
-            4: { cellWidth: 70, minCellHeight: 12 }
-        };
-
-        autoTable(doc, {
-            startY: 100,
-            head: head,
-            body: body,
-            theme: 'grid',
-            headStyles: { fillColor: [31, 41, 55], textColor: 255, fontStyle: 'bold', halign: 'center' },
-            styles: { fontSize: 8.5, cellPadding: 3.5, valign: 'middle' },
-            columnStyles: columnStyles
-        });
-
-        // Visa footer
-        const finalY = (doc as any).lastAutoTable.finalY + 10;
-        if (!db.config.hideVisa && finalY < doc.internal.pageSize.getHeight() - 40) {
-            const printDate = db.config.printDate || new Date().toLocaleDateString('fr-FR');
-            doc.setFontSize(8);
-            doc.setFont("helvetica", "normal");
-            doc.text(`Fait à ${db.config.city || "Djerba"}, le ${printDate}`, pageWidth - 45, finalY - 5, { align: 'center' });
-            
-            const visaLabel = db.config.visaLabel || `VISA DE/DU ${db.config.director.civ.toUpperCase()} :`;
-            doc.setFont("helvetica", "bold");
-            doc.text(visaLabel, pageWidth - 45, finalY, { align: 'center' });
-            if (db.config.signatureImage) {
-                try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 60, finalY + 2, 30, 15); } catch(e){}
-            }
-            doc.text(db.config.director.name, pageWidth - 45, finalY + 25, { align: 'center' });
-        }
-      });
-    });
-
-    if (pageAdded) {
-        doc.deletePage(1);
-        doc.save(`Emargements_${db.config.examType}.pdf`);
-    } else {
-        alert("Aucune donnée disponible pour générer ce document.");
-    }
+    // Procès-verbaux officiels (src/lib/officialDocs.ts) : une page par salle et par épreuve,
+    // uniquement les candidats qui passent l'épreuve, signatures des surveillants et visa de la direction
+    proceVerbaux(db, { examName: examFilter !== 'ALL' ? examFilter : undefined, classe: classFilter !== 'ALL' ? classFilter : undefined }, `PV_presence_${db.session?.label || db.config.examType}.pdf`);
   };
 
   const generateEmergementSpecialites = () => {
@@ -1742,7 +1584,7 @@ export function SecretariatAffichages({ db }: SectionProps) {
                   className="w-full flex items-center justify-center gap-3 py-4 bg-slate-800 text-white rounded-2xl font-black uppercase tracking-widest text-[10px] hover:bg-slate-900 transition-all shadow-lg shadow-slate-200 active:scale-95"
                 >
                     <Printer size={16} />
-                    Imprimer Émargements
+                    PV de présence et émargement
                 </button>
             </div>
         </div>

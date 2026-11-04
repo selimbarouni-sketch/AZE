@@ -5,7 +5,8 @@
  */
 import { SessionMeta } from '../types';
 import { PlanningContext, teacherName } from './context';
-import { candidateWindows, fmtMin, isTT, overlaps, peakOccupancy, roomIndex, seatFor, timeToMinSafe } from './enrollment';
+import { candidateWindows, fmtMin, isAmenage, levelOf, Niveau, NIVEAU_LABELS, overlaps, peakOccupancy, roomIndex, seatFor, timeToMinSafe } from './enrollment';
+import { DEFAULT_PAP_THRESHOLD, Occ, roomsForLevel, sessionOccupancy } from './distribution';
 import { availabilityRule, buildNeeds, externalBusy, keyWindow, subjectRule } from './surveillance';
 import { oralCandidates } from './orals';
 import { computeFingerprints, obsoleteConvocations } from './versions';
@@ -48,39 +49,72 @@ export function runChecks(ctx: PlanningContext, session?: SessionMeta): CheckGro
   });
   push('affectation', 'Tous les candidats inscrits sont affectés à une salle', 'bloquant', unassigned);
 
-  // 3. Capacité des salles, au créneau près
-  const occ = new Map<string, Map<string, { start: number; end: number }[]>>();
-  ctx.students.forEach(s => ctx.exams.forEach(exam => {
-    const seat = seatFor(s.id, exam, rooms);
-    if (!seat) return;
-    candidateWindows(s, exam).forEach(w => {
-      if (!occ.has(seat)) occ.set(seat, new Map());
-      const byDay = occ.get(seat)!;
-      if (!byDay.has(w.date)) byDay.set(w.date, []);
-      byDay.get(w.date)!.push(w);
-    });
+  // 3. Capacité et niveaux des salles, au créneau près, toutes sessions confondues
+  const occ = sessionOccupancy(ctx.students, ctx.exams, ctx.distribution, ctx.name);
+  const others = new Map<string, Occ[]>();
+  ctx.others.forEach(v => sessionOccupancy(v.students, v.exams, v.distribution, v.session?.label || v.name).forEach((list, room) => {
+    if (!others.has(room)) others.set(room, []);
+    others.get(room)!.push(...list);
   }));
   const capacity: string[] = [];
-  occ.forEach((byDay, room) => {
+  const mixing: string[] = [];
+  const seenMix = new Set<string>();
+  occ.forEach((mine, room) => {
     const r = roomByName.get(room);
-    if (!r) return;
-    byDay.forEach((list, date) => {
-      const { peak, at } = peakOccupancy(list);
-      if (peak > r.capacite) capacity.push(`${room} le ${date} à ${fmtMin(at)} : ${peak} candidats pour ${r.capacite} places`);
+    const all = [...mine, ...(others.get(room) || [])];
+    const days = [...new Set(mine.map(o => o.date))];
+    days.forEach(date => {
+      const day = all.filter(o => o.date === date);
+      const { peak, at } = peakOccupancy(day);
+      if (r && peak > r.capacite) {
+        const fromOthers = day.some(o => o.session !== ctx.name && o.start <= at && at < o.end);
+        capacity.push(`${room} le ${date} à ${fmtMin(at)} : ${peak} candidats pour ${r.capacite} places${fromOthers ? ' (avec une autre session)' : ''}`);
+      }
+      mine.filter(o => o.date === date).forEach(o => {
+        const clash = day.find(x => x.level !== o.level && x.start < o.end && o.start < x.end);
+        const key = `${room}|${date}|${o.level}|${clash?.level}|${clash?.session}`;
+        if (clash && !seenMix.has(key)) {
+          seenMix.add(key);
+          mixing.push(`${room} le ${date} à ${fmtMin(Math.max(o.start, clash.start))} : ${o.level ? NIVEAU_LABELS[o.level] : 'classe non reconnue'} et ${clash.level ? NIVEAU_LABELS[clash.level] : 'classe non reconnue'}${clash.session !== ctx.name ? ` (session ${clash.session})` : ''} en même temps`);
+        }
+      });
     });
   });
-  push('capacite', 'Les salles respectent leur capacité', 'bloquant', capacity);
+  push('capacite', 'Les salles respectent leur capacité (toutes sessions confondues)', 'bloquant', capacity);
+  push('niveaux', 'Jamais deux niveaux dans une même salle au même moment', 'bloquant', mixing);
 
-  // 4. Tiers-temps en salle adaptée
-  const tt: string[] = [];
+  // 3 bis. Salles choisies pour chaque niveau
+  const wrongRoom: string[] = [];
   ctx.students.forEach(s => {
     const room = rooms.get(s.id);
     const r = room ? roomByName.get(room) : undefined;
-    if (!r) return;
-    if (isTT(s) && !r.isTT && !r.isAmen) tt.push(`${s.nom} ${s.prenom} (tiers-temps) en salle standard ${r.nom}`);
-    if (!isTT(s) && (r.isTT || r.isAmen)) tt.push(`${s.nom} ${s.prenom} (sans tiers-temps) en salle aménagée ${r.nom}`);
+    const l = levelOf(s.classe);
+    if (r && l && !roomsForLevel(ctx.rooms, l).includes(r)) wrongRoom.push(`${s.nom} ${s.prenom} (${s.classe}) en salle ${r.nom}, non choisie pour le niveau ${NIVEAU_LABELS[l]}`);
   });
-  push('tiers-temps', 'Les candidats bénéficiant d\'aménagements sont en salle adaptée', 'avertissement', tt);
+  push('salles-niveau', 'Chaque élève est dans une salle choisie pour son niveau', 'bloquant', wrongRoom);
+
+  // 4. Élèves à aménagements : salle séparée à partir du seuil
+  const seuil = ctx.config.papSeuilSalle ?? DEFAULT_PAP_THRESHOLD;
+  const pap: string[] = [];
+  const candidats = ctx.students.filter(s => ctx.exams.some(e => candidateWindows(s, e).length));
+  const byLevel = new Map<string, typeof candidats>();
+  candidats.forEach(s => { const l = levelOf(s.classe) || '?'; if (!byLevel.has(l)) byLevel.set(l, []); byLevel.get(l)!.push(s); });
+  byLevel.forEach((list, l) => {
+    const amen = list.filter(isAmenage);
+    if (amen.length < seuil) return;
+    amen.forEach(s => {
+      const room = rooms.get(s.id);
+      if (!room) return;
+      const mates = (ctx.distribution[room] || []).filter(x => !isAmenage(x));
+      if (mates.length) pap.push(`${s.nom} ${s.prenom} (${s.classe}) compose en ${room} avec ${mates.length} élève(s) sans aménagement alors que le niveau ${l === '?' ? '' : NIVEAU_LABELS[l as Niveau]} compte ${amen.length} élèves à aménagements (seuil ${seuil})`);
+    });
+  });
+  ctx.students.forEach(s => {
+    const room = rooms.get(s.id);
+    const r = room ? roomByName.get(room) : undefined;
+    if (r && !isAmenage(s) && (r.isTT || r.isAmen)) pap.push(`${s.nom} ${s.prenom} (sans aménagement) en salle aménagée ${r.nom}`);
+  });
+  push('amenagements', `Élèves à aménagements en salle séparée à partir de ${seuil} par niveau`, 'avertissement', pap);
 
   // 5. Candidats : pas deux épreuves simultanées (écrits et oraux)
   const studentOverlaps: string[] = [];
@@ -102,6 +136,19 @@ export function runChecks(ctx: PlanningContext, session?: SessionMeta): CheckGro
 
   // 6. Couverture des surveillances
   const needs = buildNeeds(ctx, ctx);
+  const minSurv = ctx.config.minSurvParSalle ?? 2;
+  const fewSurv = new Map<string, number>();
+  needs.filter(n => !n.volant).forEach(n => {
+    const k = `${n.examIdx}|${n.room}|${n.type}|${n.slotIdx}`;
+    fewSurv.set(k, (fewSurv.get(k) || 0) + 1);
+  });
+  const under: string[] = [];
+  fewSurv.forEach((count, k) => {
+    if (count >= minSurv) return;
+    const [examIdx, room] = k.split('|');
+    under.push(`${ctx.exams[Number(examIdx)]?.name} – salle ${room} : ${count} surveillant(s) prévu(s), ${minSurv} exigés`);
+  });
+  push('surveillants-min', `Au moins ${minSurv} surveillants par salle`, 'bloquant', [...new Set(under)]);
   const needsByKey = new Map(needs.map(n => [n.key, n]));
   push('couverture', 'Toutes les salles ont leurs surveillants', 'bloquant',
     needs.filter(n => !n.volant && !ctx.planning[n.key]).map(n => `${n.examName} – salle ${n.room}${n.type === 'tt' ? ' (TT)' : ''} le ${n.date} ${fmtMin(n.start)}-${fmtMin(n.end)} : poste ${n.post + 1} vacant`));

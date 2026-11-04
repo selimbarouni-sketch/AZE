@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { classOf, config, ctx, DNB_EXAMS, exam, room, student, teacher, teachers } from './fixtures';
-import { distributeCandidates } from '../src/domain/distribution';
+import { distributeCandidates, sessionOccupancy } from '../src/domain/distribution';
 import { buildNeeds, generateSurveillance } from '../src/domain/surveillance';
 import { runChecks, canPublish } from '../src/domain/checks';
 import { candidateWindows, takesExam } from '../src/domain/enrollment';
@@ -43,7 +43,7 @@ describe('Scénario 1 – DNB blanc, plusieurs classes de 3e et plusieurs salles
     const checks = runChecks(ctx({ students, rooms, exams, distribution: dist.distribution }));
     expect(group(checks, 'affectation').issues).toEqual([]);
     expect(group(checks, 'capacite').issues).toEqual([]);
-    expect(group(checks, 'tiers-temps').issues).toEqual([]);
+    expect(group(checks, 'amenagements').issues).toEqual([]);
   });
 
   it('génère des surveillances complètes, sans double affectation, équilibrées', () => {
@@ -187,16 +187,60 @@ describe('Scénario 7 – Salle dont la capacité est dépassée', () => {
     expect(res.placedCount).toBe(24);
     expect(res.unplaced).toHaveLength(6);
     expect(res.unplaced[0].reason).toMatch(/Capacité insuffisante/);
-    expect(res.unplaced[0].suggestions.join(' ')).toMatch(/salle TT \(places libres : TT\)/);
-    // Option explicite : utiliser la salle TT
+    expect(res.unplaced[0].suggestions.join(' ')).toMatch(/Ajouter une salle/);
+    // Option explicite : utiliser la salle aménagée
     const res2 = distributeCandidates(students, [room('A', 24), room('TT', 10, { isTT: true })], exams, {}, {}, { allowStdInTTRooms: true });
     expect(res2.unplaced).toEqual([]);
   });
+});
 
-  it('un candidat tiers-temps sans salle adaptée n\'est pas placé en salle standard', () => {
-    const res = distributeCandidates(classOf('3A', 3, 1), [room('A', 24)], [exam('Maths', '2026-05-11', '08:00', 120, 'DNB')], {});
-    expect(res.unplaced).toHaveLength(1);
-    expect(res.unplaced[0].reason).toMatch(/tiers-temps/);
+describe('Niveaux, salles choisies et élèves à aménagements', () => {
+  const exams = [exam('Français DNB', '2027-01-11', '08:30', 180, 'DNB'), exam('Spé maths', '2027-01-11', '08:00', 240, 'BAC'), exam('Français écrit', '2027-01-11', '08:00', 240, 'EAF')];
+
+  it('chaque niveau va dans les salles choisies pour lui, sans jamais mélanger', () => {
+    const s = [...classOf('3A', 20), ...classOf('1G1', 20), ...classOf('TG1', 20)];
+    const rooms = [room('101', 24, { niveaux: ['3e'] }), room('201', 24, { niveaux: ['1re'] }), room('301', 24, { niveaux: ['Tle'] }), room('999', 60)];
+    const res = distributeCandidates(s, rooms, exams, {});
+    expect(res.unplaced).toEqual([]);
+    expect(res.distribution['101'].every(x => x.classe === '3A')).toBe(true);
+    expect(res.distribution['201'].every(x => x.classe === '1G1')).toBe(true);
+    expect(res.distribution['301'].every(x => x.classe === 'TG1')).toBe(true);
+    expect(res.distribution['999']).toBeUndefined(); // salle non choisie pour un niveau
+  });
+
+  it('niveau sans salle choisie : explication claire', () => {
+    const res = distributeCandidates(classOf('TG1', 5), [room('101', 24, { niveaux: ['3e'] })], exams, {});
+    expect(res.unplaced[0].reason).toMatch(/Aucune salle n'est choisie pour le niveau Terminale/);
+  });
+
+  it('à partir du seuil, les élèves à aménagements d\'un niveau sont dans une salle séparée', () => {
+    const s = classOf('3A', 24, 0, i => (i < 4 ? { labels: ['PAP'] } : {}));
+    const rooms = [room('101', 30, { niveaux: ['3e'] }), room('CDI', 10, { niveaux: ['3e'], isAmen: true })];
+    const res = distributeCandidates(s, rooms, exams, {}, {}, { papThreshold: 4 });
+    expect(res.distribution.CDI.map(x => x.labels)).toEqual([['PAP'], ['PAP'], ['PAP'], ['PAP']]);
+    expect(res.distribution['101']).toHaveLength(20);
+    expect(res.levels[0]).toMatchObject({ niveau: '3e', amenages: 4, salleSeparee: true });
+  });
+
+  it('sous le seuil, ils restent avec leur classe ; sans salle disponible au-dessus du seuil, c\'est signalé', () => {
+    const few = classOf('1G1', 20, 2);
+    const r1 = distributeCandidates(few, [room('201', 30, { niveaux: ['1re'] })], exams, {}, {}, { papThreshold: 4 });
+    expect(r1.distribution['201']).toHaveLength(20);
+    expect(r1.warnings).toEqual([]);
+    const many = classOf('1G1', 20, 5);
+    const r2 = distributeCandidates(many, [room('201', 30, { niveaux: ['1re'] })], exams, {}, {}, { papThreshold: 4 });
+    expect(r2.unplaced).toEqual([]);
+    expect(r2.warnings).toHaveLength(5);
+  });
+
+  it('sessions simultanées : une salle occupée par un autre niveau dans une autre session est évitée', () => {
+    const tle = classOf('TG1', 10);
+    const other = sessionOccupancy(tle, [exams[1]], { '101': tle }, 'Bac blanc');
+    const s = classOf('3A', 10);
+    const res = distributeCandidates(s, [room('101', 30), room('102', 30)], exams, {}, {}, {}, other);
+    expect(Object.keys(res.distribution)).toEqual(['102']);
+    const only = distributeCandidates(s, [room('101', 30)], exams, {}, {}, {}, other);
+    expect(only.unplaced[0].reason).toMatch(/occupées par un autre niveau.*Bac blanc/);
   });
 });
 
@@ -346,5 +390,16 @@ describe('Salle mixte', () => {
     const needs = buildNeeds(c, c);
     expect(needs.map(n => [n.room, n.type])).toEqual([['Poly', 'std'], ['Poly', 'std']]);
     expect(needs[0].end - needs[0].start).toBe(320);
+  });
+});
+
+describe('Épreuves simultanées dans une même salle', () => {
+  it('une seule équipe de 2 surveillants par salle, et des volants par plage horaire', () => {
+    const s = classOf('TG1', 20, 0, i => ({ specialty1: i % 2 ? 'MATHS' : 'SES' }));
+    const exams = [exam('Spé maths', '2027-01-11', '08:00', 240, 'BAC', { specialty: 'MATHS' }), exam('Spé SES', '2027-01-11', '08:00', 240, 'BAC', { specialty: 'SES' })];
+    const c = ctx({ students: s, exams, rooms: [room('301', 30)], distribution: { '301': s }, config: config({ nbSurv: 2, nbVolants: 1 }) });
+    const needs = buildNeeds(c, c);
+    expect(needs.filter(n => !n.volant).map(n => [n.room, n.examName])).toEqual([['301', 'Spé maths / Spé SES'], ['301', 'Spé maths / Spé SES']]);
+    expect(needs.filter(n => n.volant)).toHaveLength(1);
   });
 });

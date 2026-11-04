@@ -117,8 +117,8 @@ export function SurveillanceEngine({ db, updateDb }: PageProps) {
         <Stat label={proposal ? 'Couverture proposée' : 'Couverture'} value={`${Math.round(report.coverage * 100)} %`} tone={report.coverage === 1 ? 'good' : 'warn'} hint={`${report.covered}/${report.needs} postes (volants compris)`} />
         <Stat label="Postes impossibles" value={report.uncovered.length} tone={report.uncovered.length ? 'bad' : 'good'} />
         <Stat label="Enseignants non affectés" value={report.unassignedTeachers.length} />
-        <Stat label="Charge min / max" value={`${hours(report.minMinutes)} / ${hours(report.maxMinutes)}`} hint="hors volants et exclus" />
-        <Stat label="Total heures" value={hours(report.perTeacher.reduce((a, t) => a + t.minutes, 0))} />
+        <Stat label="Charge min / max" value={`${hours(report.minMinutes)} / ${hours(report.maxMinutes)}`} hint="volants compris, hors exclus" />
+        <Stat label="Total heures" value={hours(report.perTeacher.reduce((a, t) => a + t.minutes + t.volantMinutes, 0))} />
         <Stat label="Verrouillées" value={Object.keys(db.planningLocks || {}).length} />
       </div>
 

@@ -33,6 +33,20 @@ export function overlaps(a: { date: string; start: number; end: number }, b: { d
 
 export const isTT = (s: Student) => !!(s.tt || s.tiersTemps);
 
+export type Niveau = '3e' | '1re' | 'Tle';
+export const NIVEAUX: Niveau[] = ['3e', '1re', 'Tle'];
+export const NIVEAU_LABELS: Record<Niveau, string> = { '3e': '3e', '1re': '1re', Tle: 'Terminale' };
+
+export function levelOf(classe: string): Niveau | null {
+  const r = getLevelRank(classe);
+  return r === 10 ? '3e' : r === 20 ? '1re' : r === 30 ? 'Tle' : null;
+}
+
+/** Aménagements qui justifient une salle séparée (PAP, PPS, tiers-temps, aides humaines ou matérielles). */
+export const AMENAGEMENT_CODES = ['TTEMPS', 'PAP', 'ORDI', 'LECT', 'AESH', 'DICT', 'SCRIPT', 'TPSDECOMP'];
+
+export const isAmenage = (s: Student) => isTT(s) || (s.labels || []).some(l => AMENAGEMENT_CODES.includes(l));
+
 export const studentType = (s: Student): SlotType => (isTT(s) ? 'tt' : 'std');
 
 /** L'élève passe-t-il cette épreuve ? */

@@ -59,6 +59,12 @@ export function Sessions({ db, updateDb }: PageProps) {
     <Page title="Sessions d'examen" subtitle="Chaque session (DNB blanc, bac blanc, EAF…) a ses propres candidats, épreuves, répartitions et surveillances. Salles et enseignants sont communs." icon={Layers}>
       <p className="text-sm text-slate-600">Connecté(e) : <strong>{db.uiState.currentUser}</strong> – {ROLE_LABELS[role || 'consultation']}. Les comptes et les rôles se gèrent dans Aide &gt; {role === 'admin' ? 'Comptes utilisateurs' : 'Mon compte'}.</p>
 
+      <div className="border-l-4 border-indigo-600 bg-white p-4 text-sm text-slate-700 space-y-1">
+        <p className="font-semibold text-slate-800">DNB, bac et EAF pendant la même période</p>
+        <p>Créez une seule session « mixte » qui contient les trois examens : la répartition, les surveillances, les oraux et le contrôle traitent alors tout ensemble (salles choisies par niveau, jamais deux niveaux dans une même salle, aucun enseignant à deux endroits).</p>
+        <p>Si vous gardez des sessions séparées, l'application vérifie quand même les salles et les enseignants entre les sessions : une salle déjà occupée par une autre session au même moment est évitée et signalée.</p>
+      </div>
+
       <Card title="Sessions">
         <div className="grid gap-3">
           {Object.entries(datasets).map(([key, d]) => {

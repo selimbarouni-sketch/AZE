@@ -18,6 +18,7 @@ export const DEFAULT_LABELS: Label[] = [
   { id: "_l9", code: "SCRIPT", color: "#16a085", name: "Scripteur" },
   { id: "_l10", code: "SORT", color: "#95a5a6", name: "Sortie 1ère Heure" },
   { id: "_l11", code: "TPSDECOMP", color: "#2c3e50", name: "Temps Décompté" },
+  { id: "_l12", code: "PAP", color: "#5b6b7f", name: "PAP / PPS" },
 ];
 
 export function cleanNumber(val: any): number | null {

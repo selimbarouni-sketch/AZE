@@ -9,6 +9,7 @@ import { generateSurveillance } from '../../domain/surveillance';
 import { contextFromDb } from '../../domain/context';
 import { isFrozen, withAudit } from '../../domain/store';
 import { markGenerated } from '../../lib/reports';
+import { convocationsSurveillants } from '../../lib/officialDocs';
 
 interface SectionProps {
   db: DB;
@@ -500,131 +501,10 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
   };
 
   const generateTeacherPlanningPDF = () => {
-    const teachersWithPlanning = db.teachers.filter(t => {
-      const name = `${t.nom} ${t.prenom}`.toUpperCase();
-      const hasStandard = Object.values(db.planning).some(v => v && v.toString().toUpperCase() === name);
-      const isRepetiteur = db.students.some(s => (s.profRepetiteur || "").trim().toUpperCase() === name);
-      return hasStandard || isRepetiteur;
-    });
-
-    if (teachersWithPlanning.length === 0) {
-      alert("Aucun professeur n'est encore affecté au planning.");
-      return;
+    // Même document que Documents > Convocations surveillants (un seul modèle officiel)
+    if (convocationsSurveillants(db, `Convocations_surveillants_${db.session?.label || db.config.examType}.pdf`)) {
+      updateDb(markGenerated('convocations-surveillants'));
     }
-
-    const doc = new jsPDF();
-    const pageWidth = doc.internal.pageSize.getWidth();
-    const pageHeight = doc.internal.pageSize.getHeight();
-
-    teachersWithPlanning.filter(t => t && t.nom).sort((a,b) => (a.nom || "").localeCompare(b.nom || "")).forEach((teacher, idx) => {
-      if (idx > 0) doc.addPage();
-      
-      const { tasks, totalMins } = getTeacherTasks(teacher, db);
-
-      // Header - Logo - Centered (Format 604x91 respecté)
-      if (db.config.logo) {
-        const logoWidth = 100;
-        const logoHeight = 15;
-        try {
-          doc.addImage(db.config.logo, 'JPEG', (pageWidth - logoWidth) / 2, 10, logoWidth, logoHeight); 
-        } catch (e) {
-          try { doc.addImage(db.config.logo, 'PNG', (pageWidth - logoWidth) / 2, 10, logoWidth, logoHeight); } catch (e2) {}
-        }
-      }
-
-      // Header Context
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(10);
-      doc.text(db.config.examType || "EXAMEN", pageWidth - 15, 15, { align: 'right' });
-      doc.text(`Session ${db.config.year}`, pageWidth - 15, 20, { align: 'right' });
-
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(14);
-      doc.text(db.config.schoolName || "", pageWidth / 2, 38, { align: 'center' });
-
-      // Title
-      doc.setFontSize(24);
-      doc.setFont("helvetica", "bold");
-      doc.text("CONVOCATION SURVEILLANCE", pageWidth / 2, 60, { align: 'center' });
-
-      // Recipient box (Modern rounded look)
-      doc.setDrawColor(31, 41, 55);
-      doc.setLineWidth(0.7);
-      doc.roundedRect(15, 80, pageWidth - 30, 18, 2, 2);
-      doc.setFontSize(14);
-      doc.text(`Destinataire : ${teacher.civ} ${teacher.nom.toUpperCase()} ${teacher.prenom}`, 22, 91);
-
-      if (tasks.length === 0) return;
-
-      const finalRows = tasks.map(t => [
-        new Date(t.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
-        t.start,
-        t.end,
-        t.label,
-        t.room
-      ]);
-
-      autoTable(doc, {
-        startY: 110,
-        head: [['Date', 'Début', 'Fin', 'Épreuve', 'Salle']],
-        body: finalRows,
-        theme: 'grid',
-        headStyles: { fillColor: [31, 41, 55], textColor: 255, fontStyle: 'bold', halign: 'center' },
-        styles: { fontSize: 10, cellPadding: 5, halign: 'center' },
-        columnStyles: { 0: { halign: 'left', cellWidth: 50 }, 3: { halign: 'left' } }
-      });
-
-      const tableFinalY = (doc as any).lastAutoTable.finalY;
-
-      const h = Math.floor(totalMins / 60);
-      const m = totalMins % 60;
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(10);
-      doc.text(`Total heures de surveillance : ${h}h${m.toString().padStart(2, '0')}`, pageWidth - 15, tableFinalY + 10, { align: 'right' });
-
-      const finalY = tableFinalY + 20;
-
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(11);
-      doc.text("CONSIGNES :", 15, finalY);
-      
-      const format = db.config.convocProfsInfoFormat || {};
-      let nextY = renderRichText(doc, db.config.txtConvocProfsInfo || DEFAULT_TEACHER_INFO, 15, finalY + 7, pageWidth - 30, {
-          baseFontSize: format.fontSize || 10,
-          baseFontName: format.fontName || "helvetica",
-          baseColor: format.fontColor || "#000000"
-      });
-
-      if (db.config.txtConvocProfsFooter) {
-          const footerFormat = db.config.convocProfsFooterFormat || {};
-          nextY = renderRichText(doc, db.config.txtConvocProfsFooter, 15, nextY + 10, pageWidth - 30, {
-              baseFontSize: footerFormat.fontSize || 9,
-              baseFontName: footerFormat.fontName || "helvetica",
-              baseColor: footerFormat.fontColor || "#475569"
-          });
-      }
-
-      doc.setTextColor(0);
-
-      const sigY = Math.max(nextY + 20, pageHeight - 55);
-      const printDate = db.config.printDate || new Date().toLocaleDateString('fr-FR');
-      doc.setFontSize(10);
-      doc.text(`Fait à ${db.config.city || "Djerba"}, le ${printDate}`, pageWidth - 15, sigY, { align: 'right' });
-
-      doc.setFont("helvetica", "bold");
-      doc.text(`${db.config.director.civ}`, pageWidth - 15, sigY + 8, { align: 'right' });
-      
-      if (db.config.signatureImage) {
-          try {
-              doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 45, sigY + 10, 30, 15);
-          } catch(e) {}
-      }
-      
-      doc.text(`${db.config.director.name}`, pageWidth - 15, sigY + 32, { align: 'right' });
-    });
-
-    doc.save(`Convocations_Surveillants_${db.config.examType}.pdf`);
-    updateDb(markGenerated('convocations-surveillants'));
   };
 
   const generateSynthesisPDF = () => {

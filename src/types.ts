@@ -60,6 +60,10 @@ export interface Config {
   minBreakBetweenSurv?: number;
   /** Interdire de surveiller une épreuve de sa propre discipline (règle historique). */
   ruleNoOwnSubject?: boolean;
+  /** À partir de ce nombre d'élèves à aménagements (PAP, tiers-temps…) dans un niveau, ils composent en salle séparée. */
+  papSeuilSalle?: number;
+  /** Nombre minimal de surveillants par salle (règle de l'établissement). */
+  minSurvParSalle?: number;
 }
 
 export interface Slot {
@@ -127,6 +131,8 @@ export interface Room {
   layoutCols?: number;
   accessible?: boolean;
   contraintes?: string;
+  /** Niveaux autorisés dans la salle (choix de l'établissement). Vide = tous. */
+  niveaux?: ('3e' | '1re' | 'Tle')[];
 }
 
 export interface Teacher {

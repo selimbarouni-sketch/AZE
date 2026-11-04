@@ -2,37 +2,42 @@
  * Moteur de répartition des candidats dans les salles.
  *
  * Modèle conservé : une salle par candidat pour la session (format `distribution`
- * historique, utilisé par toutes les convocations et listes). La contrainte de capacité
- * est vérifiée au créneau près : deux groupes qui ne composent jamais en même temps
- * peuvent partager une salle. Les salles forcées d'une épreuve (ex. Philosophie)
- * sont prises en compte dans l'occupation.
+ * historique, utilisé par toutes les convocations et listes).
  *
- * Contraintes obligatoires (jamais contournées) :
+ * Règles obligatoires (jamais contournées) :
+ *  - les salles sont choisies par l'établissement pour chaque niveau (3e, 1re, Terminale) ;
+ *  - jamais deux niveaux dans une même salle au même moment, y compris entre sessions
+ *    simultanées (DNB, bac et EAF la même semaine) ;
  *  - capacité de chaque salle à chaque instant ;
- *  - candidats tiers-temps uniquement en salle TT / aménagée (sauf option explicite) ;
  *  - salles « spéciales » exclues de la répartition automatique ;
  *  - candidats verrouillés conservés dans leur salle.
+ * Règle d'établissement : à partir de `papThreshold` élèves à aménagements dans un niveau,
+ * ces élèves composent dans une salle séparée (salle aménagée en priorité).
  */
 import { Exam, Room, Student } from '../types';
-import { getLevelRank } from '../lib/utils';
-import { TimeWindow, candidateWindows, isTT, peakOccupancy, roomIndex, fmtMin } from './enrollment';
+import { TimeWindow, candidateWindows, isAmenage, isTT, levelOf, peakOccupancy, roomIndex, fmtMin, Niveau, NIVEAU_LABELS } from './enrollment';
 
 export interface DistributionOptions {
   /** 'completer' garde les affectations existantes ; 'reconstruire' repart de zéro (hors verrouillés). */
   mode: 'completer' | 'reconstruire';
-  /** Éviter de mélanger les niveaux dans une même salle. */
+  /** Jamais deux niveaux dans une même salle au même moment. */
   separateLevels: boolean;
   /** Regrouper les élèves d'une même classe. */
   groupByClass: boolean;
-  /** Autoriser des candidats sans tiers-temps dans les salles TT (désactivé par défaut). */
+  /** Autoriser des candidats sans aménagement dans les salles aménagées (désactivé par défaut). */
   allowStdInTTRooms: boolean;
+  /** Seuil d'élèves à aménagements, par niveau, déclenchant une salle séparée. */
+  papThreshold: number;
 }
+
+export const DEFAULT_PAP_THRESHOLD = 4;
 
 export const DEFAULT_DISTRIBUTION_OPTIONS: DistributionOptions = {
   mode: 'reconstruire',
   separateLevels: true,
   groupByClass: true,
   allowStdInTTRooms: false,
+  papThreshold: DEFAULT_PAP_THRESHOLD,
 };
 
 export interface UnplacedCandidate {
@@ -41,21 +46,34 @@ export interface UnplacedCandidate {
   suggestions: string[];
 }
 
+export interface LevelSummary {
+  niveau: Niveau | null;
+  candidats: number;
+  amenages: number;
+  salleSeparee: boolean;
+  salles: string[];
+  places: number;
+}
+
 export interface DistributionResult {
   distribution: Record<string, Student[]>;
   unplaced: UnplacedCandidate[];
   moved: { studentId: string; from?: string; to: string }[];
   placedCount: number;
+  warnings: string[];
+  levels: LevelSummary[];
 }
 
-interface Occ { date: string; start: number; end: number }
+/** Occupation d'une salle : intervalle et niveau des candidats présents. */
+export interface Occ { date: string; start: number; end: number; level: Niveau | null; session?: string }
 
-const roomAccepts = (room: Room, student: Student, opts: DistributionOptions) => {
-  if (room.isSpecial) return false;
-  const ttRoom = room.isTT || room.isAmen;
-  if (isTT(student)) return ttRoom;
-  return !ttRoom || opts.allowStdInTTRooms;
-};
+const isAmenRoom = (r: Room) => !!(r.isTT || r.isAmen);
+
+/** Salles que l'établissement a choisies pour ce niveau (toutes si aucun choix n'a été fait). */
+export function roomsForLevel(rooms: Room[], level: Niveau | null): Room[] {
+  const designated = rooms.some(r => (r.niveaux || []).length > 0);
+  return rooms.filter(r => !r.isSpecial && (!designated || !level || (r.niveaux || []).includes(level)));
+}
 
 /** Occupation induite par les salles forcées des épreuves. */
 function forcedOccupancy(students: Student[], exams: Exam[]): Map<string, Occ[]> {
@@ -65,10 +83,23 @@ function forcedOccupancy(students: Student[], exams: Exam[]): Map<string, Occ[]>
     students.forEach(s => {
       candidateWindows(s, exam).forEach(w => {
         if (!occ.has(exam.forcedRoom!)) occ.set(exam.forcedRoom!, []);
-        occ.get(exam.forcedRoom!)!.push(w);
+        occ.get(exam.forcedRoom!)!.push({ ...w, level: levelOf(s.classe) });
       });
     });
   });
+  return occ;
+}
+
+/** Occupation des salles par d'autres sessions (pour gérer DNB, bac et EAF en même période). */
+export function sessionOccupancy(students: Student[], exams: Exam[], distribution: Record<string, Student[]>, session?: string): Map<string, Occ[]> {
+  const occ = new Map<string, Occ[]>();
+  const idx = roomIndex(distribution);
+  const add = (room: string, o: Occ) => { if (!occ.has(room)) occ.set(room, []); occ.get(room)!.push(o); };
+  exams.forEach(exam => students.forEach(s => {
+    const room = exam.forcedRoom || idx.get(s.id);
+    if (!room) return;
+    candidateWindows(s, exam).forEach(w => add(room, { date: w.date, start: w.start, end: w.end, level: levelOf(s.classe), session }));
+  }));
   return occ;
 }
 
@@ -77,11 +108,18 @@ function homeWindows(student: Student, exams: Exam[]): TimeWindow[] {
   return exams.filter(e => !e.forcedRoom).flatMap(e => candidateWindows(student, e));
 }
 
-function fits(room: Room, occ: Occ[], add: TimeWindow[]): { ok: boolean; overflow?: { date: string; at: number; peak: number } } {
+type Fail = { ok: false; why: 'capacite' | 'niveau'; date: string; at: number; peak?: number; other?: string };
+type FitResult = { ok: true } | Fail;
+
+function fits(room: Room, occ: Occ[], add: TimeWindow[], level: Niveau | null, separateLevels: boolean): FitResult {
   for (const w of add) {
-    const sameDay = occ.filter(o => o.date === w.date && o.start < w.end && w.start < o.end);
-    const { peak, at } = peakOccupancy([...sameDay, w]);
-    if (peak > room.capacite) return { ok: false, overflow: { date: w.date, at, peak } };
+    const sameTime = occ.filter(o => o.date === w.date && o.start < w.end && w.start < o.end);
+    if (separateLevels) {
+      const clash = sameTime.find(o => o.level !== level);
+      if (clash) return { ok: false, why: 'niveau', date: w.date, at: Math.max(w.start, clash.start), other: clash.session ? `${clash.session}, ${clash.level ? NIVEAU_LABELS[clash.level] : 'autre niveau'}` : (clash.level ? NIVEAU_LABELS[clash.level] : 'autre niveau') };
+    }
+    const { peak, at } = peakOccupancy([...sameTime, w]);
+    if (peak > room.capacite) return { ok: false, why: 'capacite', date: w.date, at, peak };
   }
   return { ok: true };
 }
@@ -93,26 +131,37 @@ export function distributeCandidates(
   current: Record<string, Student[]>,
   locks: Record<string, boolean> = {},
   options: Partial<DistributionOptions> = {},
+  external: Map<string, Occ[]> = new Map(),
 ): DistributionResult {
   const opts = { ...DEFAULT_DISTRIBUTION_OPTIONS, ...options };
   const currentIdx = roomIndex(current);
   const byId = new Map(students.map(s => [s.id, s]));
+  const warnings: string[] = [];
 
   const distribution: Record<string, Student[]> = {};
   const occupancy = new Map<string, Occ[]>();
-  forcedOccupancy(students, exams).forEach((v, k) => occupancy.set(k, [...v]));
-  const levelsIn = new Map<string, Set<number>>();
+  const pushOcc = (room: string, o: Occ[]) => { if (!occupancy.has(room)) occupancy.set(room, []); occupancy.get(room)!.push(...o); };
+  external.forEach((v, k) => pushOcc(k, v));
+  forcedOccupancy(students, exams).forEach((v, k) => pushOcc(k, v));
   const classesIn = new Map<string, Set<string>>();
+  /** Nature d'une salle une fois ouverte : élèves à aménagements séparés, ou non. */
+  const kind = new Map<string, 'pap' | 'std'>();
 
-  const place = (s: Student, roomName: string) => {
+  // Candidats concernés par niveau et décision « salle séparée »
+  const candidats = students.filter(s => homeWindows(s, exams).length > 0);
+  const level = (s: Student) => levelOf(s.classe);
+  const amenCount = new Map<Niveau | null, number>();
+  candidats.forEach(s => { if (isAmenage(s)) amenCount.set(level(s), (amenCount.get(level(s)) || 0) + 1); });
+  const separate = (l: Niveau | null) => (amenCount.get(l) || 0) >= opts.papThreshold;
+  const wantsPap = (s: Student) => isAmenage(s) && separate(level(s));
+
+  const place = (s: Student, roomName: string, k: 'pap' | 'std') => {
     if (!distribution[roomName]) distribution[roomName] = [];
     distribution[roomName].push(s);
-    if (!occupancy.has(roomName)) occupancy.set(roomName, []);
-    occupancy.get(roomName)!.push(...homeWindows(s, exams));
-    if (!levelsIn.has(roomName)) levelsIn.set(roomName, new Set());
-    levelsIn.get(roomName)!.add(getLevelRank(s.classe));
+    pushOcc(roomName, homeWindows(s, exams).map(w => ({ ...w, level: level(s) })));
     if (!classesIn.has(roomName)) classesIn.set(roomName, new Set());
     classesIn.get(roomName)!.add(s.classe);
+    if (!kind.has(roomName)) kind.set(roomName, k);
   };
 
   // 1. Candidats conservés : verrouillés, puis (mode compléter) déjà placés
@@ -121,73 +170,85 @@ export function distributeCandidates(
     const r = currentIdx.get(s.id);
     if (!r) return;
     if (locks[s.id] || opts.mode === 'completer') {
-      place(byId.get(s.id)!, r);
+      place(byId.get(s.id)!, r, wantsPap(s) ? 'pap' : 'std');
       kept.add(s.id);
     }
   });
 
-  // 2. Candidats à placer : ceux qui passent au moins une épreuve en salle habituelle
-  const toPlace = students
-    .filter(s => !kept.has(s.id) && homeWindows(s, exams).length > 0)
+  // 2. Ordre : élèves sans salle séparée d'abord (ils remplissent les salles du niveau),
+  //    puis élèves à aménagements séparés dans les salles restantes (aménagées en priorité)
+  const rank = (s: Student) => ({ '3e': 1, '1re': 2, Tle: 3 } as Record<string, number>)[level(s) || ''] || 9;
+  const toPlace = candidats
+    .filter(s => !kept.has(s.id))
     .sort((a, b) =>
-      Number(isTT(b)) - Number(isTT(a)) ||
-      getLevelRank(a.classe) - getLevelRank(b.classe) ||
-      a.classe.localeCompare(b.classe) ||
+      Number(wantsPap(a)) - Number(wantsPap(b)) ||
+      rank(a) - rank(b) ||
+      a.classe.localeCompare(b.classe, 'fr', { numeric: true }) ||
       a.nom.localeCompare(b.nom) ||
       a.prenom.localeCompare(b.prenom));
 
-  const usableRooms = [...rooms].filter(r => !r.isSpecial).sort((a, b) => String(a.nom).localeCompare(String(b.nom), 'fr', { numeric: true }));
+  const sortedRooms = [...rooms].sort((a, b) => String(a.nom).localeCompare(String(b.nom), 'fr', { numeric: true }));
   const unplaced: UnplacedCandidate[] = [];
+  /** Salles refusées parce qu'un autre niveau (éventuellement d'une autre session) les occupe. */
+  const blocked = new Map<string, string>();
 
-  toPlace.forEach(s => {
+  const tryPlace = (s: Student, pool: Room[], k: 'pap' | 'std', preferAmen: boolean) => {
     const windows = homeWindows(s, exams);
-    const level = getLevelRank(s.classe);
     let best: { room: Room; score: number } | null = null;
-    let lastOverflow: { room: string; date: string; at: number; peak: number } | null = null;
-
-    usableRooms.forEach((room, order) => {
-      if (!roomAccepts(room, s, opts)) return;
-      const res = fits(room, occupancy.get(room.nom) || [], windows);
+    let lastFail: (Fail & { room: string }) | null = null;
+    pool.forEach((room, order) => {
+      if (kind.has(room.nom) && kind.get(room.nom) !== k) return;
+      const res = fits(room, occupancy.get(room.nom) || [], windows, level(s), opts.separateLevels);
       if (!res.ok) {
-        if (res.overflow) lastOverflow = { room: room.nom, ...res.overflow };
+        lastFail = { ...(res as Fail), room: room.nom };
+        if ((res as Fail).why === 'niveau') blocked.set(room.nom, (res as Fail).other || 'autre niveau');
         return;
       }
-      const lv = levelsIn.get(room.nom);
-      const cl = classesIn.get(room.nom);
       let score = 0;
-      if (opts.groupByClass && cl?.has(s.classe)) score += 30;
-      if (lv?.has(level)) score += 20;
-      if (opts.separateLevels && lv && lv.size > 0 && !lv.has(level)) score -= 50;
+      if (opts.groupByClass && classesIn.get(room.nom)?.has(s.classe)) score += 30;
       if ((distribution[room.nom]?.length || 0) > 0) score += 5; // remplir avant d'ouvrir une salle
-      score -= order * 0.01; // ordre stable
+      if (preferAmen && isAmenRoom(room)) score += 50;
+      if (!preferAmen && isAmenRoom(room)) score -= 50;
+      score -= order * 0.01;
       if (!best || score > best.score) best = { room, score };
     });
+    return { best: best as { room: Room; score: number } | null, lastFail: lastFail as (Fail & { room: string }) | null };
+  };
 
-    if (best) {
-      place(s, (best as { room: Room }).room.nom);
-      return;
+  toPlace.forEach(s => {
+    const l = level(s);
+    const levelRooms = sortedRooms.filter(r => roomsForLevel(sortedRooms, l).includes(r));
+    const pap = wantsPap(s);
+    // Salles possibles : élèves séparés → toute salle du niveau (aménagée en priorité) ;
+    // autres → salles non aménagées du niveau (les élèves à aménagement sous le seuil restent avec leur classe)
+    const pool = pap ? levelRooms : levelRooms.filter(r => !isAmenRoom(r) || opts.allowStdInTTRooms || (isAmenage(s) && !separate(l)));
+    let { best, lastFail } = tryPlace(s, pool, pap ? 'pap' : 'std', pap);
+    if (!best && pap) {
+      // Pas de salle séparée disponible : l'élève compose avec son niveau, et on le signale
+      ({ best, lastFail } = tryPlace(s, levelRooms.filter(r => !isAmenRoom(r) || opts.allowStdInTTRooms), 'std', false));
+      if (best) warnings.push(`${s.nom} ${s.prenom} (${s.classe}) : pas de salle séparée disponible pour les aménagements du niveau ${l ? NIVEAU_LABELS[l] : ''}, placé(e) avec sa classe.`);
     }
+    if (best) { place(s, best.room.nom, kind.get(best.room.nom) || (pap ? 'pap' : 'std')); return; }
 
-    // Aucune salle possible : expliquer précisément et proposer des solutions
     const suggestions: string[] = [];
-    const compatible = usableRooms.filter(r => roomAccepts(r, s, opts));
-    let reason: string;
-    if (compatible.length === 0) {
-      reason = isTT(s)
-        ? 'Aucune salle tiers-temps ou aménagée n\'est définie.'
-        : 'Aucune salle standard n\'est définie.';
-      suggestions.push(isTT(s) ? 'Créer une salle tiers-temps (Préparer > Salles).' : 'Créer une salle standard (Préparer > Salles).');
+    let reason = '';
+    if (levelRooms.length === 0) {
+      reason = `Aucune salle n'est choisie pour le niveau ${l ? NIVEAU_LABELS[l] : '(classe non reconnue)'}.`;
+      suggestions.push(`Cochez des salles pour ce niveau dans « Répartition dans les salles > Salles par niveau ».`);
+    } else if (lastFail && lastFail.why === 'niveau') {
+      reason = `Salles du niveau déjà occupées par un autre niveau au même moment (ex. ${lastFail.room} le ${lastFail.date} à ${fmtMin(lastFail.at)} : ${lastFail.other}).`;
+      suggestions.push('Choisir d\'autres salles pour ce niveau, ou décaler une épreuve.');
     } else {
-      const o = lastOverflow as { room: string; date: string; at: number; peak: number } | null;
-      reason = o
-        ? `Capacité insuffisante : toutes les salles compatibles sont pleines (ex. ${o.room} le ${o.date} à ${fmtMin(o.at)}).`
-        : 'Capacité insuffisante dans les salles compatibles.';
-      suggestions.push('Augmenter la capacité d\'une salle ou ajouter une salle.');
-      if (!isTT(s)) {
-        const ttFree = rooms.filter(r => (r.isTT || r.isAmen) && !r.isSpecial && fits(r, occupancy.get(r.nom) || [], windows).ok);
-        if (ttFree.length) suggestions.push(`Autoriser les candidats standard en salle TT (places libres : ${ttFree.map(r => r.nom).join(', ')}).`);
+      reason = lastFail
+        ? `Capacité insuffisante : salles du niveau pleines (ex. ${lastFail.room} le ${lastFail.date} à ${fmtMin(lastFail.at)}).`
+        : 'Capacité insuffisante dans les salles du niveau.';
+      const levelBlocked = levelRooms.filter(r => blocked.has(r.nom));
+      if (levelBlocked.length) {
+        reason += ` Salle(s) du niveau occupée(s) au même moment par un autre niveau : ${levelBlocked.map(r => `${r.nom} (${blocked.get(r.nom)})`).join(', ')}.`;
+        suggestions.push(`Libérer ${levelBlocked.map(r => r.nom).join(', ')} dans l'autre session, ou choisir une autre salle pour ce niveau.`);
       }
-      suggestions.push('Décaler une épreuve simultanée sur un autre créneau.');
+      suggestions.push('Ajouter une salle à ce niveau ou augmenter une capacité.');
+      if (isTT(s) || isAmenage(s)) suggestions.push('Choisir une salle aménagée supplémentaire pour ce niveau.');
     }
     unplaced.push({ student: s, reason, suggestions });
   });
@@ -200,10 +261,27 @@ export function distributeCandidates(
     });
   });
 
-  return {
-    distribution,
-    unplaced,
-    moved,
-    placedCount: Object.values(distribution).reduce((a, l) => a + l.length, 0),
-  };
+  const levels: LevelSummary[] = [...new Set(candidats.map(level))].map(l => {
+    const salles = roomsForLevel(sortedRooms, l);
+    return {
+      niveau: l,
+      candidats: candidats.filter(s => level(s) === l).length,
+      amenages: amenCount.get(l) || 0,
+      salleSeparee: separate(l),
+      salles: salles.map(r => r.nom),
+      places: salles.reduce((a, r) => a + r.capacite, 0),
+    };
+  });
+
+  return { distribution, unplaced, moved, placedCount: Object.values(distribution).reduce((a, l) => a + l.length, 0), warnings, levels };
+}
+
+/** Occupation des salles par toutes les autres sessions (à passer à `distributeCandidates`). */
+export function othersOccupancy(others: { name: string; students: Student[]; exams: Exam[]; distribution: Record<string, Student[]>; session?: { label: string } }[]): Map<string, Occ[]> {
+  const out = new Map<string, Occ[]>();
+  others.forEach(v => sessionOccupancy(v.students, v.exams, v.distribution, v.session?.label || v.name).forEach((list, room) => {
+    if (!out.has(room)) out.set(room, []);
+    out.get(room)!.push(...list);
+  }));
+  return out;
 }

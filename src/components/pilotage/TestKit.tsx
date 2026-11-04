@@ -67,9 +67,11 @@ export function TestKit({ db, updateDb }: PageProps) {
     <Page title="Jeu de test" subtitle="Données fictives complètes (DNB, bac, EAF) et scénarios à vérifier, avec les résultats attendus." icon={FlaskConical}>
       <Card title="1. Données de test">
         <p className="text-sm text-slate-600 mb-3">
-          3 sessions : DNB blanc (96 élèves de 3e), bac blanc (96 Terminales avec spécialités), EAF (71 Premières, écrit + oraux) ;
-          34 enseignants, 7 salles. Pièges volontaires : enseignant indisponible, élève accompagné, enseignante exclue de l'auto,
-          maximum de surveillances, candidat inscrit à deux épreuves simultanées, examinatrice enseignant dans une classe.
+          Une session commune DNB + bac + EAF la même semaine (263 candidats : 96 en 3e, 71 en 1re, 96 en Terminale, 12 épreuves dont
+          5 simultanées le lundi matin, oraux EAF sur 2 jours) et une petite session de rattrapage ; 46 enseignants, 17 salles choisies par niveau,
+          2 surveillants par salle. Pièges volontaires : salle utilisée par deux sessions au même moment, élèves à aménagements au-dessus et en dessous
+          du seuil, enseignant indisponible, élève accompagné, CPE exclue de l'auto, maximum de surveillances, erreur de saisie de spécialité,
+          examinatrice qui enseigne dans une classe.
         </p>
         <div className="flex flex-wrap gap-2 items-center">
           <Button onClick={loadDemo} disabled={!can(db.uiState.currentRole, 'modifier')}><Database size={16} />{isDemo ? 'Recharger le jeu de test' : 'Charger le jeu de test'}</Button>
