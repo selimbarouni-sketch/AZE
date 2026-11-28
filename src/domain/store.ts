@@ -112,37 +112,97 @@ export function migrateDb(input: DB): { db: DB; notes: string[] } {
 const DEMO_SESSION_KEYS = ['Examens blancs – janvier 2027', 'Rattrapage DNB – janvier 2027'];
 const isDemoId = (id: unknown, prefix: string) => typeof id === 'string' && id.startsWith(prefix);
 
+export interface TestDataReport {
+  /** Sessions entièrement composées de données de test. */
+  sessions: string[];
+  /** Élèves de test mêlés à des sessions réelles (nombre par session). */
+  students: Record<string, number>;
+  teachers: number;
+  rooms: number;
+  total: number;
+}
+
+const isDemoStudent = (s: { id: unknown }) => isDemoId(s.id, 'demo-');
+
+/** Repère les données de l'ancien jeu de test (identifiants réservés « demo-… », sessions du jeu de test). */
+export function findTestData(db: DB): TestDataReport {
+  const datasets = { ...(db.datasets || {}), ...(db.uiState?.activeDataset ? { [db.uiState.activeDataset]: pickDataset(db) } : {}) };
+  const sessions: string[] = [];
+  const students: Record<string, number> = {};
+  Object.entries(datasets).forEach(([k, d]) => {
+    const list = d.students || [];
+    const demo = list.filter(isDemoStudent).length;
+    if ((list.length > 0 && demo === list.length) || (DEMO_SESSION_KEYS.includes(k) && demo > 0)) sessions.push(k);
+    else if (demo) students[k] = demo;
+  });
+  const teachers = (db.teachers || []).filter(t => isDemoId(t.id, 'demo-p-')).length;
+  const rooms = (db.rooms || []).filter(r => isDemoId(r.id, 'demo-r-')).length;
+  return { sessions, students, teachers, rooms, total: sessions.length + Object.values(students).reduce((a, n) => a + n, 0) + teachers + rooms };
+}
+
+/** Retire un élève de test de toutes les structures d'une session (liste, répartition, oraux). */
+function stripDemoStudents(d: ExamDataset): ExamDataset {
+  const keep = (id: string) => !isDemoId(id, 'demo-');
+  const distribution = Object.fromEntries(Object.entries(d.distribution || {}).map(([r, l]) => [r, (l || []).filter(s => keep(s.id))]));
+  const orals = d.orals ? {
+    ...d.orals,
+    eaf: d.orals.eaf ? { ...d.orals.eaf, passages: d.orals.eaf.passages.filter(p => keep(p.studentId)) } : undefined,
+    dnb: d.orals.dnb ? { ...d.orals.dnb, passages: d.orals.dnb.passages.filter(p => keep(p.studentId)) } : undefined,
+  } : d.orals;
+  return { ...d, students: (d.students || []).filter(s => keep(s.id)), distribution, orals };
+}
+
+/**
+ * Supprime les données de test : sessions de test, élèves de test mêlés aux vraies sessions,
+ * enseignants et salles de test. Les vraies données ne sont jamais touchées.
+ */
+export function removeTestData(input: DB): { db: DB; report: TestDataReport } {
+  const report = findTestData(input);
+  if (!report.total) return { db: input, report };
+  const active = input.uiState.activeDataset;
+  const datasets: Record<string, ExamDataset> = { ...input.datasets, [active]: pickDataset(input) };
+  report.sessions.forEach(k => { delete datasets[k]; });
+  Object.keys(report.students).forEach(k => { datasets[k] = stripDemoStudents(datasets[k]); });
+  let db: DB = {
+    ...input, datasets,
+    teachers: (input.teachers || []).filter(t => !isDemoId(t.id, 'demo-p-')),
+    rooms: (input.rooms || []).filter(r => !isDemoId(r.id, 'demo-r-')),
+    config: /JEU DE TEST/i.test(input.config?.schoolName || '') ? { ...input.config, schoolName: '' } : input.config,
+  };
+  const cleared: any = {};
+  DATASET_FIELDS.forEach(f => { cleared[f] = undefined; });
+  let key = datasets[active] ? active : Object.keys(datasets)[0];
+  if (!key) {
+    key = 'Session 1';
+    datasets[key] = emptyDataset({ label: key, year: db.config?.year || '', examType: 'MIXTE', status: 'preparation' });
+  }
+  db = { ...db, ...cleared, ...emptyDataset(datasets[key].session || defaultMeta(key, db.config?.year)), ...datasets[key], datasets, uiState: { ...db.uiState, activeDataset: key } };
+  return { db, report };
+}
+
+/**
+ * Repartir de zéro : supprime toutes les sessions, élèves, enseignants et salles.
+ * Les paramètres de l'établissement (nom, logo, signature, textes) et les comptes sont conservés.
+ */
+export function resetAllData(input: DB): DB {
+  const key = 'Session 1';
+  const ds = emptyDataset({ label: key, year: input.config?.year || '', examType: 'MIXTE', status: 'preparation' });
+  const cleared: any = {};
+  DATASET_FIELDS.forEach(f => { cleared[f] = undefined; });
+  return { ...input, ...cleared, ...ds, teachers: [], rooms: [], datasets: { [key]: ds }, uiState: { ...input.uiState, activeDataset: key } };
+}
+
 /**
  * Schéma 5 : oraux par examen (stage, EAF, DNB) et retrait des données de l'ancien jeu de test.
  * Seules les données fictives du jeu de test sont retirées (identifiants « demo-… ») ;
  * une copie de la version précédente est conservée par l'application avant la mise à jour.
  */
 function toV5(input: DB, notes: string[]): DB {
-  let db: DB = { ...input, datasets: { ...(input.datasets || {}) } };
-  const demoDataset = (k: string, d: ExamDataset) => DEMO_SESSION_KEYS.includes(k)
-    && (d.students || []).length > 0 && (d.students || []).every(s => isDemoId(s.id, 'demo-'));
-  const removed = Object.entries(db.datasets).filter(([k, d]) => demoDataset(k, d)).map(([k]) => k);
-  const teachers = (db.teachers || []).filter(t => !isDemoId(t.id, 'demo-p-'));
-  const rooms = (db.rooms || []).filter(r => !isDemoId(r.id, 'demo-r-'));
-  if (removed.length || teachers.length !== (db.teachers || []).length || rooms.length !== (db.rooms || []).length) {
-    removed.forEach(k => { delete db.datasets[k]; });
-    notes.push(`Données fictives de l'ancien jeu de test retirées (${[removed.length && `${removed.length} session(s)`, (db.teachers || []).length - teachers.length && `${(db.teachers || []).length - teachers.length} enseignant(s)`, (db.rooms || []).length - rooms.length && `${(db.rooms || []).length - rooms.length} salle(s)`].filter(Boolean).join(', ')}).`);
-    db.teachers = teachers;
-    db.rooms = rooms;
-    if (/JEU DE TEST/i.test(db.config?.schoolName || '')) db.config = { ...db.config, schoolName: '' };
-    const active = db.uiState?.activeDataset;
-    if (active && removed.includes(active)) {
-      const cleared: any = {};
-      DATASET_FIELDS.forEach(f => { cleared[f] = undefined; });
-      const nextKey = Object.keys(db.datasets)[0];
-      if (nextKey) {
-        db = { ...db, ...cleared, ...db.datasets[nextKey], uiState: { ...db.uiState, activeDataset: nextKey } };
-      } else {
-        const meta: SessionMeta = { label: 'Session 1', year: db.config?.year || '', examType: 'MIXTE', status: 'preparation' };
-        const ds = emptyDataset(meta);
-        db = { ...db, ...cleared, ...ds, datasets: { 'Session 1': ds }, uiState: { ...db.uiState, activeDataset: 'Session 1' } };
-      }
-    }
+  if (!input.uiState?.activeDataset) return { ...input, schemaVersion: 5 };
+  const { db, report } = removeTestData(input);
+  if (report.total) {
+    const nStud = Object.values(report.students).reduce((a, n) => a + n, 0);
+    notes.push(`Données fictives de l'ancien jeu de test retirées (${[report.sessions.length && `${report.sessions.length} session(s)`, nStud && `${nStud} élève(s)`, report.teachers && `${report.teachers} enseignant(s)`, report.rooms && `${report.rooms} salle(s)`].filter(Boolean).join(', ')}).`);
   }
   return { ...db, schemaVersion: 5 };
 }
