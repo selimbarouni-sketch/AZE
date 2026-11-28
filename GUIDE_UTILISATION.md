@@ -21,6 +21,14 @@ Ce guide est aussi disponible dans l'application : **Aide > Guide pas à pas** (
 | 8. Documents | 8. Documents | Un bandeau rappelle les problèmes bloquants avant l'impression. Convocations élèves, surveillants et jurys, documents du secrétariat. |
 | 9. Publier | 9. Contrôler et publier | Corriger les problèmes en rouge, « Valider », « Publier ». Après une modification, régénérer les convocations listées et « Republier ». |
 
+## Données de test
+
+**Sessions d'examen > Données de test** :
+- **Supprimer les données de test** retire les données fictives de l'ancien jeu de test (sessions, élèves glissés dans vos sessions, enseignants, salles), sans toucher à vos vraies données.
+- **Repartir de zéro** efface toutes les sessions, élèves, enseignants et salles, mais garde les paramètres de l'établissement et les comptes.
+
+Dans les deux cas, une sauvegarde (.json) est téléchargée d'abord.
+
 ## Sauvegarde
 
 Les données sont enregistrées automatiquement dans le navigateur de l'ordinateur utilisé. Pour les mettre en sécurité ou changer d'ordinateur : **Sauvegarder Projet** en bas de page, puis **Charger Projet** sur l'autre poste.
