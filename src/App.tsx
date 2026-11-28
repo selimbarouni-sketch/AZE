@@ -43,6 +43,7 @@ import { useAuth } from './auth/AuthGate';
 
 import { DB, ExamDataset } from './types';
 import { DEFAULT_LABELS, cn } from './lib/utils';
+import { themeOf, themeStyle } from './lib/themes';
 import { migrateDb, pickDataset, withAudit, emptyDataset, ROLE_LABELS, can } from './domain/store';
 import { Save, FileInput, Menu, X } from 'lucide-react';
 
@@ -243,6 +244,8 @@ export default function App() {
     e.target.value = '';
   };
 
+  const theme = themeOf(db.config.theme);
+
   const renderContent = () => {
     switch (activeSection) {
       case 'dashboard': return <Dashboard db={db} updateDb={updateDb} go={setActiveSection} />;
@@ -288,20 +291,10 @@ export default function App() {
   };
 
   return (
-    <div className={cn(
-      "flex h-screen overflow-hidden font-sans",
-      db.config.theme === 'soft' ? "bg-emerald-50 text-emerald-950 theme-soft" :
-      db.config.theme === 'nordic' ? "bg-white text-slate-900 theme-nordic" :
-      db.config.theme === 'organic' ? "bg-[#f5f5f0] text-[#3f3f37] theme-organic" :
-      db.config.theme === 'slate' ? "bg-slate-50 text-slate-900" :
-      db.config.theme === 'azure' ? "bg-sky-50 text-sky-950 theme-azure" :
-      db.config.theme === 'midnight' ? "bg-slate-950 text-white theme-midnight" :
-      db.config.theme === 'sepia' ? "bg-[#f4ecd8] text-[#433422] theme-sepia" :
-      db.config.theme === 'menthe' ? "bg-[#f0f9f6] text-[#064e3b]" :
-      db.config.theme === 'neige' ? "bg-[#f8fafc] text-[#0f172a]" :
-      db.config.theme === 'olive' ? "bg-[#fdfbf7] text-[#3f6212]" :
-      "bg-slate-50 text-slate-900"
-    )}>
+    <div
+      className={cn('flex h-screen overflow-hidden font-sans app-theme', `theme-${theme.id}`, theme.dark && 'is-dark', theme.sideDark && 'side-dark')}
+      style={themeStyle(db.config.theme, db.config.accent)}
+    >
  {menuOpen && <div className="fixed inset-0 bg-slate-900/40 z-30 lg:hidden" onClick={() => setMenuOpen(false)} />}
       <div className={cn("fixed inset-y-0 left-0 z-40 transition-transform lg:static lg:translate-x-0 flex", menuOpen ? "translate-x-0" : "-translate-x-full")}>
       <Sidebar 
@@ -318,7 +311,7 @@ export default function App() {
         examType={db.config.examType} 
         year={db.config.year}
         logo={db.config.logo}
-        theme={db.config.theme}
+        theme={theme.sideDark ? 'midnight' : 'light'}
         isAdmin={user.role !== 'consultation'}
       />
       </div>

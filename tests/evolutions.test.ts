@@ -474,3 +474,18 @@ describe('12. Contrôle avant publication', () => {
     expect(buildNeeds(c, c).length).toBeGreaterThan(0);
   });
 });
+
+describe('Thèmes de l\'interface', () => {
+  it('7 thèmes, anciennes valeurs reprises, accent appliqué aux nuances', async () => {
+    const { THEMES, themeOf, themeStyle, accentScale, onAccent } = await import('../src/lib/themes');
+    expect(THEMES.map(t => t.label)).toEqual(['Classique', 'Tricolore', 'Djerba', 'Émeraude', 'Sable', 'Nuit', 'Contraste']);
+    expect(themeOf('midnight').id).toBe('nuit');
+    expect(themeOf('sepia').id).toBe('sable');
+    expect(themeOf(undefined).id).toBe('classique');
+    expect(accentScale('#e0334f')[600]).toBe('#e0334f');
+    expect((themeStyle('sable') as any)['--color-indigo-600']).toBe('#e8682a');
+    expect((themeStyle('sable', '#0f9a6b') as any)['--color-indigo-600']).toBe('#0f9a6b');
+    expect(onAccent('#facc15')).toBe('#111111'); // texte foncé sur l'accent jaune (Contraste)
+    expect(onAccent('#25168c')).toBe('#ffffff');
+  });
+});
