@@ -1,7 +1,7 @@
 /** Évolutions : sessions, imports par niveau, modèles d'épreuves, disciplines, répartition, surveillance, oraux, Pronote, logo. */
 import { describe, expect, it } from 'vitest';
 import { classOf, config, ctx, exam, room, student, teacher, teachers } from './fixtures';
-import { deleteDataset, emptyDataset, migrateDb, switchDataset, SCHEMA_VERSION } from '../src/domain/store';
+import { deleteDataset, emptyDataset, findTestData, migrateDb, removeTestData, resetAllData, switchDataset, SCHEMA_VERSION } from '../src/domain/store';
 import { applyImportPlan, autoMap, buildImportPlan, parseCsv, parseDateFr, templateFor } from '../src/domain/imports';
 import { examTemplate, saturdayOf } from '../src/domain/examTemplates';
 import { candidateWindows, takesExam } from '../src/domain/enrollment';
@@ -81,6 +81,33 @@ describe('2. Données de l\'ancien jeu de test', () => {
     const real = { ...emptyDataset({ label: 'x', year: '', examType: 'MIXTE', status: 'preparation' }), students: [student('3A')] };
     const { db } = migrateDb({ ...baseDb(), schemaVersion: 4, datasets: { 'Examens blancs – janvier 2027': real }, uiState: { activeDataset: 'Examens blancs – janvier 2027', locked: {}, isAdmin: true } } as DB);
     expect(Object.keys(db.datasets)).toEqual(['Examens blancs – janvier 2027']);
+  });
+});
+
+describe('2 bis. Bouton « Supprimer les données de test » et « Repartir de zéro »', () => {
+  const mixed = (): DB => {
+    const real = student('3A');
+    const demo: Student = { id: 'demo-3A-02', nom: 'TEST', prenom: 'T', classe: '3A', sexe: 'F', tt: false, grades: {} };
+    const a = { ...emptyDataset({ label: 'A', year: '', examType: 'DNB', status: 'preparation' }), students: [real, demo], distribution: { '101': [real, demo] } };
+    const t = { ...emptyDataset({ label: 'T', year: '', examType: 'MIXTE', status: 'preparation' }), students: [{ ...demo, id: 'demo-x' }] };
+    return { ...baseDb(), ...a, teachers: [teacher('VRAI', 'EPS'), { ...teacher('F', 'EPS'), id: 'demo-p-F' }], datasets: { A: a, 'Essai': t }, uiState: { activeDataset: 'A', locked: {}, isAdmin: true } } as DB;
+  };
+  it('détecte et supprime uniquement les données de test, y compris des élèves mêlés à une vraie session', () => {
+    const r = findTestData(mixed());
+    expect(r).toMatchObject({ sessions: ['Essai'], students: { A: 1 }, teachers: 1, rooms: 0 });
+    const { db } = removeTestData(mixed());
+    expect(Object.keys(db.datasets)).toEqual(['A']);
+    expect(db.students).toHaveLength(1);
+    expect(db.distribution['101']).toHaveLength(1);
+    expect(db.teachers.map(t => t.nom)).toEqual(['VRAI']);
+    expect(findTestData(db).total).toBe(0);
+  });
+  it('repartir de zéro garde les paramètres de l\'établissement', () => {
+    const db = resetAllData({ ...mixed(), config: config({ schoolName: 'LFI Victor Hugo', logo: 'data:image/png;base64,xx' }) });
+    expect(Object.keys(db.datasets)).toEqual(['Session 1']);
+    expect([db.students.length, db.teachers.length, db.rooms.length]).toEqual([0, 0, 0]);
+    expect(db.config.schoolName).toBe('LFI Victor Hugo');
+    expect(db.config.logo).toBeTruthy();
   });
 });
 
@@ -445,5 +472,20 @@ describe('12. Contrôle avant publication', () => {
     const c = ctx({ students: s, exams: examTemplate('BAC', '2027-01-11'), rooms: [room('A', 20)], distribution: { A: s } });
     expect(group(runChecks(c), 'specialites').issues).toHaveLength(1);
     expect(buildNeeds(c, c).length).toBeGreaterThan(0);
+  });
+});
+
+describe('Thèmes de l\'interface', () => {
+  it('7 thèmes, anciennes valeurs reprises, accent appliqué aux nuances', async () => {
+    const { THEMES, themeOf, themeStyle, accentScale, onAccent } = await import('../src/lib/themes');
+    expect(THEMES.map(t => t.label)).toEqual(['Classique', 'Tricolore', 'Djerba', 'Émeraude', 'Sable', 'Nuit', 'Contraste']);
+    expect(themeOf('midnight').id).toBe('nuit');
+    expect(themeOf('sepia').id).toBe('sable');
+    expect(themeOf(undefined).id).toBe('classique');
+    expect(accentScale('#e0334f')[600]).toBe('#e0334f');
+    expect((themeStyle('sable') as any)['--color-indigo-600']).toBe('#e8682a');
+    expect((themeStyle('sable', '#0f9a6b') as any)['--color-indigo-600']).toBe('#0f9a6b');
+    expect(onAccent('#facc15')).toBe('#111111'); // texte foncé sur l'accent jaune (Contraste)
+    expect(onAccent('#25168c')).toBe('#ffffff');
   });
 });

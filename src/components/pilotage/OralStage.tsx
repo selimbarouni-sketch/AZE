@@ -3,6 +3,7 @@ import { Wand2, CheckCircle2, Download, Printer, Upload, FileText, Plus, Trash2,
 import { PageProps, Card, Stat, Badge, Button, Field, inputCls, frDate, hours } from './ui';
 import { DatesEditor, PausesEditor, RoomsEditor, JurorsPool, TeacherSelect } from './oralUi';
 import { IMPORT_TARGET_KEY } from './ImportWizard';
+import { StageConvocButtons } from './StageConvocButtons';
 import { contextFromDb, teacherName } from '../../domain/context';
 import { examinerBusy, weekdayName } from '../../domain/surveillance';
 import { DEFAULT_STAGE, stageTimes } from '../../domain/oralDuties';
@@ -218,6 +219,8 @@ export function OralStage({ db, updateDb, go }: PageProps) {
           <p className="text-xs text-slate-500 mt-2">{db.teachers.filter(t => (t.edt || []).length).length} / {db.teachers.length} enseignant(s) ont un emploi du temps enregistré.</p>
         </div>
       </Card>
+
+      <StageConvocButtons db={db} />
 
       <Card title="4. Planification automatique" actions={<>
         <Button variant="secondary" disabled={!passages.length} onClick={() => exportXlsx('Oral_de_stage.xlsx', [{ name: 'Oral de stage', rows: [['Date', 'Début', 'Fin', 'Salle', 'Élève', 'Classe', 'Intitulé du stage', 'Juré 1', 'Juré 2'], ...rowsExport()] }])}><Download size={16} />Excel</Button>

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { Layers, Plus, Play, Trash2 } from 'lucide-react';
+import { Layers, Plus, Play, Trash2, Eraser } from 'lucide-react';
 import { PageProps, Page, Card, Badge, Button, Field, inputCls, frDate } from './ui';
-import { STATUS_LABELS, ROLE_LABELS, canTransition, can, defaultMeta, deleteDataset, emptyDataset, nextStatuses, pickDataset, switchDataset, withAudit, newExamId } from '../../domain/store';
+import { STATUS_LABELS, ROLE_LABELS, canTransition, can, defaultMeta, deleteDataset, emptyDataset, findTestData, removeTestData, resetAllData, nextStatuses, pickDataset, switchDataset, withAudit, newExamId } from '../../domain/store';
 import { deleteSnapshotsOf } from '../../lib/snapshots';
 import { SessionMeta, SessionStatus, UserRole, ExamDataset } from '../../types';
 
@@ -65,6 +65,33 @@ export function Sessions({ db, updateDb }: PageProps) {
     updateDb(prev => withAudit(deleteDataset(prev, key), 'Suppression de session', `${key} : ${resume}${versions ? `, ${versions} version(s)` : ''}`));
   };
 
+  /** Copie de sécurité téléchargée avant toute suppression de masse. */
+  const backup = (why: string) => {
+    const d = new Date().toISOString().slice(0, 10);
+    const url = URL.createObjectURL(new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url; a.download = `${d} - Sauvegarde avant ${why}.json`.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  };
+  const testData = findTestData(db);
+  const removeTest = () => {
+    if (!testData.total) return;
+    const nStud = Object.values(testData.students).reduce((a, n) => a + n, 0);
+    const detail = [testData.sessions.length && `${testData.sessions.length} session(s) de test (${testData.sessions.join(', ')})`, nStud && `${nStud} élève(s) de test dans vos sessions`, testData.teachers && `${testData.teachers} enseignant(s) de test`, testData.rooms && `${testData.rooms} salle(s) de test`].filter(Boolean).join('\n- ');
+    if (!confirm(`Supprimer les données de test ?\n\n- ${detail}\n\nVos vraies données ne sont pas touchées. Une sauvegarde (.json) va être téléchargée d'abord.`)) return;
+    backup('suppression des données de test');
+    updateDb(prev => { const r = removeTestData(prev); return withAudit(r.db, 'Suppression des données de test', detail.replace(/\n- /g, ' ; ')); });
+  };
+  const resetAll = () => {
+    if (!confirm('Repartir de zéro ?\n\nToutes les sessions, tous les élèves, enseignants et salles seront supprimés. Les paramètres de l\'établissement (nom, logo, signature, textes des documents) et les comptes utilisateurs sont conservés.\n\nUne sauvegarde (.json) va être téléchargée d\'abord.')) return;
+    const typed = prompt('Pour confirmer, saisissez EFFACER');
+    if (typed === null) return;
+    if (typed.trim().toUpperCase() !== 'EFFACER') { alert('Confirmation incorrecte : rien n\'a été supprimé.'); return; }
+    backup('remise à zéro');
+    updateDb(prev => withAudit(resetAllData(prev), 'Remise à zéro de toutes les données', 'sessions, élèves, enseignants et salles supprimés'));
+  };
+
   const updateMeta = (key: string, patch: Partial<SessionMeta>) => {
     const isActive = key === db.uiState.activeDataset;
     updateDb(prev => {
@@ -120,6 +147,25 @@ export function Sessions({ db, updateDb }: PageProps) {
         </div>
         <p className="text-xs text-slate-500 mt-3">Une session terminée peut être archivée (lecture seule, toujours consultable) ou supprimée définitivement avec toutes ses données (élèves, épreuves, répartition, surveillances, oraux, incidents, versions). La suppression est réservée à la direction et à l'administrateur et demande une double confirmation.</p>
       </Card>
+
+      {can(role, 'publier') && (
+        <Card title={<span className="flex items-center gap-2"><Eraser size={18} />Données de test</span>}>
+          <div className="space-y-3 text-sm">
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="flex-1 min-w-[16rem] text-slate-700">
+                {testData.total
+                  ? <>Données de test détectées : {[testData.sessions.length && `${testData.sessions.length} session(s) (${testData.sessions.join(', ')})`, Object.keys(testData.students).length && `${Object.values(testData.students).reduce((a, n) => a + n, 0)} élève(s) dans vos sessions`, testData.teachers && `${testData.teachers} enseignant(s)`, testData.rooms && `${testData.rooms} salle(s)`].filter(Boolean).join(', ')}.</>
+                  : 'Aucune donnée de l\'ancien jeu de test n\'est présente.'}
+              </p>
+              <Button variant="danger" disabled={!testData.total} onClick={removeTest}><Eraser size={14} />Supprimer les données de test</Button>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 border-t border-slate-100 pt-3">
+              <p className="flex-1 min-w-[16rem] text-slate-600">Vous avez saisi des essais à la main ? « Repartir de zéro » efface toutes les sessions, élèves, enseignants et salles, mais garde les paramètres de l'établissement et les comptes. Une sauvegarde est téléchargée avant.</p>
+              <Button variant="secondary" onClick={resetAll}><Trash2 size={14} />Repartir de zéro</Button>
+            </div>
+          </div>
+        </Card>
+      )}
 
       {can(role, 'modifier') && (
         <Card title={<span className="flex items-center gap-2"><Plus size={18} />Nouvelle session</span>}>

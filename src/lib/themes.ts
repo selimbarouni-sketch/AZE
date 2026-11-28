@@ -1,0 +1,84 @@
+/**
+ * Thèmes de l'interface (Classique, Tricolore, Djerba, Émeraude, Sable, Nuit, Contraste)
+ * et couleur d'accent. Appliqués par variables CSS sur le conteneur de l'application :
+ * les nuances « indigo » de Tailwind (couleur d'accent de tous les écrans) sont redéfinies
+ * à partir de l'accent choisi, et les fonds / textes / bordures suivent le thème.
+ * Les documents imprimés (PDF) ne sont pas concernés.
+ */
+import type { CSSProperties } from 'react';
+
+export type ThemeId = 'classique' | 'tricolore' | 'djerba' | 'emeraude' | 'sable' | 'nuit' | 'contraste';
+
+export interface ThemeDef {
+  id: ThemeId;
+  label: string;
+  accent: string;
+  /** Bandeau (menu latéral) */
+  side: string;
+  sideDark: boolean;
+  bg: string;
+  surface: string;
+  surface2: string;
+  text: string;
+  muted: string;
+  border: string;
+  dark: boolean;
+}
+
+export const THEMES: ThemeDef[] = [
+  { id: 'classique', label: 'Classique', accent: '#6d28d9', side: '#ffffff', sideDark: false, bg: '#f6f7f9', surface: '#ffffff', surface2: '#f4f5f8', text: '#1f2330', muted: '#6b7280', border: '#e4e6ec', dark: false },
+  { id: 'tricolore', label: 'Tricolore', accent: '#d62839', side: '#25168c', sideDark: true, bg: '#f5f6fb', surface: '#ffffff', surface2: '#f1f2f9', text: '#1d1b3a', muted: '#646482', border: '#e2e3ef', dark: false },
+  { id: 'djerba', label: 'Djerba', accent: '#2a8c94', side: '#1d535c', sideDark: true, bg: '#f5f0e6', surface: '#fffdf8', surface2: '#f3ede1', text: '#23332f', muted: '#6c7570', border: '#e6dfcf', dark: false },
+  { id: 'emeraude', label: 'Émeraude', accent: '#0f9a6b', side: '#1f2a36', sideDark: true, bg: '#f2f6f4', surface: '#ffffff', surface2: '#eef4f1', text: '#1b2a24', muted: '#647069', border: '#dde7e2', dark: false },
+  { id: 'sable', label: 'Sable', accent: '#e8682a', side: '#1c1a17', sideDark: true, bg: '#f6f3ec', surface: '#fffdf8', surface2: '#f3efe6', text: '#2b2620', muted: '#7a7166', border: '#e7e0d2', dark: false },
+  { id: 'nuit', label: 'Nuit', accent: '#4f9be3', side: '#070a1c', sideDark: true, bg: '#0b0e22', surface: '#141a33', surface2: '#1b2242', text: '#e7eaf6', muted: '#9aa3c2', border: '#2a3358', dark: true },
+  { id: 'contraste', label: 'Contraste', accent: '#facc15', side: '#000000', sideDark: true, bg: '#000000', surface: '#0a0a0a', surface2: '#161616', text: '#ffffff', muted: '#d4d4d4', border: '#7a7a7a', dark: true },
+];
+
+/** Couleurs d'accent proposées (en plus de « du thème » et d'une couleur libre). */
+export const ACCENTS = ['#6d16e0', '#2a8c9b', '#0f9a6b', '#e8682a', '#e0334f', '#a10fe6', '#c99a22'];
+
+/** Anciens thèmes → nouveaux (les préférences existantes sont reprises). */
+const LEGACY: Record<string, ThemeId> = { midnight: 'nuit', sepia: 'sable', olive: 'sable', organic: 'sable', soft: 'emeraude', menthe: 'emeraude', azure: 'tricolore', nordic: 'classique', neige: 'classique', slate: 'classique' };
+
+export function themeOf(id?: string): ThemeDef {
+  const key = (THEMES.some(t => t.id === id) ? id : LEGACY[id || '']) || 'classique';
+  return THEMES.find(t => t.id === key)!;
+}
+
+const hex = (c: string) => {
+  const m = /^#?([0-9a-f]{6})$/i.exec(c.trim());
+  const v = m ? parseInt(m[1], 16) : 0x6d28d9;
+  return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
+};
+const mix = (a: number[], b: number[], t: number) => `#${a.map((x, i) => Math.round(x + (b[i] - x) * t).toString(16).padStart(2, '0')).join('')}`;
+
+/** Nuances 50 → 950 d'une couleur d'accent (600 = la couleur choisie). */
+export function accentScale(color: string): Record<string, string> {
+  const c = hex(color), w = [255, 255, 255], k = [0, 0, 0];
+  return {
+    50: mix(c, w, 0.93), 100: mix(c, w, 0.86), 200: mix(c, w, 0.7), 300: mix(c, w, 0.5), 400: mix(c, w, 0.3),
+    500: mix(c, w, 0.12), 600: mix(c, w, 0), 700: mix(c, k, 0.15), 800: mix(c, k, 0.3), 900: mix(c, k, 0.45), 950: mix(c, k, 0.6),
+  };
+}
+
+/** Texte lisible sur la couleur d'accent (boutons pleins). */
+export const onAccent = (color: string) => {
+  const [r, g, b] = hex(color);
+  return 0.299 * r + 0.587 * g + 0.114 * b > 165 ? '#111111' : '#ffffff';
+};
+
+/** Variables CSS à poser sur le conteneur de l'application. */
+export function themeStyle(themeId?: string, accent?: string): CSSProperties {
+  const t = themeOf(themeId);
+  const a = accent || t.accent;
+  const scale = accentScale(a);
+  const vars: Record<string, string> = {
+    '--t-bg': t.bg, '--t-surface': t.surface, '--t-surface2': t.surface2, '--t-text': t.text, '--t-muted': t.muted,
+    '--t-border': t.border, '--t-side': t.side, '--t-accent': a, '--t-on-accent': onAccent(a),
+  };
+  Object.entries(scale).forEach(([k, v]) => { vars[`--color-indigo-${k}`] = v; });
+  // Sur fond sombre, les textes « accent » foncés deviennent illisibles : on éclaircit ces nuances
+  if (t.dark) { vars['--color-indigo-700'] = scale[300]; vars['--color-indigo-800'] = scale[200]; vars['--color-indigo-50'] = mix(hex(a), hex(t.surface), 0.82); }
+  return vars as CSSProperties;
+}

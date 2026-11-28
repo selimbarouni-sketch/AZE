@@ -58,128 +58,52 @@
 [class*="active:scale"]:active { transform: none !important; }
 [class*="text-[8px]"], [class*="text-[9px]"], [class*="text-[10px]"] { font-size: 11.5px !important; }
 
-/* Theme Midnight Overrides */
-.theme-midnight {
-  --bg-primary: #020617; /* slate-950 */
-  --bg-secondary: #0f172a; /* slate-900 */
-  --bg-card: #1e293b; /* slate-800 */
-  --text-primary: #f8fafc; /* slate-50 */
-  --text-secondary: #94a3b8; /* slate-400 */
-  --border-color: #334155; /* slate-700 */
-}
+/*
+ * Thèmes de l'interface (src/lib/themes.ts) : variables posées sur le conteneur .app-theme.
+ * --t-bg (fond), --t-surface (cartes), --t-surface2 (zones grisées), --t-text, --t-muted,
+ * --t-border, --t-side (menu), --t-accent / --t-on-accent ; les nuances indigo suivent l'accent.
+ */
+.app-theme { background-color: var(--t-bg); color: var(--t-text); }
+.app-theme main { background-color: var(--t-bg); }
+.app-theme .bg-white { background-color: var(--t-surface) !important; }
+.app-theme .bg-slate-50, .app-theme .bg-slate-100,
+.app-theme .bg-slate-50\/50, .app-theme .bg-slate-50\/60, .app-theme .hover\:bg-slate-50:hover { background-color: var(--t-surface2) !important; }
+.app-theme .border-slate-50, .app-theme .border-slate-100, .app-theme .border-slate-200, .app-theme .border-slate-300 { border-color: var(--t-border) !important; }
+.app-theme .divide-slate-50 > * + *, .app-theme .divide-slate-100 > * + * { border-color: var(--t-border) !important; }
+.app-theme .bg-indigo-600, .app-theme .bg-indigo-700, .app-theme .hover\:bg-indigo-700:hover { color: var(--t-on-accent) !important; }
+.app-theme .bg-indigo-600 *, .app-theme .bg-indigo-700 * { color: inherit; }
+body:has(.app-theme) { background: var(--t-bg); }
 
-.theme-midnight .bg-white {
-  background-color: var(--bg-card) !important;
-  color: var(--text-primary) !important;
-}
+/* Menu latéral coloré (Tricolore, Djerba, Émeraude, Sable, Nuit, Contraste) */
+.app-theme aside { background-color: var(--t-side) !important; border-right-color: var(--t-border) !important; }
+.app-theme.side-dark aside .bg-slate-800, .app-theme.side-dark aside .bg-slate-800\/50 { background-color: rgba(255, 255, 255, 0.13) !important; }
+.app-theme.side-dark aside .text-indigo-400 { color: #ffffff !important; }
+.app-theme.side-dark aside .text-slate-400, .app-theme.side-dark aside .text-slate-500 { color: rgba(255, 255, 255, 0.72) !important; }
+.app-theme.side-dark aside .border-slate-800, .app-theme.side-dark aside .border-slate-700 { border-color: rgba(255, 255, 255, 0.16) !important; }
+.app-theme.side-dark aside .bg-slate-100, .app-theme.side-dark aside .bg-slate-50 { background-color: rgba(255, 255, 255, 0.1) !important; }
 
-.theme-midnight .bg-slate-50,
-.theme-midnight .bg-slate-100 {
-  background-color: var(--bg-secondary) !important;
+/* Thèmes sombres (Nuit, Contraste) */
+.app-theme.is-dark .text-slate-900, .app-theme.is-dark .text-slate-800, .app-theme.is-dark .text-slate-700,
+.app-theme.is-dark .text-slate-600, .app-theme.is-dark .text-gray-800 { color: var(--t-text) !important; }
+.app-theme.is-dark .text-slate-500, .app-theme.is-dark .text-slate-400 { color: var(--t-muted) !important; }
+.app-theme.is-dark input, .app-theme.is-dark select, .app-theme.is-dark textarea {
+  background-color: var(--t-surface2) !important; color: var(--t-text) !important; border-color: var(--t-border) !important; color-scheme: dark;
 }
-
-.theme-midnight .text-slate-800,
-.theme-midnight .text-slate-700,
-.theme-midnight .text-slate-600 {
-  color: var(--text-primary) !important;
-}
-
-.theme-midnight .text-slate-400,
-.theme-midnight .text-slate-500 {
-  color: var(--text-secondary) !important;
-}
-
-.theme-midnight .border-slate-100,
-.theme-midnight .border-slate-200,
-.theme-midnight .border-slate-50 {
-  border-color: var(--border-color) !important;
-}
-
-.theme-midnight input,
-.theme-midnight select,
-.theme-midnight textarea {
-  background-color: var(--bg-secondary) !important;
-  color: var(--text-primary) !important;
-  border-color: var(--border-color) !important;
-}
-
-.theme-midnight .shadow-sm {
-  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.5) !important;
-}
-
-.theme-midnight aside {
-  background-color: var(--bg-primary) !important;
-  border-right-color: var(--border-color) !important;
-}
-
-.theme-midnight .divide-slate-50 > * + *,
-.theme-midnight .divide-slate-100 > * + * {
-  border-color: var(--border-color) !important;
-}
-
-/* Theme Azure (Lighter Royal Blue) */
-.theme-azure {
-  --bg-primary: #f0f9ff;
-  --bg-secondary: #e0f2fe;
-  --bg-card: #ffffff;
-  --text-primary: #0369a1;
-  --text-secondary: #0ea5e9;
-  --border-color: #bae6fd;
-}
-
-.theme-azure main { background-color: var(--bg-primary) !important; }
-.theme-azure aside { background-color: #0369a1 !important; border-right-color: #0369a1 !important; }
-.theme-azure aside * { color: white !important; }
-
-/* Theme Organic (Cream & Olive) */
-.theme-organic {
-  --bg-primary: #f5f5f0;
-  --bg-secondary: #efeee5;
-  --bg-card: #ffffff;
-  --text-primary: #3f3f37;
-  --text-secondary: #5A5A40;
-  --border-color: #d8d7cc;
-}
-.theme-organic main { background-color: var(--bg-secondary) !important; }
-.theme-organic aside { background-color: #3f3f37 !important; border-right-color: #3f3f37 !important; }
-.theme-organic aside * { color: #f5f5f0 !important; }
-
-/* Theme Nordic (Minimalist Snow) */
-.theme-nordic {
-  --bg-primary: #ffffff;
-  --bg-secondary: #f8fafc;
-  --bg-card: #ffffff;
-  --text-primary: #0f172a;
-  --text-secondary: #64748b;
-  --border-color: #e2e8f0;
-}
-.theme-nordic aside { background-color: #0f172a !important; border-right-color: #0f172a !important; }
-.theme-nordic aside * { color: white !important; }
-
-/* Theme Soft (Sage & Mint) */
-.theme-soft {
-  --bg-primary: #f0fdf4;
-  --bg-secondary: #dcfce7;
-  --bg-card: #ffffff;
-  --text-primary: #166534;
-  --text-secondary: #15803d;
-  --border-color: #bbf7d0;
-}
-.theme-soft aside { background-color: #166534 !important; border-right-color: #166534 !important; }
-.theme-soft aside * { color: white !important; }
-
-/* Universal Theme Overrides */
-[class^="theme-"]:not(.theme-midnight) .bg-white {
-  background-color: var(--bg-card) !important;
-}
-[class^="theme-"]:not(.theme-midnight) .bg-slate-50,
-[class^="theme-"]:not(.theme-midnight) .bg-slate-100 {
-  background-color: var(--bg-secondary) !important;
-}
-[class^="theme-"]:not(.theme-midnight) .border-slate-100,
-[class^="theme-"]:not(.theme-midnight) .border-slate-200 {
-  border-color: var(--border-color) !important;
-}
+.app-theme.is-dark .bg-rose-50, .app-theme.is-dark .bg-rose-50\/40 { background-color: rgba(244, 63, 94, 0.16) !important; }
+.app-theme.is-dark .bg-amber-50, .app-theme.is-dark .bg-amber-50\/40 { background-color: rgba(245, 158, 11, 0.16) !important; }
+.app-theme.is-dark .bg-emerald-50, .app-theme.is-dark .bg-emerald-50\/40 { background-color: rgba(16, 185, 129, 0.16) !important; }
+.app-theme.is-dark .bg-sky-50 { background-color: rgba(14, 165, 233, 0.16) !important; }
+.app-theme.is-dark .bg-emerald-100 { background-color: rgba(16, 185, 129, 0.22) !important; }
+.app-theme.is-dark .bg-rose-100 { background-color: rgba(244, 63, 94, 0.24) !important; }
+.app-theme.is-dark .bg-amber-100 { background-color: rgba(245, 158, 11, 0.24) !important; }
+.app-theme.is-dark .bg-sky-100 { background-color: rgba(14, 165, 233, 0.24) !important; }
+.app-theme.is-dark .bg-slate-100.text-slate-600 { background-color: var(--t-surface2) !important; }
+.app-theme.is-dark [class*="text-rose-7"], .app-theme.is-dark [class*="text-rose-8"], .app-theme.is-dark [class*="text-rose-9"] { color: #fda4af !important; }
+.app-theme.is-dark [class*="text-amber-7"], .app-theme.is-dark [class*="text-amber-8"], .app-theme.is-dark [class*="text-amber-9"] { color: #fcd34d !important; }
+.app-theme.is-dark [class*="text-emerald-7"], .app-theme.is-dark [class*="text-emerald-8"], .app-theme.is-dark [class*="text-emerald-9"] { color: #6ee7b7 !important; }
+.app-theme.is-dark [class*="text-sky-7"], .app-theme.is-dark [class*="text-sky-8"], .app-theme.is-dark [class*="text-sky-9"] { color: #7dd3fc !important; }
+.app-theme.is-dark .editor-container .ql-toolbar, .app-theme.is-dark .editor-container .ql-container { background: var(--t-surface2) !important; color: var(--t-text); }
+.app-theme.theme-contraste a, .app-theme.theme-contraste button:focus-visible { outline-color: var(--t-accent); }
 
 /* Custom styles for ReactQuill 3.8.3 / react-quill-new to match the app's aesthetic */
 .editor-container .ql-toolbar {

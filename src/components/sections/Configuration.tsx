@@ -1,7 +1,8 @@
 import React from 'react';
 import { DB, Exam } from '../../types';
-import { Settings, Save, Clock, Scissors, Plus, Trash2, Download, CheckCircle, Upload, Users } from 'lucide-react';
+import { Palette, Settings, Save, Clock, Scissors, Plus, Trash2, Download, CheckCircle, Upload, Users } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { ACCENTS, THEMES, themeOf } from '../../lib/themes';
 import ReactQuill from 'react-quill-new';
 
 interface SectionProps {
@@ -51,8 +52,8 @@ export function Configuration({ db, updateDb }: SectionProps) {
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-300">
       <div className="p-4 rounded-2xl border border-sky-200 bg-sky-50 text-sm text-sky-900">
-        Données d'essai : utilisez <strong>Aide &gt; Jeu de test</strong> (jeu complet DNB, bac et EAF, sans mélange avec vos données).
         La sauvegarde et la restauration du projet se font avec les boutons en bas de chaque page.
+        Les données de test se suppriment dans <strong>Sessions d'examen &gt; Données de test</strong>.
       </div>
 
       <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-100">
@@ -167,29 +168,52 @@ export function Configuration({ db, updateDb }: SectionProps) {
           </div>
         </div>
 
-        <div className="mt-8 pt-8 border-t border-slate-100">
-           <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-4">Thème Visuel</label>
-           <div className="flex flex-wrap gap-4">
-              {[
-                { id: 'slate', color: 'bg-slate-600', name: 'Gris Industriel' },
-                { id: 'midnight', color: 'bg-slate-950', name: 'Mode Nuit' },
-                { id: 'sepia', color: 'bg-[#e5d5b1]', name: 'Repose-yeux' }
-              ].map(t => (
-                <button
-                  key={t.id}
-                  onClick={() => handleConfigChange('theme', t.id)}
-                  className={cn(
-                    "flex items-center gap-3 px-6 py-3 rounded-2xl border-2 transition-all shadow-sm",
-                    db.config.theme === t.id || (!db.config.theme && t.id === 'slate')
-                      ? "border-indigo-600 bg-indigo-50 text-indigo-700"
-                      : "border-slate-50 bg-white hover:border-slate-200"
-                  )}
-                >
-                  <div className={cn("h-5 w-5 rounded-full border border-slate-200 shadow-inner", t.color)}></div>
-                  <span className="text-xs font-black tracking-widest uppercase">{t.name}</span>
-                </button>
+        <div className="mt-8 pt-8 border-t border-slate-100 space-y-6">
+          <div>
+            <h4 className="text-sm font-bold text-slate-700 mb-3">Thème de l'interface</h4>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3" role="radiogroup" aria-label="Thème de l'interface">
+              {THEMES.map(t => {
+                const active = themeOf(db.config.theme).id === t.id;
+                return (
+                  <button key={t.id} role="radio" aria-checked={active} onClick={() => handleConfigChange('theme', t.id)}
+                    className={cn('text-left rounded-xl border-2 p-2.5 transition-colors', active ? 'border-indigo-600 bg-indigo-50' : 'border-slate-200 bg-slate-50 hover:border-slate-300')}>
+                    {/* Aperçu : bandeau, barre d'accent et pastille, aux couleurs réelles du thème */}
+                    <div className="rounded-lg overflow-hidden border" style={{ background: t.surface, borderColor: t.border }} aria-hidden="true">
+                      <div className="h-3" style={{ background: t.sideDark ? t.side : t.surface }} />
+                      <div className="flex items-center gap-1.5 px-2 py-2.5" style={{ background: t.dark ? t.bg : t.surface }}>
+                        <span className="h-1.5 flex-1 rounded-full" style={{ background: t.accent }} />
+                        <span className="h-1.5 w-5 rounded-full opacity-40" style={{ background: t.accent }} />
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between mt-2 px-0.5">
+                      <span className="text-xs font-bold text-slate-800">{t.label}</span>
+                      {active && <span className="text-indigo-600 text-sm" aria-hidden="true">✓</span>}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <div>
+            <h4 className="text-sm font-bold text-slate-700 mb-3">Couleur d'accent</h4>
+            <div className="flex flex-wrap items-center gap-3">
+              <button onClick={() => handleConfigChange('accent', undefined)}
+                className={cn('px-4 py-1.5 rounded-full border-2 text-xs font-bold', !db.config.accent ? 'border-indigo-600 text-indigo-700 bg-indigo-50' : 'border-slate-200 text-slate-600 bg-white')}>
+                Du thème
+              </button>
+              {ACCENTS.map(c => (
+                <button key={c} aria-label={`Accent ${c}`} title={c} onClick={() => handleConfigChange('accent', c)}
+                  className={cn('h-8 w-8 rounded-full border-2', db.config.accent?.toLowerCase() === c ? 'ring-2 ring-offset-2 ring-slate-400 border-white' : 'border-transparent')}
+                  style={{ background: c }} />
               ))}
-           </div>
+              <label title="Couleur libre" className={cn('relative h-8 w-8 rounded-full border-2 border-dashed flex items-center justify-center cursor-pointer', db.config.accent && !ACCENTS.includes(db.config.accent.toLowerCase()) ? 'border-slate-500' : 'border-slate-300')}
+                style={db.config.accent && !ACCENTS.includes(db.config.accent.toLowerCase()) ? { background: db.config.accent } : undefined}>
+                <Palette size={14} className="text-slate-500" />
+                <input type="color" aria-label="Couleur d'accent libre" className="absolute inset-0 opacity-0 cursor-pointer" value={db.config.accent || themeOf(db.config.theme).accent} onChange={e => handleConfigChange('accent', e.target.value)} />
+              </label>
+            </div>
+            <p className="text-xs text-slate-500 mt-2">Le thème et l'accent ne concernent que l'écran : les documents imprimés gardent leur mise en page sobre.</p>
+          </div>
         </div>
       </div>
 
