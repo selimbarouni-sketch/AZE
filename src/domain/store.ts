@@ -5,12 +5,12 @@ import { AuditEntry, DB, ExamDataset, SessionMeta, SessionStatus, UserRole } fro
 import { getLevelRank } from '../lib/utils';
 import { normalizeVolantKeys } from './planningKeys';
 
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 /** Champs propres à une session (le reste de la base est partagé : salles, enseignants, paramètres). */
 export const DATASET_FIELDS = [
   'students', 'distribution', 'planning', 'oralPlanning', 'oralConfig', 'exams', 'corrections', 'locked',
-  'specialtyTLE', 'planningLocks', 'distributionLocks', 'session', 'incidents',
+  'specialtyTLE', 'planningLocks', 'distributionLocks', 'session', 'incidents', 'orals',
 ] as const;
 
 export function pickDataset(db: DB | ExamDataset): ExamDataset {
@@ -64,8 +64,9 @@ export const newExamId = () => `ex_${Date.now().toString(36)}_${(++idSeq).toStri
 export function migrateDb(input: DB): { db: DB; notes: string[] } {
   const notes: string[] = [];
   if ((input.schemaVersion || 1) >= SCHEMA_VERSION) return { db: input, notes };
-  if ((input.schemaVersion || 1) === 3) return { db: toV4(input, notes), notes };
-  if ((input.schemaVersion || 1) === 2) return { db: toV4(toV3(input), notes), notes };
+  if ((input.schemaVersion || 1) === 4) return { db: toV5(input, notes), notes };
+  if ((input.schemaVersion || 1) === 3) return { db: toV5(toV4(input, notes), notes), notes };
+  if ((input.schemaVersion || 1) === 2) return { db: toV5(toV4(toV3(input), notes), notes), notes };
   let db: DB = { ...input, datasets: { ...(input.datasets || {}) } };
 
   const fixDataset = (name: string, d: ExamDataset): ExamDataset => {
@@ -104,7 +105,72 @@ export function migrateDb(input: DB): { db: DB; notes: string[] } {
   db.uiState = { ...db.uiState, activeDataset: active, currentRole: db.uiState?.currentRole || 'admin', currentUser: db.uiState?.currentUser || 'Administrateur' };
   db.schemaVersion = 2;
   if (notes.length === 0) notes.push('Données mises à jour vers le nouveau format (aucune perte).');
-  return { db: toV4(toV3(db), notes), notes };
+  return { db: toV5(toV4(toV3(db), notes), notes), notes };
+}
+
+/** Données de l'ancien « jeu de test » (fictives) : reconnues à leurs identifiants réservés. */
+const DEMO_SESSION_KEYS = ['Examens blancs – janvier 2027', 'Rattrapage DNB – janvier 2027'];
+const isDemoId = (id: unknown, prefix: string) => typeof id === 'string' && id.startsWith(prefix);
+
+/**
+ * Schéma 5 : oraux par examen (stage, EAF, DNB) et retrait des données de l'ancien jeu de test.
+ * Seules les données fictives du jeu de test sont retirées (identifiants « demo-… ») ;
+ * une copie de la version précédente est conservée par l'application avant la mise à jour.
+ */
+function toV5(input: DB, notes: string[]): DB {
+  let db: DB = { ...input, datasets: { ...(input.datasets || {}) } };
+  const demoDataset = (k: string, d: ExamDataset) => DEMO_SESSION_KEYS.includes(k)
+    && (d.students || []).length > 0 && (d.students || []).every(s => isDemoId(s.id, 'demo-'));
+  const removed = Object.entries(db.datasets).filter(([k, d]) => demoDataset(k, d)).map(([k]) => k);
+  const teachers = (db.teachers || []).filter(t => !isDemoId(t.id, 'demo-p-'));
+  const rooms = (db.rooms || []).filter(r => !isDemoId(r.id, 'demo-r-'));
+  if (removed.length || teachers.length !== (db.teachers || []).length || rooms.length !== (db.rooms || []).length) {
+    removed.forEach(k => { delete db.datasets[k]; });
+    notes.push(`Données fictives de l'ancien jeu de test retirées (${[removed.length && `${removed.length} session(s)`, (db.teachers || []).length - teachers.length && `${(db.teachers || []).length - teachers.length} enseignant(s)`, (db.rooms || []).length - rooms.length && `${(db.rooms || []).length - rooms.length} salle(s)`].filter(Boolean).join(', ')}).`);
+    db.teachers = teachers;
+    db.rooms = rooms;
+    if (/JEU DE TEST/i.test(db.config?.schoolName || '')) db.config = { ...db.config, schoolName: '' };
+    const active = db.uiState?.activeDataset;
+    if (active && removed.includes(active)) {
+      const cleared: any = {};
+      DATASET_FIELDS.forEach(f => { cleared[f] = undefined; });
+      const nextKey = Object.keys(db.datasets)[0];
+      if (nextKey) {
+        db = { ...db, ...cleared, ...db.datasets[nextKey], uiState: { ...db.uiState, activeDataset: nextKey } };
+      } else {
+        const meta: SessionMeta = { label: 'Session 1', year: db.config?.year || '', examType: 'MIXTE', status: 'preparation' };
+        const ds = emptyDataset(meta);
+        db = { ...db, ...cleared, ...ds, datasets: { 'Session 1': ds }, uiState: { ...db.uiState, activeDataset: 'Session 1' } };
+      }
+    }
+  }
+  return { ...db, schemaVersion: 5 };
+}
+
+/**
+ * Suppression définitive d'une session et de toutes ses données (élèves, épreuves, répartition,
+ * surveillances, oraux, incidents). Salles et enseignants, communs à toutes les sessions, sont conservés.
+ * Si la session supprimée est la session active, une autre session est ouverte (ou une session vide créée).
+ */
+export function deleteDataset(db: DB, key: string): DB {
+  const active = db.uiState.activeDataset;
+  const datasets = { ...db.datasets, [active]: pickDataset(db) };
+  if (!datasets[key]) return db;
+  delete datasets[key];
+  if (key !== active) return { ...db, datasets };
+  const cleared: any = {};
+  DATASET_FIELDS.forEach(f => { cleared[f] = undefined; });
+  let nextKey = Object.keys(datasets)[0];
+  if (!nextKey) {
+    nextKey = 'Nouvelle session';
+    datasets[nextKey] = emptyDataset({ label: nextKey, year: db.config.year || '', examType: 'MIXTE', status: 'preparation' });
+  }
+  const target = datasets[nextKey];
+  return {
+    ...db, ...cleared, ...emptyDataset(target.session || defaultMeta(nextKey, db.config.year)), ...target,
+    datasets,
+    uiState: { ...db.uiState, activeDataset: nextKey },
+  };
 }
 
 /** Schéma 4 : deux surveillants par salle au minimum, seuil de salle séparée pour les aménagements. */

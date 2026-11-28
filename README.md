@@ -24,16 +24,15 @@ consultation. Pour des comptes communs à tous les postes, voir MIGRATION.md, se
 
 ## Parcours type
 
-1. **Sessions d'examen** : créer/ouvrir la session (DNB blanc, bac blanc, EAF) et indiquer l'utilisateur.
-2. **Préparer > Import de données** : importer candidats, enseignants, salles (modèles Excel fournis).
-3. **Préparer > Établissement & épreuves** : épreuves, horaires, durées, salles forcées.
-4. **Planifier > Répartition dans les salles** : répartition automatique (capacité, tiers-temps, niveaux), retouches manuelles.
-5. **Planifier > Surveillances : génération** : générer, rééquilibrer, verrouiller.
-6. **Planifier > Oraux : planification auto** : créneaux et attribution des candidats.
-7. **Documents** : générer les documents.
-8. **Contrôle & publication** : vérifier, valider, publier ; republier après modification.
-
-Pour découvrir l'outil sans toucher à vos données : **Aide > Jeu de test** (données fictives et scénarios guidés).
+1. **Sessions d'examen** : créer/ouvrir (ou supprimer) une session.
+2. **Préparer > Import élèves & professeurs** : un import par niveau (3e, Première, Terminale) et la liste des professeurs (modèles Excel fournis).
+3. **Préparer > Salles** : création manuelle des salles (pas d'import).
+4. **Préparer > Épreuves et horaires** : un écran par examen (Terminale, DNB, EAF), modèles pré-remplis et modifiables.
+5. **Planifier > Répartition dans les salles** : par niveau (capacité, tiers-temps, PAP regroupés, spécialités en Terminale), retouches manuelles.
+6. **Planifier > Surveillances : génération** : générer, rééquilibrer, verrouiller ; récapitulatif des heures.
+7. **Planifier > Oraux : stage, EAF, DNB** : jurys, créneaux, planification automatique, modifications manuelles.
+8. **Documents** : générer les documents (vérification des problèmes bloquants avant impression).
+9. **Contrôle & publication** : vérifier, valider, publier ; republier après modification.
 
 Architecture, audit et migration : voir [MIGRATION.md](MIGRATION.md).
 

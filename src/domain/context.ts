@@ -2,7 +2,7 @@
  * Vue normalisée d'une session pour les moteurs et les contrôles.
  * Indépendante de l'interface : construite à partir de la base historique (DB).
  */
-import { Config, DB, Exam, ExamDataset, OralConfig, Room, SessionMeta, Student, Teacher } from '../types';
+import { Config, DB, Exam, ExamDataset, OralConfig, OralsData, Room, SessionMeta, Student, Teacher } from '../types';
 
 export interface DatasetView {
   name: string;
@@ -13,6 +13,7 @@ export interface DatasetView {
   planningLocks: Record<string, boolean>;
   oralConfig?: OralConfig;
   session?: SessionMeta;
+  orals?: OralsData;
 }
 
 export interface PlanningContext extends DatasetView {
@@ -35,6 +36,7 @@ export function datasetView(name: string, d: Partial<ExamDataset>): DatasetView 
     planningLocks: d.planningLocks || {},
     oralConfig: d.oralConfig,
     session: d.session,
+    orals: d.orals,
   };
 }
 

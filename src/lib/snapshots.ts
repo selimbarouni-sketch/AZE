@@ -63,3 +63,11 @@ export function makeSnapshot(dataset: string, by: string, label: string, data: S
     data: JSON.parse(JSON.stringify(data)),
   };
 }
+
+/** Supprime toutes les versions enregistrées d'une session (suppression de la session). */
+export async function deleteSnapshotsOf(dataset: string): Promise<number> {
+  const list = await listSnapshots(dataset);
+  for (const s of list) await deleteSnapshot(s.id);
+  for (let i = memory.length - 1; i >= 0; i--) if (memory[i].dataset === dataset) memory.splice(i, 1);
+  return list.length;
+}

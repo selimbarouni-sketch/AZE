@@ -22,7 +22,6 @@ import {
   ClipboardCheck,
   History as HistoryIcon,
   AlertOctagon,
-  FlaskConical,
   BookOpen,
   UserCog,
   LogOut
@@ -153,14 +152,15 @@ export function Sidebar({ activeSection, setActiveSection, examType, year, logo,
         <MenuItem id="sessions" label="1. Session" icon={Layers} />
         {isAdmin && (
           <>
-            <MenuItem id="import" label="2. Importer les données" icon={Box} />
-            <MenuItem id="config" label="3. Épreuves et horaires" icon={Settings} />
-            <MenuItem id="organization" label="4. Répartir dans les salles" icon={Puzzle} />
-            <MenuItem id="moteur-surveillance" label="5. Surveillances" icon={Calendar} />
-            <MenuItem id="moteur-oraux" label="6. Oraux" icon={Zap} />
+            <MenuItem id="import" label="2. Importer élèves et professeurs" icon={Box} />
+            <MenuItem id="data-salles" label="3. Salles" icon={School} />
+            <MenuItem id="epreuves" label="4. Épreuves et horaires" icon={Settings} />
+            <MenuItem id="organization" label="5. Répartir dans les salles" icon={Puzzle} />
+            <MenuItem id="moteur-surveillance" label="6. Surveillances" icon={Calendar} />
+            <MenuItem id="oraux" label="7. Oraux (stage, EAF, DNB)" icon={Zap} />
           </>
         )}
-        <MenuItem id="convoc-eleves" label="7. Documents" icon={Mail} />
+        <MenuItem id="convoc-eleves" label="8. Documents" icon={Mail} />
         {['convoc-eleves', 'convoc-profs', 'sec-affichages'].includes(activeSection) && (
           <div className={cn("ml-1 border-l-2", isMidnight ? "border-slate-800" : "border-slate-100")}>
             <SubmenuItem id="convoc-eleves" label="Convocations élèves" />
@@ -168,10 +168,9 @@ export function Sidebar({ activeSection, setActiveSection, examType, year, logo,
             <SubmenuItem id="sec-affichages" label="Documents du secrétariat" />
           </div>
         )}
-        <MenuItem id="publication" label="8. Contrôler et publier" icon={ClipboardCheck} />
+        <MenuItem id="publication" label="9. Contrôler et publier" icon={ClipboardCheck} />
         <Section label="Aide" />
         <MenuItem id="guide" label="Guide pas à pas" icon={BookOpen} />
-        <MenuItem id="test" label="Jeu de test" icon={FlaskConical} />
         <MenuItem id="comptes" label={isUserAdmin ? 'Comptes utilisateurs' : 'Mon compte'} icon={UserCog} />
       </nav>
       ) : (
@@ -186,8 +185,9 @@ export function Sidebar({ activeSection, setActiveSection, examType, year, logo,
         {isAdmin && (
           <>
             <Section label="1. Préparer" />
-            <MenuItem id="config" label="Établissement & épreuves" icon={Settings} />
-            <MenuItem id="import" label="Import de données" icon={Box} />
+            <MenuItem id="config" label="Établissement & documents" icon={Settings} />
+            <MenuItem id="epreuves" label="Épreuves et horaires" icon={Calendar} />
+            <MenuItem id="import" label="Import élèves & professeurs" icon={Box} />
             <MenuItem id="data-eleves" label="Élèves" icon={GraduationCap} />
             <MenuItem id="data-profs" label="Enseignants" icon={Users} />
             <MenuItem id="data-salles" label="Salles" icon={School} />
@@ -199,8 +199,8 @@ export function Sidebar({ activeSection, setActiveSection, examType, year, logo,
             <MenuItem id="moteur-surveillance" label="Surveillances : génération" icon={Calendar} />
             <MenuItem id="planning-rooms" label="Surveillances : grille par salle" icon={Calendar} />
             <MenuItem id="planning-profs" label="Surveillances : vue par enseignant" icon={Users} />
-            <MenuItem id="sec-oral-config" label="Oraux : jurys et créneaux" icon={Zap} />
-            <MenuItem id="moteur-oraux" label="Oraux : planification auto" icon={Zap} />
+            <MenuItem id="oraux" label="Oraux : stage, EAF, DNB" icon={Zap} />
+            <MenuItem id="sec-oral-config" label="Ancien module d'oraux" icon={Zap} />
           </>
         )}
 
@@ -226,7 +226,6 @@ export function Sidebar({ activeSection, setActiveSection, examType, year, logo,
 
         <Section label="Aide" />
         <MenuItem id="guide" label="Guide pas à pas" icon={BookOpen} />
-        <MenuItem id="test" label="Jeu de test" icon={FlaskConical} />
         <MenuItem id="comptes" label={isUserAdmin ? 'Comptes utilisateurs' : 'Mon compte'} icon={UserCog} />
       </nav>
       )}

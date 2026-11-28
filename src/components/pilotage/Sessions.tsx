@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Layers, Plus, Play, UserCog } from 'lucide-react';
+import { Layers, Plus, Play, Trash2 } from 'lucide-react';
 import { PageProps, Page, Card, Badge, Button, Field, inputCls, frDate } from './ui';
-import { STATUS_LABELS, ROLE_LABELS, canTransition, can, defaultMeta, emptyDataset, nextStatuses, pickDataset, switchDataset, withAudit, newExamId } from '../../domain/store';
+import { STATUS_LABELS, ROLE_LABELS, canTransition, can, defaultMeta, deleteDataset, emptyDataset, nextStatuses, pickDataset, switchDataset, withAudit, newExamId } from '../../domain/store';
+import { deleteSnapshotsOf } from '../../lib/snapshots';
 import { SessionMeta, SessionStatus, UserRole, ExamDataset } from '../../types';
 
 const ACTION_LABELS: Record<SessionStatus, string> = {
@@ -44,6 +45,24 @@ export function Sessions({ db, updateDb }: PageProps) {
       const next = isActive ? { ...prev, session } : { ...prev, datasets: { ...prev.datasets, [key]: { ...prev.datasets[key], session } } };
       return withAudit(next, 'Changement de statut', `${key} : ${STATUS_LABELS[cur.status]} → ${STATUS_LABELS[to]}`);
     });
+  };
+
+  /** Suppression définitive d'une session, après une double confirmation explicite. */
+  const remove = async (key: string) => {
+    const d = datasets[key];
+    const meta = d.session || defaultMeta(key, db.config.year, d);
+    const resume = [
+      `${d.students.length} élève(s)`, `${d.exams.length} épreuve(s)`,
+      `${Object.values(d.planning || {}).filter(Boolean).length} surveillance(s)`,
+      `${Object.values(d.distribution || {}).reduce((a, l) => a + l.length, 0)} placement(s) en salle`,
+      d.orals ? 'les oraux (stage, EAF, DNB)' : '', (d.incidents || []).length ? `${d.incidents!.length} incident(s)` : '',
+    ].filter(Boolean).join(', ');
+    if (!confirm(`Supprimer DÉFINITIVEMENT la session « ${meta.label} » ?\n\nSeront supprimés : ${resume}, ainsi que les versions enregistrées de cette session.\nLes salles et les enseignants (communs à toutes les sessions) sont conservés.\n\nCette action est irréversible. Pensez à « Sauvegarder Projet » avant si vous voulez garder une copie.`)) return;
+    const typed = prompt(`Pour confirmer, saisissez exactement le nom de la session :\n${key}`);
+    if (typed === null) return;
+    if (typed.trim() !== key) { alert('Nom différent : la session n\'a pas été supprimée.'); return; }
+    const versions = await deleteSnapshotsOf(key).catch(() => 0);
+    updateDb(prev => withAudit(deleteDataset(prev, key), 'Suppression de session', `${key} : ${resume}${versions ? `, ${versions} version(s)` : ''}`));
   };
 
   const updateMeta = (key: string, patch: Partial<SessionMeta>) => {
@@ -93,12 +112,13 @@ export function Sessions({ db, updateDb }: PageProps) {
                     <Button key={s} variant="secondary" disabled={!can(role, s === 'valide' || s === 'archive' ? 'publier' : 'modifier')} onClick={() => setStatus(key, s)}>{ACTION_LABELS[s]}</Button>
                   ))}
                   {!active && <Button onClick={() => updateDb(prev => withAudit(switchDataset(prev, key), 'Changement de session active', key))}><Play size={14} />Ouvrir</Button>}
+                  {can(role, 'publier') && <Button variant="danger" title="Supprimer définitivement cette session et toutes ses données" onClick={() => remove(key)}><Trash2 size={14} />Supprimer</Button>}
                 </div>
               </div>
             );
           })}
         </div>
-        <p className="text-xs text-slate-500 mt-3">Les sessions ne sont jamais supprimées : une session terminée est archivée (lecture seule) et reste consultable.</p>
+        <p className="text-xs text-slate-500 mt-3">Une session terminée peut être archivée (lecture seule, toujours consultable) ou supprimée définitivement avec toutes ses données (élèves, épreuves, répartition, surveillances, oraux, incidents, versions). La suppression est réservée à la direction et à l'administrateur et demande une double confirmation.</p>
       </Card>
 
       {can(role, 'modifier') && (

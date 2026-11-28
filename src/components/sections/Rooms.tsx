@@ -2,6 +2,8 @@ import React from 'react';
 import { DB, Room } from '../../types';
 import { School, Lock, Unlock, Plus, Trash2, CheckCircle2, Sun } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { NIVEAUX, NIVEAU_LABELS, Niveau } from '../../domain/enrollment';
+import { withAudit } from '../../domain/store';
 
 interface SectionProps {
   db: DB;
@@ -24,18 +26,39 @@ export function Rooms({ db, updateDb }: SectionProps) {
     }));
   };
 
-  const addRoom = () => {
-    const newRoom: Room = {
-      id: crypto.randomUUID(),
-      nom: "Salle 000",
-      capacite: 20,
-      isTT: false,
-      isAmen: false
-    };
-    updateDb(prev => ({
-      ...prev,
-      rooms: [...prev.rooms, newRoom]
+  // Création manuelle (les salles ne s'importent pas)
+  const emptyForm = { nom: '', capacite: '24', type: 'standard' as 'standard' | 'amenagee' | 'speciale', nbSurv: String(Math.max(2, db.config.nbSurv || 2)), niveaux: [] as Niveau[], accessible: false, contraintes: '', serieDe: '', serieA: '' };
+  const [form, setForm] = React.useState(emptyForm);
+  const [formError, setFormError] = React.useState('');
+  const newId = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `r-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+  const createRooms = (e?: React.FormEvent) => {
+    e?.preventDefault();
+    setFormError('');
+    const cap = Number(form.capacite);
+    const surv = Number(form.nbSurv);
+    if (!Number.isInteger(cap) || cap <= 0) return setFormError('Capacité : nombre entier supérieur à 0.');
+    if (!Number.isInteger(surv) || surv < 1) return setFormError('Surveillants : au moins 1.');
+    let names: string[] = [];
+    if (form.serieDe || form.serieA) {
+      const a = Number(form.serieDe), b = Number(form.serieA);
+      if (!Number.isInteger(a) || !Number.isInteger(b) || b < a || b - a > 60) return setFormError('Série : indiquez deux numéros (ex. 101 à 110, 60 salles au maximum).');
+      const width = form.serieDe.length;
+      names = Array.from({ length: b - a + 1 }, (_, i) => `${form.nom.trim()}${form.nom.trim() ? ' ' : ''}${String(a + i).padStart(width, '0')}`);
+    } else {
+      if (!form.nom.trim()) return setFormError('Indiquez le nom ou le numéro de la salle.');
+      names = [form.nom.trim()];
+    }
+    const taken = new Set(db.rooms.map(r => r.nom.trim().toUpperCase()));
+    const dup = names.filter(n => taken.has(n.toUpperCase()));
+    if (dup.length) return setFormError(`Salle(s) déjà existante(s) : ${dup.join(', ')}.`);
+    const created: Room[] = names.map(nom => ({
+      id: newId(), nom, capacite: cap, nbSurv: surv,
+      isTT: false, isAmen: form.type === 'amenagee', isSpecial: form.type === 'speciale',
+      niveaux: form.niveaux.length ? [...form.niveaux] : undefined,
+      accessible: form.accessible, contraintes: form.contraintes.trim() || undefined,
     }));
+    updateDb(prev => withAudit({ ...prev, rooms: [...prev.rooms, ...created] }, 'Création de salle(s)', names.join(', ')));
+    setForm({ ...emptyForm, type: form.type, capacite: form.capacite, nbSurv: form.nbSurv, niveaux: form.niveaux });
   };
 
   const removeRoom = (id: number | string) => {
@@ -110,13 +133,6 @@ export function Rooms({ db, updateDb }: SectionProps) {
           {!isLocked && (
             <div className="flex items-center gap-3 ml-auto">
               <button 
-                onClick={addRoom}
-                className="flex items-center gap-2 bg-emerald-500 text-white px-5 py-2.5 rounded-xl font-bold hover:bg-emerald-600 transition-all shadow-md shadow-emerald-100 active:scale-95"
-              >
-                <Plus size={18} />
-                Ajouter une salle
-              </button>
-              <button 
                 onClick={() => { if(confirm("Vider toutes les salles ?")) updateDb(prev => ({...prev, rooms: []})) }}
                 className="flex items-center gap-2 text-slate-400 px-5 py-2.5 rounded-xl font-bold hover:text-rose-600 hover:bg-rose-50 transition-all"
               >
@@ -126,6 +142,48 @@ export function Rooms({ db, updateDb }: SectionProps) {
             </div>
           )}
         </div>
+
+        {!isLocked && (
+          <form onSubmit={createRooms} className="mb-8 p-5 rounded-2xl border border-emerald-200 bg-emerald-50/40 space-y-4" aria-label="Créer une salle">
+            <div className="flex items-center gap-2 font-bold text-slate-800"><Plus size={18} />Créer une salle <span className="text-xs font-normal text-slate-500">(les salles ne s'importent pas : elles se créent ici)</span></div>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <label className="text-sm flex flex-col gap-1"><span className="font-semibold text-slate-700">Nom / numéro{form.serieDe ? ' (préfixe facultatif)' : ' *'}</span>
+                <input className="rounded-xl border border-slate-200 px-3 py-2" value={form.nom} placeholder={form.serieDe ? 'ex. Salle' : 'ex. 101, CDI, Gymnase'} onChange={e => setForm({ ...form, nom: e.target.value })} /></label>
+              <label className="text-sm flex flex-col gap-1"><span className="font-semibold text-slate-700">Capacité (places) *</span>
+                <input type="number" min={1} className="rounded-xl border border-slate-200 px-3 py-2" value={form.capacite} onChange={e => setForm({ ...form, capacite: e.target.value })} /></label>
+              <label className="text-sm flex flex-col gap-1"><span className="font-semibold text-slate-700">Surveillants requis</span>
+                <input type="number" min={1} className="rounded-xl border border-slate-200 px-3 py-2" value={form.nbSurv} onChange={e => setForm({ ...form, nbSurv: e.target.value })} /></label>
+              <label className="text-sm flex flex-col gap-1"><span className="font-semibold text-slate-700">Type</span>
+                <select className="rounded-xl border border-slate-200 px-3 py-2" value={form.type} onChange={e => setForm({ ...form, type: e.target.value as typeof form.type })}>
+                  <option value="standard">Standard</option>
+                  <option value="amenagee">Aménagée (PAP, tiers-temps…)</option>
+                  <option value="speciale">Spéciale (salle imposée, hors répartition)</option>
+                </select></label>
+            </div>
+            <div className="flex flex-wrap gap-x-6 gap-y-2 items-center text-sm">
+              <span className="font-semibold text-slate-700">Niveaux accueillis :</span>
+              {NIVEAUX.map(l => (
+                <label key={l} className="flex items-center gap-1.5"><input type="checkbox" checked={form.niveaux.includes(l)} onChange={e => setForm({ ...form, niveaux: e.target.checked ? [...form.niveaux, l] : form.niveaux.filter(x => x !== l) })} />{NIVEAU_LABELS[l]}</label>
+              ))}
+              <span className="text-xs text-slate-500">(aucun coché = tous les niveaux)</span>
+              <label className="flex items-center gap-1.5"><input type="checkbox" checked={form.accessible} onChange={e => setForm({ ...form, accessible: e.target.checked })} />Accessible PMR</label>
+            </div>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+              <label className="text-sm flex flex-col gap-1 lg:col-span-2"><span className="font-semibold text-slate-700">Remarques</span>
+                <input className="rounded-xl border border-slate-200 px-3 py-2" value={form.contraintes} placeholder="ex. ordinateurs, rez-de-chaussée" onChange={e => setForm({ ...form, contraintes: e.target.value })} /></label>
+              <label className="text-sm flex flex-col gap-1"><span className="font-semibold text-slate-700">Créer une série : du n°</span>
+                <input inputMode="numeric" className="rounded-xl border border-slate-200 px-3 py-2" value={form.serieDe} placeholder="ex. 101" onChange={e => setForm({ ...form, serieDe: e.target.value.replace(/\D/g, '') })} /></label>
+              <label className="text-sm flex flex-col gap-1"><span className="font-semibold text-slate-700">au n°</span>
+                <input inputMode="numeric" className="rounded-xl border border-slate-200 px-3 py-2" value={form.serieA} placeholder="ex. 110" onChange={e => setForm({ ...form, serieA: e.target.value.replace(/\D/g, '') })} /></label>
+            </div>
+            {formError && <p role="alert" className="text-sm font-semibold text-rose-700">{formError}</p>}
+            <button type="submit" className="flex items-center gap-2 bg-emerald-600 text-white px-5 py-2.5 rounded-xl font-bold hover:bg-emerald-700">
+              <Plus size={18} />{form.serieDe && form.serieA ? `Créer les salles ${form.serieDe} à ${form.serieA}` : 'Créer la salle'}
+            </button>
+          </form>
+        )}
+
+        {db.rooms.length === 0 && <p className="text-sm text-slate-500 mb-4">Aucune salle pour l'instant : créez-les avec le formulaire ci-dessus.</p>}
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {rooms.map((room) => (

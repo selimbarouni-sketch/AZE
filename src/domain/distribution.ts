@@ -28,6 +28,8 @@ export interface DistributionOptions {
   allowStdInTTRooms: boolean;
   /** Seuil d'élèves à aménagements, par niveau, déclenchant une salle séparée. */
   papThreshold: number;
+  /** Terminale : regrouper les élèves ayant les mêmes spécialités (sujets et durées identiques par salle). */
+  groupBySpecialty: boolean;
 }
 
 export const DEFAULT_PAP_THRESHOLD = 4;
@@ -38,7 +40,11 @@ export const DEFAULT_DISTRIBUTION_OPTIONS: DistributionOptions = {
   groupByClass: true,
   allowStdInTTRooms: false,
   papThreshold: DEFAULT_PAP_THRESHOLD,
+  groupBySpecialty: true,
 };
+
+/** Clé de spécialités d'un élève de Terminale (spécialité 1 puis 2). */
+export const specialtyKey = (s: Student) => `${(s.specialty1 || '').trim().toUpperCase()}|${(s.specialty2 || '').trim().toUpperCase()}`;
 
 export interface UnplacedCandidate {
   student: Student;
@@ -144,6 +150,12 @@ export function distributeCandidates(
   external.forEach((v, k) => pushOcc(k, v));
   forcedOccupancy(students, exams).forEach((v, k) => pushOcc(k, v));
   const classesIn = new Map<string, Set<string>>();
+  const spe1In = new Map<string, Map<string, number>>();
+  const pairIn = new Map<string, Map<string, number>>();
+  const bump = (m: Map<string, Map<string, number>>, room: string, k: string) => {
+    if (!m.has(room)) m.set(room, new Map());
+    m.get(room)!.set(k, (m.get(room)!.get(k) || 0) + 1);
+  };
   /** Nature d'une salle une fois ouverte : élèves à aménagements séparés, ou non. */
   const kind = new Map<string, 'pap' | 'std'>();
 
@@ -161,6 +173,10 @@ export function distributeCandidates(
     pushOcc(roomName, homeWindows(s, exams).map(w => ({ ...w, level: level(s) })));
     if (!classesIn.has(roomName)) classesIn.set(roomName, new Set());
     classesIn.get(roomName)!.add(s.classe);
+    if (level(s) === 'Tle') {
+      bump(spe1In, roomName, (s.specialty1 || '').trim().toUpperCase());
+      bump(pairIn, roomName, specialtyKey(s));
+    }
     if (!kind.has(roomName)) kind.set(roomName, k);
   };
 
@@ -178,11 +194,13 @@ export function distributeCandidates(
   // 2. Ordre : élèves sans salle séparée d'abord (ils remplissent les salles du niveau),
   //    puis élèves à aménagements séparés dans les salles restantes (aménagées en priorité)
   const rank = (s: Student) => ({ '3e': 1, '1re': 2, Tle: 3 } as Record<string, number>)[level(s) || ''] || 9;
+  const bySpe = (s: Student) => opts.groupBySpecialty && level(s) === 'Tle' && !wantsPap(s);
   const toPlace = candidats
     .filter(s => !kept.has(s.id))
     .sort((a, b) =>
       Number(wantsPap(a)) - Number(wantsPap(b)) ||
       rank(a) - rank(b) ||
+      (bySpe(a) && bySpe(b) ? specialtyKey(a).localeCompare(specialtyKey(b)) : 0) ||
       a.classe.localeCompare(b.classe, 'fr', { numeric: true }) ||
       a.nom.localeCompare(b.nom) ||
       a.prenom.localeCompare(b.prenom));
@@ -205,8 +223,20 @@ export function distributeCandidates(
         return;
       }
       let score = 0;
-      if (opts.groupByClass && classesIn.get(room.nom)?.has(s.classe)) score += 30;
-      if ((distribution[room.nom]?.length || 0) > 0) score += 5; // remplir avant d'ouvrir une salle
+      const filled = (distribution[room.nom]?.length || 0) > 0;
+      if (bySpe(s)) {
+        // Terminale : mêmes spécialités dans la même salle (sujets, durées et surveillance homogènes)
+        score += 30 * Math.min(1, (pairIn.get(room.nom)?.get(specialtyKey(s)) || 0));
+        score += 15 * Math.min(1, (spe1In.get(room.nom)?.get((s.specialty1 || '').trim().toUpperCase()) || 0));
+      } else if (opts.groupByClass && classesIn.get(room.nom)?.has(s.classe)) score += 30;
+      if (filled) score += 5; // remplir avant d'ouvrir une salle
+      // Sans salle séparée disponible : les élèves à aménagements restent regroupés autant que possible
+      if (k !== 'pap' && wantsPap(s) && (distribution[room.nom] || []).some(wantsPap)) score += 40;
+      if (k === 'pap') {
+        // Élèves à aménagements regroupés dans le moins de salles possible : compléter une salle
+        // déjà ouverte, sinon ouvrir la plus grande salle disponible
+        score += filled ? 60 : Math.min(room.capacite, 60) * 0.5;
+      }
       if (preferAmen && isAmenRoom(room)) score += 50;
       if (!preferAmen && isAmenRoom(room)) score -= 50;
       score -= order * 0.01;

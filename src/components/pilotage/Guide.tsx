@@ -5,7 +5,7 @@ import { contextFromDb } from '../../domain/context';
 import { runChecks } from '../../domain/checks';
 import { buildNeeds } from '../../domain/surveillance';
 import { candidateWindows } from '../../domain/enrollment';
-import { oralCandidates } from '../../domain/orals';
+import { dnbCandidates, eafCandidates } from '../../domain/oralsExam';
 import { STATUS_LABELS } from '../../domain/store';
 import { cn } from '../../lib/utils';
 
@@ -38,8 +38,11 @@ export function Guide({ db, go }: PageProps) {
   const needs = useMemo(() => buildNeeds(ctx, ctx).filter(n => !n.volant), [ctx]);
   const covered = needs.filter(n => db.planning[n.key]).length;
   const placed = new Set(Object.values(db.distribution).flat().map(s => s.id)).size;
-  const hasOrals = !!db.oralConfig && (db.oralConfig.juries || []).length > 0;
-  const oralPlaced = new Set((db.oralConfig?.juries || []).flatMap(j => j.slots.map(s => s.studentId).filter(Boolean))).size;
+  const o = db.orals || {};
+  const oralTotal = (o.stage?.candidates.length || 0) + (o.eaf?.juries.length ? eafCandidates(db.students).length : 0) + (o.dnb?.dates.length ? dnbCandidates(db.students).length : 0);
+  const oralPlaced = new Set(o.stage?.passages.map(p => p.candidateId) || []).size + new Set(o.eaf?.passages.map(p => p.studentId) || []).size + new Set(o.dnb?.passages.map(p => p.studentId) || []).size;
+  const hasOrals = oralTotal > 0;
+  const oralOk = ['oral-stage', 'oral-eaf', 'oral-dnb', 'oraux-examinateurs'].every(ok);
   const docs = db.session?.documentsGeneratedAt || {};
   const status = db.session?.status || 'brouillon';
 
@@ -52,18 +55,18 @@ export function Guide({ db, go }: PageProps) {
       liens: [{ label: 'Sessions', section: 'sessions' }],
     },
     {
-      n: 2, titre: 'Importer élèves, enseignants et salles', quoi: 'Les listes viennent d\'un fichier Excel ou CSV (export Pronote par exemple). Rien n\'est supprimé : les doublons et erreurs sont signalés avant l\'import.',
-      comment: ['Téléchargez le modèle Excel si besoin.', 'Choisissez le fichier, vérifiez les colonnes proposées, puis l\'aperçu.', 'Complétez les tiers-temps et les spécialités si elles ne sont pas dans le fichier.'],
+      n: 2, titre: 'Importer les élèves (par niveau) et les professeurs, créer les salles', quoi: 'Un import par niveau (3e, Première, Terminale) : Nom, Prénom, Né(e) le, Classe, PAP, et les spécialités pour la Terminale. Professeurs : Civilité, Nom, Prénom, Discipline, Indisponibilités. Les salles se créent à la main.',
+      comment: ['Téléchargez le modèle Excel du niveau si besoin.', 'Choisissez le fichier, vérifiez les colonnes proposées, puis l\'aperçu.', 'Créez les salles dans le menu Salles (nom, capacité, niveaux, type).'],
       state: db.students.length && db.teachers.length && db.rooms.length ? 'fait' : 'a-faire',
       info: `${db.students.length} élève(s), ${db.teachers.length} enseignant(s), ${db.rooms.length} salle(s)`,
-      liens: [{ label: 'Import de données', section: 'import' }, { label: 'Élèves', section: 'data-eleves' }, { label: 'Enseignants', section: 'data-profs' }, { label: 'Salles', section: 'data-salles' }],
+      liens: [{ label: 'Import élèves & professeurs', section: 'import' }, { label: 'Salles', section: 'data-salles' }, { label: 'Élèves', section: 'data-eleves' }, { label: 'Enseignants', section: 'data-profs' }],
     },
     {
-      n: 3, titre: 'Saisir les épreuves et les horaires', quoi: 'Pour chaque épreuve : date, heure, durée normale et durée tiers-temps, et éventuellement une salle imposée (ex. Philosophie en salle polyvalente).',
-      comment: ['Vérifiez le nom de l\'établissement et le logo.', 'Ajoutez ou corrigez les épreuves de la session.'],
+      n: 3, titre: 'Saisir les épreuves et les horaires', quoi: 'Un écran par examen (Terminale, DNB, EAF) avec un modèle pré-rempli : date, heure, durée normale et tiers-temps, salle imposée éventuelle. Tout reste modifiable.',
+      comment: ['Choisissez l\'examen, la date du premier jour, puis « Appliquer le modèle ».', 'Ajustez les horaires si besoin. Le nom de l\'établissement et le logo sont dans « Établissement & documents ».'],
       state: !db.exams.length ? 'a-faire' : ok('horaires') ? 'fait' : 'attention',
       info: db.exams.length ? `${db.exams.length} épreuve(s)${ok('horaires') ? '' : ` – ${count('horaires')} incomplète(s)`}` : 'Aucune épreuve',
-      liens: [{ label: 'Établissement & épreuves', section: 'config' }],
+      liens: [{ label: 'Épreuves et horaires', section: 'epreuves' }, { label: 'Établissement & documents', section: 'config' }],
     },
     {
       n: 4, titre: 'Répartir les élèves dans les salles', quoi: 'Le logiciel place chaque élève en respectant la capacité des salles et les tiers-temps. Vous pouvez ensuite déplacer un élève à la main.',
@@ -80,11 +83,11 @@ export function Guide({ db, go }: PageProps) {
       liens: [{ label: 'Surveillances : génération', section: 'moteur-surveillance' }, { label: 'Grille par salle', section: 'planning-rooms' }],
     },
     {
-      n: 6, titre: 'Organiser les oraux (EAF)', quoi: 'Uniquement pour les sessions avec oraux : jurys, salles, examinateurs, puis attribution automatique des créneaux.',
-      comment: ['Créez les jurys et les dates dans « Oraux : jurys et créneaux ».', 'Lancez « Calculer le planning » dans « Oraux : planification auto ».'],
-      state: !hasOrals ? 'sans-objet' : oralPlaced >= oralCandidates(db.students, db.oralConfig!).length ? 'fait' : 'attention',
-      info: hasOrals ? `${oralPlaced} candidat(s) planifié(s) sur ${oralCandidates(db.students, db.oralConfig!).length}` : 'Pas d\'oral dans cette session',
-      liens: [{ label: 'Jurys et créneaux', section: 'sec-oral-config' }, { label: 'Planification auto', section: 'moteur-oraux' }],
+      n: 6, titre: 'Organiser les oraux (stage, EAF, DNB)', quoi: 'Oral de stage (liste importée, 2 jurés selon les emplois du temps Pronote), oral de français (examinateurs de français, accueil / préparation / passage), oral du DNB (groupes de 4, langue de présentation).',
+      comment: ['Choisissez l\'oral, renseignez dates, horaires, salles et jurys.', 'Cliquez « Calculer », vérifiez, puis « Appliquer ». Tout reste modifiable à la main.'],
+      state: !hasOrals ? 'sans-objet' : oralPlaced >= oralTotal && oralOk ? 'fait' : 'attention',
+      info: hasOrals ? `${oralPlaced} passage(s) planifié(s) sur ${oralTotal}` : 'Pas d\'oral dans cette session',
+      liens: [{ label: 'Oraux', section: 'oraux' }],
     },
     {
       n: 7, titre: 'Imprimer les documents', quoi: 'Convocations des élèves et des surveillants, listes d\'émargement, plans et affiches de salle.',
@@ -152,7 +155,7 @@ export function Guide({ db, go }: PageProps) {
           <div><dt className="font-bold text-slate-800">J'ai modifié un horaire après avoir publié.</dt><dd className="text-slate-600">Le tableau de bord affiche un bandeau rouge. « Contrôle & publication » donne la liste des élèves et surveillants dont la convocation a changé : régénérez-les puis cliquez « Republier ».</dd></div>
           <div><dt className="font-bold text-slate-800">À quoi sert le cadenas ?</dt><dd className="text-slate-600">Une surveillance verrouillée n'est jamais modifiée par « Générer » ou « Rééquilibrer ». Utile pour une affectation décidée par la direction.</dd></div>
           <div><dt className="font-bold text-slate-800">Installer l'application sur mon ordinateur et travailler hors ligne ?</dt><dd className="text-slate-600">Ouvrez le site avec Chrome ou Edge, puis cliquez « Installer l'application sur ce poste » en bas de page (ou l'icône d'installation dans la barre d'adresse). L'application s'ouvre ensuite comme un logiciel, depuis le menu Démarrer, et fonctionne sans internet : tout est enregistré sur le poste. Pensez à « Sauvegarder Projet » régulièrement.</dd></div>
-          <div><dt className="font-bold text-slate-800">Je veux essayer sans risque.</dt><dd className="text-slate-600">Aide &gt; Jeu de test : des données fictives complètes. Vos données sont sauvegardées avant le chargement.</dd></div>
+          <div><dt className="font-bold text-slate-800">Supprimer une session ?</dt><dd className="text-slate-600">Sessions d'examen &gt; « Supprimer » : toutes les données de la session sont effacées définitivement (après une double confirmation). Salles et enseignants sont conservés. Pensez à « Sauvegarder Projet » avant.</dd></div>
           <div><dt className="font-bold text-slate-800">Je ne trouve pas un menu.</dt><dd className="text-slate-600">En mode simple, seules les étapes principales sont affichées. Cliquez « Afficher tous les menus » en bas du menu.</dd></div>
         </dl>
       </Card>

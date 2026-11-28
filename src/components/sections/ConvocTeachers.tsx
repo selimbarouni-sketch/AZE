@@ -1,3 +1,5 @@
+import { PreflightBanner } from '../pilotage/PreflightBanner';
+import { drawImageFit } from '../../lib/pdfImage';
 import React, { useState } from 'react';
 // Import corrected for React 18/19 compatibility
 import { DB } from '../../types';
@@ -12,9 +14,10 @@ import ReactQuill from 'react-quill-new';
 interface SectionProps {
   db: DB;
   updateDb: (updater: (prev: DB) => DB) => void;
+  go?: (section: string) => void;
 }
 
-export function ConvocTeachers({ db, updateDb }: SectionProps) {
+export function ConvocTeachers({ db, updateDb, go }: SectionProps) {
   const handleInfoChange = (val: string) => {
     updateDb(prev => ({ ...prev, config: { ...prev.config, txtConvocProfsInfo: val } }));
   };
@@ -50,7 +53,7 @@ export function ConvocTeachers({ db, updateDb }: SectionProps) {
       pageAdded = true;
       
       if (db.config.logo) {
-          try { doc.addImage(db.config.logo, 'PNG', (pageWidth - 100) / 2, 10, 100, 15); } catch(e){}
+          try { drawImageFit(doc, db.config.logo, { x: (pageWidth - 100) / 2, y: 10, w: 100, h: 15 }, 'center', 'top'); } catch(e){}
       }
 
       doc.setFontSize(20);
@@ -104,7 +107,7 @@ export function ConvocTeachers({ db, updateDb }: SectionProps) {
       const sigY = pageHeight - 45;
       doc.text(`Fait à ${db.config.city || "Djerba"}, le ${new Date().toLocaleDateString('fr-FR')}`, pageWidth - 15, sigY, { align: 'right' });
       if (db.config.signatureImage) {
-          try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 50, sigY + 5, 35, 18); } catch(e){}
+          try { drawImageFit(doc, db.config.signatureImage, { x: pageWidth - 50, y: sigY + 5, w: 35, h: 18 }, 'left', 'top'); } catch(e){}
       }
       doc.setFont("helvetica", "bold");
       doc.text(db.config.director.name, pageWidth - 15, sigY + 29, { align: 'right' });
@@ -126,6 +129,7 @@ export function ConvocTeachers({ db, updateDb }: SectionProps) {
 
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-300">
+      <PreflightBanner db={db} go={go} />
       <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-100">
         <div className="flex items-center gap-4 mb-8 pb-6 border-b border-slate-50">
           <div className="p-3 bg-slate-100 rounded-2xl text-slate-600">

@@ -1,3 +1,4 @@
+import { drawImageFit } from '../../lib/pdfImage';
 import React, { useState, useMemo } from 'react';
 import { DB, Student, Teacher, Jury, OralConfig } from '../../types';
 import { Zap, Clock, Users, MapPin, Wand2, Trash2, Printer, Plus, Trash, UserCheck, Calendar, ChevronUp, ChevronDown } from 'lucide-react';
@@ -475,7 +476,7 @@ export function OralExams({ db, updateDb, go }: SectionProps) {
       if (idx > 0) doc.addPage();
 
       if (db.config.logo) {
-          try { doc.addImage(db.config.logo, 'PNG', (pageWidth - 100) / 2, 10, 100, 15); } catch(e){}
+          try { drawImageFit(doc, db.config.logo, { x: (pageWidth - 100) / 2, y: 10, w: 100, h: 15 }, 'center', 'top'); } catch(e){}
       }
 
       doc.setFontSize(10);
@@ -547,7 +548,7 @@ export function OralExams({ db, updateDb, go }: SectionProps) {
       
       const sigBlockY = sigY + 5;
       if (db.config.signatureImage) {
-          try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 50, sigBlockY, 35, 18); } catch(e){}
+          try { drawImageFit(doc, db.config.signatureImage, { x: pageWidth - 50, y: sigBlockY, w: 35, h: 18 }, 'left', 'top'); } catch(e){}
       }
       doc.setFont("helvetica", "bold");
       doc.text(db.config.director.name, pageWidth - 15, sigBlockY + 24, { align: 'right' });
@@ -571,7 +572,7 @@ export function OralExams({ db, updateDb, go }: SectionProps) {
       if (idx > 0) doc.addPage();
       
       if (db.config.logo) {
-          try { doc.addImage(db.config.logo, 'PNG', (pageWidth - 100) / 2, 10, 100, 15); } catch(e){}
+          try { drawImageFit(doc, db.config.logo, { x: (pageWidth - 100) / 2, y: 10, w: 100, h: 15 }, 'center', 'top'); } catch(e){}
       }
 
       doc.setFontSize(20);
@@ -628,7 +629,7 @@ export function OralExams({ db, updateDb, go }: SectionProps) {
       
       const sigBlockY = sigY + 5;
       if (db.config.signatureImage) {
-          try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 50, sigBlockY, 35, 18); } catch(e){}
+          try { drawImageFit(doc, db.config.signatureImage, { x: pageWidth - 50, y: sigBlockY, w: 35, h: 18 }, 'left', 'top'); } catch(e){}
       }
       doc.setFont("helvetica", "bold");
       doc.text(db.config.director.name, pageWidth - 15, sigBlockY + 24, { align: 'right' });
@@ -649,7 +650,7 @@ export function OralExams({ db, updateDb, go }: SectionProps) {
     doc.text(`PLANNING GLOBAL : ${oralConfig.type.toUpperCase()}`, pageWidth / 2, 25, { align: 'center' });
     
     if (db.config.logo) {
-      try { doc.addImage(db.config.logo, 'PNG', 15, 10, 30, 15); } catch(e){}
+      try { drawImageFit(doc, db.config.logo, { x: 15, y: 10, w: 30, h: 15 }, 'left', 'top'); } catch(e){}
     }
 
     doc.setFontSize(10);
@@ -750,7 +751,7 @@ export function OralExams({ db, updateDb, go }: SectionProps) {
        
        const sigBlockY = currentY + 5;
        if (db.config.signatureImage) {
-           try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 55, sigBlockY, 35, 18); } catch(e){}
+           try { drawImageFit(doc, db.config.signatureImage, { x: pageWidth - 55, y: sigBlockY, w: 35, h: 18 }, 'left', 'top'); } catch(e){}
        }
        doc.setFont("helvetica", "bold");
        doc.text(db.config.director.name, pageWidth - 15, sigBlockY + 24, { align: 'right' });

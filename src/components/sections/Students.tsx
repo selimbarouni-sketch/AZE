@@ -301,12 +301,13 @@ export function Students({ db, updateDb, go }: SectionProps) {
               <tr className="bg-slate-50 text-left">
                 <th className="py-4 px-6 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em]">Nom de l'élève</th>
                 <th className="py-4 px-6 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em]">Prénom</th>
-                <th className="py-4 px-4 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em] text-center w-16">Sexe</th>
+                <th className="py-4 px-4 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em] w-36">Né(e) le</th>
                 <th className="py-4 px-6 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em] w-24">Classe</th>
                 <th className="py-4 px-6 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em] w-32">Spécialité(s)</th>
                 <th className="py-4 px-6 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em] w-32">Prof Répétiteur</th>
                 <th className="py-4 px-6 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em]">Anonymat</th>
                 <th className="py-4 px-4 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em] text-center w-20">T.Temps</th>
+                <th className="py-4 px-4 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em] text-center w-16">PAP</th>
                 {!isLocked && <th className="py-4 px-6 text-[10px] font-bold text-slate-400 uppercase tracking-[0.15em] text-center w-16">Actions</th>}
               </tr>
             </thead>
@@ -333,16 +334,15 @@ export function Students({ db, updateDb, go }: SectionProps) {
                       placeholder="Prénom"
                     />
                   </td>
-                  <td className="py-4 px-4 text-center">
-                    <select 
-                      value={student.sexe}
+                  <td className="py-4 px-4">
+                    <input
+                      type="date"
+                      aria-label="Date de naissance"
+                      value={student.dateNaissance || ""}
                       disabled={isLocked}
-                      onChange={(e) => updateStudent(student.id, 'sexe', e.target.value)}
-                      className="text-xs font-bold text-slate-500 bg-slate-100 rounded-lg px-2 py-1 appearance-none cursor-pointer border-none focus:ring-1 focus:ring-indigo-500"
-                    >
-                      <option value="M">M</option>
-                      <option value="F">F</option>
-                    </select>
+                      onChange={(e) => updateStudent(student.id, 'dateNaissance', e.target.value || undefined)}
+                      className="text-xs text-slate-600 bg-slate-50 rounded-lg px-2 py-1 border-none focus:ring-1 focus:ring-indigo-500"
+                    />
                   </td>
                   <td className="py-4 px-6">
                     <input 
@@ -415,6 +415,16 @@ export function Students({ db, updateDb, go }: SectionProps) {
                         className="w-5 h-5 rounded-lg border-2 border-slate-200 text-indigo-600 focus:ring-indigo-500 cursor-pointer transition-all disabled:opacity-50"
                       />
                     </div>
+                  </td>
+                  <td className="py-4 px-4 text-center">
+                    <input
+                      type="checkbox"
+                      aria-label="PAP"
+                      checked={(student.labels || []).includes('PAP')}
+                      disabled={isLocked}
+                      onChange={(e) => updateStudent(student.id, 'labels', e.target.checked ? [...new Set([...(student.labels || []), 'PAP'])] : (student.labels || []).filter(l => l !== 'PAP'))}
+                      className="w-5 h-5 rounded-lg border-2 border-slate-200 text-indigo-600 cursor-pointer disabled:opacity-50"
+                    />
                   </td>
                   {!isLocked && (
                     <td className="py-4 px-6 text-center">

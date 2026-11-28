@@ -1,3 +1,5 @@
+import { PreflightBanner } from '../pilotage/PreflightBanner';
+import { drawImageFit } from '../../lib/pdfImage';
 import React, { useState } from 'react';
 import { DB } from '../../types';
 import { markGenerated } from '../../lib/reports';
@@ -11,9 +13,10 @@ import ReactQuill from 'react-quill-new';
 interface SectionProps {
   db: DB;
   updateDb: (updater: (prev: DB) => DB) => void;
+  go?: (section: string) => void;
 }
 
-export function ConvocStudents({ db, updateDb }: SectionProps) {
+export function ConvocStudents({ db, updateDb, go }: SectionProps) {
   const [levelFilter, setLevelFilter] = useState<'all' | '3' | '1' | 't'>('all');
 
   const handleInfoChange = (val: string) => {
@@ -142,7 +145,7 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
       pageAdded = true;
 
       if (db.config.logo) {
-        try { doc.addImage(db.config.logo, 'PNG', (pageWidth - 100) / 2, 10, 100, 15); } catch(e){}
+        try { drawImageFit(doc, db.config.logo, { x: (pageWidth - 100) / 2, y: 10, w: 100, h: 15 }, 'center', 'top'); } catch(e){}
       }
 
       doc.setFontSize(10);
@@ -196,7 +199,7 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
       const sigY = pageHeight - 45;
       doc.text(`Fait à ${db.config.city || "Djerba"}, le ${new Date().toLocaleDateString('fr-FR')}`, pageWidth - 15, sigY, { align: 'right' });
       if (db.config.signatureImage) {
-        try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 50, sigY + 5, 35, 18); } catch(e){}
+        try { drawImageFit(doc, db.config.signatureImage, { x: pageWidth - 50, y: sigY + 5, w: 35, h: 18 }, 'left', 'top'); } catch(e){}
       }
       doc.setFont("helvetica", "bold");
       doc.text(db.config.director.name, pageWidth - 15, sigY + 29, { align: 'right' });
@@ -260,7 +263,7 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
             if (db.config.logo) {
                 const logoW = 50;
                 const logoH = 8;
-                try { doc.addImage(db.config.logo, 'PNG', 15, 10, logoW, logoH); } catch(e){}
+                try { drawImageFit(doc, db.config.logo, { x: 15, y: 10, w: logoW, h: logoH }, 'left', 'top'); } catch(e){}
             }
 
             doc.setFontSize(14);
@@ -365,7 +368,7 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
             if (db.config.logo) {
                 const logoW = 50;
                 const logoH = 8;
-                try { doc.addImage(db.config.logo, 'PNG', rightStartX, 10, logoW, logoH); } catch(e){}
+                try { drawImageFit(doc, db.config.logo, { x: rightStartX, y: 10, w: logoW, h: logoH }, 'left', 'top'); } catch(e){}
             }
             doc.setFontSize(18);
             doc.setFont("helvetica", "bold");
@@ -460,7 +463,7 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
                 doc.setFont("helvetica", "bold");
                 doc.text(visaLabel, pageWidth - 45, sigFinalY, { align: 'center' });
                 if (db.config.signatureImage) {
-                    try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 65, sigFinalY + 2, 40, 20); } catch(e){}
+                    try { drawImageFit(doc, db.config.signatureImage, { x: pageWidth - 65, y: sigFinalY + 2, w: 40, h: 20 }, 'left', 'top'); } catch(e){}
                 }
                 doc.text(db.config.director.name, pageWidth - 45, sigFinalY + 30, { align: 'center' });
             }
@@ -590,7 +593,7 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
       if (db.config.logo) {
          const logoW = 80;
          const logoH = 12;
-         try { doc.addImage(db.config.logo, 'PNG', pageWidth/2 - logoW/2, 20, logoW, logoH); } catch(e){}
+         try { drawImageFit(doc, db.config.logo, { x: pageWidth/2 - logoW/2, y: 20, w: logoW, h: logoH }, 'center', 'top'); } catch(e){}
       }
 
       doc.setFontSize(12);
@@ -660,7 +663,7 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
       doc.setFont("helvetica", "bold");
       doc.text(db.config.director.civ, visaX, finalY, { align: 'center' });
       if (db.config.signatureImage) {
-          try { doc.addImage(db.config.signatureImage, 'PNG', visaX - 15, finalY + 2, 35, 18); } catch(e){}
+          try { drawImageFit(doc, db.config.signatureImage, { x: visaX - 15, y: finalY + 2, w: 35, h: 18 }, 'left', 'top'); } catch(e){}
       }
       doc.text(db.config.director.name, visaX, finalY + 25, { align: 'center' });
     });
@@ -682,7 +685,7 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
     if (db.config.logo) {
       const logoW = 80;
       const logoH = 12;
-      try { doc.addImage(db.config.logo, 'PNG', pageWidth/2 - logoW/2, 25, logoW, logoH); } catch(e){}
+      try { drawImageFit(doc, db.config.logo, { x: pageWidth/2 - logoW/2, y: 25, w: logoW, h: logoH }, 'center', 'top'); } catch(e){}
     }
 
     doc.setFontSize(14);
@@ -716,7 +719,7 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
     
     const sigY = pageHeight - 40;
     if (db.config.signatureImage) {
-        try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 55, sigY, 35, 18); } catch(e){}
+        try { drawImageFit(doc, db.config.signatureImage, { x: pageWidth - 55, y: sigY, w: 35, h: 18 }, 'left', 'top'); } catch(e){}
     }
     
     doc.setFont("helvetica", "bold");
@@ -729,6 +732,7 @@ export function ConvocStudents({ db, updateDb }: SectionProps) {
 
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-300">
+      <PreflightBanner db={db} go={go} />
       <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-100">
         <div className="flex items-center gap-4 mb-8 pb-6 border-b border-slate-50">
           <div className="p-3 bg-indigo-50 rounded-2xl text-indigo-600">

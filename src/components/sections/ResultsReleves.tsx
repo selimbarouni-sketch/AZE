@@ -1,3 +1,4 @@
+import { drawImageFit } from '../../lib/pdfImage';
 import React from 'react';
 import { DB, Student } from '../../types';
 import { FileText, Printer, FolderOpen, AlertCircle } from 'lucide-react';
@@ -51,7 +52,7 @@ export function ResultsReleves({ db }: SectionProps) {
       if (db.config.logo) {
           const logoW = 100;
           const logoH = 15;
-          try { doc.addImage(db.config.logo, 'PNG', (pageWidth - logoW) / 2, 10, logoW, logoH); } catch(e){}
+          try { drawImageFit(doc, db.config.logo, { x: (pageWidth - logoW) / 2, y: 10, w: logoW, h: logoH }, 'center', 'top'); } catch(e){}
       }
       doc.setFontSize(10);
       doc.setFont("helvetica", "normal");
@@ -131,7 +132,7 @@ export function ResultsReleves({ db }: SectionProps) {
       
       const sigY = pageHeight - 35;
       if (db.config.signatureImage) {
-          try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 50, sigY, 30, 15); } catch(e){}
+          try { drawImageFit(doc, db.config.signatureImage, { x: pageWidth - 50, y: sigY, w: 30, h: 15 }, 'left', 'top'); } catch(e){}
       }
       doc.setFont("helvetica", "bold");
       doc.text(db.config.director.name, pageWidth - 20, sigY + 20, { align: 'right' });
@@ -160,7 +161,7 @@ export function ResultsReleves({ db }: SectionProps) {
       if (db.config.logo) {
           const logoW = 100;
           const logoH = 15;
-          try { doc.addImage(db.config.logo, 'PNG', (pageWidth - logoW) / 2, 30, logoW, logoH); } catch(e){}
+          try { drawImageFit(doc, db.config.logo, { x: (pageWidth - logoW) / 2, y: 30, w: logoW, h: logoH }, 'center', 'top'); } catch(e){}
       }
 
       doc.setFontSize(16);
@@ -189,7 +190,7 @@ export function ResultsReleves({ db }: SectionProps) {
       // Signature
       const sigY = pageHeight - 40;
       if (db.config.signatureImage) {
-          try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth/2 - 20, sigY - 20, 40, 20); } catch(e){}
+          try { drawImageFit(doc, db.config.signatureImage, { x: pageWidth/2 - 20, y: sigY - 20, w: 40, h: 20 }, 'center', 'top'); } catch(e){}
       }
       doc.setFontSize(11);
       doc.setFont("helvetica", "bold");

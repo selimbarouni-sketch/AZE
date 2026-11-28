@@ -9,6 +9,7 @@ import { ExamDataset, Student } from '../types';
 import { PlanningContext, teacherName } from './context';
 import { candidateWindows, fmtHHMM, roomIndex, seatFor, timeToMinSafe } from './enrollment';
 import { teacherDuties } from './surveillance';
+import { ORAL_LABELS, groupedDuties, oralDuties, studentOralPassages } from './oralDuties';
 import { parseKey } from './planningKeys';
 
 export interface Fingerprints { students: Record<string, string>; teachers: Record<string, string> }
@@ -38,6 +39,10 @@ export function studentConvocation(ctx: PlanningContext, student: Student): Conv
       lines.push({ epreuve: `Oral (${ctx.oralConfig!.type})`, date: s.date, debut: fmtHHMM(timeToMinSafe(s.start) - (ctx.oralConfig!.durationPrep || 0)), fin: s.end, salle: j.room || j.name });
     }
   }));
+  // Oraux par examen (EAF, DNB) : l'heure de convocation est l'heure d'accueil quand elle existe
+  studentOralPassages(ctx.orals, student.id).forEach(p => lines.push({
+    epreuve: ORAL_LABELS[p.kind], date: p.date, debut: fmtHHMM(p.accueil ?? p.start), fin: fmtHHMM(p.end), salle: p.room || 'À définir',
+  }));
   return lines.sort((a, b) => a.date.localeCompare(b.date) || a.debut.localeCompare(b.debut));
 }
 
@@ -55,6 +60,10 @@ export function teacherConvocation(ctx: PlanningContext, name: string): Convocat
     });
     byDate.forEach((w, date) => lines.push({ epreuve: `Jury ${j.name}`, date, debut: fmtHHMM(w.start), fin: fmtHHMM(w.end), salle: j.room }));
   });
+  // Oraux par examen : une ligne par oral, journée et salle
+  groupedDuties(oralDuties(ctx.orals), name).forEach(g => lines.push({
+    epreuve: `Jury ${ORAL_LABELS[g.kind]} (${g.count} passage${g.count > 1 ? 's' : ''})`, date: g.date, debut: fmtHHMM(g.start), fin: fmtHHMM(g.end), salle: g.room,
+  }));
   return lines.sort((a, b) => a.date.localeCompare(b.date) || a.debut.localeCompare(b.debut));
 }
 
@@ -130,5 +139,8 @@ export function diffDatasets(a: ExamDataset, b: ExamDataset): Change[] {
 
   const oral = (d: ExamDataset) => JSON.stringify((d.oralConfig?.juries || []).map(j => [j.name, j.room, j.teachers, j.slots]));
   if (oral(a) !== oral(b)) changes.push({ kind: 'oral', major: true, label: 'Planning des oraux modifié' });
+  (['stage', 'eaf', 'dnb'] as const).forEach(k => {
+    if (JSON.stringify(a.orals?.[k] || null) !== JSON.stringify(b.orals?.[k] || null)) changes.push({ kind: 'oral', major: true, label: `${ORAL_LABELS[k]} modifié` });
+  });
   return changes;
 }

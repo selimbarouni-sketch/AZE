@@ -6,6 +6,7 @@
  * caractères à empattement, filets fins, tableaux paginés (l'en-tête des colonnes est répété,
  * aucune liste ne déborde), pied de page avec pagination. Tout provient des données de la base.
  */
+import { drawImageFit } from './pdfImage';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { DB, Exam, Student } from '../types';
@@ -45,9 +46,9 @@ function newDoc(db: DB): Ctx {
 function header(c: Ctx, title: string, subtitle?: string) {
   const { doc, db, w } = c;
   let x = M;
-  if (db.config.logo) {
-    try { doc.addImage(db.config.logo, M, 10, 18, 18); x = M + 23; } catch { /* logo illisible : ignoré */ }
-  }
+  // Logo : boîte maximale de 48 × 16 mm, proportions réelles conservées (jamais étiré)
+  const logo = drawImageFit(doc, db.config.logo, { x: M, y: 10, w: 48, h: 16 }, 'left');
+  if (logo) x = logo.x + logo.w + 5;
   doc.setTextColor(...NAVY);
   doc.setFont('times', 'bold');
   // Nom de l'établissement sur une seule ligne : la taille s'adapte à la largeur disponible
@@ -106,7 +107,7 @@ function directorSignature(c: Ctx, y: number, right = true) {
   doc.setFont('helvetica', 'normal');
   if (db.config.director?.name) doc.text(db.config.director.name, x, y + 11);
   if (db.config.signatureImage) {
-    try { doc.addImage(db.config.signatureImage, x, y + 13, 34, 17); } catch { /* signature illisible */ }
+    drawImageFit(doc, db.config.signatureImage, { x, y: y + 13, w: 34, h: 17 }, 'left', 'top');
   }
 }
 
@@ -335,7 +336,7 @@ export function proceVerbaux(db: DB, filter: PvFilter, filename: string) {
       c.doc.text('Date et signature', M + boxW + 9, y + 36);
       c.doc.setTextColor(...INK);
       if (db.config.signatureImage) {
-        try { c.doc.addImage(db.config.signatureImage, M + boxW + 9, y + 14, 30, 15); } catch { /* signature illisible */ }
+        drawImageFit(c.doc, db.config.signatureImage, { x: M + boxW + 9, y: y + 14, w: 30, h: 15 }, 'left', 'top');
       }
     });
   });

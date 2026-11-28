@@ -1,3 +1,4 @@
+import { drawImageFit } from '../../lib/pdfImage';
 import React, { useState, useMemo } from 'react';
 import { DB, Teacher, Exam, Slot } from '../../types';
 import { Calendar, HelpCircle, UserCheck, Trash2, FileText, LayoutGrid, Wand2, AlertTriangle, Printer, Search, Lock, Unlock } from 'lucide-react';
@@ -224,9 +225,9 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
         const logoW = format === 'a3' ? 100 : 60;
         const logoH = logoW * (91 / 604);
         try { 
-          doc.addImage(db.config.logo, 'JPEG', 15, 8, logoW, logoH); 
+          drawImageFit(doc, db.config.logo, { x: 15, y: 8, w: logoW, h: logoH }, 'left', 'top'); 
         } catch(e){
-          try { doc.addImage(db.config.logo, 'PNG', 15, 8, logoW, logoH); } catch(e2){}
+          try { drawImageFit(doc, db.config.logo, { x: 15, y: 8, w: logoW, h: logoH }, 'left', 'top'); } catch(e2){}
         }
       }
 
@@ -514,7 +515,7 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
     if (db.config.logo) {
       const logoW = 100;
       const logoH = 15; // Exact 604x91
-      try { doc.addImage(db.config.logo, 'PNG', (pageWidth - logoW) / 2, 10, logoW, logoH); } catch(e){}
+      try { drawImageFit(doc, db.config.logo, { x: (pageWidth - logoW) / 2, y: 10, w: logoW, h: logoH }, 'center', 'top'); } catch(e){}
     }
 
     doc.setFontSize(20);
@@ -560,7 +561,7 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
 
     const pageHeight = doc.internal.pageSize.getHeight();
     if (db.config.signatureImage) {
-      try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 60, pageHeight - 50, 40, 20); } catch(e){}
+      try { drawImageFit(doc, db.config.signatureImage, { x: pageWidth - 60, y: pageHeight - 50, w: 40, h: 20 }, 'left', 'top'); } catch(e){}
     }
     doc.setFontSize(10);
     doc.setFont("helvetica", "bold");
@@ -582,7 +583,7 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
           if (db.config.logo) {
               const logoW = 100;
               const logoH = 15;
-              try { doc.addImage(db.config.logo, 'PNG', (pageWidth - logoW) / 2, 10, logoW, logoH); } catch(e){}
+              try { drawImageFit(doc, db.config.logo, { x: (pageWidth - logoW) / 2, y: 10, w: logoW, h: logoH }, 'center', 'top'); } catch(e){}
           }
 
           doc.setFontSize(22);
@@ -641,7 +642,7 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
 
           // Signature
           if (db.config.signatureImage) {
-            try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 55, pageHeight - 45, 40, 20); } catch(e){}
+            try { drawImageFit(doc, db.config.signatureImage, { x: pageWidth - 55, y: pageHeight - 45, w: 40, h: 20 }, 'left', 'top'); } catch(e){}
           }
           doc.setFontSize(10);
           doc.setFont("helvetica", "bold");

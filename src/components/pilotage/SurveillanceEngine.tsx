@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Wand2, Scale, Lock, Unlock, Download, Printer, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { PageProps, Page, Card, Stat, Badge, Button, Field, DataTable, inputCls, hours, frDate } from './ui';
 import { contextFromDb, teacherName } from '../../domain/context';
-import { SurveillanceResult, buildNeeds, buildReport, generateSurveillance, keyWindow, teacherDuties } from '../../domain/surveillance';
+import { SurveillanceResult, buildNeeds, buildReport, generateSurveillance, keyWindow, teacherDuties, weekdayName } from '../../domain/surveillance';
 import { fmtMin } from '../../domain/enrollment';
 import { can, isFrozen, isReadOnly, withAudit } from '../../domain/store';
 import { exportXlsx, pdfTable } from '../../lib/reports';
@@ -14,7 +14,7 @@ export function SurveillanceEngine({ db, updateDb }: PageProps) {
   const needs = useMemo(() => buildNeeds(ctx, ctx), [ctx]);
   const current = useMemo(() => buildReport(ctx, db.planning, needs), [ctx, db.planning, needs]);
   const [proposal, setProposal] = useState<SurveillanceResult | null>(null);
-  const [unav, setUnav] = useState({ teacher: '', date: '', start: '08:00', end: '12:00', motif: '' });
+  const [unav, setUnav] = useState({ teacher: '', date: '', start: '08:00', end: '12:00', motif: '', weekday: '' });
   const report = proposal?.report || current;
   const readOnly = isReadOnly(db.session) || !can(role, 'generer');
 
@@ -37,10 +37,29 @@ export function SurveillanceEngine({ db, updateDb }: PageProps) {
 
   const addUnav = () => {
     const t = db.teachers.find(x => String(x.id) === unav.teacher);
-    if (!t || !unav.date || unav.end <= unav.start) return alert('Choisissez un enseignant, une date et une plage horaire valide.');
-    updateTeacher(t.id, { unavailabilitySlots: [...(t.unavailabilitySlots || []), { date: unav.date, start: unav.start, end: unav.end, motif: unav.motif }] });
-    updateDb(prev => withAudit(prev, 'Indisponibilité ajoutée', `${teacherName(t)} le ${unav.date} ${unav.start}-${unav.end}`));
+    if (!t || (!unav.date && unav.weekday === '') || unav.end <= unav.start) return alert('Choisissez un enseignant, une date (ou un jour de la semaine) et une plage horaire valide.');
+    if (unav.date) {
+      updateTeacher(t.id, { unavailabilitySlots: [...(t.unavailabilitySlots || []), { date: unav.date, start: unav.start, end: unav.end, motif: unav.motif }] });
+      updateDb(prev => withAudit(prev, 'Indisponibilité ajoutée', `${teacherName(t)} le ${unav.date} ${unav.start}-${unav.end}`));
+    } else {
+      updateTeacher(t.id, { weeklyUnavailability: [...(t.weeklyUnavailability || []), { weekday: Number(unav.weekday), start: unav.start, end: unav.end, label: unav.motif || undefined }] });
+      updateDb(prev => withAudit(prev, 'Indisponibilité récurrente ajoutée', `${teacherName(t)} chaque ${weekdayName(Number(unav.weekday))} ${unav.start}-${unav.end}`));
+    }
   };
+
+  // Récapitulatif des heures : moyenne, écart-type, écart à la moyenne de chacun
+  const eligible = report.perTeacher.filter(r => db.teachers.some(t => teacherName(t) === r.name && !t.excludeFromAutoPlanning));
+  const totals = eligible.map(r => r.minutes + r.volantMinutes);
+  const mean = totals.length ? totals.reduce((a, b) => a + b, 0) / totals.length : 0;
+  const stdev = totals.length ? Math.sqrt(totals.reduce((a, b) => a + (b - mean) ** 2, 0) / totals.length) : 0;
+  const recapRows = [...report.perTeacher].sort((a, b) => (b.minutes + b.volantMinutes) - (a.minutes + a.volantMinutes) || a.name.localeCompare(b.name));
+  const exportRecap = () => pdfTable(db, 'Récapitulatif des heures de surveillance', ['Enseignant', 'Discipline', 'Surveillances', 'Heures en salle', 'Volants', 'Total', 'Écart à la moyenne'],
+    recapRows.map(r => {
+      const t = db.teachers.find(x => teacherName(x) === r.name);
+      const tot = r.minutes + r.volantMinutes;
+      return [r.name, t?.matiere || '', r.count, hours(r.minutes), r.volants ? `${r.volants} (${hours(r.volantMinutes)})` : '–', hours(tot), `${tot - mean >= 0 ? '+' : '−'}${hours(Math.abs(tot - mean))}`];
+    }),
+    { filename: `Recapitulatif_heures_${db.uiState.activeDataset}.pdf`, subtitle: `Moyenne ${hours(mean)} – écart-type ${hours(stdev)} – min ${hours(report.minMinutes)} / max ${hours(report.maxMinutes)}` });
 
   const needsByKey = new Map(needs.map(n => [n.key, n]));
   const rowsFor = (planning: Record<string, string>) => Object.entries(planning).filter(([, v]) => v).map(([k, v]) => {
@@ -88,11 +107,8 @@ export function SurveillanceEngine({ db, updateDb }: PageProps) {
           <Field label="Pause minimale entre deux surveillances (min)">
             <input type="number" min={0} className={inputCls} value={db.config.minBreakBetweenSurv ?? 0} disabled={readOnly} onChange={e => updateDb(p => ({ ...p, config: { ...p.config, minBreakBetweenSurv: Math.max(0, Number(e.target.value) || 0) } }))} />
           </Field>
-          <Field label="Règle de discipline">
-            <label className="flex items-center gap-2 text-sm mt-2">
-              <input type="checkbox" checked={db.config.ruleNoOwnSubject !== false} disabled={readOnly} onChange={e => updateDb(p => ({ ...p, config: { ...p.config, ruleNoOwnSubject: e.target.checked } }))} />
-              Ne pas surveiller une épreuve de sa discipline
-            </label>
+          <Field label="Règles toujours appliquées">
+            <p className="text-xs text-slate-600 mt-1">Jamais une épreuve de sa propre discipline (en spécialité : discipline des élèves de la salle), jamais pendant une indisponibilité, jamais deux endroits à la fois (surveillances et jurys d'oral).</p>
           </Field>
         </div>
         <div className="flex flex-wrap gap-2 mt-5">
@@ -103,6 +119,7 @@ export function SurveillanceEngine({ db, updateDb }: PageProps) {
           <Button disabled={readOnly} variant="ghost" onClick={() => lockAll(false)}><Unlock size={14} />Tout déverrouiller</Button>
         </div>
         <p className="text-xs text-slate-500 mt-2">« Générer » complète les postes vacants sans toucher aux affectations existantes. « Rééquilibrer » recalcule toutes les affectations non verrouillées. Rien n'est appliqué avant votre validation.</p>
+        <p className="text-xs text-slate-500 mt-1">Algorithme : affectation gloutonne des postes du plus contraint au moins contraint (enseignant le moins chargé), puis amélioration locale par déplacements et échanges de postes entre enseignants tant que l'écart d'heures diminue, chaque mouvement étant revérifié contre toutes les règles.</p>
       </Card>
 
       {proposal && (
@@ -135,6 +152,23 @@ export function SurveillanceEngine({ db, updateDb }: PageProps) {
         </Card>
       )}
 
+      <Card title="Récapitulatif des heures par professeur" actions={<Button variant="secondary" onClick={exportRecap}><Printer size={16} />Récapitulatif (PDF)</Button>}>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
+          <Stat label="Moyenne" value={hours(mean)} hint={`${eligible.length} enseignant(s) mobilisables`} />
+          <Stat label="Écart-type" value={hours(stdev)} tone={stdev <= 60 ? 'good' : stdev <= 120 ? 'warn' : 'bad'} hint="plus il est faible, plus la charge est équilibrée" />
+          <Stat label="Minimum" value={hours(report.minMinutes)} />
+          <Stat label="Maximum" value={hours(report.maxMinutes)} />
+        </div>
+        <DataTable rows={recapRows} search={t => t.name} pageSize={40}
+          columns={[
+            { key: 'n', label: 'Enseignant', render: r => <span className="font-semibold">{r.name}</span>, sort: r => r.name },
+            { key: 'd', label: 'Discipline', render: r => db.teachers.find(x => teacherName(x) === r.name)?.matiere || '–' },
+            { key: 't', label: 'Total', render: r => <strong>{hours(r.minutes + r.volantMinutes)}</strong>, sort: r => r.minutes + r.volantMinutes },
+            { key: 'e', label: 'Écart à la moyenne', render: r => { const d = r.minutes + r.volantMinutes - mean; return <span className={Math.abs(d) > 90 ? 'text-amber-700 font-semibold' : 'text-slate-600'}>{d >= 0 ? '+' : '−'}{hours(Math.abs(d))}</span>; }, sort: r => r.minutes + r.volantMinutes - mean },
+            { key: 'b', label: 'Répartition', render: r => { const max = Math.max(1, report.maxMinutes); return <div className="h-2 w-40 bg-slate-100 rounded"><div className="h-2 bg-indigo-500 rounded" style={{ width: `${Math.round((r.minutes + r.volantMinutes) / max * 100)}%` }} /></div>; } },
+          ]} />
+      </Card>
+
       <Card title="Charge par enseignant">
         <DataTable rows={report.perTeacher} search={t => t.name} pageSize={30}
           columns={[
@@ -150,7 +184,12 @@ export function SurveillanceEngine({ db, updateDb }: PageProps) {
       <Card title="Indisponibilités ponctuelles">
         <div className="grid sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
           <Field label="Enseignant"><select className={inputCls} value={unav.teacher} onChange={e => setUnav({ ...unav, teacher: e.target.value })}><option value="">Choisir…</option>{[...db.teachers].sort((a, b) => teacherName(a).localeCompare(teacherName(b))).map(t => <option key={t.id} value={String(t.id)}>{teacherName(t)}</option>)}</select></Field>
-          <Field label="Date"><input type="date" className={inputCls} value={unav.date} onChange={e => setUnav({ ...unav, date: e.target.value })} /></Field>
+          <Field label="Date (ou jour récurrent)">
+            <input type="date" className={inputCls} value={unav.date} onChange={e => setUnav({ ...unav, date: e.target.value, weekday: e.target.value ? '' : unav.weekday })} />
+            <select aria-label="Jour récurrent" className={inputCls + ' mt-1'} value={unav.weekday} onChange={e => setUnav({ ...unav, weekday: e.target.value, date: e.target.value ? '' : unav.date })}>
+              <option value="">— ou chaque…</option>{[1, 2, 3, 4, 5, 6].map(d => <option key={d} value={d}>{weekdayName(d)}</option>)}
+            </select>
+          </Field>
           <Field label="De"><input type="time" className={inputCls} value={unav.start} onChange={e => setUnav({ ...unav, start: e.target.value })} /></Field>
           <Field label="À"><input type="time" className={inputCls} value={unav.end} onChange={e => setUnav({ ...unav, end: e.target.value })} /></Field>
           <Field label="Motif"><input className={inputCls} value={unav.motif} onChange={e => setUnav({ ...unav, motif: e.target.value })} /></Field>
@@ -162,6 +201,13 @@ export function SurveillanceEngine({ db, updateDb }: PageProps) {
               <span className="font-semibold">{teacherName(t)}</span><span>{frDate(u.date)} {u.start}-{u.end}</span><span className="text-slate-500">{u.motif}</span>
               <span className="flex-1" />
               {!readOnly && <Button variant="ghost" onClick={() => updateTeacher(t.id, { unavailabilitySlots: (t.unavailabilitySlots || []).filter((_, j) => j !== i) })}>Retirer</Button>}
+            </li>
+          )))}
+          {db.teachers.flatMap(t => (t.weeklyUnavailability || []).map((u, i) => (
+            <li key={`${t.id}-w${i}`} className="py-1.5 flex items-center gap-3">
+              <span className="font-semibold">{teacherName(t)}</span><span>chaque {weekdayName(u.weekday)} {u.start === '00:00' && u.end >= '23:59' ? '(journée)' : `${u.start}-${u.end}`}</span><span className="text-slate-500">{u.label}</span>
+              <span className="flex-1" />
+              {!readOnly && <Button variant="ghost" onClick={() => updateTeacher(t.id, { weeklyUnavailability: (t.weeklyUnavailability || []).filter((_, j) => j !== i) })}>Retirer</Button>}
             </li>
           )))}
         </ul>

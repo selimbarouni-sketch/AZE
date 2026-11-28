@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { classOf, exam, student, teacher } from './fixtures';
 import { generateDaySlots, moveOralCandidate, scheduleOrals, DEFAULT_ORAL_RULES } from '../src/domain/orals';
-import { applyImportPlan, autoMap, buildImportPlan, detectHeaderRow, parseCsv, parseSlots } from '../src/domain/imports';
+import { FIELDS, applyImportPlan, autoMap, buildImportPlan, detectHeaderRow, parseCsv, parseSlots } from '../src/domain/imports';
 import { migrateDb, switchDataset, emptyDataset, pickDataset } from '../src/domain/store';
 import { OralConfig, Student, DB } from '../src/types';
 
@@ -114,7 +114,7 @@ describe('Scénario 11 – Import avec doublons et colonnes manquantes', () => {
     const existing: Student[] = [{ id: 'keep', nom: 'DUPONT', prenom: 'Marie', classe: '3A', sexe: 'F', tt: false, grades: { maths: 12 } }, { id: 'other', nom: 'ZED', prenom: 'Z', classe: '3C', sexe: 'M', tt: false, grades: {} }];
     const rows = parseCsv('Nom;Prénom;Classe;Tiers-temps\nDupont;Marie;3A;oui\nNouveau;Né;3B;\n');
     const plan = buildImportPlan('eleves', rows.slice(1), autoMap('eleves', rows[0]), existing);
-    expect(plan.rows[0]).toMatchObject({ status: 'mise_a_jour', matchId: 'keep', changes: ['Tiers-temps : false → true'] });
+    expect(plan.rows[0]).toMatchObject({ status: 'mise_a_jour', matchId: 'keep', changes: ['Tiers-temps (facultatif) : non → oui'] });
     const noUpdate = applyImportPlan('eleves', existing, plan, false);
     expect(noUpdate).toMatchObject({ added: 1, updated: 0, skipped: 1 });
     expect(noUpdate.items.find(s => s.id === 'keep')!.tt).toBe(false);
@@ -137,16 +137,17 @@ describe('Scénario 11 – Import avec doublons et colonnes manquantes', () => {
     expect(tp.rows[0].record.unavailabilitySlots).toEqual([{ date: '2026-05-12', start: '14:00', end: '17:00' }]);
   });
 
-  it('salles : capacité et type', () => {
-    const rows = parseCsv('Salle;Capacité;Type\n101;24;standard\nCDI;8;tiers-temps\nX;-3;\n');
-    const plan = buildImportPlan('salles', rows.slice(1), autoMap('salles', rows[0]), []);
-    expect(plan.rows[1].record).toMatchObject({ nom: 'CDI', capacite: 8, isTT: true });
-    expect(plan.rows[2].errors).toEqual(['Capacité invalide : « -3 »']);
+  it('les salles ne s\'importent pas (création manuelle uniquement)', () => {
+    expect(Object.keys(FIELDS)).toEqual(['eleves', 'enseignants', 'stage']);
   });
 
   it('plages horaires', () => {
-    expect(parseSlots('2026-05-11 08:00-12:00 ; 12/05/2026')).toEqual({ slots: [{ date: '2026-05-11', start: '08:00', end: '12:00' }, { date: '2026-05-12', start: '00:00', end: '23:59' }], errors: [] });
-    expect(parseSlots('lundi matin').errors).toHaveLength(1);
+    expect(parseSlots('2026-05-11 08:00-12:00 ; 12/05/2026')).toEqual({ slots: [{ date: '2026-05-11', start: '08:00', end: '12:00' }, { date: '2026-05-12', start: '00:00', end: '23:59' }], weekly: [], errors: [] });
+    expect(parseSlots('lundi matin ; vendredi 14h-17h, mercredi')).toEqual({ slots: [], weekly: [
+      { weekday: 1, start: '07:00', end: '12:30' }, { weekday: 5, start: '14:00', end: '17:00' }, { weekday: 3, start: '00:00', end: '23:59' },
+    ], errors: [] });
+    expect(parseSlots('19/05/2026 après-midi').slots).toEqual([{ date: '2026-05-19', start: '12:30', end: '19:00' }]);
+    expect(parseSlots('bientôt').errors).toHaveLength(1);
   });
 });
 
@@ -162,7 +163,7 @@ describe('Sessions et migration', () => {
 
   it('migre sans perte : identifiants d\'épreuves, clés de volants, exclusions historiques', () => {
     const { db, notes } = migrateDb(legacy());
-    expect(db.schemaVersion).toBe(4);
+    expect(db.schemaVersion).toBe(5);
     expect(Object.values(db.datasets).every(d => d.session?.status === 'preparation')).toBe(true);
     expect(db.exams[0].id).toBeTruthy();
     expect(db.planning).toEqual({ '0_VOLANT_std_0_1': 'B Y', '0_101_std_0_0': 'B Y' });
@@ -194,7 +195,7 @@ describe('Schéma 3', () => {
     const back: any = { ...v2, schemaVersion: 2, session: { ...v2.session, status: 'brouillon' } };
     back.datasets = { 'DNB Blanc': { ...v2.datasets['DNB Blanc'], session: { ...v2.datasets['DNB Blanc'].session, status: 'brouillon' } } };
     const { db } = migrateDb(back);
-    expect(db.schemaVersion).toBe(4);
+    expect(db.schemaVersion).toBe(5);
     expect(db.session?.status).toBe('preparation');
     expect(db.datasets['DNB Blanc'].session?.status).toBe('preparation');
   });

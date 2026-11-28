@@ -2,11 +2,28 @@ import React, { useMemo, useState } from 'react';
 import * as XLSX from 'xlsx';
 import { Upload, Download, CheckCircle2 } from 'lucide-react';
 import { PageProps, Page, Card, Badge, Button, Field, DataTable, inputCls } from './ui';
-import { Entity, FIELDS, Mapping, TEMPLATES, applyImportPlan, autoMap, buildImportPlan, detectHeaderRow, parseCsv, ImportRow } from '../../domain/imports';
+import { Entity, Mapping, applyImportPlan, autoMap, buildImportPlan, detectHeaderRow, fieldsFor, parseCsv, ImportRow, templateFor, frDateShort } from '../../domain/imports';
+import { Niveau, NIVEAU_LABELS, levelOf } from '../../domain/enrollment';
+import { DEFAULT_STAGE } from '../../domain/oralDuties';
 import { can, withAudit } from '../../domain/store';
 import { exportXlsx } from '../../lib/reports';
+import { DB } from '../../types';
 
-const ENTITY_LABELS: Record<Entity, string> = { eleves: 'Candidats (session active)', enseignants: 'Enseignants', salles: 'Salles' };
+/** Onglets d'import : un par niveau (jamais mélangés), les professeurs, la liste de l'oral de stage. */
+type Target = '3e' | '1re' | 'Tle' | 'enseignants' | 'stage';
+const TARGETS: { id: Target; label: string; hint: string }[] = [
+  { id: '3e', label: 'Élèves de 3e (DNB)', hint: 'Nom, Prénom, Né(e) le, Classe, PAP (oui/non).' },
+  { id: '1re', label: 'Élèves de Première (EAF)', hint: 'Nom, Prénom, Né(e) le, Classe, PAP (oui/non).' },
+  { id: 'Tle', label: 'Élèves de Terminale (bac)', hint: 'Nom, Prénom, Né(e) le, Classe, PAP (oui/non), Spécialité 1, Spécialité 2.' },
+  { id: 'enseignants', label: 'Professeurs', hint: 'Civilité, Nom, Prénom, Discipline, Indisponibilités de surveillance (« lundi matin ; 19/05/2026 14:00-17:00 »).' },
+  { id: 'stage', label: 'Oral de stage (3e)', hint: 'Nom, Prénom, Classe (3e uniquement), Intitulé du stage.' },
+];
+const entityOf = (t: Target): Entity => (t === 'enseignants' ? 'enseignants' : t === 'stage' ? 'stage' : 'eleves');
+const niveauOf = (t: Target): Niveau | undefined => (t === '3e' || t === '1re' || t === 'Tle' ? t : undefined);
+
+/** Cible choisie depuis un autre écran (ex. « Importer la liste » de l'oral de stage). */
+export const IMPORT_TARGET_KEY = 'import-target';
+
 const STATUS: Record<ImportRow['status'], { label: string; tone: 'good' | 'info' | 'neutral' | 'bad' | 'warn' }> = {
   nouveau: { label: 'Nouveau', tone: 'good' },
   mise_a_jour: { label: 'Modifié', tone: 'info' },
@@ -24,26 +41,41 @@ async function readFile(file: File): Promise<unknown[][]> {
     if (text.includes('�')) text = new TextDecoder('windows-1252').decode(buf);
     return parseCsv(text);
   }
-  if (name.endsWith('.pdf')) throw new Error("L'import PDF n'est pas disponible : exportez la liste depuis Pronote / l'ENT au format CSV ou Excel.");
-  const wb = XLSX.read(new Uint8Array(await file.arrayBuffer()), { type: 'array', cellDates: false });
+  if (name.endsWith('.pdf')) throw new Error("L'import PDF n'est pas disponible ici : exportez la liste depuis Pronote / l'ENT au format CSV ou Excel. (Les emplois du temps PDF des professeurs s'importent dans Oraux > Oral de stage.)");
+  // Dates Excel lues au format français (JJ/MM/AAAA) et non au format américain par défaut
+  const wb = XLSX.read(new Uint8Array(await file.arrayBuffer()), { type: 'array', cellDates: false, dateNF: 'dd/mm/yyyy' });
   const ws = wb.Sheets[wb.SheetNames[0]];
-  return XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: false }) as unknown[][];
+  return XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: false, dateNF: 'dd/mm/yyyy' }) as unknown[][];
 }
 
+/** Enregistrements comparés : pour les élèves, uniquement ceux du niveau importé (jamais d'homonyme d'un autre niveau). */
+const existingFor = (db: DB, t: Target) =>
+  t === 'enseignants' ? db.teachers : t === 'stage' ? (db.orals?.stage?.candidates || []) : db.students.filter(s => levelOf(s.classe) === t);
+
 export function ImportWizard({ db, updateDb }: PageProps) {
-  const [entity, setEntity] = useState<Entity>('eleves');
+  const [target, setTarget] = useState<Target>(() => {
+    try {
+      const t = sessionStorage.getItem(IMPORT_TARGET_KEY) as Target | null;
+      sessionStorage.removeItem(IMPORT_TARGET_KEY);
+      if (t && TARGETS.some(x => x.id === t)) return t;
+    } catch { /* stockage indisponible */ }
+    return '3e';
+  });
+  const entity = entityOf(target);
+  const niveau = niveauOf(target);
   const [fileName, setFileName] = useState('');
   const [rows, setRows] = useState<unknown[][]>([]);
   const [headerRow, setHeaderRow] = useState(0);
   const [mapping, setMapping] = useState<Mapping>({});
-  const [update, setUpdate] = useState(false);
+  const [update, setUpdate] = useState(true);
   const [error, setError] = useState('');
   const [done, setDone] = useState('');
   const [filter, setFilter] = useState<ImportRow['status'] | ''>('');
 
-  const existing = entity === 'eleves' ? db.students : entity === 'enseignants' ? db.teachers : db.rooms;
+  const existing = existingFor(db, target);
+  const fields = fieldsFor(entity, niveau);
   const headers = rows[headerRow] || [];
-  const plan = useMemo(() => rows.length ? buildImportPlan(entity, rows.slice(headerRow + 1), mapping, existing as any, db.exams, headerRow + 2) : null, [rows, headerRow, mapping, entity, existing, db.exams]);
+  const plan = useMemo(() => rows.length ? buildImportPlan(entity, rows.slice(headerRow + 1), mapping, existing as any, db.exams, headerRow + 2, niveau) : null, [rows, headerRow, mapping, entity, existing, db.exams, niveau]);
 
   const onFile = async (f?: File) => {
     setError(''); setDone('');
@@ -52,56 +84,75 @@ export function ImportWizard({ db, updateDb }: PageProps) {
     try {
       const r = await readFile(f);
       if (!r.length) throw new Error('Le fichier est vide.');
-      const h = detectHeaderRow(entity, r);
-      setRows(r); setHeaderRow(h); setMapping(autoMap(entity, r[h])); setFileName(f.name);
+      const h = detectHeaderRow(entity, r, niveau);
+      setRows(r); setHeaderRow(h); setMapping(autoMap(entity, r[h], niveau)); setFileName(f.name);
     } catch (e: any) {
       setError(e?.message || 'Lecture impossible.');
       setRows([]);
     }
   };
 
-  const changeEntity = (e: Entity) => { setEntity(e); setRows([]); setFileName(''); setDone(''); };
+  const changeTarget = (t: Target) => { setTarget(t); setRows([]); setFileName(''); setDone(''); setFilter(''); };
 
   const apply = () => {
     if (!plan) return;
     const res = applyImportPlan(entity, existing as any[], plan, update);
-    if (!confirm(`Appliquer l'import ?\n\n${res.added} ajout(s), ${res.updated} mise(s) à jour, ${res.skipped} ligne(s) ignorée(s).\nAucune donnée existante n'est supprimée.`)) return;
+    const label = TARGETS.find(t => t.id === target)!.label;
+    if (!confirm(`Appliquer l'import « ${label} » ?\n\n${res.added} ajout(s), ${res.updated} mise(s) à jour, ${res.skipped} ligne(s) ignorée(s).\nAucune donnée existante n'est supprimée.`)) return;
     updateDb(prev => {
-      const key = entity === 'eleves' ? 'students' : entity === 'enseignants' ? 'teachers' : 'rooms';
+      const details = `${fileName} : ${res.added} ajout(s), ${res.updated} mise(s) à jour, ${res.skipped} ignorée(s), ${plan.counts.erreur} erreur(s)`;
+      if (target === 'stage') {
+        const stage = prev.orals?.stage || DEFAULT_STAGE;
+        const fresh = applyImportPlan('stage', stage.candidates, plan, update);
+        return withAudit({ ...prev, orals: { ...(prev.orals || {}), stage: { ...stage, candidates: fresh.items } } }, 'Import liste de l\'oral de stage', details);
+      }
+      const key = target === 'enseignants' ? 'teachers' : 'students';
       const fresh = applyImportPlan(entity, (prev as any)[key], plan, update);
-      return withAudit({ ...prev, [key]: fresh.items } as any, `Import ${ENTITY_LABELS[entity]}`, `${fileName} : ${fresh.added} ajout(s), ${fresh.updated} mise(s) à jour, ${fresh.skipped} ignorée(s), ${plan.counts.erreur} erreur(s)`);
+      return withAudit({ ...prev, [key]: fresh.items } as any, `Import ${label}`, details);
     });
     setDone(`${res.added} ajout(s), ${res.updated} mise(s) à jour, ${res.skipped} ligne(s) ignorée(s).`);
     setRows([]);
   };
 
-  const downloadReport = () => plan && exportXlsx(`Rapport_import_${entity}.xlsx`, [{
+  const downloadReport = () => plan && exportXlsx(`Rapport_import_${target}.xlsx`, [{
     name: 'Rapport',
-    rows: [['Ligne', 'Statut', 'Erreurs / modifications', ...FIELDS[entity].map(f => f.label)],
-      ...plan.rows.map(r => [r.line, STATUS[r.status].label, [...r.errors, ...r.changes].join(' | '), ...FIELDS[entity].map(f => { const v = r.record[f.field]; return Array.isArray(v) ? v.join(';') : v ?? ''; })])],
+    rows: [['Ligne', 'Statut', 'Erreurs / modifications', ...fields.map(f => f.label)],
+      ...plan.rows.map(r => [r.line, STATUS[r.status].label, [...r.errors, ...r.changes].join(' | '), ...fields.map(f => { const v = r.record[f.field]; return Array.isArray(v) ? v.length : typeof v === 'boolean' ? (v ? 'oui' : 'non') : v ?? ''; })])],
   }]);
 
-  const locked = entity === 'eleves' && db.session?.status === 'archive';
+  const locked = entity !== 'enseignants' && db.session?.status === 'archive';
+  const counts = { '3e': 0, '1re': 0, Tle: 0 } as Record<Niveau, number>;
+  db.students.forEach(s => { const l = levelOf(s.classe); if (l) counts[l]++; });
+  const countOf = (t: Target) => (t === 'enseignants' ? db.teachers.length : t === 'stage' ? (db.orals?.stage?.candidates.length || 0) : counts[t]);
+
+  const describe = (r: ImportRow) => {
+    const rec = r.record;
+    if (entity === 'enseignants') return [rec.civ, rec.nom, rec.prenom, rec.matiere && `– ${rec.matiere}`].filter(Boolean).join(' ');
+    if (entity === 'stage') return [rec.nom, rec.prenom, rec.classe && `(${rec.classe})`, rec.intitule && `– ${rec.intitule}`].filter(Boolean).join(' ');
+    return [rec.nom, rec.prenom, rec.classe && `(${rec.classe})`, rec.dateNaissance && `né(e) le ${frDateShort(rec.dateNaissance)}`, rec.pap && 'PAP', rec.specialty1 && `spé ${rec.specialty1}${rec.specialty2 ? ` / ${rec.specialty2}` : ''}`].filter(Boolean).join(' ');
+  };
 
   return (
-    <Page title="Assistant d'import" subtitle="CSV ou Excel : aperçu, correspondance des colonnes, détection des doublons et rapport d'erreurs avant toute modification." icon={Upload}>
-      <Card title="1. Type de données et modèle">
+    <Page title="Import des élèves et des professeurs" subtitle="Un import par niveau (3e, Première, Terminale) : les niveaux ne sont jamais mélangés. CSV ou Excel, avec aperçu, correspondance des colonnes et contrôle des doublons avant toute modification. Les salles se créent à la main (menu Salles)." icon={Upload}>
+      <Card title="1. Que voulez-vous importer ?">
         <div className="flex flex-wrap gap-2 items-center">
-          {(Object.keys(ENTITY_LABELS) as Entity[]).map(e => (
-            <Button key={e} variant={e === entity ? 'primary' : 'secondary'} onClick={() => changeEntity(e)}>{ENTITY_LABELS[e]}</Button>
+          {TARGETS.map(t => (
+            <Button key={t.id} variant={t.id === target ? 'primary' : 'secondary'} onClick={() => changeTarget(t.id)}>{t.label} <Badge tone={t.id === target ? 'info' : 'neutral'}>{countOf(t.id)}</Badge></Button>
           ))}
-          <span className="flex-1" />
-          <Button variant="secondary" onClick={() => exportXlsx(`Modele_import_${entity}.xlsx`, [{ name: 'Modèle', rows: TEMPLATES[entity] }])}><Download size={16} />Modèle Excel</Button>
         </div>
-        <ul className="mt-4 text-xs text-slate-500 grid md:grid-cols-2 gap-x-6 gap-y-1">
-          {FIELDS[entity].map(f => <li key={f.field}><strong className="text-slate-700">{f.label}</strong>{f.required && ' (obligatoire)'}{f.help && ` – ${f.help}`}</li>)}
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <p className="text-sm text-slate-700 flex-1 min-w-[16rem]"><strong>Colonnes attendues :</strong> {TARGETS.find(t => t.id === target)!.hint}{niveau && ` Seules les classes de ${NIVEAU_LABELS[niveau]} sont acceptées dans cet import.`}</p>
+          <Button variant="secondary" onClick={() => exportXlsx(`Modele_import_${target}.xlsx`, [{ name: 'Modèle', rows: templateFor(entity, niveau) }])}><Download size={16} />Modèle Excel</Button>
+        </div>
+        <ul className="mt-3 text-xs text-slate-500 grid md:grid-cols-2 gap-x-6 gap-y-1">
+          {fields.map(f => <li key={f.field}><strong className="text-slate-700">{f.label}</strong>{f.required && ' (obligatoire)'}{f.help && ` – ${f.help}`}</li>)}
         </ul>
       </Card>
 
       <Card title="2. Fichier">
         {!can(db.uiState.currentRole, 'modifier') || locked
           ? <p className="text-sm text-rose-700">{locked ? 'Session archivée : import impossible.' : 'Votre rôle ne permet pas d\'importer.'}</p>
-          : <input type="file" accept=".csv,.txt,.xlsx,.xls,.ods,.pdf" onChange={e => { onFile(e.target.files?.[0]); e.target.value = ''; }} className="text-sm" aria-label="Choisir un fichier" />}
+          : <input type="file" accept=".csv,.txt,.xlsx,.xls,.ods" onChange={e => { onFile(e.target.files?.[0]); e.target.value = ''; }} className="text-sm" aria-label="Choisir un fichier" />}
         {error && <p role="alert" className="mt-3 text-sm text-rose-700 font-semibold">{error}</p>}
         {done && <p className="mt-3 text-sm text-emerald-700 font-semibold flex items-center gap-2"><CheckCircle2 size={16} />Import terminé : {done}</p>}
       </Card>
@@ -111,13 +162,13 @@ export function ImportWizard({ db, updateDb }: PageProps) {
           <Card title={`3. Correspondance des colonnes – ${fileName}`}>
             <div className="grid md:grid-cols-3 gap-4 mb-4">
               <Field label="Ligne d'en-tête">
-                <select className={inputCls} value={headerRow} onChange={e => { const h = Number(e.target.value); setHeaderRow(h); setMapping(autoMap(entity, rows[h])); }}>
+                <select className={inputCls} value={headerRow} onChange={e => { const h = Number(e.target.value); setHeaderRow(h); setMapping(autoMap(entity, rows[h], niveau)); }}>
                   {rows.slice(0, 10).map((r, i) => <option key={i} value={i}>Ligne {i + 1} : {r.filter(Boolean).slice(0, 4).join(' | ')}</option>)}
                 </select>
               </Field>
             </div>
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {FIELDS[entity].map(f => (
+              {fields.map(f => (
                 <Field key={f.field} label={`${f.label}${f.required ? ' *' : ''}`}>
                   <select className={inputCls} value={mapping[f.field] ?? ''} onChange={e => setMapping({ ...mapping, [f.field]: e.target.value === '' ? null : Number(e.target.value) })}>
                     <option value="">— Ignorer —</option>
@@ -140,7 +191,7 @@ export function ImportWizard({ db, updateDb }: PageProps) {
               columns={[
                 { key: 'line', label: 'Ligne', render: r => r.line, sort: r => r.line },
                 { key: 'status', label: 'Statut', render: r => <Badge tone={STATUS[r.status].tone}>{STATUS[r.status].label}</Badge>, sort: r => r.status },
-                { key: 'who', label: 'Enregistrement', render: r => <span className="font-semibold">{[r.record.nom, r.record.prenom, r.record.classe ?? (r.record.capacite !== undefined ? `${r.record.capacite} places` : r.record.matiere)].filter(Boolean).join(' ')}</span> },
+                { key: 'who', label: 'Enregistrement', render: r => <span className="font-semibold">{describe(r)}</span> },
                 { key: 'msg', label: 'Détail', render: r => <span className={r.errors.length ? 'text-rose-700' : 'text-slate-600'}>{[...r.errors, ...r.changes].join(' · ')}</span> },
               ]} />
             <div className="mt-4 flex flex-wrap items-center gap-4">
