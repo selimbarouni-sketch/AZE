@@ -24,7 +24,8 @@ import {
   AlertOctagon,
   BookOpen,
   UserCog,
-  LogOut
+  LogOut,
+  Palette
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { STATUS_LABELS } from '../../domain/store';
@@ -170,6 +171,7 @@ export function Sidebar({ activeSection, setActiveSection, examType, year, logo,
         )}
         <MenuItem id="publication" label="9. Contrôler et publier" icon={ClipboardCheck} />
         <Section label="Aide" />
+        <MenuItem id="apparence" label="Apparence (thème)" icon={Palette} />
         <MenuItem id="guide" label="Guide pas à pas" icon={BookOpen} />
         <MenuItem id="comptes" label={isUserAdmin ? 'Comptes utilisateurs' : 'Mon compte'} icon={UserCog} />
       </nav>
@@ -225,6 +227,7 @@ export function Sidebar({ activeSection, setActiveSection, examType, year, logo,
         </div>
 
         <Section label="Aide" />
+        <MenuItem id="apparence" label="Apparence (thème)" icon={Palette} />
         <MenuItem id="guide" label="Guide pas à pas" icon={BookOpen} />
         <MenuItem id="comptes" label={isUserAdmin ? 'Comptes utilisateurs' : 'Mon compte'} icon={UserCog} />
       </nav>

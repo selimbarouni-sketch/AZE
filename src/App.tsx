@@ -261,6 +261,7 @@ export default function App() {
       case 'guide': return <Guide db={db} updateDb={updateDb} go={setActiveSection} />;
       case 'comptes': return <Accounts db={db} updateDb={updateDb} />;
       case 'config': return <Configuration db={db} updateDb={updateDb} />;
+      case 'apparence': return <Configuration db={db} updateDb={updateDb} focus="apparence" />;
       case 'data-eleves': return <Students db={db} updateDb={updateDb} go={setActiveSection} />;
       case 'data-salles': return <Rooms db={db} updateDb={updateDb} />;
       case 'data-profs': return <Teachers db={db} updateDb={updateDb} />;
