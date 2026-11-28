@@ -16,7 +16,7 @@ const TARGETS: { id: Target; label: string; hint: string }[] = [
   { id: '1re', label: 'Élèves de Première (EAF)', hint: 'Nom, Prénom, Né(e) le, Classe, PAP (oui/non).' },
   { id: 'Tle', label: 'Élèves de Terminale (bac)', hint: 'Nom, Prénom, Né(e) le, Classe, PAP (oui/non), Spécialité 1, Spécialité 2.' },
   { id: 'enseignants', label: 'Professeurs', hint: 'Civilité, Nom, Prénom, Discipline, Indisponibilités de surveillance (« lundi matin ; 19/05/2026 14:00-17:00 »).' },
-  { id: 'stage', label: 'Oral de stage', hint: 'Nom, Prénom, Classe, Intitulé du stage.' },
+  { id: 'stage', label: 'Oral de stage (3e)', hint: 'Nom, Prénom, Classe (3e uniquement), Intitulé du stage.' },
 ];
 const entityOf = (t: Target): Entity => (t === 'enseignants' ? 'enseignants' : t === 'stage' ? 'stage' : 'eleves');
 const niveauOf = (t: Target): Niveau | undefined => (t === '3e' || t === '1re' || t === 'Tle' ? t : undefined);

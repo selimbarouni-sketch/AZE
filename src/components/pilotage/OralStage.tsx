@@ -8,7 +8,7 @@ import { examinerBusy, weekdayName } from '../../domain/surveillance';
 import { DEFAULT_STAGE, stageTimes } from '../../domain/oralDuties';
 import { StageResult, jurorConflict, scheduleStage } from '../../domain/oralsExam';
 import { ParsedEdt, parseEdtPages } from '../../domain/pronote';
-import { fmtHHMM, timeToMinSafe } from '../../domain/enrollment';
+import { fmtHHMM, levelOf, timeToMinSafe } from '../../domain/enrollment';
 import { can, isReadOnly, withAudit } from '../../domain/store';
 import { exportXlsx, pdfTable } from '../../lib/reports';
 import { StageCandidate, StageOral, StagePassage, Teacher, WeeklySlot } from '../../types';
@@ -108,15 +108,24 @@ export function OralStage({ db, updateDb, go }: PageProps) {
     return [frDate(p.date), p.start, p.end, p.room, c ? `${c.nom} ${c.prenom}` : '?', c?.classe || '', c?.intitule || '', p.jury[0] || '', p.jury[1] || ''];
   });
 
+  // L'oral de stage concerne les élèves de 3e : on peut reprendre ceux de la session
+  const norm2 = (c: { nom: string; prenom: string }) => `${norm(c.nom)}|${norm(c.prenom)}`;
+  const known = new Set(cfg.candidates.map(norm2));
+  const missing3e = db.students.filter(s => levelOf(s.classe) === '3e' && !known.has(norm2(s)));
+  const add3e = () => save({ candidates: [...cfg.candidates, ...missing3e.map(s => ({ id: s.id, nom: s.nom, prenom: s.prenom, classe: s.classe, intitule: '', dateNaissance: s.dateNaissance }))] }, 'Oral de stage : reprise des élèves de 3e');
+  const not3e = cfg.candidates.filter(c => c.classe && levelOf(c.classe) !== '3e');
+  const noTitle = cfg.candidates.filter(c => !c.intitule.trim());
   const editCandidate = (id: string, patch: Partial<StageCandidate>) => save({ candidates: cfg.candidates.map(c => (c.id === id ? { ...c, ...patch } : c)) });
 
   return (
     <div className="space-y-6">
-      <Card title="1. Élèves et intitulés de stage" actions={<>
+      <Card title="1. Élèves de 3e et intitulés de stage" actions={<>
+        <Button variant="secondary" disabled={readOnly || !missing3e.length} title="Ajoute les élèves de 3e de la session qui ne sont pas encore dans la liste (intitulé à compléter)" onClick={add3e}><Plus size={16} />Reprendre les 3e de la session ({missing3e.length})</Button>
         <Button variant="secondary" disabled={readOnly} onClick={() => { try { sessionStorage.setItem(IMPORT_TARGET_KEY, 'stage'); } catch { /* */ } go?.('import'); }}><Upload size={16} />Importer la liste (Excel/CSV)</Button>
         <Button variant="secondary" disabled={readOnly} onClick={() => save({ candidates: [...cfg.candidates, { id: `st-${Date.now().toString(36)}`, nom: '', prenom: '', classe: '', intitule: '' }] })}><Plus size={16} />Ajouter un élève</Button>
       </>}>
-        <p className="text-sm text-slate-600 mb-3">{cfg.candidates.length} élève(s). Colonnes du fichier : Nom, Prénom, Classe, Intitulé du stage.</p>
+        <p className="text-sm text-slate-600 mb-3">{cfg.candidates.length} élève(s). L'oral de stage concerne les élèves de 3e. Colonnes du fichier : Nom, Prénom, Classe, Intitulé du stage.</p>
+        {(not3e.length > 0 || noTitle.length > 0) && <p className="text-sm text-amber-800 mb-3">{not3e.length > 0 && `${not3e.length} élève(s) hors 3e (${not3e.slice(0, 3).map(c => `${c.nom} ${c.classe}`).join(', ')}). `}{noTitle.length > 0 && `${noTitle.length} intitulé(s) de stage à compléter.`}</p>}
         {cfg.candidates.length > 0 && (
           <div className="max-h-72 overflow-y-auto border border-slate-100 rounded-xl">
             <table className="w-full text-sm">

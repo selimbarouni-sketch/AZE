@@ -234,7 +234,11 @@ export interface ExamDataset {
 
 /* ------------------------------------------------------------------ oraux par examen */
 
-export interface OralPause { start: string; end: string; label?: string }
+export interface OralPause {
+  start: string; end: string; label?: string;
+  /** Reprise avec accueil : le premier candidat après la pause est accueilli à la fin de la pause (pas de préparation pendant la pause). */
+  restart?: boolean;
+}
 
 /** Candidat de l'oral de stage (liste importée, indépendante des inscriptions aux écrits). */
 export interface StageCandidate { id: string; nom: string; prenom: string; classe: string; intitule: string; dateNaissance?: string }

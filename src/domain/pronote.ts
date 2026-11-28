@@ -85,32 +85,55 @@ function parseGrid(p: PdfPage): { slots: WeeklySlot[]; warnings: string[] } | nu
   }));
   const headerY = Math.max(...cols.map(c => c.y));
   const gridLeft = bounds[0].left;
-  // 2. Repères horaires à gauche de la grille (le libellé « 8h00 » est supposé centré sur la ligne de l'heure)
-  const marks = p.items
+  // 2. Repères horaires à gauche de la grille.
+  //    Dans Pronote, chaque trait horizontal de la grille porte souvent DEUX heures : la fin du cours
+  //    précédent juste au-dessus (« 8h55 ») et le début du suivant juste en dessous (« 9h00 ») ; les
+  //    rangées ont toutes la même hauteur quelle que soit leur durée (grille non proportionnelle).
+  const labels = p.items
     .filter(i => i.x + i.w <= gridLeft + 2 && i.y > headerY && HOUR.test(i.str.trim()))
-    .map(i => { const m = i.str.trim().match(HOUR)!; return { y: i.y - i.h * 0.35, min: Number(m[1]) * 60 + Number(m[2] || 0) }; })
-    .sort((a, b) => a.y - b.y)
-    .filter((m, k, a) => k === 0 || m.min > a[k - 1].min);
-  if (marks.length < 2) { warnings.push('Repères horaires introuvables à gauche de la grille.'); return null; }
-  const slope = (marks[marks.length - 1].min - marks[0].min) / (marks[marks.length - 1].y - marks[0].y);
-  const toMin = (y: number) => {
-    const k = marks.findIndex(m => m.y > y);
-    if (k <= 0) return k === 0 ? marks[0].min - (marks[0].y - y) * slope : marks[marks.length - 1].min + (y - marks[marks.length - 1].y) * slope;
-    const a = marks[k - 1], b = marks[k];
-    return a.min + (y - a.y) * (b.min - a.min) / (b.y - a.y);
+    .map(i => { const m = i.str.trim().match(HOUR)!; return { y: i.y, h: i.h || 8, min: Number(m[1]) * 60 + Number(m[2] || 0) }; })
+    .sort((a, b) => a.y - b.y);
+  if (labels.length < 2) { warnings.push('Repères horaires introuvables à gauche de la grille.'); return null; }
+  interface Anchor { y: number; lo: number; hi: number; start: number; end: number }
+  const anchors: Anchor[] = [];
+  for (let k = 0; k < labels.length; k++) {
+    const a = labels[k], b = labels[k + 1];
+    if (b && b.y - a.y < 1.6 * a.h) {
+      anchors.push({ y: (a.y + b.y - b.h) / 2, lo: a.y - 1, hi: b.y - b.h + 2.5, end: a.min, start: b.min });
+      k++;
+    } else {
+      anchors.push({ y: a.y - a.h / 2, lo: a.y - a.h - 1.5, hi: a.y + 4, end: a.min, start: a.min });
+    }
+  }
+  // Repères croissants pour l'interpolation (une heure isolée hors séquence est ignorée)
+  const mono = anchors.filter((x, k, arr) => !arr.slice(0, k).some(y => y.start >= x.start) && !arr.slice(k + 1).some(y => y.end <= x.end));
+  const ref = mono.length >= 2 ? mono : anchors;
+  const slope = (ref[ref.length - 1].end - ref[0].start) / Math.max(1, ref[ref.length - 1].y - ref[0].y);
+  const interp = (y: number) => {
+    const k = ref.findIndex(m => m.y > y);
+    if (k === 0) return ref[0].start - (ref[0].y - y) * slope;
+    if (k < 0) return ref[ref.length - 1].end + (y - ref[ref.length - 1].y) * slope;
+    const a = ref[k - 1], b = ref[k];
+    return a.start + (y - a.y) * (b.end - a.start) / Math.max(1, b.y - a.y);
   };
+  /** Heure d'un trait : début de cours (heure sous le trait) ou fin de cours (heure au-dessus). */
+  const timeAt = (y: number, role: 'start' | 'end') => {
+    const near = anchors.filter(x => y >= x.lo && y <= x.hi).sort((a, b) => Math.abs(a.y - y) - Math.abs(b.y - y))[0];
+    return near ? near[role] : interp(y);
+  };
+  const toMin = interp;
   const colOf = (cx: number) => bounds.find(b => cx >= b.left && cx < b.right);
-  const gridTop = marks[0].y - 2;
+  const gridTop = Math.min(...anchors.map(x => x.lo)) - 2;
   const slots: WeeklySlot[] = [];
 
-  // 3 a. Rectangles remplis = cours
+  // 3 a. Rectangles remplis = cours (les demi-cases « Q1 / Q2 » d'une semaine sur deux comptent aussi)
   const cells = p.rects.filter(r => !r.white && r.y >= gridTop - 1 && r.w > spacing * 0.3 && r.w < spacing * 1.2 && r.h > 3);
   cells.forEach(r => {
     const c = colOf(r.x + r.w / 2);
     if (!c) return;
-    const start = snap(toMin(r.y), 5, 'near'), end = snap(toMin(r.y + r.h), 5, 'near');
-    if (end - start < 20 || end - start > 6 * 60) return;
-    const label = p.items.filter(i => i.x >= r.x - 1 && i.x <= r.x + r.w && i.y >= r.y && i.y <= r.y + r.h + 1).map(i => i.str.trim()).filter(Boolean).slice(0, 3).join(' ');
+    const start = snap(timeAt(r.y, 'start'), 5, 'near'), end = snap(timeAt(r.y + r.h, 'end'), 5, 'near');
+    if (end - start < 15 || end - start > 6 * 60) return;
+    const label = p.items.filter(i => i.x >= r.x - 1 && i.x <= r.x + r.w && i.y >= r.y && i.y <= r.y + r.h + 1 && !/^Q\d$/.test(i.str.trim())).map(i => i.str.trim()).filter(Boolean).slice(0, 3).join(' ');
     if (!label) return; // cases vides de la grille (fond)
     slots.push({ weekday: c.d, start: fmtHHMM(start), end: fmtHHMM(end), label });
   });

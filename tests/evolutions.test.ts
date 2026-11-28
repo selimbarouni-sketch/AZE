@@ -17,6 +17,7 @@ import { jsPDF } from 'jspdf';
 import { replaceExams } from '../src/components/pilotage/ExamsByLevel';
 import { studentConvocation, teacherConvocation } from '../src/domain/versions';
 import { DB, Student } from '../src/types';
+import { readFileSync } from 'node:fs';
 
 const group = (checks: ReturnType<typeof runChecks>, id: string) => checks.find(g => g.id === id)!;
 
@@ -163,6 +164,11 @@ describe('4. Modèles d\'épreuves par examen', () => {
     expect(dnb.filter(e => e.date === '2026-06-15').map(e => e.name)).toEqual(['Français – partie 1 (dont dictée)', 'Français – partie 2', 'Mathématiques']);
     expect(dnb.filter(e => e.date === '2026-06-16').map(e => e.name)).toEqual(['Histoire-géographie-EMC', 'Sciences']);
     expect(takesExam(student('3A'), dnb[0])).toBe(true); // la partie « dont dictée » est bien convoquée
+    expect(dnb.map(e => [e.time, e.durStd])).toEqual([['08:30', 90], ['10:15', 90], ['14:00', 120], ['08:30', 120], ['10:45', 60]]);
+    // Tiers-temps : aucune épreuve ne chevauche la précédente
+    const tt = student('3A', { tt: true });
+    const w = dnb.flatMap(e => candidateWindows(tt, e)).sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start);
+    w.forEach((x, k) => { if (k && w[k - 1].date === x.date) expect(x.start).toBeGreaterThanOrEqual(w[k - 1].end); });
   });
   it('remplacer des épreuves renumérote les surveillances au lieu de les décaler', () => {
     const db = { ...baseDb(), exams: [exam('A', '2026-05-11', '08:00', 60, 'DNB'), exam('B', '2026-05-11', '10:00', 60, 'BAC')], planning: { '0_101_std_0_0': 'X P', '1_101_std_0_0': 'Y P' }, planningLocks: { '1_101_std_0_0': true } } as DB;
@@ -259,7 +265,11 @@ describe('10. Oral de français (EAF)', () => {
     expect(eafTimes(DEFAULT_EAF, '08:35')).toEqual({ accueil: '08:00', prep: '08:05', passage: '08:35', fin: '08:55' });
     expect(times).not.toContain('12:20');
     expect(times.filter(t => t > '12:00' && t < '13:30')).toEqual([]);
-    expect(times).toContain('13:30');
+    // Après la pause méridienne : accueil à 13:30 (fin de pause), préparation 13:35, passage 14:05
+    expect(times.filter(t => t > '12:00')[0]).toBe('14:05');
+    expect(eafTimes(DEFAULT_EAF, '14:05').accueil).toBe('13:30');
+    // Après la pause de 09:55-10:20 (sans reprise), le candidat a préparé pendant la pause
+    expect(eafTimes(DEFAULT_EAF, '10:20')).toMatchObject({ accueil: '09:45', prep: '09:50' });
   });
   it('uniquement des professeurs de français, séries équilibrées, jamais son propre professeur', () => {
     const students = [...classOf('1G1', 20), ...classOf('1G2', 20)];
@@ -320,6 +330,12 @@ describe('11. Oral du DNB', () => {
 });
 
 describe('9. Oral de stage', () => {
+  it('l\'import de la liste n\'accepte que des élèves de 3e', () => {
+    const rows = parseCsv('Nom;Prénom;Classe;Intitulé du stage\nA;B;3A;Garage\nC;D;TG1;Banque\n');
+    const plan = buildImportPlan('stage', rows.slice(1), autoMap('stage', rows[0]), []);
+    expect(plan.rows[0].status).toBe('nouveau');
+    expect(plan.rows[1].errors[0]).toMatch(/n'est pas une classe de 3e/);
+  });
   it('2 jurés par élève, emploi du temps respecté, charge équilibrée', () => {
     const candidates = Array.from({ length: 24 }, (_, i) => ({ id: `c${i}`, nom: `N${String(i).padStart(2, '0')}`, prenom: 'P', classe: '3A', intitule: 'Stage' }));
     const t = teachers(8, 'EPS');
@@ -385,6 +401,19 @@ describe('9. Emplois du temps Pronote (PDF)', () => {
     expect(r.teacher).toBe('DURAND Paul');
     expect(r.method).toBe('liste');
     expect(r.slots.map(s => [s.weekday, s.start, s.end])).toEqual([[1, '08:00', '10:00'], [4, '14:00', '15:00']]);
+  });
+  it('PDF Pronote réel (anonymisé) : grille non proportionnelle, heures en paires, demi-cases Q1/Q2', () => {
+    const page = JSON.parse(readFileSync(new URL('./fixtures/pronote-grille.json', import.meta.url), 'utf8')) as PdfPage;
+    const [r] = parseEdtPages([page], [{ nom: 'DUPONT', prenom: 'Jean', full: 'DUPONT Jean' }]);
+    expect(r.teacher).toBe('DUPONT Jean');
+    expect(r.method).toBe('grille');
+    expect(r.slots.map(s => `${s.weekday} ${s.start}-${s.end}`)).toEqual([
+      '1 08:00-09:55', '1 10:10-11:05', '1 13:20-14:15', '1 14:20-15:15',
+      '2 09:00-09:55', '2 10:10-11:05', '2 11:10-12:05',
+      '3 08:00-08:55', '3 09:00-09:55', '3 10:10-12:05', '3 13:20-15:15',
+      '4 08:00-08:55', '4 09:00-09:55', '4 10:10-11:05', '4 13:20-14:15',
+      '5 08:00-09:55', '5 10:10-10:40',
+    ]);
   });
   it('repère l\'enseignant sans confondre les homonymes partiels', () => {
     expect(guessTeacher('M. DURANDEAU', names)).toBeUndefined();

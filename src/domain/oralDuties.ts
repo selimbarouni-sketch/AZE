@@ -18,13 +18,17 @@ export const sameName = (a: string, b: string) => norm(a) === norm(b);
 
 export const DEFAULT_EAF: EafOral = {
   dates: [], firstAccueil: '08:00', endTime: '17:30', accueilBefore: 5, prep: 30, passage: 20, interval: 30,
-  pauses: [{ start: '09:55', end: '10:20', label: 'Pause' }, { start: '12:15', end: '13:30', label: 'Pause déjeuner' }],
+  pauses: [{ start: '09:55', end: '10:20', label: 'Pause' }, { start: '12:15', end: '13:30', label: 'Pause méridienne', restart: true }],
   juries: [], passages: [],
 };
 
 const overlapsPause = (start: number, end: number, p: OralPause) => start < timeToMinSafe(p.end) && end > timeToMinSafe(p.start);
 
-/** Heures de passage d'une journée d'EAF (un candidat toutes les `interval` minutes, pauses respectées). */
+/**
+ * Heures de passage d'une journée d'EAF (un candidat toutes les `interval` minutes, pauses respectées).
+ * Après une pause « avec reprise » (pause méridienne), le premier candidat est accueilli à la fin de la
+ * pause : il ne prépare pas pendant la pause. Après une pause courte, il a préparé pendant la pause.
+ */
 export function eafPassageTimes(cfg: EafOral): string[] {
   const out: string[] = [];
   const passage = Math.max(1, cfg.passage || 0);
@@ -33,8 +37,9 @@ export function eafPassageTimes(cfg: EafOral): string[] {
   let t = timeToMinSafe(cfg.firstAccueil) + (cfg.accueilBefore || 0) + (cfg.prep || 0);
   let guard = 0;
   while (t + passage <= end && guard++ < 500) {
-    const p = (cfg.pauses || []).find(x => overlapsPause(t, t + passage, x));
-    if (p) { t = Math.max(t + 1, timeToMinSafe(p.end)); continue; }
+    const lead = (cfg.accueilBefore || 0) + (cfg.prep || 0);
+    const p = (cfg.pauses || []).find(x => overlapsPause(t, t + passage, x) || (x.restart && overlapsPause(t - lead, t, x)));
+    if (p) { t = Math.max(t + 1, timeToMinSafe(p.end) + (p.restart ? lead : 0)); continue; }
     out.push(fmtHHMM(t));
     t += step;
   }

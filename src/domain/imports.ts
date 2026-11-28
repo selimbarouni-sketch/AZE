@@ -45,7 +45,7 @@ export const FIELDS: Record<Entity, FieldDef[]> = {
     { field: 'nom', label: 'Nom', synonyms: ['nom', 'nom de famille', 'nom eleve', 'name'], required: true },
     { field: 'prenom', label: 'Prénom', synonyms: ['prenom', 'prenom eleve', 'prenoms'], required: true },
     { field: 'nomComplet', label: 'Nom et prénom (une colonne)', synonyms: ['eleve', 'nom prenom', 'nom et prenom', 'candidat'] },
-    { field: 'classe', label: 'Classe', synonyms: ['classe', 'division'] },
+    { field: 'classe', label: 'Classe', synonyms: ['classe', 'division'], required: true, help: 'classe de 3e (l\'oral de stage concerne les 3e)' },
     { field: 'intitule', label: 'Intitulé du stage', synonyms: ['intitule du stage', 'intitule', 'stage', 'sujet', 'theme', 'entreprise', 'lieu de stage', 'structure d accueil'], required: true },
     { field: 'dateNaissance', label: 'Né(e) le (facultatif)', synonyms: ['ne e le', 'ne le', 'nee le', 'date de naissance', 'naissance'] },
   ],
@@ -245,6 +245,9 @@ function readRecord(entity: Entity, row: unknown[], mapping: Mapping, exams: Exa
     const iso = parseDateFr(rec.dateNaissance);
     if (!iso) errors.push(`Date de naissance illisible : « ${rec.dateNaissance} »`);
     else rec.dateNaissance = iso;
+  }
+  if (entity === 'stage' && rec.classe !== undefined && levelOf(rec.classe) !== '3e') {
+    errors.push(`La classe « ${rec.classe} » n'est pas une classe de 3e : l'oral de stage concerne les élèves de 3e`);
   }
   if (entity === 'eleves') {
     if (rec.pap !== undefined) rec.pap = truthy(rec.pap);

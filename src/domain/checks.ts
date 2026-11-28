@@ -322,6 +322,11 @@ function oralChecks(ctx: PlanningContext): { id: string; label: string; severity
       if (a.room === b.room && overlaps({ date: a.date, start: timeToMinSafe(a.start), end: timeToMinSafe(a.end) }, { date: b.date, start: timeToMinSafe(b.start), end: timeToMinSafe(b.end) })) issues.push(`Salle ${a.room} le ${a.date} : deux passages se chevauchent (${a.start} et ${b.start})`);
     }));
     out.push({ id: 'oral-stage', label: 'Oral de stage : chaque élève a un passage et un jury de 2 enseignants', severity: 'bloquant', issues });
+    const warn = [
+      ...st.candidates.filter(c => c.classe && levelOf(c.classe) !== '3e').map(c => `${c.nom} ${c.prenom} (${c.classe}) n'est pas en 3e`),
+      ...st.candidates.filter(c => !c.intitule.trim()).map(c => `${c.nom} ${c.prenom} : intitulé du stage manquant`),
+    ];
+    if (warn.length) out.push({ id: 'oral-stage-avert', label: 'Oral de stage : élèves de 3e et intitulés renseignés', severity: 'avertissement', issues: warn });
   }
 
   // Oral de français (EAF)

@@ -115,7 +115,7 @@ export function OralEaf({ db, updateDb }: PageProps) {
               <Field label="Préparation (min)"><input type="number" min={0} className={inputCls} disabled={readOnly} value={cfg.prep} onChange={e => save({ prep: Math.max(0, Number(e.target.value) || 0) })} /></Field>
               <Field label="Passage (min)"><input type="number" min={5} className={inputCls} disabled={readOnly} value={cfg.passage} onChange={e => save({ passage: Math.max(5, Number(e.target.value) || 5) })} /></Field>
             </div>
-            <Field label="Pauses (lignes « Pause » du planning imprimé)"><PausesEditor pauses={cfg.pauses} disabled={readOnly} onChange={pauses => save({ pauses })} /></Field>
+            <Field label="Pauses (lignes « Pause » du planning imprimé)"><PausesEditor pauses={cfg.pauses} showRestart disabled={readOnly} onChange={pauses => save({ pauses })} /><p className="text-xs text-slate-500 mt-1">« Reprise avec accueil » (pause méridienne) : le premier candidat de l'après-midi est accueilli à la fin de la pause et ne prépare pas pendant la pause.</p></Field>
           </div>
           <div>
             <h4 className="text-sm font-semibold mb-2">Journée type d'un examinateur ({times.length} candidats)</h4>

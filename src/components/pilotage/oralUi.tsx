@@ -28,7 +28,7 @@ export function DatesEditor({ dates, onChange, disabled }: { dates: string[]; on
   );
 }
 
-export function PausesEditor({ pauses, onChange, disabled }: { pauses: OralPause[]; onChange: (p: OralPause[]) => void; disabled?: boolean }) {
+export function PausesEditor({ pauses, onChange, disabled, showRestart }: { pauses: OralPause[]; onChange: (p: OralPause[]) => void; disabled?: boolean; showRestart?: boolean }) {
   const set = (i: number, patch: Partial<OralPause>) => onChange(pauses.map((p, k) => (k === i ? { ...p, ...patch } : p)));
   return (
     <div className="space-y-2">
@@ -39,6 +39,7 @@ export function PausesEditor({ pauses, onChange, disabled }: { pauses: OralPause
           <input type="time" aria-label="Début de la pause" className={inputCls + ' max-w-[8rem]'} value={p.start} disabled={disabled} onChange={e => set(i, { start: e.target.value })} />
           <span className="text-sm">à</span>
           <input type="time" aria-label="Fin de la pause" className={inputCls + ' max-w-[8rem]'} value={p.end} disabled={disabled} onChange={e => set(i, { end: e.target.value })} />
+          {showRestart && <label className="flex items-center gap-1.5 text-xs text-slate-600" title="Le premier candidat après la pause est accueilli à la fin de la pause et ne prépare pas pendant la pause"><input type="checkbox" disabled={disabled} checked={!!p.restart} onChange={e => set(i, { restart: e.target.checked })} />reprise avec accueil</label>}
           {!disabled && <Button variant="ghost" onClick={() => onChange(pauses.filter((_, k) => k !== i))}><X size={14} /></Button>}
         </div>
       ))}

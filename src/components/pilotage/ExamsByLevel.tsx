@@ -79,10 +79,11 @@ export function ExamsByLevel({ db, updateDb }: PageProps) {
   });
   list.forEach((a, k) => list.slice(k + 1).forEach(b => {
     if (a.e.date !== b.e.date) return;
-    const end = (x: Exam) => timeToMinSafe(x.timeTT || x.time) + Number(x.durTT || x.durStd);
-    if (timeToMinSafe(b.e.time) < end(a.e) && timeToMinSafe(a.e.time) < end(b.e) && !(a.e.specialtySlot && b.e.specialtySlot)) {
-      warnings.push(`${a.e.name} et ${b.e.name} se chevauchent le ${frDate(a.e.date)} (tiers-temps compris).`);
-    }
+    if (a.e.specialtySlot && b.e.specialtySlot) return;
+    const span = (x: Exam, tt: boolean) => { const s0 = timeToMinSafe(tt ? x.timeTT || x.time : x.time); return [s0, s0 + Number(tt ? x.durTT || x.durStd : x.durStd)]; };
+    const clash = (tt: boolean) => { const [s1, e1] = span(a.e, tt), [s2, e2] = span(b.e, tt); return s1 < e2 && s2 < e1; };
+    if (clash(false)) warnings.push(`${a.e.name} et ${b.e.name} se chevauchent le ${frDate(a.e.date)}.`);
+    else if (clash(true)) warnings.push(`${a.e.name} et ${b.e.name} se chevauchent le ${frDate(a.e.date)} pour les tiers-temps : décalez l'heure tiers-temps.`);
   }));
 
   const cell = 'px-2 py-2 align-top';
@@ -104,7 +105,7 @@ export function ExamsByLevel({ db, updateDb }: PageProps) {
               <p className="text-xs text-slate-500">Durée selon la spécialité de l'élève : 3 h 30 pour SVT, physique-chimie et NSI ; 4 h pour mathématiques, SES, HGGSP, HLP et LLCER (+ un tiers pour les tiers-temps). Pour les autres spécialités, la durée indiquée ci-dessous s'applique.</p>
             </>}
             {tab === 'EAF' && <p><strong>Français</strong> le matin (4 h), <strong>Mathématiques</strong> l'après-midi (2 h).</p>}
-            {tab === 'DNB' && <p>Jour 1 : <strong>Français partie 1</strong> (compréhension, grammaire et <strong>dictée</strong> : 1 h 30 avec le temps de la dictée) puis <strong>Français partie 2</strong> (rédaction), <strong>Mathématiques</strong> l'après-midi. Jour 2 : <strong>Histoire-géographie-EMC</strong> puis <strong>Sciences</strong>.</p>}
+            {tab === 'DNB' && <p>Jour 1 : <strong>Français partie 1</strong> 08h30-10h00 (compréhension, grammaire et <strong>dictée</strong>), <strong>Français partie 2</strong> 10h15-11h45, <strong>Mathématiques</strong> à 14h00. Jour 2 : <strong>Histoire-géographie-EMC</strong> 08h30-10h30, <strong>Sciences</strong> 10h45-11h45. Les tiers-temps commencent la partie suivante après la fin de leur épreuve (heure TT modifiable).</p>}
           </div>
           <div className="flex flex-wrap items-end gap-3">
             <Field label="Premier jour d'épreuves"><input type="date" className={inputCls} value={firstDay[tab] || ''} onChange={e => setFirstDay({ ...firstDay, [tab]: e.target.value })} /></Field>

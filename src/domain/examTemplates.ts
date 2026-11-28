@@ -4,8 +4,9 @@
  *  - Terminale (bac)  : Philosophie (le samedi), Spécialité 1, Spécialité 2 — chaque élève
  *    compose dans SES spécialités (durée selon la spécialité : 3 h 30 ou 4 h).
  *  - Première (EAF)   : Français le matin, Mathématiques l'après-midi.
- *  - 3e (DNB)         : jour 1 – Français partie 1 (dont la dictée), Français partie 2,
- *                       Mathématiques l'après-midi ; jour 2 – Histoire-géographie-EMC, Sciences.
+ *  - 3e (DNB)         : jour 1 – Français partie 1 (dont la dictée) 08h30-10h00, Français partie 2
+ *                       10h15-11h45, Mathématiques 14h00 ; jour 2 – Histoire-géographie-EMC
+ *                       08h30-10h30, Sciences 10h45-11h45 (tiers-temps décalés pour ne pas chevaucher).
  */
 import { Exam } from '../types';
 import { newExamId } from './store';
@@ -59,10 +60,11 @@ export function examTemplate(category: ExamCategory, firstDay: string): Exam[] {
     ];
   }
   return [
-    ex('DNB', 'Français – partie 1 (dont dictée)', firstDay, '09:00', 90, { discipline: 'Français', durTT: 120 }),
-    ex('DNB', 'Français – partie 2', firstDay, '11:15', 90, { discipline: 'Français', durTT: 120 }),
-    ex('DNB', 'Mathématiques', firstDay, '14:30', 120, { discipline: 'Mathématiques' }),
-    ex('DNB', 'Histoire-géographie-EMC', d2, '09:00', 120, { discipline: 'Histoire-géographie' }),
-    ex('DNB', 'Sciences', d2, '14:00', 60, { discipline: 'Sciences' }),
+    // Horaires de l'établissement ; les tiers-temps commencent la partie suivante après la fin de leur épreuve
+    ex('DNB', 'Français – partie 1 (dont dictée)', firstDay, '08:30', 90, { discipline: 'Français', durTT: 120 }),
+    ex('DNB', 'Français – partie 2', firstDay, '10:15', 90, { discipline: 'Français', durTT: 120, timeTT: '10:45' }),
+    ex('DNB', 'Mathématiques', firstDay, '14:00', 120, { discipline: 'Mathématiques' }),
+    ex('DNB', 'Histoire-géographie-EMC', d2, '08:30', 120, { discipline: 'Histoire-géographie' }),
+    ex('DNB', 'Sciences', d2, '10:45', 60, { discipline: 'Sciences', timeTT: '11:20' }),
   ];
 }
