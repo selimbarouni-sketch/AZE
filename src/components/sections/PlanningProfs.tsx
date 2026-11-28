@@ -1,3 +1,4 @@
+import { drawImageFit } from '../../lib/pdfImage';
 import React, { useState, useMemo } from 'react';
 import { DB, Teacher, Exam } from '../../types';
 import { Users, LayoutGrid, CheckCircle, Clock, Printer } from 'lucide-react';
@@ -211,9 +212,9 @@ export function PlanningProfs({ db, updateDb }: SectionProps) {
           const logoW = 100;
           const logoH = logoW * (91 / 604);
           try { 
-             doc.addImage(db.config.logo, 'JPEG', (pageWidth - logoW) / 2, 8, logoW, logoH); 
+             drawImageFit(doc, db.config.logo, { x: (pageWidth - logoW) / 2, y: 8, w: logoW, h: logoH }, 'center', 'top'); 
           } catch(e){
-             try { doc.addImage(db.config.logo, 'PNG', (pageWidth - logoW) / 2, 8, logoW, logoH); } catch(e2){}
+             try { drawImageFit(doc, db.config.logo, { x: (pageWidth - logoW) / 2, y: 8, w: logoW, h: logoH }, 'center', 'top'); } catch(e2){}
           }
       }
 
@@ -350,7 +351,7 @@ export function PlanningProfs({ db, updateDb }: SectionProps) {
       doc.text(`Document généré par AI Bac Solution - Imprimé le ${new Date().toLocaleDateString('fr-FR')} - Page ${doc.getNumberOfPages()}`, 20, footerY);
       
       if (db.config.signatureImage) {
-        try { doc.addImage(db.config.signatureImage, 'PNG', pageWidth - 70, pageHeight - 45, 50, 20); } catch(e){}
+        try { drawImageFit(doc, db.config.signatureImage, { x: pageWidth - 70, y: pageHeight - 45, w: 50, h: 20 }, 'left', 'top'); } catch(e){}
       }
       doc.setFontSize(11);
       doc.setFont("helvetica", "bold");

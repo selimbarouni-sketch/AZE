@@ -9,19 +9,20 @@ import { DB } from '../types';
 import { computeFingerprints } from '../domain/versions';
 import { contextFromDb } from '../domain/context';
 import { withAudit } from '../domain/store';
+import { drawImageFit } from './pdfImage';
 
-export function pdfTable(db: DB, title: string, head: string[], body: (string | number)[][], opts: { landscape?: boolean; subtitle?: string; filename: string; groups?: { title: string; body: (string | number)[][] }[] }) {
+export function pdfTable(db: DB, title: string, head: string[], body: (string | number)[][], opts: { landscape?: boolean; subtitle?: string; filename: string; groups?: { title: string; body: (string | number)[][] }[]; highlight?: (row: (string | number)[]) => boolean }) {
   const doc = new jsPDF({ orientation: opts.landscape ? 'landscape' : 'portrait', format: 'a4' });
   const w = doc.internal.pageSize.getWidth();
   const sessionLabel = db.session?.label || db.uiState.activeDataset;
   const header = () => {
-    if (db.config.logo) {
-      try { doc.addImage(db.config.logo, 14, 8, 14, 14); } catch { /* logo illisible */ }
-    }
+    // Logo dans une boîte de 40 × 14 mm, proportions conservées ; le texte se place à sa droite
+    const logo = drawImageFit(doc, db.config.logo, { x: 14, y: 8, w: 40, h: 14 }, 'left');
+    const tx = logo ? logo.x + logo.w + 4 : 14;
     doc.setFont('helvetica', 'bold'); doc.setFontSize(11);
-    doc.text(db.config.schoolName || 'Établissement', db.config.logo ? 32 : 14, 14);
+    doc.text(db.config.schoolName || 'Établissement', tx, 14);
     doc.setFont('helvetica', 'normal'); doc.setFontSize(9);
-    doc.text(`${sessionLabel} – ${db.config.year}`, db.config.logo ? 32 : 14, 19);
+    doc.text(`${sessionLabel} – ${db.config.year}`, tx, 19);
     doc.setFont('helvetica', 'bold'); doc.setFontSize(13);
     doc.text(title, w - 14, 14, { align: 'right' });
     if (opts.subtitle) { doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.text(opts.subtitle, w - 14, 19, { align: 'right' }); }
@@ -39,6 +40,13 @@ export function pdfTable(db: DB, title: string, head: string[], body: (string | 
       styles: { fontSize: 8.5, cellPadding: 1.8 },
       headStyles: { fillColor: [55, 65, 81] },
       alternateRowStyles: { fillColor: [248, 250, 252] },
+      didParseCell: (data: any) => {
+        // Lignes mises en évidence (ex. « Pause » dans les plannings d'oral)
+        if (data.section === 'body' && opts.highlight && opts.highlight(sec.body[data.row.index] || [])) {
+          data.cell.styles.fillColor = [229, 231, 235];
+          data.cell.styles.fontStyle = 'italic';
+        }
+      },
       didDrawPage: () => {
         header();
         if (sec.title) { doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.text(sec.title, 14, 30); }

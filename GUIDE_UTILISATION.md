@@ -4,36 +4,48 @@ Ce guide est aussi disponible dans l'application : **Aide > Guide pas à pas** (
 
 ## Les deux affichages
 
-- **Mode simple** (par défaut) : le menu ne montre que les 8 étapes.
+- **Mode simple** (par défaut) : le menu ne montre que les 9 étapes.
 - **Tous les menus** : bouton en bas du menu. Il donne accès aux écrans détaillés : grille des surveillances, vue par enseignant, aménagements, spécialités, résultats, versions et journal.
 
-## Les 8 étapes
+## Les 9 étapes
 
 | Étape | Menu (mode simple) | Ce qu'il faut faire |
 |---|---|---|
-| 1. Session | 1. Session | Ouvrir ou créer la session (DNB blanc, bac blanc, EAF). Indiquer son nom. Passer la session « En préparation ». |
-| 2. Données | 2. Importer les données | Importer élèves, enseignants et salles depuis Excel ou CSV. Vérifier l'aperçu : doublons et erreurs sont signalés, rien n'est supprimé. |
-| 3. Épreuves | 3. Épreuves et horaires | Pour chaque épreuve : date, heure, durée, durée tiers-temps, salle imposée éventuelle. |
-| 4. Salles | 4. Répartir dans les salles | « Répartition automatique », lire le résumé, accepter. Déplacer un élève à la main si besoin. |
-| 5. Surveillances | 5. Surveillances | Saisir les indisponibilités, « Générer les surveillances », vérifier, « Appliquer ». Verrouiller (cadenas) ce qui ne doit pas bouger. |
-| 6. Oraux | 6. Oraux | Sessions avec oraux uniquement : jurys et dates, puis « Calculer le planning ». |
-| 7. Documents | 7. Documents | Convocations élèves, convocations surveillants, documents du secrétariat (émargements, listes, pochettes). |
-| 8. Publier | 8. Contrôler et publier | Corriger les problèmes en rouge, « Valider », « Publier ». Après une modification, régénérer les convocations listées et « Republier ». |
+| 1. Session | 1. Session | Ouvrir ou créer la session. Une session terminée peut être archivée, ou **supprimée** définitivement avec toutes ses données (double confirmation, réservé à la direction et à l'administrateur). |
+| 2. Données | 2. Importer élèves et professeurs | **Un import par niveau** (3e, Première, Terminale) : Nom, Prénom, Né(e) le, Classe, PAP (oui/non), et Spécialité 1 / Spécialité 2 pour la Terminale. **Professeurs** : Civilité, Nom, Prénom, Discipline, Indisponibilités de surveillance (« lundi matin ; 19/05/2026 14:00-17:00 »). Aperçu, doublons et erreurs signalés, rien n'est supprimé. |
+| 3. Salles | 3. Salles | Création manuelle (pas d'import) : nom, capacité, surveillants, type (standard, aménagée, spéciale), niveaux accueillis ; création en série possible (101 à 110). |
+| 4. Épreuves | 4. Épreuves et horaires | Un écran par examen (Terminale, DNB, EAF) : choisir le premier jour et « Appliquer le modèle », puis ajuster. |
+| 5. Répartition | 5. Répartir dans les salles | Par niveau : « Répartition automatique », lire le résumé, accepter. Les PAP sont regroupés, les Terminales rangées par spécialités. |
+| 6. Surveillances | 6. Surveillances | Saisir les indisponibilités, « Générer les surveillances », vérifier le récapitulatif des heures, « Appliquer ». Verrouiller (cadenas) ce qui ne doit pas bouger. |
+| 7. Oraux | 7. Oraux (stage, EAF, DNB) | Oral de stage, oral de français, oral du DNB : dates, salles, jurys, « Calculer », vérifier, « Appliquer ». Tout reste modifiable. |
+| 8. Documents | 8. Documents | Un bandeau rappelle les problèmes bloquants avant l'impression. Convocations élèves, surveillants et jurys, documents du secrétariat. |
+| 9. Publier | 9. Contrôler et publier | Corriger les problèmes en rouge, « Valider », « Publier ». Après une modification, régénérer les convocations listées et « Republier ». |
 
 ## Sauvegarde
 
 Les données sont enregistrées automatiquement dans le navigateur de l'ordinateur utilisé. Pour les mettre en sécurité ou changer d'ordinateur : **Sauvegarder Projet** en bas de page, puis **Charger Projet** sur l'autre poste.
 
-## Essayer sans risque
+## Épreuves : modèles par examen
 
-**Aide > Jeu de test** charge des données fictives complètes, avec 13 scénarios guidés. Vos données sont sauvegardées avant le chargement.
+- **Terminale (bac)** : Spécialité 1, Spécialité 2 (chaque élève compose dans *ses* spécialités ; 3 h 30 pour SVT, physique-chimie, NSI ; 4 h pour mathématiques, SES, HGGSP, HLP, LLCER), Philosophie le samedi.
+- **Première (EAF)** : Français le matin (4 h), Mathématiques l'après-midi (2 h).
+- **3e (DNB)** : jour 1 – Français partie 1 (avec la dictée, 1 h 30), Français partie 2, Mathématiques l'après-midi ; jour 2 – Histoire-géographie-EMC, Sciences.
+
+## Oraux
+
+- **Oral de stage** : importer la liste (Nom, Prénom, Classe, Intitulé du stage), puis les **emplois du temps PDF exportés de Pronote** (une page par professeur). Les cours repérés rendent le professeur indisponible ; l'application choisit **2 jurés** par série de passages, les moins chargés. Vérifiez toujours les créneaux lus avant d'enregistrer.
+- **Oral de français (EAF)** : uniquement des professeurs de français. Accueil, préparation et passage paramétrables (par défaut : accueil 08:00, préparation 08:05–08:35, passage 08:35–08:55, un élève toutes les 30 min), pauses (09:55–10:20, 12:15–13:30). Impression au format « Nom, Prénom, Né(e) le, Date, Accueil, Heure de début de préparation, Heure de passage, Salle » avec les lignes « Pause ».
+- **Oral du DNB** : groupes d'environ 4 élèves par créneau d'1 h et par salle, 2 jurés. Indiquez la langue de présentation (français, arabe, anglais, allemand, espagnol) : un professeur de cette langue est privilégié dans le jury. Export Excel « Élève, Jour, Créneau, Salle, Jury1, Jury2 ».
 
 ## Règles appliquées automatiquement
 
 - **Salles par niveau** : dans « Répartition dans les salles », cochez les salles de la 3e, de la 1re et de la Terminale. Les élèves ne vont que dans les salles de leur niveau ; deux niveaux ne sont jamais dans la même salle au même moment, même entre deux sessions.
-- **Élèves à aménagements (PAP, PPS, tiers-temps, ordinateur…)** : à partir du seuil choisi (4 par défaut) dans un niveau, ils composent dans une salle séparée, de préférence une salle cochée « aménagée ». En dessous, ils restent avec leur classe.
+- **Élèves à aménagements (PAP, PPS, tiers-temps, ordinateur…)** : à partir du seuil choisi (4 par défaut) dans un niveau, ils composent dans une salle séparée, de préférence une salle « aménagée », regroupés dans le moins de salles possible. En dessous, ils restent avec leur classe.
+- **Terminale** : les élèves ayant les mêmes spécialités sont placés dans la même salle.
+- **Discipline** : un professeur ne surveille **jamais** une épreuve de sa propre discipline (pour les spécialités : discipline des élèves de la salle). Cette règle ne se désactive pas.
 - **Capacité** : aucune salle ne dépasse son nombre de places, à aucun moment.
-- **Deux surveillants par salle** (modifiable salle par salle), une seule équipe quand plusieurs épreuves ont lieu dans la même salle au même moment ; charge horaire équilibrée entre les enseignants.
+- **Deux surveillants par salle** (modifiable salle par salle), une seule équipe quand plusieurs épreuves ont lieu dans la même salle au même moment ; charge horaire équilibrée entre les enseignants (récapitulatif des heures, écart à la moyenne, export PDF).
+- **Logo** : il garde ses proportions dans toutes les convocations et documents (ajusté dans une boîte maximale, jamais étiré).
 - **PV de présence** (Documents du secrétariat) : une page par salle et par épreuve, en-tête de l'établissement, signatures des candidats et des surveillants, visa de la direction.
 
 ## DNB, bac et EAF pendant la même période

@@ -92,6 +92,11 @@ export interface Exam {
   id?: string;
   /** Discipline de l'épreuve, utilisée par la règle « pas de surveillance dans sa propre discipline ». */
   discipline?: string;
+  /**
+   * Épreuve « Spécialité 1 » ou « Spécialité 2 » du bac : chaque candidat compose dans SA
+   * spécialité n° 1 ou n° 2 (la discipline réelle dépend donc de l'élève).
+   */
+  specialtySlot?: 1 | 2;
 }
 
 export interface Student {
@@ -118,7 +123,16 @@ export interface Student {
   epreuves?: string[];
   /** Épreuves dont le candidat est dispensé. */
   dispenses?: string[];
+  /** Date de naissance (AAAA-MM-JJ). */
+  dateNaissance?: string;
+  /** Langue de présentation de l'oral du DNB (français par défaut). */
+  oralLangue?: OralLangue;
 }
+
+export type OralLangue = 'français' | 'arabe' | 'anglais' | 'allemand' | 'espagnol';
+
+/** Créneau hebdomadaire (0 = dimanche, 1 = lundi … 6 = samedi). */
+export interface WeeklySlot { weekday: number; start: string; end: string; label?: string }
 
 export interface Room {
   id: number | string;
@@ -150,6 +164,10 @@ export interface Teacher {
   fonctions?: string;
   excludeFromAutoPlanning?: boolean;
   email?: string;
+  /** Indisponibilités récurrentes (« lundi matin », « mercredi »…), valables pour toutes les dates. */
+  weeklyUnavailability?: WeeklySlot[];
+  /** Emploi du temps hebdomadaire (cours), importé des PDF Pronote : sert aux jurys d'oral de stage. */
+  edt?: WeeklySlot[];
 }
 
 export interface CorrectorSetting {
@@ -210,7 +228,77 @@ export interface ExamDataset {
   distributionLocks?: Record<string, boolean>;
   session?: SessionMeta;
   incidents?: Incident[];
+  /** Oraux organisés par examen : stage, EAF (français), DNB. */
+  orals?: OralsData;
 }
+
+/* ------------------------------------------------------------------ oraux par examen */
+
+export interface OralPause { start: string; end: string; label?: string }
+
+/** Candidat de l'oral de stage (liste importée, indépendante des inscriptions aux écrits). */
+export interface StageCandidate { id: string; nom: string; prenom: string; classe: string; intitule: string; dateNaissance?: string }
+
+export interface StagePassage {
+  candidateId: string;
+  date: string;
+  start: string;
+  end: string;
+  room: string;
+  jury: string[]; // 2 noms d'enseignants
+}
+
+export interface StageOral {
+  candidates: StageCandidate[];
+  dates: string[];
+  startTime: string;
+  endTime: string;
+  /** Durée d'un passage (min), pause entre deux passages (min). */
+  duration: number;
+  gap: number;
+  pauses: OralPause[];
+  rooms: string[];
+  /** Enseignants pouvant être jurés (vide = tous). */
+  jurors?: string[];
+  passages: StagePassage[];
+}
+
+export interface EafJury { id: string; room: string; examiner: string; dates: string[] }
+
+export interface EafPassage { studentId: string; juryId: string; date: string; passage: string }
+
+export interface EafOral {
+  dates: string[];
+  /** Heure d'accueil du premier candidat de la journée. */
+  firstAccueil: string;
+  endTime: string;
+  /** Accueil → début de préparation (min). */
+  accueilBefore: number;
+  prep: number;
+  passage: number;
+  /** Un candidat toutes les N minutes. */
+  interval: number;
+  pauses: OralPause[];
+  juries: EafJury[];
+  passages: EafPassage[];
+}
+
+export interface DnbCreneau { start: string; end: string }
+
+export interface DnbPassage { studentId: string; date: string; creneau: number; room: string }
+
+export interface DnbOral {
+  dates: string[];
+  creneaux: DnbCreneau[];
+  rooms: string[];
+  groupSize: number;
+  passages: DnbPassage[];
+  /** Jury de chaque salle et créneau : clé `${date}|${creneau}|${salle}`. */
+  juries: Record<string, string[]>;
+  jurors?: string[];
+}
+
+export interface OralsData { stage?: StageOral; eaf?: EafOral; dnb?: DnbOral }
 
 export type SessionStatus = 'brouillon' | 'preparation' | 'valide' | 'publie' | 'termine' | 'archive';
 

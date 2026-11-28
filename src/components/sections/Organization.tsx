@@ -2,9 +2,9 @@ import React, { useState } from 'react';
 import { DB, Student, Room } from '../../types';
 import { Puzzle, Lock, Unlock, Zap, Save, Trash2, FileText, CheckCircle } from 'lucide-react';
 import { cn, getLevelRank } from '../../lib/utils';
-import { distributeCandidates, othersOccupancy } from '../../domain/distribution';
+import { distributeCandidates, othersOccupancy, roomsForLevel } from '../../domain/distribution';
 import { contextFromDb } from '../../domain/context';
-import { NIVEAU_LABELS } from '../../domain/enrollment';
+import { NIVEAUX, NIVEAU_LABELS, Niveau, isPap, levelOf } from '../../domain/enrollment';
 import { RoomLevels } from './RoomLevels';
 import { withAudit } from '../../domain/store';
 import { jsPDF } from 'jspdf';
@@ -20,6 +20,10 @@ export function Organization({ db, updateDb, go }: SectionProps) {
   const [sourceRoom, setSourceRoom] = useState<string | null>(null);
   const [draggedStudent, setDraggedStudent] = useState<Student | null>(null);
   const [filterSpec, setFilterSpec] = useState<string>('ALL');
+  // Répartition présentée par niveau : 3e, Première, Terminale (jamais mélangés)
+  const presentLevels = NIVEAUX.filter(l => db.students.some(s => levelOf(s.classe) === l));
+  const [level, setLevel] = useState<Niveau | 'ALL'>(presentLevels[0] || 'ALL');
+  const inLevel = (s: Student) => level === 'ALL' || levelOf(s.classe) === level;
 
   const isLocked = db.uiState.locked.distrib;
 
@@ -44,6 +48,13 @@ export function Organization({ db, updateDb, go }: SectionProps) {
 
   const handleDrop = (targetRoomName: string) => {
     if (isLocked || !draggedStudent || !sourceRoom || sourceRoom === targetRoomName) {
+      setDraggedStudent(null);
+      setSourceRoom(null);
+      return;
+    }
+    const lv = levelOf(draggedStudent.classe);
+    const others = [...new Set((db.distribution[targetRoomName] || []).map(s => levelOf(s.classe)).filter(l => l !== lv))];
+    if (targetRoomName !== 'Zone Tampon' && others.length && !confirm(`La salle ${targetRoomName} accueille déjà des élèves de ${others.map(l => (l ? NIVEAU_LABELS[l] : 'autre niveau')).join(', ')}.\nLes niveaux ne doivent jamais être mélangés au même moment (le contrôle avant publication le vérifie). Déplacer quand même ?`)) {
       setDraggedStudent(null);
       setSourceRoom(null);
       return;
@@ -99,7 +110,7 @@ export function Organization({ db, updateDb, go }: SectionProps) {
   const getUnassignedStudents = () => {
     const assignedIds = new Set();
     Object.values(db.distribution).forEach(list => list.forEach(s => assignedIds.add(s.id)));
-    let students = db.students.filter(s => !assignedIds.has(s.id));
+    let students = db.students.filter(s => !assignedIds.has(s.id) && inLevel(s));
     if (filterSpec !== 'ALL') {
       students = students.filter(s => 
         s.specialty === filterSpec || 
@@ -137,6 +148,16 @@ export function Organization({ db, updateDb, go }: SectionProps) {
           </button>
         </div>
 
+        <div className="flex flex-wrap gap-2 mb-4" role="tablist" aria-label="Niveau">
+          {presentLevels.map(l => (
+            <button key={l} role="tab" aria-selected={level === l} onClick={() => setLevel(l)}
+              className={cn('px-4 py-2 rounded-xl text-sm font-bold border', level === l ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50')}>
+              {NIVEAU_LABELS[l]} ({db.students.filter(s => levelOf(s.classe) === l).length})
+            </button>
+          ))}
+          <button role="tab" aria-selected={level === 'ALL'} onClick={() => setLevel('ALL')} className={cn('px-4 py-2 rounded-xl text-sm font-bold border', level === 'ALL' ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50')}>Tous les niveaux</button>
+        </div>
+        <p className="text-sm text-slate-600 mb-4">La répartition automatique traite chaque niveau dans ses propres salles. Les élèves à aménagements (PAP, tiers-temps…) d'un niveau sont regroupés dans le moins de salles possible dès qu'ils atteignent le seuil ; en Terminale, les élèves ayant les mêmes spécialités sont placés ensemble.</p>
         <div className="flex flex-wrap gap-3">
           {!isLocked && (
             <>
@@ -216,6 +237,8 @@ export function Organization({ db, updateDb, go }: SectionProps) {
                     {student.tt && (
                       <span className="h-1.5 w-1.5 rounded-full bg-indigo-500 shadow-sm" title="Tiers-temps"></span>
                     )}
+                    {isPap(student) && <span className="text-[9px] font-black text-white bg-slate-500 px-1.5 rounded" title="PAP">PAP</span>}
+                    {levelOf(student.classe) === 'Tle' && student.specialty1 && <span className="text-[9px] font-bold text-indigo-600" title="Spécialités">{student.specialty1}{student.specialty2 ? `/${student.specialty2}` : ''}</span>}
                   </div>
                 </div>
               </div>
@@ -230,8 +253,8 @@ export function Organization({ db, updateDb, go }: SectionProps) {
         </div>
 
         {/* Room Containers */}
-        {db.rooms.map(room => {
-          const allRoomStudents = db.distribution[room.nom] || [];
+        {db.rooms.filter(room => level === 'ALL' || roomsForLevel(db.rooms, level).includes(room) || (db.distribution[room.nom] || []).some(inLevel)).map(room => {
+          const allRoomStudents = (db.distribution[room.nom] || []).filter(inLevel);
           const roomStudents = filterSpec === 'ALL' 
             ? allRoomStudents 
             : allRoomStudents.filter(s => s.specialty === filterSpec || s.specialty1 === filterSpec || s.specialty2 === filterSpec);
@@ -289,6 +312,8 @@ export function Organization({ db, updateDb, go }: SectionProps) {
                         {student.tt && (
                           <span className="h-1.5 w-1.5 rounded-full bg-indigo-500 shadow-sm" title="Tiers-temps"></span>
                         )}
+                        {isPap(student) && <span className="text-[9px] font-black text-white bg-slate-500 px-1.5 rounded" title="PAP">PAP</span>}
+                        {levelOf(student.classe) === 'Tle' && student.specialty1 && <span className="text-[9px] font-bold text-indigo-600" title="Spécialités">{student.specialty1}{student.specialty2 ? `/${student.specialty2}` : ''}</span>}
                       </div>
                     </div>
                   </div>

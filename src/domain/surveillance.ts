@@ -11,9 +11,11 @@
  *     lettres au français du DNB, enseignant accompagnateur d'un candidat indisponible.
  * Les affectations verrouillées sont toujours conservées.
  */
-import { Exam, Teacher } from '../types';
+import { Exam, Student, Teacher } from '../types';
 import { PlanningContext, DatasetView, teacherName } from './context';
 import { SlotType, candidateWindows, examWindows, overlaps, roomIndex, seatFor, timeToMinSafe } from './enrollment';
+import { OralKind, oralDuties } from './oralDuties';
+import { DisciplineKey, examDisciplines, teachesAny, teacherDisciplines } from './disciplines';
 import { parseKey, roomKey, volantKey } from './planningKeys';
 
 export interface Need {
@@ -30,6 +32,8 @@ export interface Need {
   end: number;
   /** Épreuve gérée manuellement (exclue de l'auto-planning). */
   manual: boolean;
+  /** Toutes les épreuves couvertes par ce poste (épreuves simultanées dans la même salle). */
+  examIdxs?: number[];
 }
 
 export interface Busy { date: string; start: number; end: number; label: string }
@@ -42,7 +46,7 @@ export function buildNeeds(view: DatasetView, ctx: Pick<PlanningContext, 'rooms'
   const roomByName = new Map(ctx.rooms.map(r => [r.nom, r]));
   const defaultSurv = ctx.config.nbSurv || 1;
   const nbVolants = ctx.config.nbVolants ?? 2;
-  interface Group { examIdx: number; room: string; type: SlotType; slotIdx: number; date: string; start: number; end: number; manual: boolean; names: string[] }
+  interface Group { examIdx: number; room: string; type: SlotType; slotIdx: number; date: string; start: number; end: number; manual: boolean; names: string[]; idxs: number[] }
   const all: Group[] = [];
 
   view.exams.forEach((exam, examIdx) => {
@@ -54,7 +58,7 @@ export function buildNeeds(view: DatasetView, ctx: Pick<PlanningContext, 'rooms'
       candidateWindows(s, exam).forEach(w => {
         const g = `${room}\u0000${w.type}\u0000${w.slotIdx}`;
         const cur = groups.get(g);
-        if (!cur) groups.set(g, { examIdx, room, type: w.type, slotIdx: w.slotIdx, date: w.date, start: w.start, end: w.end, manual: !!exam.excludeFromAutoPlanning, names: [exam.name] });
+        if (!cur) groups.set(g, { examIdx, room, type: w.type, slotIdx: w.slotIdx, date: w.date, start: w.start, end: w.end, manual: !!exam.excludeFromAutoPlanning, names: [exam.name], idxs: [examIdx] });
         else { cur.start = Math.min(cur.start, w.start); cur.end = Math.max(cur.end, w.end); }
       });
     });
@@ -87,9 +91,10 @@ export function buildNeeds(view: DatasetView, ctx: Pick<PlanningContext, 'rooms'
       if (cur && g.start < cur.end) {
         cur.end = Math.max(cur.end, g.end);
         if (!cur.names.includes(g.names[0])) cur.names.push(g.names[0]);
+        g.idxs.forEach(i => { if (!cur!.idxs.includes(i)) cur!.idxs.push(i); });
         if (g.examIdx < cur.examIdx) { cur.examIdx = g.examIdx; cur.type = g.type; cur.slotIdx = g.slotIdx; }
       } else {
-        cur = { ...g, names: [...g.names] };
+        cur = { ...g, names: [...g.names], idxs: [...g.idxs] };
         merged.push(cur);
       }
     });
@@ -104,7 +109,7 @@ export function buildNeeds(view: DatasetView, ctx: Pick<PlanningContext, 'rooms'
         needs.push({
           key: roomKey(g.examIdx, g.room, g.type, g.slotIdx, post),
           examIdx: g.examIdx, examName: g.names.join(' / '), room: g.room, volant: false, type: g.type,
-          slotIdx: g.slotIdx, post, date: g.date, start: g.start, end: g.end, manual: g.manual,
+          slotIdx: g.slotIdx, post, date: g.date, start: g.start, end: g.end, manual: g.manual, examIdxs: [...g.idxs],
         });
       }
     });
@@ -117,20 +122,21 @@ export function buildNeeds(view: DatasetView, ctx: Pick<PlanningContext, 'rooms'
   });
   byDay.forEach(list => {
     list.sort((a, b) => a.start - b.start);
-    const blocks: { date: string; start: number; end: number; examIdx: number; slotIdx: number; names: string[] }[] = [];
+    const blocks: { date: string; start: number; end: number; examIdx: number; slotIdx: number; names: string[]; idxs: number[] }[] = [];
     list.forEach(g => {
       const last = blocks[blocks.length - 1];
       if (last && g.start < last.end) {
         last.end = Math.max(last.end, g.end);
         g.names.forEach(n => { if (!last.names.includes(n)) last.names.push(n); });
+        g.idxs.forEach(i => { if (!last.idxs.includes(i)) last.idxs.push(i); });
         if (g.examIdx < last.examIdx) { last.examIdx = g.examIdx; last.slotIdx = g.slotIdx; }
-      } else blocks.push({ date: g.date, start: g.start, end: g.end, examIdx: g.examIdx, slotIdx: g.slotIdx, names: [...g.names] });
+      } else blocks.push({ date: g.date, start: g.start, end: g.end, examIdx: g.examIdx, slotIdx: g.slotIdx, names: [...g.names], idxs: [...g.idxs] });
     });
     blocks.forEach(bl => {
       for (let post = 0; post < nbVolants; post++) {
         needs.push({
           key: volantKey(bl.examIdx, bl.slotIdx, post), examIdx: bl.examIdx, examName: bl.names.join(' / '), room: null, volant: true,
-          type: 'std', slotIdx: bl.slotIdx, post, date: bl.date, start: bl.start, end: bl.end, manual: false,
+          type: 'std', slotIdx: bl.slotIdx, post, date: bl.date, start: bl.start, end: bl.end, manual: false, examIdxs: [...bl.idxs],
         });
       }
     });
@@ -179,7 +185,11 @@ export function externalBusy(ctx: PlanningContext): Map<string, Busy[]> {
       });
     });
   });
-  // Accompagnement : l'enseignant accompagnateur est pris pendant les épreuves de son élève
+  // Oraux par examen (stage, EAF, DNB) de toutes les sessions
+  [ctx as DatasetView, ...ctx.others].forEach(view => {
+    oralDuties(view.orals).forEach(d => add(d.name, { date: d.date, start: d.start, end: d.end, label: `${view.name} – ${d.label}` }));
+  });
+    // Accompagnement : l'enseignant accompagnateur est pris pendant les épreuves de son élève
   ctx.students.forEach(s => {
     if (!s.profRepetiteur) return;
     ctx.exams.forEach(exam => {
@@ -191,28 +201,58 @@ export function externalBusy(ctx: PlanningContext): Map<string, Busy[]> {
   return busy;
 }
 
-const SUBJECT_GROUPS = [
-  ['MATH'], ['FRANCAIS', 'LETTRES'], ['HISTOIRE', 'GEO', 'EMC'], ['SVT', 'PHYSIQUE', 'CHIMIE', 'SCIENCES'],
-  ['TECHNO'], ['ANGLAIS', 'ENGLISH'], ['ESPAGNOL', 'SPANISH'], ['ARABE', 'ARABIC'], ['PHILO'],
-];
-
-/** Règles d'établissement (discipline). Renvoie un motif ou null. */
-export function subjectRule(teacher: Teacher, exam: Exam, ruleNoOwnSubject = true): string | null {
-  const mat = norm(teacher.matiere);
-  const ex = norm(`${exam.name} ${exam.discipline || ''}`);
-  const isOral = ex.includes('ORAL');
-  if (ruleNoOwnSubject && !isOral && SUBJECT_GROUPS.some(g => g.some(k => ex.includes(k)) && g.some(k => mat.includes(k)))) {
-    return `Discipline de l'épreuve (${teacher.matiere})`;
-  }
-  const isDNBFr = (exam.category === 'DNB' || (exam.category === 'Autre' && ex.includes('DNB'))) && ex.includes('FRANCAIS');
-  if (isDNBFr && (mat.includes('FRANCAIS') || mat.includes('LETTRES'))) return 'Professeur de lettres (français du DNB)';
-  return null;
+/**
+ * Règle d'établissement (obligatoire) : un professeur ne surveille jamais une épreuve de sa
+ * propre discipline. Pour « Spécialité 1/2 », la discipline est celle des candidats de la salle.
+ * Les oraux ne sont pas concernés. Renvoie un motif ou null.
+ */
+export function subjectRule(teacher: Teacher, exam: Exam, _legacyToggle = true, studentsInRoom: Student[] = []): string | null {
+  const ex = `${exam.name} ${exam.discipline || ''}`.toUpperCase();
+  if (ex.includes('ORAL')) return null;
+  return disciplineConflict(teacher, examDisciplines(exam, studentsInRoom));
 }
+
+export function disciplineConflict(teacher: Teacher, keys: Set<DisciplineKey>): string | null {
+  if (!keys.size || !teachesAny(teacher, keys)) return null;
+  const common = [...teacherDisciplines(teacher)].filter(k => keys.has(k));
+  return `Discipline de l'épreuve (${teacher.matiere}${common.length ? ` : ${common.map(k => DISCIPLINE_NAMES[k]).join(', ')}` : ''})`;
+}
+
+export const DISCIPLINE_NAMES: Record<DisciplineKey, string> = {
+  FRANCAIS: 'français', MATHS: 'mathématiques', HG: 'histoire-géographie', SVT: 'SVT', PC: 'physique-chimie', TECHNO: 'technologie',
+  PHILO: 'philosophie', SES: 'SES', NSI: 'NSI', ANGLAIS: 'anglais', ESPAGNOL: 'espagnol', ALLEMAND: 'allemand', ARABE: 'arabe',
+  ITALIEN: 'italien', LATIN: 'langues anciennes', EPS: 'EPS', ARTS: 'arts', MUSIQUE: 'musique', SI: 'sciences de l\'ingénieur',
+};
+
+/**
+ * Disciplines évaluées pendant un poste de surveillance : toutes les épreuves couvertes par le poste,
+ * avec, pour les épreuves de spécialité, les spécialités des candidats de la salle.
+ * Un volant circule dans toutes les salles : disciplines des épreuves (hors spécialités individuelles).
+ */
+export function needDisciplines(view: DatasetView, need: Need, rooms = roomIndex(view.distribution)): Set<DisciplineKey> {
+  const keys = new Set<DisciplineKey>();
+  (need.examIdxs || [need.examIdx]).forEach(i => {
+    const exam = view.exams[i];
+    if (!exam || `${exam.name} ${exam.discipline || ''}`.toUpperCase().includes('ORAL')) return;
+    const inRoom = need.room ? view.students.filter(s => seatFor(s.id, exam, rooms) === need.room && candidateWindows(s, exam).length > 0) : [];
+    examDisciplines(exam, inRoom).forEach(k => keys.add(k));
+  });
+  return keys;
+}
+
+const WEEKDAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+export const weekdayOf = (iso: string) => new Date(`${iso}T12:00:00`).getDay();
+export const weekdayName = (d: number) => WEEKDAYS[d] || '?';
 
 /** Disponibilité déclarée de l'enseignant pour un intervalle. */
 export function availabilityRule(t: Teacher, w: { date: string; start: number; end: number }): string | null {
   const un = (t.unavailabilitySlots || []).find(u => overlaps({ date: u.date, start: timeToMinSafe(u.start), end: timeToMinSafe(u.end) }, w));
   if (un) return `Indisponible (${un.motif || `${un.start}-${un.end}`})`;
+  if (w.date && (t.weeklyUnavailability || []).length) {
+    const wd = weekdayOf(w.date);
+    const r = (t.weeklyUnavailability || []).find(u => u.weekday === wd && Math.max(timeToMinSafe(u.start), w.start) < Math.min(timeToMinSafe(u.end), w.end));
+    if (r) return `Indisponible le ${weekdayName(wd)}${r.start === '00:00' && r.end >= '23:59' ? '' : ` ${r.start}-${r.end}`}${r.label ? ` (${r.label})` : ''}`;
+  }
   if (t.availabilitySlots && t.availabilitySlots.length > 0) {
     const day = t.availabilitySlots.filter(s => s.date === w.date);
     if (day.length === 0) return 'Indisponible ce jour';
@@ -250,7 +290,7 @@ export interface SurveillanceOptions {
   passes: number;
 }
 
-const DEFAULT_OPTIONS: SurveillanceOptions = { mode: 'completer', volantWeight: 1, passes: 8 };
+const DEFAULT_OPTIONS: SurveillanceOptions = { mode: 'completer', volantWeight: 1, passes: 40 };
 
 interface Slot { key: string; date: string; start: number; end: number; room: string | null }
 
@@ -281,7 +321,12 @@ export function generateSurveillance(ctx: PlanningContext, options: Partial<Surv
   const needsByKey = new Map(needs.map(n => [n.key, n]));
   const external = externalBusy(ctx);
   const minBreak = ctx.config.minBreakBetweenSurv ?? 0;
-  const ruleOwn = ctx.config.ruleNoOwnSubject !== false;
+  const seats = roomIndex(ctx.distribution);
+  const discCache = new Map<string, Set<DisciplineKey>>();
+  const disciplinesOf = (n: Need) => {
+    if (!discCache.has(n.key)) discCache.set(n.key, needDisciplines(ctx, n, seats));
+    return discCache.get(n.key)!;
+  };
   const teachers = [...ctx.teachers].sort((a, b) => teacherName(a).localeCompare(teacherName(b)));
   const byName = new Map(teachers.map(t => [norm(teacherName(t)), t]));
   const weight = (n: Need) => (n.end - n.start) * (n.volant ? opts.volantWeight : 1);
@@ -316,8 +361,8 @@ export function generateSurveillance(ctx: PlanningContext, options: Partial<Surv
     if (t.maxSurveillances !== undefined && t.maxSurveillances !== null && (state.count.get(k) || 0) >= t.maxSurveillances) {
       return `Maximum de ${t.maxSurveillances} surveillance(s) atteint`;
     }
-    const exam = ctx.exams[n.examIdx];
-    const sr = exam ? subjectRule(t, exam, ruleOwn) : null;
+    // Règle obligatoire : jamais une épreuve de sa propre discipline
+    const sr = disciplineConflict(t, disciplinesOf(n));
     if (sr) return sr;
     return null;
   };
@@ -355,70 +400,83 @@ export function generateSurveillance(ctx: PlanningContext, options: Partial<Surv
     }
   });
 
-  // 3. Amélioration locale : déplacer un poste d'un enseignant chargé vers un moins chargé
+  // 3. Amélioration locale : on minimise la somme des carrés des charges (équivaut à réduire
+  //    l'écart entre enseignants, le total d'heures étant fixe), par déplacements puis échanges,
+  //    sans jamais enfreindre une règle obligatoire (chaque mouvement est revérifié).
   const movable = (key: string) => !ctx.planningLocks[key] && needsByKey.has(key) && !needsByKey.get(key)!.manual
     && (opts.mode === 'reequilibrer' || !ctx.planning[key]);
+  const loadOf = (k: string) => state.load.get(k) || 0;
+  const eligibleTeachers = teachers.filter(t => !t.excludeFromAutoPlanning);
   for (let pass = 0; pass < opts.passes; pass++) {
     let improved = false;
+    // 3 a. Déplacement d'un poste vers l'enseignant éligible le moins chargé, si l'écart diminue
     const keys = Object.keys(planning).filter(movable)
-      .sort((a, b) => (state.load.get(norm(planning[b])) || 0) - (state.load.get(norm(planning[a])) || 0) || a.localeCompare(b));
+      .sort((a, b) => loadOf(norm(planning[b])) - loadOf(norm(planning[a])) || a.localeCompare(b));
     for (const key of keys) {
       const n = needsByKey.get(key)!;
       const from = planning[key];
-      const fromLoad = state.load.get(norm(from)) || 0;
+      const fk = norm(from);
+      const w = weight(n);
+      const lf = loadOf(fk);
       state.remove(from, n);
-      let target: Teacher | null = null;
-      let targetLoad = Infinity;
-      for (const t of teachers) {
+      let best: Teacher | null = null;
+      let bestDelta = -1e-9;
+      for (const t of eligibleTeachers) {
         const k = norm(teacherName(t));
-        if (k === norm(from)) continue;
-        const l = state.load.get(k) || 0;
-        if (l + weight(n) >= fromLoad) continue; // doit réduire l'écart
-        if (l >= targetLoad || ineligible(t, n)) continue;
-        target = t; targetLoad = l;
+        if (k === fk) continue;
+        // variation de Σ charge² : (lf − w)² + (lt + w)² − lf² − lt² = 2w(lt − lf + w)
+        const d = 2 * w * (loadOf(k) - lf + w);
+        if (d >= bestDelta) continue;
+        if (ineligible(t, n)) continue;
+        best = t; bestDelta = d;
       }
-      if (target) {
-        planning[key] = teacherName(target);
+      if (best) {
+        planning[key] = teacherName(best);
         state.add(planning[key], n);
         improved = true;
       } else {
         state.add(from, n);
       }
     }
-    if (!improved) break;
-  }
 
-  // 3 bis. Échanges : un poste long d'un enseignant chargé contre un poste court d'un enseignant
-  // peu chargé, si les deux restent éligibles et que l'écart diminue.
-  for (let pass = 0; pass < opts.passes; pass++) {
-    let improved = false;
-    const loadOf = (name: string) => state.load.get(norm(name)) || 0;
-    const keys = Object.keys(planning).filter(movable);
-    const heavy = [...new Set(keys.map(k => planning[k]))].sort((a, b) => loadOf(b) - loadOf(a));
-    const light = [...heavy].reverse();
-    outer: for (const a of heavy.slice(0, Math.ceil(heavy.length / 3))) {
-      for (const b of light.slice(0, Math.ceil(light.length / 3))) {
-        if (loadOf(a) - loadOf(b) <= 30) continue;
-        const ka = keys.filter(k => planning[k] === a).sort((x, y) => weight(needsByKey.get(y)!) - weight(needsByKey.get(x)!));
-        const kb = keys.filter(k => planning[k] === b).sort((x, y) => weight(needsByKey.get(x)!) - weight(needsByKey.get(y)!));
-        for (const p of ka) for (const q of kb) {
-          const np = needsByKey.get(p)!, nq = needsByKey.get(q)!;
-          const d = weight(np) - weight(nq);
-          if (d <= 0 || Math.abs((loadOf(a) - d) - (loadOf(b) + d)) >= loadOf(a) - loadOf(b)) continue;
-          const ta = byName.get(norm(a)), tb = byName.get(norm(b));
-          if (!ta || !tb) continue;
-          state.remove(a, np); state.remove(b, nq);
-          const okB = !ineligible(tb, np);
-          if (okB) state.add(b, np);
-          const okA = okB && !ineligible(ta, nq);
-          if (okA) {
-            state.add(a, nq);
-            planning[p] = teacherName(tb); planning[q] = teacherName(ta);
-            improved = true;
-            continue outer;
+    // 3 b. Échange d'un poste long d'un enseignant chargé contre un poste plus court d'un enseignant
+    //      moins chargé (les deux restent éligibles et l'écart diminue).
+    const assigned = new Map<string, string[]>();
+    Object.keys(planning).filter(movable).forEach(k => {
+      const t = norm(planning[k]);
+      if (!assigned.has(t)) assigned.set(t, []);
+      assigned.get(t)!.push(k);
+    });
+    const order = [...assigned.keys()].sort((a, b) => loadOf(b) - loadOf(a));
+    const all = eligibleTeachers.map(t => norm(teacherName(t))).sort((a, b) => loadOf(a) - loadOf(b));
+    swapLoop: for (const a of order) {
+      for (const b of all) {
+        const gap = loadOf(a) - loadOf(b);
+        if (b === a || gap <= 0) break;
+        const ta = byName.get(a), tb = byName.get(b);
+        if (!ta || !tb) continue;
+        const ka = (assigned.get(a) || []).filter(k => planning[k] && norm(planning[k]) === a);
+        const kb = (assigned.get(b) || []).filter(k => planning[k] && norm(planning[k]) === b);
+        // b peut aussi n'avoir aucun poste : c'est alors un déplacement, déjà traité en 3 a
+        for (const p of ka) {
+          const np = needsByKey.get(p)!;
+          for (const q of kb) {
+            const nq = needsByKey.get(q)!;
+            const d = weight(np) - weight(nq);
+            if (d <= 0 || d >= gap) continue; // 2d(lb − la + d) < 0 ⇔ 0 < d < écart
+            state.remove(a, np); state.remove(b, nq);
+            const okB = !ineligible(tb, np);
+            if (okB) state.add(b, np);
+            const okA = okB && !ineligible(ta, nq);
+            if (okA) {
+              state.add(a, nq);
+              planning[p] = teacherName(tb); planning[q] = teacherName(ta);
+              improved = true;
+              continue swapLoop;
+            }
+            if (okB) state.remove(b, np);
+            state.add(a, np); state.add(b, nq);
           }
-          if (okB) state.remove(b, np);
-          state.add(a, np); state.add(b, nq);
         }
       }
     }
@@ -492,8 +550,11 @@ export function teacherDuties(ctx: PlanningContext, name: string): Need[] {
 }
 
 /** Occupations des examinateurs d'oral : surveillances de la session, autres sessions (hors jurys de la session). */
-export function examinerBusy(ctx: PlanningContext): Map<string, Busy[]> {
-  const busy = externalBusy({ ...ctx, oralConfig: undefined });
+export function examinerBusy(ctx: PlanningContext, exclude?: OralKind): Map<string, Busy[]> {
+  // Sans « exclude » : ancien module d'oraux (ses propres jurys ne sont pas comptés).
+  // Avec « exclude » : oral par examen ; tout le reste (autres oraux, ancien module) est compté.
+  const orals = exclude && ctx.orals ? { ...ctx.orals, [exclude]: undefined } : ctx.orals;
+  const busy = externalBusy({ ...ctx, oralConfig: exclude ? ctx.oralConfig : undefined, orals });
   const needsByKey = new Map(buildNeeds(ctx, ctx).map(n => [n.key, n]));
   Object.entries(ctx.planning).forEach(([key, name]) => {
     if (!name) return;

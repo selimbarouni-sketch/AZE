@@ -53,5 +53,17 @@ Chaque document généré inclut automatiquement le logo centré de l'établisse
 *   **Gestion des Erreurs :** Vérification de la cohérence des données avant la génération (ex: validation des capacités de salles).
 *   **Export des Résultats :** Recap des lots de copies pour les correcteurs.
 
+## 6. Évolutions de novembre 2026
+*   **Sessions :** suppression définitive d'une session et de toutes ses données (double confirmation).
+*   **Jeu de test retiré :** plus aucune donnée de démonstration ; les données fictives d'un ancien jeu de test sont retirées à la mise à jour.
+*   **Import par niveau :** 3e, Première, Terminale séparément (Nom, Prénom, Né(e) le, Classe, PAP, spécialités pour la Terminale). Professeurs : Civilité, Nom, Prénom, Discipline, Indisponibilités (datées ou récurrentes).
+*   **Salles :** création manuelle uniquement (formulaire avec validation, niveaux, type, création en série).
+*   **Épreuves par examen :** modèles Terminale (Spécialité 1 et 2, Philosophie le samedi), EAF (Français le matin, Mathématiques l'après-midi), DNB (Français parties 1 et 2 avec la dictée, Mathématiques, HG-EMC, Sciences).
+*   **Répartition :** PAP regroupés dans le moins de salles possible ; Terminales regroupées par spécialités.
+*   **Surveillance :** règle « jamais sa propre discipline » obligatoire (spécialités comprises), optimisation gloutonne + amélioration locale (déplacements et échanges) de l'équilibre des heures, récapitulatif par professeur.
+*   **Oraux :** oral de stage (liste importée, emplois du temps PDF Pronote, 2 jurés), oral de français (professeurs de français, accueil / préparation / passage, pauses, impression au format du planning EAF), oral du DNB (groupes de 4, langue de présentation, export Élève / Jour / Créneau / Salle / Jury1 / Jury2).
+*   **Contrôle avant publication :** contrôles déterministes étendus (discipline, spécialités, oraux, examinateurs, salles d'oral, oral pendant un écrit) et bandeau de contrôle sur les écrans de convocations.
+*   **Logo :** proportions conservées dans tous les documents imprimés.
+
 ---
-*Ce document résume l'état actuel de l'application au 21 Avril 2026.*
+*Ce document résume l'état actuel de l'application au 28 novembre 2026.*

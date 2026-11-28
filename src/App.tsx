@@ -35,62 +35,50 @@ import { ImportWizard } from './components/pilotage/ImportWizard';
 import { SurveillanceEngine } from './components/pilotage/SurveillanceEngine';
 import { OralEngine } from './components/pilotage/OralEngine';
 import { Incidents } from './components/pilotage/Incidents';
-import { TestKit } from './components/pilotage/TestKit';
+import { ExamsByLevel } from './components/pilotage/ExamsByLevel';
+import { OralsHub } from './components/pilotage/OralsHub';
 import { Guide } from './components/pilotage/Guide';
 import { Accounts } from './components/pilotage/Accounts';
 import { useAuth } from './auth/AuthGate';
 
-import { DB, Exam, ExamDataset } from './types';
+import { DB, ExamDataset } from './types';
 import { DEFAULT_LABELS, cn } from './lib/utils';
-import { migrateDb, pickDataset, withAudit, ROLE_LABELS, can } from './domain/store';
+import { migrateDb, pickDataset, withAudit, emptyDataset, ROLE_LABELS, can } from './domain/store';
 import { Save, FileInput, Menu, X } from 'lucide-react';
 
 const STORAGE_KEY = 'OrgaExamCollege_State_v2'; // Changed key to force clean state if needed, or I can migrate
 
-const INITIAL_EXAMS: Exam[] = [
-  { name: "Français (Grammaire)", date: "2026-04-16", time: "09:00", timeTT: "09:00", durStd: 90, durTT: 120, slots: { std: [], tt: [] }, excludeFromAutoPlanning: false },
-  { name: "Français (Rédaction)", date: "2026-04-16", time: "11:00", timeTT: "11:00", durStd: 90, durTT: 120, slots: { std: [], tt: [] }, excludeFromAutoPlanning: false },
-  { name: "Mathématiques", date: "2026-04-16", time: "14:30", timeTT: "14:30", durStd: 120, durTT: 160, slots: { std: [], tt: [] }, excludeFromAutoPlanning: false },
-  { name: "Hist-Géo / EMC", date: "2026-04-17", time: "09:00", timeTT: "09:00", durStd: 120, durTT: 160, slots: { std: [], tt: [] }, excludeFromAutoPlanning: false },
-  { name: "Sciences", date: "2026-04-17", time: "13:30", timeTT: "13:30", durStd: 60, durTT: 80, slots: { std: [], tt: [] }, excludeFromAutoPlanning: false }
-];
+// Aucune donnée de démonstration : une installation neuve démarre avec une session vide.
+// Les épreuves se créent à partir des modèles par examen (Épreuves et horaires).
+const createEmptyDataset = (name: string): ExamDataset =>
+  emptyDataset({ label: name, year: '', examType: 'MIXTE', status: 'preparation' });
 
-const createEmptyDataset = (examType: string): ExamDataset => ({
-  students: [],
-  distribution: {},
-  planning: {},
-  oralPlanning: {},
-  exams: INITIAL_EXAMS,
-  corrections: { settings: {}, lots: {} },
-  locked: { students: false, rooms: false, teachers: false, distrib: false, grades: false, simul: false }
-});
+const FIRST_SESSION = 'Examens blancs';
 
 const INITIAL_DB: DB = {
   config: {
     schoolName: "",
-    year: "2026",
+    year: "",
     logo: "",
-    nbSurv: 1,
+    nbSurv: 2,
     director: { civ: "Le chef d'établissement", name: "" },
     signature: "",
     scienceSubjects: ['SVT', 'PC', 'TECH'],
     city: "",
-    examType: "DNB Blanc",
+    examType: "Examens blancs",
     labels: DEFAULT_LABELS
   },
   rooms: [],
   teachers: [],
   datasets: {
-    "DNB Blanc": createEmptyDataset("DNB Blanc"),
-    "BAC Blanc": createEmptyDataset("BAC Blanc"),
-    "EAF Blanc": createEmptyDataset("EAF Blanc")
+    [FIRST_SESSION]: createEmptyDataset(FIRST_SESSION),
   },
   uiState: {
-    activeDataset: "DNB Blanc",
+    activeDataset: FIRST_SESSION,
     locked: { teachers: false, rooms: false },
     isAdmin: true
   },
-  ...createEmptyDataset("DNB Blanc")
+  ...createEmptyDataset(FIRST_SESSION)
 };
 
 export default function App() {
@@ -125,16 +113,16 @@ export default function App() {
         // Basic check to see if it's the old format
         if (!parsed.datasets) {
              console.log("Migrating old DB format...");
-             const migrated: DB = { ...INITIAL_DB, ...parsed, datasets: { ...INITIAL_DB.datasets } };
              const activeType = parsed.config.examType || "DNB Blanc";
+             const migrated: DB = { ...INITIAL_DB, ...parsed, datasets: {} };
              migrated.datasets[activeType] = {
                  students: parsed.students || [],
                  distribution: parsed.distribution || {},
                  planning: parsed.planning || {},
                  oralPlanning: parsed.oralPlanning || {},
-                 exams: parsed.exams || INITIAL_EXAMS,
+                 exams: parsed.exams || [],
                  corrections: parsed.corrections || { settings: {}, lots: {} },
-                 locked: parsed.uiState?.locked || INITIAL_DB.datasets["DNB Blanc"].locked
+                 locked: parsed.uiState?.locked || INITIAL_DB.datasets[FIRST_SESSION].locked
              };
              migrated.uiState.activeDataset = activeType;
              return migrated;
@@ -265,7 +253,8 @@ export default function App() {
       case 'moteur-surveillance': return <SurveillanceEngine db={db} updateDb={updateDb} />;
       case 'moteur-oraux': return <OralEngine db={db} updateDb={updateDb} go={setActiveSection} />;
       case 'incidents': return <Incidents db={db} updateDb={updateDb} />;
-      case 'test': return <TestKit db={db} updateDb={updateDb} />;
+      case 'epreuves': return <ExamsByLevel db={db} updateDb={updateDb} />;
+      case 'oraux': return <OralsHub db={db} updateDb={updateDb} go={setActiveSection} />;
       case 'guide': return <Guide db={db} updateDb={updateDb} go={setActiveSection} />;
       case 'comptes': return <Accounts db={db} updateDb={updateDb} />;
       case 'config': return <Configuration db={db} updateDb={updateDb} />;
@@ -277,8 +266,8 @@ export default function App() {
       case 'organization': return <Organization db={db} updateDb={updateDb} go={setActiveSection} />;
       case 'planning-rooms': return <PlanningRooms db={db} updateDb={updateDb} />;
       case 'planning-profs': return <PlanningProfs db={db} updateDb={updateDb} />;
-      case 'convoc-eleves': return <ConvocStudents db={db} updateDb={updateDb} />;
-      case 'convoc-profs': return <ConvocTeachers db={db} updateDb={updateDb} />;
+      case 'convoc-eleves': return <ConvocStudents db={db} updateDb={updateDb} go={setActiveSection} />;
+      case 'convoc-profs': return <ConvocTeachers db={db} updateDb={updateDb} go={setActiveSection} />;
       case 'sec-orga': return <SecretariatAffichages db={db} updateDb={updateDb} />;
       case 'sec-daily-recap': return <SecretariatAffichages db={db} updateDb={updateDb} />;
       case 'sec-daily-rooms': return <SecretariatAffichages db={db} updateDb={updateDb} />;

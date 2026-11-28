@@ -7,6 +7,7 @@
  */
 import { Exam, Student } from '../types';
 import { getComputedSlots, getLevelRank, timeToMin } from '../lib/utils';
+import { studentSpecialtyFor } from './disciplines';
 
 export type SlotType = 'std' | 'tt';
 
@@ -47,6 +48,9 @@ export const AMENAGEMENT_CODES = ['TTEMPS', 'PAP', 'ORDI', 'LECT', 'AESH', 'DICT
 
 export const isAmenage = (s: Student) => isTT(s) || (s.labels || []).some(l => AMENAGEMENT_CODES.includes(l));
 
+/** Élève bénéficiant d'un PAP (ou PPS). */
+export const isPap = (s: Student) => (s.labels || []).includes('PAP');
+
 export const studentType = (s: Student): SlotType => (isTT(s) ? 'tt' : 'std');
 
 /** L'élève passe-t-il cette épreuve ? */
@@ -63,8 +67,11 @@ export function takesExam(student: Student, exam: Exam): boolean {
   // Niveaux sans examen (2nde, collège hors 3e) : aucune épreuve
   if (level !== 10 && level !== 20 && level !== 30) return false;
   // La dictée DNB ne figure pas sur les convocations (règle historique)
-  if (cat === 'DNB' && exam.name.toLowerCase().includes('dictée')) return false;
+  // (épreuve distincte nommée « Dictée » ; une partie de français « dont dictée » est bien convoquée)
+  if (cat === 'DNB' && /^dict[ée]e\b/i.test(exam.name.trim())) return false;
   if (level === 30 && student.specialtyChoice && student.specialtyChoice[exam.name]) return true;
+  // « Spécialité 1 / 2 » : chaque candidat compose dans sa propre spécialité
+  if (level === 30 && exam.specialtySlot) return true;
   if (level === 30 && exam.specialty) {
     const s1 = (student.specialty1 || '').toUpperCase().trim();
     const s2 = (student.specialty2 || '').toUpperCase().trim();
@@ -77,7 +84,7 @@ export function takesExam(student: Student, exam: Exam): boolean {
 /** Durée propre à la spécialité choisie (règle historique des convocations). */
 export function specialtyDuration(student: Student, exam: Exam): number | undefined {
   if (getLevelRank(student.classe) !== 30) return undefined;
-  const choice = student.specialtyChoice?.[exam.name];
+  const choice = studentSpecialtyFor(student, exam);
   if (!choice) return undefined;
   const c = choice.toLowerCase().trim();
   let d: number | undefined;

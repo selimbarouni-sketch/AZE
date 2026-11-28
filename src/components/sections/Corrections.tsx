@@ -1,3 +1,4 @@
+import { drawImageFit } from '../../lib/pdfImage';
 import React, { useState } from 'react';
 import { DB, Teacher, Student } from '../../types';
 import { Briefcase, Users, Plus, Trash2, Zap, LayoutGrid, FileSpreadsheet, Package } from 'lucide-react';
@@ -98,7 +99,7 @@ export function Corrections({ db, updateDb }: SectionProps) {
           doc.setFont("helvetica", "bold");
           doc.text(db.config.director.civ, visaX, sigY);
           if (db.config.signatureImage) {
-              try { doc.addImage(db.config.signatureImage, 'PNG', visaX - 10, sigY + 5, 35, 18); } catch(e){}
+              try { drawImageFit(doc, db.config.signatureImage, { x: visaX - 10, y: sigY + 5, w: 35, h: 18 }, 'left', 'top'); } catch(e){}
           }
           doc.text(db.config.director.name, visaX + 10, sigY + 30, { align: 'center' });
       }

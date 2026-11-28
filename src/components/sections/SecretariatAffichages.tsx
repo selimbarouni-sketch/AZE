@@ -1,3 +1,4 @@
+import { drawImageFit } from '../../lib/pdfImage';
 import React from 'react';
 import { DB } from '../../types';
 import { proceVerbaux } from '../../lib/officialDocs';
@@ -97,9 +98,9 @@ export function SecretariatAffichages({ db }: SectionProps) {
           const logoWidth = 100;
           const logoHeight = 15;
           try {
-            doc.addImage(db.config.logo, 'JPEG', (pageWidth - logoWidth) / 2, 10, logoWidth, logoHeight);
+            drawImageFit(doc, db.config.logo, { x: (pageWidth - logoWidth) / 2, y: 10, w: logoWidth, h: logoHeight }, 'center', 'top');
           } catch (e) {
-            try { doc.addImage(db.config.logo, 'PNG', (pageWidth - logoWidth) / 2, 10, logoWidth, logoHeight); } catch (e2) {}
+            try { drawImageFit(doc, db.config.logo, { x: (pageWidth - logoWidth) / 2, y: 10, w: logoWidth, h: logoHeight }, 'center', 'top'); } catch (e2) {}
           }
         }
 
@@ -213,7 +214,7 @@ export function SecretariatAffichages({ db }: SectionProps) {
                 doc.setFont("helvetica", "bold");
                 doc.text(visaLabel, visaX, footerY + 5);
                 if (db.config.signatureImage) {
-                    try { doc.addImage(db.config.signatureImage, 'PNG', visaX - 5, footerY + 8, 40, 20); } catch(e){}
+                    try { drawImageFit(doc, db.config.signatureImage, { x: visaX - 5, y: footerY + 8, w: 40, h: 20 }, 'left', 'top'); } catch(e){}
                 }
                 doc.text(db.config.director.name, visaX + 20, footerY + 35, { align: 'center' });
             }
@@ -303,7 +304,7 @@ export function SecretariatAffichages({ db }: SectionProps) {
                 // Logo small
                 if (db.config.logo) {
                     try {
-                        doc.addImage(db.config.logo, 'PNG', x + 5, y + 5, 40, 6);
+                        drawImageFit(doc, db.config.logo, { x: x + 5, y: y + 5, w: 40, h: 6 }, 'left', 'top');
                     } catch (e) {}
                 }
 
@@ -386,9 +387,9 @@ export function SecretariatAffichages({ db }: SectionProps) {
             const logoWidth = 100;
             const logoHeight = 15;
             try { 
-                doc.addImage(db.config.logo, 'JPEG', (pageWidth - logoWidth) / 2, 10, logoWidth, logoHeight); 
+                drawImageFit(doc, db.config.logo, { x: (pageWidth - logoWidth) / 2, y: 10, w: logoWidth, h: logoHeight }, 'center', 'top'); 
             } catch(e){
-                try { doc.addImage(db.config.logo, 'PNG', (pageWidth - logoWidth) / 2, 10, logoWidth, logoHeight); } catch(e2){}
+                try { drawImageFit(doc, db.config.logo, { x: (pageWidth - logoWidth) / 2, y: 10, w: logoWidth, h: logoHeight }, 'center', 'top'); } catch(e2){}
             }
         }
         
@@ -484,7 +485,7 @@ export function SecretariatAffichages({ db }: SectionProps) {
             doc.setFont("helvetica", "bold");
             doc.text(visaLabel, visaX, finalY);
             if (db.config.signatureImage) {
-                try { doc.addImage(db.config.signatureImage, 'PNG', visaX - 10, finalY + 2, 35, 18); } catch(e){}
+                try { drawImageFit(doc, db.config.signatureImage, { x: visaX - 10, y: finalY + 2, w: 35, h: 18 }, 'left', 'top'); } catch(e){}
             }
             doc.text(db.config.director.name, visaX + 10, finalY + 25, { align: 'center' });
         }
@@ -508,9 +509,9 @@ export function SecretariatAffichages({ db }: SectionProps) {
           const logoWidth = 100;
           const logoHeight = 15;
           try { 
-              doc.addImage(db.config.logo, 'JPEG', (pageWidth - logoWidth) / 2, 10, logoWidth, logoHeight); 
+              drawImageFit(doc, db.config.logo, { x: (pageWidth - logoWidth) / 2, y: 10, w: logoWidth, h: logoHeight }, 'center', 'top'); 
           } catch(e){
-              try { doc.addImage(db.config.logo, 'PNG', (pageWidth - logoWidth) / 2, 10, logoWidth, logoHeight); } catch(e2){}
+              try { drawImageFit(doc, db.config.logo, { x: (pageWidth - logoWidth) / 2, y: 10, w: logoWidth, h: logoHeight }, 'center', 'top'); } catch(e2){}
           }
       }
 
@@ -556,7 +557,7 @@ export function SecretariatAffichages({ db }: SectionProps) {
         doc.setFont("helvetica", "bold");
         doc.text(visaLabel, visaX, finalY);
         if (db.config.signatureImage) {
-            try { doc.addImage(db.config.signatureImage, 'PNG', visaX - 10, finalY + 5, 40, 20); } catch(e){}
+            try { drawImageFit(doc, db.config.signatureImage, { x: visaX - 10, y: finalY + 5, w: 40, h: 20 }, 'left', 'top'); } catch(e){}
         }
         doc.text(db.config.director.name, visaX + 10, finalY + 30, { align: 'center' });
       }
@@ -581,8 +582,8 @@ export function SecretariatAffichages({ db }: SectionProps) {
 
           if (db.config.logo) {
               const logoWidth = 100; const logoHeight = 15;
-              try { doc.addImage(db.config.logo, 'JPEG', (pageWidth - logoWidth) / 2, 10, logoWidth, logoHeight); } catch(e){
-                try { doc.addImage(db.config.logo, 'PNG', (pageWidth - logoWidth) / 2, 10, logoWidth, logoHeight); } catch(e2){}
+              try { drawImageFit(doc, db.config.logo, { x: (pageWidth - logoWidth) / 2, y: 10, w: logoWidth, h: logoHeight }, 'center', 'top'); } catch(e){
+                try { drawImageFit(doc, db.config.logo, { x: (pageWidth - logoWidth) / 2, y: 10, w: logoWidth, h: logoHeight }, 'center', 'top'); } catch(e2){}
               }
           }
 
@@ -688,8 +689,8 @@ export function SecretariatAffichages({ db }: SectionProps) {
 
     if (db.config.logo) {
         const logoWidth = 80; const logoHeight = 12;
-        try { doc.addImage(db.config.logo, 'JPEG', (pageWidth - logoWidth) / 2, 15, logoWidth, logoHeight); } catch(e){
-            try { doc.addImage(db.config.logo, 'PNG', (pageWidth - logoWidth) / 2, 15, logoWidth, logoHeight); } catch(e2){}
+        try { drawImageFit(doc, db.config.logo, { x: (pageWidth - logoWidth) / 2, y: 15, w: logoWidth, h: logoHeight }, 'center', 'top'); } catch(e){
+            try { drawImageFit(doc, db.config.logo, { x: (pageWidth - logoWidth) / 2, y: 15, w: logoWidth, h: logoHeight }, 'center', 'top'); } catch(e2){}
         }
     }
 
@@ -974,7 +975,7 @@ export function SecretariatAffichages({ db }: SectionProps) {
                 doc.rect(pageWidth - 60, 0, 60, 15, 'F');
 
                 if (db.config.logo) {
-                    try { doc.addImage(db.config.logo, 'PNG', halfWidth + (halfWidth - 80)/2, 25, 80, 12); } catch(e){}
+                    try { drawImageFit(doc, db.config.logo, { x: halfWidth + (halfWidth - 80)/2, y: 25, w: 80, h: 12 }, 'center', 'top'); } catch(e){}
                 }
 
                 doc.setFontSize(28); doc.setFont("helvetica", "bold");
@@ -1210,7 +1211,7 @@ export function SecretariatAffichages({ db }: SectionProps) {
                     doc.text(db.config.director.civ, visaX, pageHeight - 45, { align: 'center' });
                     doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
                     if (db.config.signatureImage) {
-                        try { doc.addImage(db.config.signatureImage, 'PNG', visaX - 25, pageHeight - 40, 50, 20); } catch(e){}
+                        try { drawImageFit(doc, db.config.signatureImage, { x: visaX - 25, y: pageHeight - 40, w: 50, h: 20 }, 'left', 'top'); } catch(e){}
                     }
                     doc.text(db.config.director.name, visaX, pageHeight - 15, { align: 'center' });
                 }
@@ -1272,7 +1273,7 @@ export function SecretariatAffichages({ db }: SectionProps) {
             doc.rect(x + 5, y + 5, labelWidth - 10, labelHeight - 10);
 
             if (db.config.logo) {
-                try { doc.addImage(db.config.logo, 'PNG', x + 10, y + 10, 35, 6); } catch(e){}
+                try { drawImageFit(doc, db.config.logo, { x: x + 10, y: y + 10, w: 35, h: 6 }, 'left', 'top'); } catch(e){}
             }
             doc.setFontSize(8); doc.text(db.config.schoolName, x + labelWidth - 10, y + 15, { align: 'right' });
 
