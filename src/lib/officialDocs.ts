@@ -344,3 +344,94 @@ export function proceVerbaux(db: DB, filter: PvFilter, filename: string) {
   finish(c, filename);
   return true;
 }
+
+/* ------------------------------------------------------------- oral de stage (3e) */
+
+const stageOf = (db: DB) => db.orals?.stage;
+const sameTeacher = (a: string, b: string) => a.trim().toUpperCase() === b.trim().toUpperCase();
+
+/** Convocations individuelles des élèves à l'oral de stage (une page par élève). */
+export function convocationsOralStageEleves(db: DB, filename: string, ids?: string[]) {
+  const st = stageOf(db);
+  const c = newDoc(db);
+  let first = true;
+  const title = 'Convocation – oral de stage';
+  const passages = [...(st?.passages || [])].filter(p => !ids || ids.includes(p.candidateId));
+  const cands = new Map((st?.candidates || []).map(x => [x.id, x]));
+  passages
+    .map(p => ({ p, s: cands.get(p.candidateId) }))
+    .filter((x): x is { p: typeof x.p; s: NonNullable<typeof x.s> } => !!x.s)
+    .sort((a, b) => a.s.classe.localeCompare(b.s.classe, 'fr', { numeric: true }) || a.s.nom.localeCompare(b.s.nom) || a.s.prenom.localeCompare(b.s.prenom))
+    .forEach(({ p, s }) => {
+      if (!first) c.doc.addPage();
+      first = false;
+      header(c, title, db.session?.label || db.uiState.activeDataset);
+      c.doc.setFillColor(...FILL); c.doc.setDrawColor(...RULE); c.doc.setLineWidth(0.2);
+      c.doc.rect(M, 54, c.w - 2 * M, 24, 'FD');
+      label(c, 'Élève', M + 5, 61);
+      c.doc.setFont('times', 'bold'); c.doc.setFontSize(15);
+      c.doc.text(`${s.nom.toUpperCase()} ${s.prenom}`, M + 5, 69);
+      label(c, 'Classe', c.w - M - 40, 61);
+      c.doc.setFont('helvetica', 'normal'); c.doc.setFontSize(11);
+      c.doc.text(s.classe || '—', c.w - M - 40, 69);
+      c.doc.setFontSize(10);
+      c.doc.text('Vous êtes convoqué(e) à l\'oral de présentation de votre stage d\'observation.', M, 88);
+      c.doc.text('Présentez-vous devant la salle 10 minutes avant l\'heure de passage, muni(e) de votre rapport de stage.', M, 94);
+      autoTable(c.doc, {
+        ...tableStyle, startY: 100,
+        head: [['Date', 'Heure de passage', 'Salle', 'Stage']],
+        body: [[longDate(p.date), `${p.start.replace(':', ' h ')} – ${p.end.replace(':', ' h ')}`, p.room, s.intitule || '—']],
+        columnStyles: { 0: { cellWidth: 50 }, 1: { cellWidth: 36 }, 2: { cellWidth: 20, fontStyle: 'bold' } },
+      });
+      directorSignature(c, Math.max((c.doc as any).lastAutoTable.finalY + 20, c.h - 62));
+    });
+  if (first) { alert('Aucun élève n\'a de passage à l\'oral de stage.'); return false; }
+  finish(c, filename);
+  return true;
+}
+
+/** Convocations individuelles des professeurs jurés de l'oral de stage (une page par juré). */
+export function convocationsOralStageJures(db: DB, filename: string) {
+  const st = stageOf(db);
+  const c = newDoc(db);
+  const cands = new Map((st?.candidates || []).map(x => [x.id, x]));
+  const title = 'Convocation – jury de l\'oral de stage';
+  let first = true;
+  [...db.teachers].sort((a, b) => teacherName(a).localeCompare(teacherName(b))).forEach(t => {
+    const name = teacherName(t);
+    const mine = (st?.passages || []).filter(p => p.jury.some(j => j && sameTeacher(j, name)))
+      .sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start));
+    if (!mine.length) return;
+    if (!first) c.doc.addPage();
+    first = false;
+    header(c, title, db.session?.label || db.uiState.activeDataset);
+    c.doc.setFillColor(...FILL); c.doc.setDrawColor(...RULE); c.doc.setLineWidth(0.2);
+    c.doc.rect(M, 54, c.w - 2 * M, 20, 'FD');
+    label(c, 'Destinataire', M + 5, 61);
+    c.doc.setFont('times', 'bold'); c.doc.setFontSize(14);
+    c.doc.text(`${t.civ} ${t.nom.toUpperCase()} ${t.prenom}`, M + 5, 69);
+    label(c, 'Discipline', c.w - M - 55, 61);
+    c.doc.setFont('helvetica', 'normal'); c.doc.setFontSize(10.5);
+    c.doc.text(t.matiere || '—', c.w - M - 55, 69);
+    const minutes = mine.reduce((a, p) => a + toMin(p.end) - toMin(p.start), 0);
+    const days = [...new Set(mine.map(p => p.date))];
+    c.doc.setFontSize(10);
+    c.doc.text(`Vous êtes convoqué(e) comme juré(e) de l'oral de stage des élèves de 3e : ${mine.length} passage(s), ${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')}.`, M, 84);
+    c.doc.text(`Présence ${days.length > 1 ? 'les' : 'le'} ${days.map(d => longDate(d).replace(/^\w/, x => x.toLowerCase())).join(', ')}, 10 minutes avant le premier passage.`, M, 90);
+    autoTable(c.doc, {
+      ...tableStyle, startY: 96,
+      head: [['Date', 'Horaire', 'Salle', 'Élève', 'Classe', 'Stage', 'Autre juré']],
+      body: mine.map(p => {
+        const s = cands.get(p.candidateId);
+        return [longDate(p.date), `${p.start} – ${p.end}`, p.room, s ? `${s.nom} ${s.prenom}` : '—', s?.classe || '', s?.intitule || '', p.jury.filter(j => j && !sameTeacher(j, name)).join(', ') || '—'];
+      }),
+      styles: { ...tableStyle.styles, fontSize: 8.5 },
+      columnStyles: { 0: { cellWidth: 32 }, 1: { cellWidth: 22 }, 2: { cellWidth: 14, fontStyle: 'bold' } },
+      didDrawPage: () => header(c, title, db.session?.label || db.uiState.activeDataset),
+    });
+    directorSignature(c, Math.max((c.doc as any).lastAutoTable.finalY + 14, c.h - 62));
+  });
+  if (first) { alert('Aucun juré n\'est affecté à l\'oral de stage.'); return false; }
+  finish(c, filename);
+  return true;
+}
