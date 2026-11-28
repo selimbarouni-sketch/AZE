@@ -1,3 +1,4 @@
+import { StageConvocButtons } from '../pilotage/StageConvocButtons';
 import { PreflightBanner } from '../pilotage/PreflightBanner';
 import { drawImageFit } from '../../lib/pdfImage';
 import React, { useState } from 'react';
@@ -733,6 +734,7 @@ export function ConvocStudents({ db, updateDb, go }: SectionProps) {
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-300">
       <PreflightBanner db={db} go={go} />
+      <StageConvocButtons db={db} who="eleves" />
       <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-100">
         <div className="flex items-center gap-4 mb-8 pb-6 border-b border-slate-50">
           <div className="p-3 bg-indigo-50 rounded-2xl text-indigo-600">
