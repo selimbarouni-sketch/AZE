@@ -10,7 +10,12 @@ interface SectionProps {
   updateDb: (updater: (prev: DB) => DB) => void;
 }
 
-export function Configuration({ db, updateDb }: SectionProps) {
+export function Configuration({ db, updateDb, focus }: SectionProps & { focus?: 'apparence' }) {
+  // Menu « Apparence (thème) » : on ouvre l'écran directement sur le choix du thème
+  const themesRef = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    if (focus === 'apparence') themesRef.current?.scrollIntoView({ block: 'start' });
+  }, [focus]);
   const quillModules = {
     toolbar: [
       [{ 'header': [1, 2, 3, false] }],
@@ -168,7 +173,7 @@ export function Configuration({ db, updateDb }: SectionProps) {
           </div>
         </div>
 
-        <div className="mt-8 pt-8 border-t border-slate-100 space-y-6">
+        <div ref={themesRef} id="apparence" className="mt-8 pt-8 border-t border-slate-100 space-y-6 scroll-mt-4">
           <div>
             <h4 className="text-sm font-bold text-slate-700 mb-3">Thème de l'interface</h4>
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3" role="radiogroup" aria-label="Thème de l'interface">
