@@ -5,6 +5,7 @@
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import * as XLSX from 'xlsx';
+import { saveFile } from './examFolder';
 import { DB } from '../types';
 import { computeFingerprints } from '../domain/versions';
 import { contextFromDb } from '../domain/context';
@@ -72,7 +73,8 @@ export function exportXlsx(filename: string, sheets: { name: string; rows: (stri
     ws['!cols'] = (s.rows[0] || []).map((_, i) => ({ wch: Math.min(40, Math.max(10, ...s.rows.slice(0, 200).map(r => String(r[i] ?? '').length + 2))) }));
     XLSX.utils.book_append_sheet(wb, ws, s.name.slice(0, 31));
   });
-  XLSX.writeFile(wb, filename);
+  const data = XLSX.write(wb, { type: 'array', bookType: 'xlsx' });
+  void saveFile(new Blob([data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), filename);
 }
 
 export type DocKind = 'convocations-eleves' | 'convocations-surveillants';

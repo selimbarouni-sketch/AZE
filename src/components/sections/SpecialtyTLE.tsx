@@ -1,3 +1,4 @@
+import { saveFile } from '../../lib/examFolder';
 import React from 'react';
 import { DB } from '../../types';
 import { GraduationCap, AlertCircle, CheckCircle2, Search, Download } from 'lucide-react';
@@ -85,13 +86,7 @@ export function SpecialtyTLE({ db, updateDb }: SectionProps) {
 
     const csvContent = [headers.join(";"), ...rows].join("\n");
     const blob = new Blob(["\ufeff" + csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.setAttribute("href", url);
-    link.setAttribute("download", `Affectations_Specialites_TLE_${db.config.year}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    void saveFile(blob, `Affectations_Specialites_TLE_${db.config.year}.csv`);
   };
 
   return (

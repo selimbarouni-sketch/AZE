@@ -1,3 +1,4 @@
+import { SUBFOLDERS, saveFile } from '../../lib/examFolder';
 import React, { useState } from 'react';
 import { Layers, Plus, Play, Trash2, Eraser } from 'lucide-react';
 import { PageProps, Page, Card, Badge, Button, Field, inputCls, frDate } from './ui';
@@ -68,11 +69,7 @@ export function Sessions({ db, updateDb }: PageProps) {
   /** Copie de sécurité téléchargée avant toute suppression de masse. */
   const backup = (why: string) => {
     const d = new Date().toISOString().slice(0, 10);
-    const url = URL.createObjectURL(new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' }));
-    const a = document.createElement('a');
-    a.href = url; a.download = `${d} - Sauvegarde avant ${why}.json`.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    void saveFile(new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' }), `${d} - Sauvegarde avant ${why}.json`.normalize('NFD').replace(/[\u0300-\u036f]/g, ''), SUBFOLDERS.sauvegardes);
   };
   const testData = findTestData(db);
   const removeTest = () => {

@@ -18,6 +18,8 @@ export interface Config {
   director: Director;
   signature: string;
   signatureImage?: string;
+  /** Apposer la signature du chef d'établissement sur chaque document généré (vrai par défaut). */
+  signAllDocs?: boolean;
   scienceSubjects: string[];
   city: string;
   examType: string;
