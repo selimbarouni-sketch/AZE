@@ -6,6 +6,8 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 New-Item -ItemType Directory -Force $Sortie | Out-Null
+# Chemin absolu : les boîtes de fichier ne connaissent pas le dossier courant du script
+$Sortie = (Resolve-Path $Sortie).Path
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing, System.Windows.Forms
 $rapport = New-Object System.Collections.Generic.List[string]
 function Ok($m) { $rapport.Add("OK   $m"); Write-Host "OK   $m" }
@@ -78,6 +80,14 @@ public static class Fenetres {
 "@
 # Identifiants Win32 des boutons de MessageBox (IDOK, IDCANCEL, IDYES, IDNO)
 $idsBoutons = @{ 'OK' = '1'; 'Annuler' = '2'; 'Oui' = '6'; 'Non' = '7' }
+# Boîte « Ouvrir » / « Enregistrer sous » : reconnue à son champ de nom de fichier, quel que soit son titre
+function EstBoiteFichier($h) {
+    $d = $AE::FromHandle($h)
+    foreach ($id in @('1148', '1001')) {
+        if ($d.FindFirst($TS::Descendants, (New-Object System.Windows.Automation.PropertyCondition($AE::AutomationIdProperty, $id)))) { return $true }
+    }
+    return $false
+}
 function Repondre($nom) {
     $cb = New-Object System.Windows.Automation.AndCondition(
         (New-Object System.Windows.Automation.PropertyCondition($AE::NameProperty, $nom)),
@@ -86,7 +96,7 @@ function Repondre($nom) {
         # Boîtes de message Windows (#32770) de l'application (titre EXAMENVH ou titre de l'action)
         foreach ($h in [Fenetres]::Dialogues()) {
             $t = [Fenetres]::Titre($h)
-            if ($idsBoutons.ContainsKey($nom) -and $t -notmatch '^(Ouvrir|Open|Enregistrer|Save)') {
+            if ($idsBoutons.ContainsKey($nom) -and $t -notmatch '^(Ouvrir|Open|Enregistrer|Save)' -and -not (EstBoiteFichier $h)) {
                 [Fenetres]::Commande($h, [int]$idsBoutons[$nom])
                 Start-Sleep -Milliseconds 700
                 return
@@ -105,6 +115,7 @@ function Repondre($nom) {
 # Boîte « Ouvrir » / « Enregistrer sous » de Windows : nom de fichier (contrôle 1148 ou 1001) puis bouton 1,
 # par identifiants (indépendant de la langue) ; à défaut, saisie au clavier
 function DialogueFichier($chemin) {
+    $chemin = [System.IO.Path]::GetFullPath($chemin)
     $h = $null
     for ($i = 0; $i -lt 40 -and -not $h; $i++) {
         $h = [Fenetres]::Dialogues() | Select-Object -First 1
@@ -144,6 +155,9 @@ function DialogueFichier($chemin) {
     for ($i = 0; $i -lt 20 -and ([Fenetres]::Dialogues() -contains $h); $i++) { Start-Sleep -Milliseconds 250 }
     if ([Fenetres]::Dialogues() -contains $h) {
         $t = [Fenetres]::Titre($h)
+        # Message d'erreur éventuel ouvert par la boîte de fichier (fichier introuvable…) : on le ferme d'abord
+        foreach ($m in @([Fenetres]::Dialogues() | Where-Object { $_ -ne $h })) { [Fenetres]::Commande($m, 1); [Fenetres]::Commande($m, 2) }
+        Start-Sleep -Milliseconds 400
         [Fenetres]::Commande($h, 2)
         throw "La boîte « $t » ne s'est pas fermée (champ trouvé : $([bool]$champ))"
     }
