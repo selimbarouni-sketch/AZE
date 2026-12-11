@@ -4,6 +4,7 @@
 import { readFileSync, writeFileSync } from 'fs';
 import { contextFromDb, teacherName } from '../../../src/domain/context';
 import { generateSurveillance } from '../../../src/domain/surveillance';
+import { shuffleArray } from '../../../src/lib/utils';
 import { computeFingerprints, studentConvocation, teacherConvocation, hash } from '../../../src/domain/versions';
 
 const src = JSON.parse(readFileSync(process.argv[2], 'utf8'));
@@ -40,13 +41,14 @@ src.scenarios.slice(0, 2).forEach((sc: any, i: number) => {
       juries: [{ name: 'Jury A', room: 'G1', teachers: [t(6).toLowerCase(), t(7)], slots: [{ studentId: st[5].id, date: d0, start: '13:00', end: '13:20' }, { studentId: st[6].id, date: d0, start: '13:20', end: '13:40' }, { studentId: '', date: '2026-06-21', start: '08:00', end: '08:20' }] },
         { name: 'Jury B', room: '', teachers: [t(6)], slots: [{ studentId: st[7].id, date: d0, start: '15:00', end: '15:20' }] }],
     };
-    Object.assign(db.datasets[db.uiState.activeDataset], { orals: db.orals, oralConfig: db.oralConfig });
+    db.oralPlanning = { p1: { studentId: st[8].id, type: 'EAF', date: d0, time: '10:40', room: 'B3', jury: [t(0), t(1)] } };
+    Object.assign(db.datasets[db.uiState.activeDataset], { orals: db.orals, oralConfig: db.oralConfig, oralPlanning: db.oralPlanning });
   }
   const ctx = contextFromDb(db);
   const eleves: Record<string, string> = {};
   ctx.students.forEach(s => { const l = studentConvocation(ctx, s); if (l.length) eleves[s.id] = JSON.stringify(l); });
   const enseignants: Record<string, string> = {};
   ctx.teachers.forEach(x => { const l = teacherConvocation(ctx, teacherName(x)); if (l.length) enseignants[teacherName(x)] = JSON.stringify(l); });
-  out.push({ nom: sc.nom, projet: db, attendu: { eleves, enseignants, empreintes: computeFingerprints(ctx), hashes: ['', 'a', 'Épreuve « é »\n', '😀'].map(hash) } });
+  out.push({ nom: sc.nom, projet: db, attendu: { eleves, enseignants, empreintes: computeFingerprints(ctx), hashes: ['', 'a', 'Épreuve « é »\n', '😀'].map(hash), melanges: ['2027-06-14_Français_101', 'x', 'Spécialité 1 – Mathématiques_TT'].map(g => shuffleArray(Array.from({ length: 40 }, (_, k) => k), g).join(',')) } });
 });
 writeFileSync(process.argv[3], JSON.stringify({ scenarios: out }, null, 1));

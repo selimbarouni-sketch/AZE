@@ -57,6 +57,15 @@ public class PariteConvocationsTests
     }
 
     [Fact]
+    public void Melange_des_eleves_identique_au_site()
+    {
+        var att = (Scenarios()[0]!["attendu"]!["melanges"] as JsonArray)!.Select(x => x!.GetValue<string>()).ToList();
+        var obt = new[] { "2027-06-14_Français_101", "x", "Spécialité 1 – Mathématiques_TT" }
+            .Select(g => string.Join(",", DocumentsSalles.Melanger(Enumerable.Range(0, 40).ToList(), g))).ToList();
+        Assert.Equal(att, obt);
+    }
+
+    [Fact]
     public void Convocation_modifiee_devient_obsolete()
     {
         var (_, c, _) = Charger(0);
@@ -126,12 +135,23 @@ public class DocumentsOfficielsTests
             Assert.True(DocumentsOfficiels.ListesAffichage(d, new FiltreAffichage(), F("affichage.pdf")));
             Assert.True(DocumentsOfficiels.ConvocationsOralStageEleves(d, F("stage-eleves.pdf")));
             Assert.True(DocumentsOfficiels.ConvocationsOralStageJures(d, F("stage-jures.pdf")));
+            Assert.True(DocumentsSalles.PvSallesA3(d, F("pv-a3.pdf")));
+            DocumentsSalles.ConsignesImpression(d, F("consignes.pdf"));
+            Assert.True(DocumentsSalles.PochettesSalles(d, F("pochettes.pdf")));
+            DocumentsSalles.PochetteOrganisation(d, F("pochette-orga.pdf"));
+            Assert.True(DocumentsSalles.ConvocationsOrales(d, GroupeNiveau.Tous, F("convocations-orales.pdf")));
+            Assert.True(DocumentsSalles.ConvocationsJurysOraux(d, F("jurys-oraux.pdf")));
+            Assert.False(DocumentsSalles.ConvocationsOrales(d, GroupeNiveau.Autres, F("vide.pdf")));
             Assert.False(DocumentsOfficiels.ProcesVerbaux(d, new FiltrePv(Epreuve: "Épreuve inexistante"), F("vide.pdf")));
             Assert.False(File.Exists(F("vide.pdf")));
             using (var pdf = PdfSharp.Pdf.IO.PdfReader.Open(F("convocations-eleves.pdf"), PdfSharp.Pdf.IO.PdfDocumentOpenMode.Import))
                 Assert.True(pdf.PageCount >= c.Session.Eleves.Count(s => Convocations.Eleve(c.Session, s).Count > 0));
             using (var pdf = PdfSharp.Pdf.IO.PdfReader.Open(F("stage-eleves.pdf"), PdfSharp.Pdf.IO.PdfDocumentOpenMode.Import))
                 Assert.Equal(1, pdf.PageCount);
+            using (var pdf = PdfSharp.Pdf.IO.PdfReader.Open(F("pv-a3.pdf"), PdfSharp.Pdf.IO.PdfDocumentOpenMode.Import))
+                Assert.True(pdf.PageCount % 2 == 0 && pdf.PageCount >= 2);
+            using (var pdf = PdfSharp.Pdf.IO.PdfReader.Open(F("jurys-oraux.pdf"), PdfSharp.Pdf.IO.PdfDocumentOpenMode.Import))
+                Assert.Equal(3, pdf.PageCount);
         }
         finally { if (garder is null) Directory.Delete(dir, true); }
     }
