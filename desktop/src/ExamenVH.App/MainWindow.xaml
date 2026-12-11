@@ -58,10 +58,10 @@
         <Border DockPanel.Dock="Left" Width="230" Background="{StaticResource FondCarte}" BorderBrush="{StaticResource Acier}" BorderThickness="0,0,1,0">
             <DockPanel>
                 <TextBlock DockPanel.Dock="Bottom" Text="{Binding Version}" Margin="20,12" Foreground="{StaticResource TexteDiscret}" />
-                <ListBox ItemsSource="{Binding Pages}" SelectedItem="{Binding PageCourante}" BorderThickness="0" Background="Transparent" Margin="8,12" AutomationProperties.Name="Menu">
+                <ListBox VirtualizingPanel.IsVirtualizing="False" ScrollViewer.VerticalScrollBarVisibility="Auto" ItemsSource="{Binding Pages}" SelectedItem="{Binding PageCourante}" BorderThickness="0" Background="Transparent" Margin="8,12" AutomationProperties.Name="Menu">
                     <ListBox.ItemTemplate>
                         <DataTemplate>
-                            <StackPanel Orientation="Horizontal" Margin="6,8">
+                            <StackPanel Orientation="Horizontal" Margin="6,5">
                                 <TextBlock Text="{Binding Icone}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16" Width="28" VerticalAlignment="Center" />
                                 <TextBlock Text="{Binding Titre}" FontSize="14" VerticalAlignment="Center" />
                             </StackPanel>
