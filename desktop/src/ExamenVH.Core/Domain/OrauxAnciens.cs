@@ -1,3 +1,4 @@
+using System.Globalization;
 using ExamenVH.Core.Data;
 
 namespace ExamenVH.Core.Domain;
@@ -176,5 +177,147 @@ public static class OrauxAnciens
         else if (origin is { } o2) o2.Jury.Slots[o2.Idx].StudentId = null;
         target.Slots[versCreneau].StudentId = studentId;
         return new(true, next);
+    }
+}
+
+/// <summary>Édition de l'ancien module d'oraux (OralExams.tsx : paramètres, jurys, créneaux, modèles).</summary>
+public static class OrauxModule
+{
+    private static int M(string? t) => Inscriptions.MinutesSur(t);
+    private static string Hm(int total) => $"{total / 60:00}:{total % 60:00}";
+
+    /// <summary>Configuration affichée : valeurs par défaut du site, date héritée du 15/06/2026 masquée (comme sur le site).</summary>
+    public static ConfigOrale Effective(ConfigOrale? cfg)
+    {
+        if (cfg is null) return new ConfigOrale();
+        var c = Copie(cfg);
+        c.Dates = c.Dates.Where(d => d != "2026-06-15").ToList();
+        return c;
+    }
+
+    public static ConfigOrale Copie(ConfigOrale c) => new()
+    {
+        Type = c.Type, Dates = [.. c.Dates], StartTime = c.StartTime, EndTime = c.EndTime, DurationPrep = c.DurationPrep,
+        DurationPassage = c.DurationPassage, BreakTime = c.BreakTime, Juries = c.Juries.Select(j => j.Copie()).ToList(),
+    };
+
+    /// <summary>Index des passages tel que l'écrit l'écran des jurys (syncOralPlanning, sans heure de préparation).</summary>
+    public static System.Text.Json.Nodes.JsonObject Index(ConfigOrale cfg) => OrauxJson.Planning(cfg.Juries, cfg, avecPreparation: false);
+
+    public static int MaxExaminateurs(ConfigOrale cfg) => cfg.Type == "Français" ? 1 : 2;
+
+    public static string LibelleExaminateurs(ConfigOrale cfg) => cfg.Type == "Français" ? "Individuel (1 prof)" : cfg.Type == "DNB" ? "Binôme (2 profs)" : "Binôme (2 profs, dont 1 de spécialité)";
+
+    public static bool EstProfLettres(Enseignant t)
+    {
+        var m = (t.Matiere ?? "").ToLowerInvariant();
+        return m.Contains("lettre") || m.Contains("français") || m.Contains("francais");
+    }
+
+    public static JuryOral NouveauJury(ConfigOrale cfg) => new() { Id = Guid.NewGuid().ToString("N")[..9], Name = $"Jury {cfg.Juries.Count + 1}" };
+
+    /// <summary>Ajoute un examinateur au jury (saisie manuelle ou liste) dans la limite du type d'oral.</summary>
+    public static bool AjouterExaminateur(ConfigOrale cfg, JuryOral j, string nom)
+    {
+        nom = nom.Trim();
+        if (nom.Length == 0 || j.Teachers.Count >= MaxExaminateurs(cfg)) return false;
+        j.Teachers.Add(nom);
+        return true;
+    }
+
+    /// <summary>Échange les candidats de deux créneaux d'un jury, horaires inchangés (moveSlot).</summary>
+    public static bool Echanger(ConfigOrale cfg, string juryId, int de, int vers)
+    {
+        var j = cfg.Juries.FirstOrDefault(x => x.Id == juryId);
+        if (j is null || de < 0 || vers < 0 || de >= j.Slots.Count || vers >= j.Slots.Count) return false;
+        (j.Slots[de].StudentId, j.Slots[vers].StudentId) = (j.Slots[vers].StudentId, j.Slots[de].StudentId);
+        return true;
+    }
+
+    /// <summary>Ajoute un créneau après le dernier du jury (addSlot).</summary>
+    public static void AjouterCreneau(ConfigOrale cfg, JuryOral j)
+    {
+        string start = cfg.StartTime, end = "09:00", date = cfg.Dates.FirstOrDefault() ?? "";
+        if (j.Slots.Count > 0)
+        {
+            var last = j.Slots[^1];
+            date = last.Date;
+            var total = M(last.End) + cfg.BreakTime;
+            start = Hm(total);
+            end = Hm(total + cfg.DurationPassage);
+        }
+        j.Slots.Add(new CreneauJury { Date = date, Start = start, End = end });
+    }
+
+    /// <summary>Affecte un candidat à un créneau ; il est retiré de tout autre créneau (updateSlot, affectation exclusive).</summary>
+    public static void Affecter(ConfigOrale cfg, JuryOral j, int idx, string? eleveId)
+    {
+        if (!string.IsNullOrEmpty(eleveId))
+            foreach (var x in cfg.Juries) foreach (var s in x.Slots) if (s.StudentId == eleveId) s.StudentId = null;
+        if (idx >= 0 && idx < j.Slots.Count) j.Slots[idx].StudentId = string.IsNullOrEmpty(eleveId) ? null : eleveId;
+    }
+
+    /// <summary>Change une date : la liste reste triée et les créneaux suivent (updateDate).</summary>
+    public static bool ChangerDate(ConfigOrale cfg, string ancienne, string nouvelle)
+    {
+        if (string.IsNullOrEmpty(nouvelle) || cfg.Dates.Contains(nouvelle)) return false;
+        cfg.Dates = cfg.Dates.Select(d => d == ancienne ? nouvelle : d).Order(StringComparer.Ordinal).ToList();
+        foreach (var j in cfg.Juries) foreach (var s in j.Slots) if (s.Date == ancienne) s.Date = nouvelle;
+        return true;
+    }
+
+    public static bool AjouterDate(ConfigOrale cfg, string date)
+    {
+        if (string.IsNullOrEmpty(date) || cfg.Dates.Contains(date)) return false;
+        cfg.Dates = cfg.Dates.Append(date).Order(StringComparer.Ordinal).ToList();
+        return true;
+    }
+
+    /// <summary>Candidats proposés pour un créneau (niveau du type d'oral), triés par nom.</summary>
+    public static List<Eleve> Proposables(IEnumerable<Eleve> eleves, ConfigOrale cfg) =>
+        OrauxAnciens.Candidats(eleves, cfg).OrderBy(s => s.Nom, OrauxExamen.ComparerFr).ToList();
+
+    /// <summary>
+    /// Modèle « Oral de français » (applyEAFSessionTemplate) : 3 commissions (salles 202, 204, 203), un examinateur
+    /// chacune (professeurs de lettres d'abord), date du jour, préparation 30 min, passage 20 min, 8 h – 17 h.
+    /// Renvoie un message d'erreur si aucun élève de Première ou de Seconde.
+    /// </summary>
+    public static string? ModeleEaf(ConfigOrale cfg, IReadOnlyList<Eleve> eleves, IReadOnlyList<Enseignant> enseignants, DateTime aujourdhui, Random? alea = null)
+    {
+        var dispo = eleves.Where(s => Niveaux.Rang(s.Classe) == 20).ToList();
+        if (dispo.Count == 0) dispo = eleves.Where(s => Niveaux.Rang(s.Classe) <= 20).ToList();
+        if (dispo.Count == 0) return "Aucun élève de 1ère ou 2nde trouvé pour l'EAF.";
+        alea ??= Random.Shared;
+        var profs = enseignants.Where(EstProfLettres).OrderBy(_ => alea.Next()).Concat(enseignants.Where(t => !EstProfLettres(t)).OrderBy(_ => alea.Next())).ToList();
+        var k = 0;
+        cfg.Juries = new[] { "202", "204", "203" }.Select(room =>
+        {
+            var j = new JuryOral { Id = Guid.NewGuid().ToString("N")[..9], Name = $"Commission {room}", Room = room };
+            if (k < profs.Count) { j.Teachers.Add($"{profs[k].Nom} {profs[k].Prenom}"); k++; }
+            return j;
+        }).ToList();
+        cfg.Type = "Français";
+        cfg.Dates = [aujourdhui.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)];
+        cfg.DurationPrep = 30;
+        cfg.DurationPassage = 20;
+        cfg.StartTime = "08:00";
+        cfg.EndTime = "17:00";
+        return null;
+    }
+
+    /// <summary>Modèle « Grand oral » (applyGrandOralTemplate) : 5 jurys si aucun, date du jour, 8 h 25 – 17 h 30, 20 + 20 min, pause 5 min.</summary>
+    public static string? ModeleGrandOral(ConfigOrale cfg, IReadOnlyList<Eleve> eleves, DateTime aujourdhui)
+    {
+        if (!eleves.Any(s => Niveaux.Rang(s.Classe) == 30)) return "Aucun élève de Terminale trouvé pour le Grand Oral.";
+        if (cfg.Juries.Count == 0)
+            cfg.Juries = Enumerable.Range(1, 5).Select(i => new JuryOral { Id = Guid.NewGuid().ToString("N")[..9], Name = $"Jury GO {i}", Room = $"Salle {100 + i}" }).ToList();
+        cfg.Type = "Grand Oral";
+        cfg.Dates = [aujourdhui.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)];
+        cfg.StartTime = "08:25";
+        cfg.EndTime = "17:30";
+        cfg.DurationPrep = 20;
+        cfg.DurationPassage = 20;
+        cfg.BreakTime = 5;
+        return null;
     }
 }

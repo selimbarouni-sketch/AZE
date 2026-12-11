@@ -157,3 +157,87 @@ public class PariteOrauxTests
         _ => [],
     };
 }
+
+/// <summary>
+/// Emplois du temps Pronote : Donnees/pronote-site.json a été calculé par src/domain/pronote.ts sur les mêmes pages
+/// (tests/outils/scenarios-pronote.ts) ; la lecture d'un vrai PDF est vérifiée de bout en bout.
+/// </summary>
+public class PronoteTests
+{
+    private static JsonObject Fixture() => (JsonObject)JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Donnees", "pronote-site.json")))!;
+
+    private static double D(JsonNode? n) => n is null ? 0 : n.GetValue<double>();
+
+    private static List<PagePdf> Pages(JsonNode n) => n.AsArray().Select(p => new PagePdf(p!["page"]!.GetValue<int>(), D(p["width"]), D(p["height"]),
+        p["items"]!.AsArray().Select(i => new TextePdf(i!["str"]!.GetValue<string>(), D(i["x"]), D(i["y"]), D(i["w"]), D(i["h"]))).ToList(),
+        p["rects"]!.AsArray().Select(r => new RectPdf(D(r!["x"]), D(r["y"]), D(r["w"]), D(r["h"]), r["white"]?.GetValue<bool>() ?? false)).ToList())).ToList();
+
+    private static List<NomEnseignantPdf> Noms(JsonObject f) => f["names"]!.AsArray().Select(n => new NomEnseignantPdf(n!["nom"]!.GetValue<string>(), n["prenom"]!.GetValue<string>(), n["full"]!.GetValue<string>())).ToList();
+
+    private static string Fmt(EdtLu r) => $"{r.Page}|{r.Enseignant}|{r.Methode}|{string.Join(";", r.Alertes)}|{string.Join(",", r.Creneaux.Select(s => $"{s.Weekday} {s.Start}-{s.End} {s.Label}"))}";
+    private static string Fmt(JsonNode r) => $"{r["page"]}|{r["teacher"]?.GetValue<string>()}|{r["method"]}|{string.Join(";", r["warnings"]!.AsArray().Select(x => x!.GetValue<string>()))}|{string.Join(",", r["slots"]!.AsArray().Select(x => x!.GetValue<string>()))}";
+
+    [Fact]
+    public void Analyse_identique_au_site()
+    {
+        var f = Fixture();
+        var pages = Pages(f["pages"]!);
+        var noms = Noms(f);
+        Assert.Equal(f["attendu"]!.AsArray().Select(r => Fmt(r!)).ToList(), Pronote.Analyser(pages, noms).Select(Fmt).ToList());
+        Assert.Equal(f["seul"]![0]!.AsArray().Select(r => Fmt(r!)).ToList(), Pronote.Analyser([pages[4]], noms).Select(Fmt).ToList());
+        string[] textes = ["Mme MARTIN Anne", "martin", "Cours de BEN ALI", "M. LEFEVRE LEA", "Personne", "LEE Bruce"];
+        Assert.Equal(f["devine"]!.AsArray().Select(x => x?.GetValue<string>()).ToList(), textes.Select(t => Pronote.DevinerEnseignant(t, noms)).ToList());
+        var fusion = Pronote.Fusionner([
+            new PlageHebdo { Weekday = 2, Start = "10:00", End = "11:00", Label = "A" }, new PlageHebdo { Weekday = 1, Start = "09:00", End = "10:00", Label = "B" },
+            new PlageHebdo { Weekday = 2, Start = "11:00", End = "12:00", Label = "C" }, new PlageHebdo { Weekday = 2, Start = "10:30", End = "10:45", Label = "A" },
+            new PlageHebdo { Weekday = 1, Start = "08:00", End = "09:30" }]);
+        Assert.Equal(f["fusion"]!.AsArray().Select(x => x!.GetValue<string>()).ToList(), fusion.Select(s => $"{s.Weekday} {s.Start}-{s.End} {s.Label}").ToList());
+    }
+
+    [Fact]
+    public void Lecture_d_un_vrai_PDF_de_bout_en_bout()
+    {
+        _ = ExamenVH.Core.Rapports.Pdf.Nouveau("polices");
+        var chemin = Path.Combine(Path.GetTempPath(), $"edt-{Guid.NewGuid():N}.pdf");
+        try
+        {
+            using (var doc = new PdfSharp.Pdf.PdfDocument())
+            {
+                var page = doc.AddPage();
+                page.Orientation = PdfSharp.PageOrientation.Landscape;
+                using var g = PdfSharp.Drawing.XGraphics.FromPdfPage(page);
+                var titre = new PdfSharp.Drawing.XFont("Arial", 12);
+                var f9 = new PdfSharp.Drawing.XFont("Arial", 9);
+                var f8 = new PdfSharp.Drawing.XFont("Arial", 8);
+                g.DrawRectangle(PdfSharp.Drawing.XBrushes.White, 0, 0, page.Width.Point, page.Height.Point);
+                g.DrawString("M. MARTIN Paul", titre, PdfSharp.Drawing.XBrushes.Black, 40, 30);
+                string[] jours = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi"];
+                for (var d = 0; d < 5; d++) g.DrawString(jours[d], f9, PdfSharp.Drawing.XBrushes.Black, 80 + d * 120 + 40, 70);
+                int[][] rows = [[480, 535], [540, 595], [610, 665], [670, 725]];
+                string H(int m) => $"{m / 60}h{m % 60:00}";
+                for (var k = 0; k < rows.Length; k++)
+                {
+                    var y0 = 80 + k * 40;
+                    g.DrawString(H(rows[k][0]), f8, PdfSharp.Drawing.XBrushes.Black, 30, y0 + 9);
+                    g.DrawString(H(rows[k][1]), f8, PdfSharp.Drawing.XBrushes.Black, 30, y0 + 39);
+                }
+                var bleu = new PdfSharp.Drawing.XSolidBrush(PdfSharp.Drawing.XColor.FromArgb(180, 210, 250));
+                // Lundi 8h00-9h55 (2 rangées), Mercredi 10h10-11h05
+                g.DrawRectangle(bleu, 82, 80, 116, 79);
+                g.DrawString("MATHS", f8, PdfSharp.Drawing.XBrushes.Black, 86, 92);
+                g.DrawString("4B", f8, PdfSharp.Drawing.XBrushes.Black, 86, 102);
+                g.DrawRectangle(bleu, 322, 160, 116, 39);
+                g.DrawString("SVT 3A", f8, PdfSharp.Drawing.XBrushes.Black, 326, 172);
+                doc.Save(chemin);
+            }
+            var pages = LecturePdf.Pages(chemin);
+            Assert.Single(pages);
+            var r = Pronote.Analyser(pages, [new NomEnseignantPdf("MARTIN", "Paul", "MARTIN Paul")]);
+            var e = Assert.Single(r);
+            Assert.Equal("MARTIN Paul", e.Enseignant);
+            Assert.Equal("grille", e.Methode);
+            Assert.Equal(["1 08:00-09:55 MATHS 4B", "3 10:10-11:05 SVT 3A"], e.Creneaux.Select(s => $"{s.Weekday} {s.Start}-{s.End} {s.Label}").ToList());
+        }
+        finally { File.Delete(chemin); }
+    }
+}

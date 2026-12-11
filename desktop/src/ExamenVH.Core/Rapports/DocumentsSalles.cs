@@ -465,7 +465,7 @@ public static class DocumentsSalles
 
     /* ------------------------------------------------------------------ ancien module d'oraux */
 
-    private static void EnTeteOral(ContexteDocuments d, TextFrame f, Section s, double W)
+    internal static void EnTeteOral(ContexteDocuments d, TextFrame f, Section s, double W)
     {
         if (d.Etablissement.Logo is { Length: > 0 }) { var lp = f.AddParagraph(); lp.Format.Alignment = ParagraphAlignment.Center; Pdf.Image(lp, d.Etablissement.Logo, 100, 15); }
     }
