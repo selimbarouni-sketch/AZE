@@ -51,6 +51,8 @@ public sealed partial class OrauxViewModel : PageViewModel
     public override void Refresh()
     {
         base.Refresh();
+        // Comme sur le site, l'onglet par défaut est recalculé à chaque ouverture de l'écran
+        Onglet = -1;
         Recharger();
     }
 

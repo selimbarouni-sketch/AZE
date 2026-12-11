@@ -471,6 +471,7 @@ function SaisirDate($racine, $nomSelecteur, $iso, $bouton) {
 }
 try {
     Ecran 'oraux'
+    Onglet $fenetre 'Oral du DNB'
     Contient $fenetre '2 élève(s) de 3e, dont 0*' | Out-Null
     Capture $fenetre '28m-oraux-dnb'
     SaisirDate $fenetre 'Nouvelle date' '2027-06-15' 'Ajouter la date'
@@ -494,7 +495,8 @@ try {
 try {
     Onglet $fenetre 'Oral de stage'
     Cliquer $fenetre 'Reprendre les 3e de la session'
-    Contient $fenetre "2 élève(s). L'oral de stage*" | Out-Null
+    Contient $fenetre "3 élève(s). L'oral de stage*" | Out-Null
+    Contient $fenetre '2 intitulé(s) de stage à compléter.' | Out-Null
     Capture $fenetre '28o-oraux-stage'
     Ok "Oral de stage : élèves de 3e repris"
     Onglet $fenetre 'Oral de français (EAF)'
@@ -515,7 +517,7 @@ try {
     Ok "Ancien module d'oraux : date et jury ajoutés"
     Ecran 'moteur-oraux'
     Cliquer $fenetre 'Calculer le planning des oraux'
-    Contient $fenetre 'Proposition : 2 candidat(s) placé(s)*' | Out-Null
+    Contient $fenetre 'Proposition : 3 candidat(s) placé(s)*' | Out-Null
     Cliquer $fenetre 'Appliquer le planning des oraux'
     Contient $fenetre 'Planning des oraux enregistré*' | Out-Null
     Capture $fenetre '28r-moteur-oraux'
