@@ -58,6 +58,12 @@ public static class Fenetres {
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+    // Seules les boîtes d'EXAMENVH comptent (le poste peut avoir d'autres boîtes système ouvertes)
+    static bool DeLApplication(IntPtr h) {
+        uint pid; GetWindowThreadProcessId(h, out pid);
+        try { return System.Diagnostics.Process.GetProcessById((int)pid).ProcessName == "ExamenVH"; } catch { return false; }
+    }
     [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
     public static string Titre(IntPtr h) { var sb = new StringBuilder(256); GetWindowText(h, sb, 256); return sb.ToString(); }
@@ -65,7 +71,7 @@ public static class Fenetres {
     public static void Commande(IntPtr h, int id) { PostMessage(h, 0x0111, (IntPtr)id, IntPtr.Zero); }
     public static List<IntPtr> Dialogues() {
         var l = new List<IntPtr>();
-        EnumWindows((h, _) => { var sb = new StringBuilder(64); GetClassName(h, sb, 64); if (IsWindowVisible(h) && sb.ToString() == "#32770") l.Add(h); return true; }, IntPtr.Zero);
+        EnumWindows((h, _) => { var sb = new StringBuilder(64); GetClassName(h, sb, 64); if (IsWindowVisible(h) && sb.ToString() == "#32770" && DeLApplication(h)) l.Add(h); return true; }, IntPtr.Zero);
         return l;
     }
 }
@@ -115,13 +121,22 @@ function DialogueFichier($chemin) {
         if ($c) { $champ = $c; break }
     }
     if ($champ) {
-        try { $champ.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($chemin) }
-        catch { $champ.SetFocus(); [System.Windows.Forms.SendKeys]::SendWait($chemin) }
+        $ok = $true
+        try { $champ.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($chemin) } catch { $ok = $false }
         Start-Sleep -Milliseconds 400
-        [Fenetres]::Commande($h, 1)
+        if ($ok) { [Fenetres]::Commande($h, 1) }
+        else {
+            [Fenetres]::SetForegroundWindow($h) | Out-Null
+            Start-Sleep -Milliseconds 300
+            [System.Windows.Forms.SendKeys]::SendWait('%n')
+            [System.Windows.Forms.SendKeys]::SendWait($chemin)
+            Start-Sleep -Milliseconds 400
+            [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+        }
     } else {
         [Fenetres]::SetForegroundWindow($h) | Out-Null
         Start-Sleep -Milliseconds 300
+        [System.Windows.Forms.SendKeys]::SendWait('%n')
         [System.Windows.Forms.SendKeys]::SendWait($chemin)
         Start-Sleep -Milliseconds 500
         [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
