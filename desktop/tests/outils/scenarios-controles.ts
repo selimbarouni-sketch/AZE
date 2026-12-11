@@ -4,10 +4,12 @@
 import { readFileSync, writeFileSync } from 'fs';
 import { contextFromDb, teacherName } from '../../../src/domain/context';
 import { canPublish, countIssues, runChecks } from '../../../src/domain/checks';
-import { computeFingerprints } from '../../../src/domain/versions';
+import { computeFingerprints, diffDatasets } from '../../../src/domain/versions';
+import { pickDataset } from '../../../src/domain/store';
 
 const src = JSON.parse(readFileSync(process.argv[2], 'utf8'));
 const out: any[] = [];
+const diffs: any[] = [];
 const clone = (x: any) => JSON.parse(JSON.stringify(x));
 
 function sync(db: any) {
@@ -73,8 +75,17 @@ src.scenarios.forEach((sc: any, i: number) => {
     documentsGeneratedAt: { 'convocations-eleves': '2027-01-03T08:00:00.000Z' },
     generatedFingerprints: fp,
   };
+  if (db.orals?.eaf) db.orals.eaf.prep = 25;
+  db.exams[1].durStd = 75;
+  db.exams[1].forcedRoom = 'B12';
+  db.exams.splice(3, 1);
+  const [retire] = st.splice(9, 1);
+  Object.keys(db.distribution).forEach(r => { db.distribution[r] = db.distribution[r].filter((x: any) => x.id !== retire.id); });
+  st.push({ id: 'nouveau', nom: 'NOUVEAU', prenom: 'Élève', classe: '3A', tt: false, grades: {} });
   sync(db);
   resultat(`${sc.nom} – anomalies`, db);
+  const A = pickDataset(sc.projet), B = pickDataset(db);
+  diffs.push({ nom: sc.nom, a: A, b: B, attendu: diffDatasets(A as any, B as any).map(c => ({ type: c.kind, majeur: c.major, libelle: c.label })) });
 
   // 3. Dérogation sur tous les groupes bloquants : publication possible
   const db3 = clone(db);
@@ -85,4 +96,4 @@ src.scenarios.forEach((sc: any, i: number) => {
   sync(db3);
   resultat(`${sc.nom} – dérogations`, db3);
 });
-writeFileSync(process.argv[3], JSON.stringify({ scenarios: out }, null, 1));
+writeFileSync(process.argv[3], JSON.stringify({ scenarios: out, comparaisons: diffs }, null, 1));

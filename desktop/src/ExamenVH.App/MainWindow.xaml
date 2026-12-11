@@ -36,6 +36,9 @@
         <DataTemplate DataType="{x:Type vm:ConvocationsElevesViewModel}"><v:ConvocationsElevesView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:ConvocationsEnseignantsViewModel}"><v:ConvocationsEnseignantsView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:SecretariatViewModel}"><v:SecretariatView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:PublicationViewModel}"><v:PublicationView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:TableauDeBordViewModel}"><v:TableauDeBordView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:IncidentsViewModel}"><v:IncidentsView /></DataTemplate>
     </Window.Resources>
 
     <DockPanel>

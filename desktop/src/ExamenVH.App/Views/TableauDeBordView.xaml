@@ -1,0 +1,114 @@
+<UserControl x:Class="ExamenVH.App.Views.TableauDeBordView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:ExamenVH.App.Controls"
+             xmlns:vm="clr-namespace:ExamenVH.App.ViewModels">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="OrauxRessources.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <Style x:Key="Filtre" TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
+                <Setter Property="Width" Value="150" /><Setter Property="Margin" Value="0,0,8,8" />
+                <Setter Property="DisplayMemberPath" Value="Libelle" /><Setter Property="SelectedValuePath" Value="Valeur" />
+            </Style>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <StackPanel>
+        <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                <Button Content="Ouvrir le dernier document" Style="{StaticResource Bouton}" Command="{Binding OuvrirDocumentCommand}" Margin="0,0,8,0"
+                        Visibility="{Binding DernierDocument, Converter={StaticResource Vis}}" />
+                <Button Content="Récapitulatif PDF" Style="{StaticResource Bouton}" Command="{Binding RecapitulatifCommand}" />
+            </StackPanel>
+            <StackPanel>
+                <TextBlock Text="Tableau de bord" Style="{StaticResource TitrePage}" />
+                <TextBlock Text="{Binding SousTitre}" Style="{StaticResource SousTitre}" TextWrapping="Wrap" />
+            </StackPanel>
+        </DockPanel>
+        <c:BandeauMessage />
+
+        <Border Padding="12,10" Margin="0,0,0,12" CornerRadius="8" Background="#FFF1F2" BorderBrush="#FECDD3" BorderThickness="1"
+                Visibility="{Binding Alerte, Converter={StaticResource Vis}}">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="Voir et republier" Style="{StaticResource Bouton}" Command="{Binding VoirControleCommand}" />
+                <TextBlock Text="{Binding Alerte}" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="#881337" Margin="0,0,12,0" />
+            </DockPanel>
+        </Border>
+
+        <ItemsControl ItemsSource="{Binding Tuiles}" ItemTemplate="{StaticResource Tuile}" ItemsPanel="{StaticResource Ligne}" AutomationProperties.Name="Indicateurs" />
+
+        <Border Style="{StaticResource Carte}" Padding="14">
+            <StackPanel>
+                <DockPanel Margin="0,0,0,8">
+                    <Button DockPanel.Dock="Right" Content="Contrôle complet" Style="{StaticResource Bouton}" Command="{Binding VoirControleCommand}" />
+                    <TextBlock Text="Problèmes à résoudre" Style="{StaticResource TitreCarte}" VerticalAlignment="Center" />
+                </DockPanel>
+                <TextBlock Text="Aucun problème détecté." Foreground="{StaticResource Succes}" FontWeight="SemiBold" Visibility="{Binding AucunProbleme, Converter={StaticResource Vis}}" />
+                <ItemsControl ItemsSource="{Binding Problemes}" AutomationProperties.Name="Problèmes à résoudre">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <WrapPanel Margin="0,3">
+                                <Border CornerRadius="8" Padding="8,1" Margin="0,0,8,0">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Background" Value="#FFF6E5" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Ton}" Value="info"><Setter Property="Background" Value="#E0F2FE" /></DataTrigger>
+                                                <DataTrigger Binding="{Binding Ton}" Value="mauvais"><Setter Property="Background" Value="#FDECEC" /></DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <TextBlock Text="{Binding Badge}" FontWeight="SemiBold" />
+                                </Border>
+                                <TextBlock Text="{Binding Libelle}" FontWeight="SemiBold" Margin="0,0,6,0" />
+                                <TextBlock Text="{Binding Detail}" Foreground="{StaticResource TexteDiscret}" TextWrapping="Wrap" MaxWidth="700" />
+                            </WrapPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource Carte}" Padding="14">
+            <StackPanel>
+                <TextBlock Text="Calendrier des épreuves – toutes sessions" Style="{StaticResource TitreCarte}" Margin="0,0,0,8" />
+                <WrapPanel>
+                    <ComboBox Style="{StaticResource Filtre}" ItemsSource="{Binding Sessions}" SelectedValue="{Binding FiltreSession}" AutomationProperties.Name="Session" />
+                    <ComboBox Style="{StaticResource Filtre}" ItemsSource="{x:Static vm:TableauDeBordViewModel.Types}" SelectedValue="{Binding FiltreType}" AutomationProperties.Name="Type d'examen" />
+                    <ComboBox Style="{StaticResource Filtre}" ItemsSource="{Binding Classes}" SelectedValue="{Binding FiltreClasse}" AutomationProperties.Name="Classe" />
+                    <TextBox Text="{Binding FiltreMatiere, UpdateSourceTrigger=PropertyChanged}" Width="150" Margin="0,0,8,8" ToolTip="Matière…" AutomationProperties.Name="Matière" />
+                    <ComboBox Style="{StaticResource Filtre}" ItemsSource="{Binding Dates}" SelectedValue="{Binding FiltreDate}" AutomationProperties.Name="Date" />
+                    <ComboBox Style="{StaticResource Filtre}" ItemsSource="{Binding Salles}" SelectedValue="{Binding FiltreSalle}" AutomationProperties.Name="Salle" />
+                    <ComboBox Style="{StaticResource Filtre}" ItemsSource="{Binding Enseignants}" SelectedValue="{Binding FiltreEnseignant}" AutomationProperties.Name="Enseignant" Width="190" />
+                </WrapPanel>
+                <TextBlock Text="Aucune épreuve ne correspond (les épreuves sans candidat inscrit ne sont pas affichées)." Foreground="{StaticResource TexteDiscret}"
+                           Visibility="{Binding CalendrierVide, Converter={StaticResource Vis}}" />
+                <ItemsControl ItemsSource="{Binding Jours}" AutomationProperties.Name="Calendrier des épreuves">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Margin="0,8,0,0">
+                                <TextBlock Text="{Binding Date}" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TexteDiscret}" Margin="0,0,0,4" />
+                                <ItemsControl ItemsSource="{Binding Epreuves}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Padding="10,6" Margin="0,0,0,4" CornerRadius="6" Background="{StaticResource FondCarte}" BorderBrush="{StaticResource Acier}" BorderThickness="1">
+                                                <WrapPanel>
+                                                    <TextBlock Text="{Binding Horaire}" FontFamily="Consolas" FontWeight="Bold" Margin="0,0,10,0" VerticalAlignment="Center" />
+                                                    <Border Style="{StaticResource Badge}" Background="#E0F2FE" Margin="0,0,6,0"><TextBlock Text="{Binding Session}" /></Border>
+                                                    <Border Style="{StaticResource Badge}" Margin="0,0,6,0" Visibility="{Binding Categorie, Converter={StaticResource Vis}}"><TextBlock Text="{Binding Categorie}" /></Border>
+                                                    <TextBlock Text="{Binding Nom}" FontWeight="SemiBold" Margin="0,0,10,0" VerticalAlignment="Center" />
+                                                    <TextBlock Text="{Binding Detail}" FontSize="11" Foreground="{StaticResource TexteDiscret}" VerticalAlignment="Center" />
+                                                </WrapPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

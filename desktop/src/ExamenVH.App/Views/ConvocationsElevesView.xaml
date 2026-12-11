@@ -13,6 +13,23 @@
         <TextBlock Text="Personnalisation et impression : convocations individuelles, pochettes de salle, pochette d'organisation, PV de salle A3, convocations aux oraux."
                    Style="{StaticResource SousTitre}" TextWrapping="Wrap" />
         <c:BandeauMessage />
+        <Border Padding="12,10" Margin="0,0,0,12" CornerRadius="8" BorderThickness="1" AutomationProperties.Name="Contrôle avant impression">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="Background" Value="#ECFDF5" /><Setter Property="BorderBrush" Value="#A7F3D0" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding ControleBloque}" Value="True">
+                            <Setter Property="Background" Value="#FFF1F2" /><Setter Property="BorderBrush" Value="#FECDD3" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="Voir le contrôle complet" Style="{StaticResource Bouton}" Command="{Binding VoirControleCommand}" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding Controle}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0" />
+            </DockPanel>
+        </Border>
+
         <TextBlock Text="{Binding Etat}" Foreground="{StaticResource TexteDiscret}" Margin="0,0,0,8" TextWrapping="Wrap" />
 
         <Border Style="{StaticResource Carte}" Padding="14" Visibility="{Binding AStage, Converter={StaticResource BoolVis}}">

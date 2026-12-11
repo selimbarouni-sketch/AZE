@@ -17,13 +17,18 @@ public partial class MainViewModel : ObservableObject
 
     public string Version => "Version " + AppServices.Version;
 
+    /// <summary>Fenêtre principale (pour les écrans qui renvoient vers un autre écran).</summary>
+    public static MainViewModel? Courant { get; private set; }
+
     public MainViewModel()
     {
+        Courant = this;
         MisesAJour = new MisesAJourViewModel();
         var accueil = new AccueilViewModel(this);
         Pages =
         [
             accueil,
+            new TableauDeBordViewModel(this),
             new EtablissementViewModel(this),
             new SessionsViewModel(this),
             new ElevesViewModel(this),
@@ -42,6 +47,8 @@ public partial class MainViewModel : ObservableObject
             new ConvocationsElevesViewModel(),
             new ConvocationsEnseignantsViewModel(),
             new SecretariatViewModel(),
+            new PublicationViewModel(this),
+            new IncidentsViewModel(),
             new ImportViewModel(),
             new RepriseViewModel(this),
             new SauvegardesViewModel(),

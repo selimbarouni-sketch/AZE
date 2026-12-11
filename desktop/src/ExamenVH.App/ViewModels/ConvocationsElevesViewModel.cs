@@ -64,6 +64,8 @@ public partial class ConvocationsElevesViewModel : DocumentsViewModelBase
         set { EcrireTexte("txtPochetteOrga", value, "Contenu de la pochette d'organisation"); OnPropertyChanged(); }
     }
 
+    protected override bool AvecControle => true;
+
     public override void Refresh()
     {
         base.Refresh();

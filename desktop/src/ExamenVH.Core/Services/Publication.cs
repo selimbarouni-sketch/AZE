@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using ExamenVH.Core.Data;
 using ExamenVH.Core.Domain;
+using ExamenVH.Core.Rapports;
 using Microsoft.EntityFrameworkCore;
 
 namespace ExamenVH.Core.Services;
@@ -150,5 +151,13 @@ public sealed class Publication(Database database, Referentiel referentiel, Vers
         });
         journal.Add(republication ? "Republication" : "Publication", etat.Session.Id,
             $"{etat.Actuelles.Eleves.Count} convocations candidats, {etat.Actuelles.Enseignants.Count} surveillants");
+    }
+
+    /// <summary>Rapport des conflits (PDF, paysage) : Rapport_controle_{session}.pdf sur le site.</summary>
+    public static void Rapport(string chemin, EntetePdf e, EtatPublication etat)
+    {
+        var (b, w) = etat.Comptes;
+        Pdf.TableauSimple(chemin, e, "Rapport de contrôle", ["Contrôle", "Gravité", "Statut", "Détail"],
+            [new SectionPdf("", Controles.LignesRapport(etat.Groupes))], paysage: true, sousTitre: $"{b} bloquant(s), {w} avertissement(s)");
     }
 }

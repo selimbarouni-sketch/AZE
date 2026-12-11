@@ -117,3 +117,48 @@ public class PublicationTests
         Assert.Empty(pub.Charger().Obsoletes!.Value.Eleves);
     }
 }
+
+/// <summary>Comparaison de versions identique au site (diffDatasets), et depuis les versions enregistrées.</summary>
+public class ComparaisonVersionsTests
+{
+    private static JsonArray Comparaisons() =>
+        (JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Donnees", "controles-site.json")))!["comparaisons"] as JsonArray)!;
+
+    public static IEnumerable<object[]> Noms() => Comparaisons().Select((s, i) => new object[] { i, s!["nom"]!.GetValue<string>() });
+
+    [Theory]
+    [MemberData(nameof(Noms))]
+    public void Differences_identiques_au_site(int i, string nom)
+    {
+        var c = Comparaisons()[i]!;
+        var res = DiffVersions.Comparer((JsonObject)c["a"]!, (JsonObject)c["b"]!);
+        var att = (c["attendu"] as JsonArray)!.OfType<JsonObject>().Select(x => $"{x["type"]}|{x["majeur"]}|{x["libelle"]}").ToList();
+        Assert.True(att.SequenceEqual(res.Select(x => $"{x.Type}|{(x.Majeur ? "true" : "false")}|{x.Libelle}")), $"{nom} :\nsite :\n{string.Join("\n", att)}\napplication :\n{string.Join("\n", res.Select(x => x.Libelle))}");
+        Assert.Empty(DiffVersions.Comparer((JsonObject)c["a"]!, (JsonObject)c["a"]!.DeepClone()));
+    }
+
+    [Fact]
+    public void Version_enregistree_comparee_a_l_etat_actuel()
+    {
+        using var env = new TestEnv();
+        var sc = (JsonObject)(JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Donnees", "controles-site.json")))!["scenarios"] as JsonArray)![0]!;
+        var chemin = Path.Combine(env.Root, "projet.json");
+        File.WriteAllText(chemin, sc["projet"]!.ToJsonString());
+        var journal = new Journal(env.Db);
+        var refe = new Referentiel(env.Db, env.Backups, journal);
+        refe.Reprendre(chemin);
+        var versions = new Versions(env.Db);
+        var v = versions.Create("Avant changement d'horaire");
+        var id = refe.SessionActiveId;
+        Assert.Empty(versions.Comparer(v.Id, null, id)!);
+        Assert.Contains("élèves", DiffVersions.Contenu(versions.Session(v.Id, id)!));
+        using (var db = env.Db.CreateContext())
+        {
+            var e = db.Epreuves.Where(x => x.SessionId == id).OrderBy(x => x.Ordre).First();
+            e.Heure = "07:00";
+            db.SaveChanges();
+        }
+        var diff = versions.Comparer(v.Id, null, id)!;
+        Assert.Contains(diff, d => d.Type == "epreuve" && d.Libelle.Contains("heure") && d.Libelle.EndsWith("→ 07:00"));
+    }
+}

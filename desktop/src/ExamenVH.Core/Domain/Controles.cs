@@ -524,10 +524,21 @@ public static class Controles
     }
 
     /// <summary>Bandeau « Contrôle avant impression » (PreflightBanner) : problèmes bloquants hors génération des documents.</summary>
-    public static (int Nombre, List<string> Groupes, int Avertissements) AvantImpression(IEnumerable<GroupeControle> groups)
+    public static (bool Bloque, string Texte) AvantImpression(IEnumerable<GroupeControle> groups)
     {
         var l = groups.ToList();
         var bl = l.Where(g => g.Id != "documents" && g.Bloquant && g.Problemes.Count > 0 && g.Derogation is null).ToList();
-        return (bl.Sum(g => g.Problemes.Count), bl.Select(g => g.Libelle).ToList(), l.Where(g => !g.Bloquant).Sum(g => g.Problemes.Count));
+        var warnings = l.Where(g => !g.Bloquant && g.Problemes.Count > 0).Sum(g => g.Problemes.Count);
+        var n = bl.Sum(g => g.Problemes.Count);
+        var texte = "Contrôle avant impression : " + (n > 0
+            ? $"{n} problème(s) bloquant(s) – {string.Join(" ; ", bl.Select(g => g.Libelle).Take(3))}{(bl.Count > 3 ? "…" : "")}. Corrigez-les avant d'imprimer les convocations."
+            : $"aucun problème bloquant{(warnings > 0 ? $" ({warnings} avertissement(s) à vérifier)" : "")}.");
+        return (n > 0, texte);
     }
+
+    /// <summary>Lignes du rapport de contrôle (exportReport) : contrôle, gravité, statut, détail.</summary>
+    public static List<IReadOnlyList<string>> LignesRapport(IEnumerable<GroupeControle> groups) =>
+        groups.SelectMany(g => g.Problemes.Count > 0
+            ? g.Problemes.Select((i, k) => (IReadOnlyList<string>)[k == 0 ? g.Libelle : "", k == 0 ? g.Gravite : "", g.Derogation is not null ? $"Dérogation : {g.Derogation.Justification}" : "À corriger", i])
+            : [(IReadOnlyList<string>)[g.Libelle, g.Gravite, "Conforme", ""]]).ToList();
 }

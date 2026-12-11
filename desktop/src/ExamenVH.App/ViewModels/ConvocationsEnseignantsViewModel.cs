@@ -36,6 +36,8 @@ public partial class ConvocationsEnseignantsViewModel : DocumentsViewModelBase
         set { EcrireTexte("txtConvocProfsFooter", value, "Pied de page des convocations surveillants"); OnPropertyChanged(); }
     }
 
+    protected override bool AvecControle => true;
+
     public override void Refresh()
     {
         base.Refresh();

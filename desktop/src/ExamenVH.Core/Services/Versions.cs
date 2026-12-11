@@ -93,4 +93,20 @@ public sealed class Versions(Database database)
         db.Journal.Add(new JournalEntry { Horodatage = database.Maintenant(), Action = "Version", Objet = v.Libelle, Details = "Version supprimée" });
         db.SaveChanges();
     }
+
+    /// <summary>
+    /// Données d'une session dans une version (ou dans l'état actuel si <paramref name="id"/> est null), au format du site.
+    /// Null si la version ne contient pas cette session (ou est au format 1).
+    /// </summary>
+    public System.Text.Json.Nodes.JsonObject? Session(int? id, string session)
+    {
+        using var db = database.CreateContext();
+        var json = id is { } i ? db.Versions.AsNoTracking().Where(x => x.Id == i).Select(x => x.Donnees).FirstOrDefault() : DataSnapshot.Capture(db);
+        if (string.IsNullOrEmpty(json)) return null;
+        return (System.Text.Json.Nodes.JsonNode.Parse(json)?["projet"]?["datasets"]?[session] as System.Text.Json.Nodes.JsonObject)?.DeepClone() as System.Text.Json.Nodes.JsonObject;
+    }
+
+    /// <summary>Différences lisibles de la session entre deux versions (diffDatasets du site) ; <paramref name="b"/> null = état actuel.</summary>
+    public List<Domain.Changement>? Comparer(int a, int? b, string session) =>
+        Session(a, session) is { } x && Session(b, session) is { } y ? Domain.DiffVersions.Comparer(x, y) : null;
 }

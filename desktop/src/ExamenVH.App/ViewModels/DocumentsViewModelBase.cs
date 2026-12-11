@@ -80,6 +80,12 @@ public abstract partial class DocumentsViewModelBase : PageViewModel
     protected ContexteDocuments? Ctx;
     [ObservableProperty] private string? _dernierDocument;
     [ObservableProperty] private string _session = "";
+    /// <summary>Bandeau « Contrôle avant impression » (PreflightBanner) des écrans de convocations.</summary>
+    [ObservableProperty] private string _controle = "";
+    [ObservableProperty] private bool _controleBloque;
+
+    /// <summary>L'écran affiche le contrôle avant impression (convocations élèves et surveillants).</summary>
+    protected virtual bool AvecControle => false;
 
     public override void Refresh()
     {
@@ -90,7 +96,15 @@ public abstract partial class DocumentsViewModelBase : PageViewModel
             Session = Ctx.LibelleSession;
         }
         catch (Exception ex) { Ctx = null; Erreur($"Les données de la session n'ont pas pu être lues : {ex.Message}"); }
+        if (AvecControle && Ctx is not null)
+        {
+            try { (ControleBloque, Controle) = ExamenVH.Core.Domain.Controles.AvantImpression(AppServices.Publication.Charger().Groupes); }
+            catch (Exception ex) { ControleBloque = true; Controle = $"Contrôle avant impression impossible : {ex.Message}"; }
+        }
     }
+
+    [RelayCommand]
+    private void VoirControle() => MainViewModel.Courant?.Aller<PublicationViewModel>();
 
     /// <summary>Texte enregistré (paramètre du site) ; vide = texte par défaut.</summary>
     protected static string LireTexte(string cle, string defaut) =>
