@@ -46,7 +46,8 @@ function Contient($racine, $motif, $timeout = 20) {
         foreach ($t in $racine.FindAll($TS::Descendants, $c)) { if ($t.Current.Name -like $motif) { return $t.Current.Name } }
         Start-Sleep -Milliseconds 500
     }
-    throw "Texte introuvable : $motif"
+    $vus = @($racine.FindAll($TS::Descendants, $c) | ForEach-Object { $_.Current.Name } | Where-Object { $_ -match '\d' } | Select-Object -First 12) -join ' | '
+    throw "Texte introuvable : $motif (textes vus : $vus)"
 }
 # Bouton d'une boîte de dialogue (OK, Valider…) dans n'importe quelle fenêtre ouverte
 Add-Type @"
@@ -95,13 +96,43 @@ function Repondre($nom) {
     $vues = ($AE::RootElement.FindAll($TS::Children, [System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object { "« $($_.Current.Name) » ($($_.Current.ClassName))" }) -join ', '
     throw "Bouton de dialogue introuvable : $nom (fenêtres : $vues ; boîtes Windows : $(([Fenetres]::Dialogues() | ForEach-Object { [Fenetres]::Titre($_) }) -join ' | '))"
 }
-# Boîte « Ouvrir » / « Enregistrer sous » de Windows : saisir le chemin puis Entrée
+# Boîte « Ouvrir » / « Enregistrer sous » de Windows : nom de fichier (contrôle 1148 ou 1001) puis bouton 1,
+# par identifiants (indépendant de la langue) ; à défaut, saisie au clavier
 function DialogueFichier($chemin) {
-    Start-Sleep 2
-    [System.Windows.Forms.SendKeys]::SendWait($chemin)
-    Start-Sleep -Milliseconds 500
-    [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
-    Start-Sleep 2
+    $h = $null
+    for ($i = 0; $i -lt 40 -and -not $h; $i++) {
+        $h = [Fenetres]::Dialogues() | Select-Object -First 1
+        if (-not $h) { Start-Sleep -Milliseconds 250 }
+    }
+    if (-not $h) { throw "Boîte de fichier introuvable" }
+    $d = $AE::FromHandle($h)
+    $champ = $null
+    foreach ($id in @('1148', '1001')) {
+        $c = $d.FindFirst($TS::Descendants, (New-Object System.Windows.Automation.AndCondition(
+            (New-Object System.Windows.Automation.PropertyCondition($AE::AutomationIdProperty, $id)),
+            (New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, [System.Windows.Automation.ControlType]::Edit)))))
+        if (-not $c) { $c = $d.FindFirst($TS::Descendants, (New-Object System.Windows.Automation.PropertyCondition($AE::AutomationIdProperty, $id))) }
+        if ($c) { $champ = $c; break }
+    }
+    if ($champ) {
+        try { $champ.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($chemin) }
+        catch { $champ.SetFocus(); [System.Windows.Forms.SendKeys]::SendWait($chemin) }
+        Start-Sleep -Milliseconds 400
+        [Fenetres]::Commande($h, 1)
+    } else {
+        [Fenetres]::SetForegroundWindow($h) | Out-Null
+        Start-Sleep -Milliseconds 300
+        [System.Windows.Forms.SendKeys]::SendWait($chemin)
+        Start-Sleep -Milliseconds 500
+        [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+    }
+    for ($i = 0; $i -lt 20 -and ([Fenetres]::Dialogues() -contains $h); $i++) { Start-Sleep -Milliseconds 250 }
+    if ([Fenetres]::Dialogues() -contains $h) {
+        $t = [Fenetres]::Titre($h)
+        [Fenetres]::Commande($h, 2)
+        throw "La boîte « $t » ne s'est pas fermée (champ trouvé : $([bool]$champ))"
+    }
+    Start-Sleep 1
 }
 function Choisir($racine, $nomCombo, $element) {
     $cb = Trouver $racine $nomCombo 20 ([System.Windows.Automation.ControlType]::ComboBox)
@@ -261,6 +292,10 @@ try {
     $j = Get-Content $export -Raw -Encoding utf8 | ConvertFrom-Json
     if ($j.config.schoolName -eq 'LFI Victor Hugo' -and $j.schemaVersion -eq 5 -and $j.teachers.Count -eq 2 -and $j.rooms.Count -eq 5) { Ok "Export au format du site relisible" } else { Ko "Export incomplet" }
 } catch { Ko "Export : $_" }
+
+# Boîte restée ouverte après un échec : on la ferme pour poursuivre l'essai
+foreach ($h in [Fenetres]::Dialogues()) { Ko "Boîte restée ouverte : $([Fenetres]::Titre($h))"; [Fenetres]::Commande($h, 2) }
+Start-Sleep 1
 
 # 6. Modification non sauvegardée puis fermeture : sauvegarde « Fermeture »
 Ecran 'etablissement'
