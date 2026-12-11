@@ -14,15 +14,20 @@
             <SolidColorBrush x:Key="TexteDiscret" Color="#5B6B80" />
             <SolidColorBrush x:Key="Alerte" Color="#B3261E" />
             <SolidColorBrush x:Key="Succes" Color="#1E7D32" />
+            <!-- Thème de l'interface (écran « Apparence ») : remplacés au démarrage et à chaque changement -->
+            <SolidColorBrush x:Key="Bandeau" Color="{StaticResource MarineColor}" />
+            <SolidColorBrush x:Key="FondFenetre" Color="White" />
+            <SolidColorBrush x:Key="FondMenu" Color="#F7F9FC" />
+            <SolidColorBrush x:Key="SurAccent" Color="White" />
 
             <Style x:Key="TitrePage" TargetType="TextBlock">
                 <Setter Property="FontSize" Value="26" />
                 <Setter Property="FontWeight" Value="SemiBold" />
-                <Setter Property="Foreground" Value="{StaticResource Marine}" />
+                <Setter Property="Foreground" Value="{DynamicResource Marine}" />
                 <Setter Property="Margin" Value="0,0,0,4" />
             </Style>
             <Style x:Key="SousTitre" TargetType="TextBlock">
-                <Setter Property="Foreground" Value="{StaticResource TexteDiscret}" />
+                <Setter Property="Foreground" Value="{DynamicResource TexteDiscret}" />
                 <Setter Property="TextWrapping" Value="Wrap" />
                 <Setter Property="Margin" Value="0,0,0,20" />
             </Style>
@@ -32,20 +37,20 @@
                 <Setter Property="Margin" Value="0,0,0,10" />
             </Style>
             <Style x:Key="Carte" TargetType="Border">
-                <Setter Property="Background" Value="{StaticResource FondCarte}" />
-                <Setter Property="BorderBrush" Value="{StaticResource Acier}" />
+                <Setter Property="Background" Value="{DynamicResource FondCarte}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource Acier}" />
                 <Setter Property="BorderThickness" Value="1" />
                 <Setter Property="CornerRadius" Value="8" />
                 <Setter Property="Padding" Value="20" />
                 <Setter Property="Margin" Value="0,0,0,16" />
             </Style>
             <Style x:Key="Etiquette" TargetType="TextBlock">
-                <Setter Property="Foreground" Value="{StaticResource TexteDiscret}" />
+                <Setter Property="Foreground" Value="{DynamicResource TexteDiscret}" />
                 <Setter Property="Margin" Value="0,10,0,4" />
             </Style>
             <Style x:Key="BoutonPrincipal" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-                <Setter Property="Background" Value="{StaticResource Marine}" />
-                <Setter Property="Foreground" Value="White" />
+                <Setter Property="Background" Value="{DynamicResource Marine}" />
+                <Setter Property="Foreground" Value="{DynamicResource SurAccent}" />
                 <Setter Property="Padding" Value="16,7" />
                 <Setter Property="Margin" Value="0,0,8,0" />
             </Style>

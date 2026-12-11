@@ -1,0 +1,122 @@
+<UserControl x:Class="ExamenVH.App.Views.GuideView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:ExamenVH.App.Controls"
+             xmlns:vm="clr-namespace:ExamenVH.App.ViewModels">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="OrauxRessources.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <StackPanel MaxWidth="1100" HorizontalAlignment="Left">
+        <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                <Button Content="Ouvrir le dernier document" Style="{StaticResource Bouton}" Command="{Binding OuvrirDocumentCommand}" Margin="0,0,8,0"
+                        Visibility="{Binding DernierDocument, Converter={StaticResource Vis}}" />
+                <Button Content="Imprimer le guide" Style="{StaticResource Bouton}" Command="{Binding ImprimerCommand}" />
+            </StackPanel>
+            <StackPanel>
+                <TextBlock Text="Guide pas à pas" Style="{StaticResource TitrePage}" />
+                <TextBlock Text="Les 8 étapes pour préparer un examen blanc, dans l'ordre. L'état de chaque étape se met à jour tout seul." Style="{StaticResource SousTitre}" TextWrapping="Wrap" />
+            </StackPanel>
+        </DockPanel>
+        <c:BandeauMessage />
+
+        <Border Style="{StaticResource Carte}" Padding="14">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="{Binding Suivante}" Style="{StaticResource BoutonPrincipal}" Command="{Binding EtapeSuivanteCommand}" Margin="12,0,0,0"
+                        Visibility="{Binding Suivante, Converter={StaticResource Vis}}" AutomationProperties.Name="Étape suivante" />
+                <StackPanel>
+                    <TextBlock Text="{Binding Progression}" FontWeight="Bold" Margin="0,0,0,4" />
+                    <ProgressBar Value="{Binding Faites}" Maximum="{Binding Applicables}" Height="12" Foreground="#10B981" AutomationProperties.Name="Avancement" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <ItemsControl ItemsSource="{Binding Etapes}" AutomationProperties.Name="Étapes">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <Border Background="White" CornerRadius="10" Padding="14" Margin="0,0,0,10">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="BorderBrush" Value="{StaticResource Acier}" /><Setter Property="BorderThickness" Value="1" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Suivante}" Value="True"><Setter Property="BorderBrush" Value="#818CF8" /><Setter Property="BorderThickness" Value="2" /></DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Left" Width="48" Margin="0,0,12,0" HorizontalAlignment="Center">
+                                <TextBlock Text="{Binding N}" FontSize="24" FontWeight="Black" Foreground="#CBD5E1" HorizontalAlignment="Center" />
+                                <TextBlock Text="{Binding Symbole}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="22" HorizontalAlignment="Center">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Foreground" Value="#CBD5E1" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Etat}" Value="fait"><Setter Property="Foreground" Value="{StaticResource Succes}" /></DataTrigger>
+                                                <DataTrigger Binding="{Binding Etat}" Value="attention"><Setter Property="Foreground" Value="#D98E04" /></DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </StackPanel>
+                            <StackPanel>
+                                <WrapPanel>
+                                    <TextBlock Text="{Binding Titre}" FontSize="16" FontWeight="Bold" Margin="0,0,12,0" />
+                                    <TextBlock Text="{Binding Statut}" FontSize="12" FontWeight="Bold" VerticalAlignment="Center">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Foreground" Value="{StaticResource TexteDiscret}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Etat}" Value="fait"><Setter Property="Foreground" Value="{StaticResource Succes}" /></DataTrigger>
+                                                    <DataTrigger Binding="{Binding Etat}" Value="attention"><Setter Property="Foreground" Value="#B45309" /></DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </WrapPanel>
+                                <TextBlock Text="{Binding Quoi}" TextWrapping="Wrap" Foreground="{StaticResource TexteDiscret}" Margin="0,4" />
+                                <ItemsControl ItemsSource="{Binding Comment}" ItemTemplate="{StaticResource Puce}" />
+                                <ItemsControl ItemsSource="{Binding Liens}" ItemsPanel="{StaticResource Ligne}" Margin="0,6,0,0">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Content="{Binding Libelle}" Command="{Binding Aller}" Margin="0,0,8,0">
+                                                <Button.Style>
+                                                    <Style TargetType="Button" BasedOn="{StaticResource Bouton}">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Principal}" Value="True">
+                                                                <Setter Property="Background" Value="{StaticResource Marine}" /><Setter Property="Foreground" Value="White" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Button.Style>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <Border Style="{StaticResource Carte}" Padding="14">
+            <StackPanel>
+                <TextBlock Text="Questions fréquentes" Style="{StaticResource TitreCarte}" Margin="0,0,0,8" />
+                <ItemsControl ItemsSource="{x:Static vm:GuideViewModel.Questions}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Margin="0,0,0,10">
+                                <TextBlock Text="{Binding Question}" FontWeight="Bold" />
+                                <TextBlock Text="{Binding Reponse}" TextWrapping="Wrap" Foreground="{StaticResource TexteDiscret}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

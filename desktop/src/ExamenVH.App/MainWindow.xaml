@@ -6,7 +6,7 @@
         xmlns:local="clr-namespace:ExamenVH.App"
         Title="EXAMENVH" Icon="Assets/examenvh.ico"
         Width="1280" Height="820" MinWidth="980" MinHeight="620"
-        WindowStartupLocation="CenterScreen">
+        WindowStartupLocation="CenterScreen" Background="{DynamicResource FondFenetre}">
     <Window.Resources>
         <local:BytesToImageConverter x:Key="Img" />
         <local:NullToVisibilityConverter x:Key="Vis" />
@@ -39,11 +39,13 @@
         <DataTemplate DataType="{x:Type vm:PublicationViewModel}"><v:PublicationView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:TableauDeBordViewModel}"><v:TableauDeBordView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:IncidentsViewModel}"><v:IncidentsView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:GuideViewModel}"><v:GuideView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:ApparenceViewModel}"><v:ApparenceView /></DataTemplate>
     </Window.Resources>
 
     <DockPanel>
         <!-- En-tête : identité EXAMENVH et établissement -->
-        <Border DockPanel.Dock="Top" Background="{StaticResource Marine}" Padding="20,12">
+        <Border DockPanel.Dock="Top" Background="{DynamicResource Bandeau}" Padding="20,12">
             <DockPanel>
                 <Image DockPanel.Dock="Left" Width="40" Height="40" Margin="0,0,14,0" Source="Assets/logo.png" />
                 <Border DockPanel.Dock="Right" CornerRadius="6" Background="White" Padding="4"
@@ -69,9 +71,9 @@
         </Border>
 
         <!-- Menu -->
-        <Border DockPanel.Dock="Left" Width="230" Background="{StaticResource FondCarte}" BorderBrush="{StaticResource Acier}" BorderThickness="0,0,1,0">
+        <Border DockPanel.Dock="Left" Width="230" Background="{DynamicResource FondMenu}" BorderBrush="{DynamicResource Acier}" BorderThickness="0,0,1,0">
             <DockPanel>
-                <TextBlock DockPanel.Dock="Bottom" Text="{Binding Version}" Margin="20,12" Foreground="{StaticResource TexteDiscret}" />
+                <TextBlock DockPanel.Dock="Bottom" Text="{Binding Version}" Margin="20,12" Foreground="{DynamicResource TexteDiscret}" />
                 <ListBox VirtualizingPanel.IsVirtualizing="False" ScrollViewer.VerticalScrollBarVisibility="Auto" ItemsSource="{Binding Pages}" SelectedItem="{Binding PageCourante}" BorderThickness="0" Background="Transparent" Margin="8,12" AutomationProperties.Name="Menu">
                     <ListBox.ItemTemplate>
                         <DataTemplate>

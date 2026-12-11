@@ -22,6 +22,13 @@ public partial class App : Application
             Shutdown(1);
             return;
         }
+        try
+        {
+            using var db = AppServices.Database.CreateContext();
+            var etab = db.Etablissements.FirstOrDefault();
+            Apparence.Appliquer(etab?.Theme, etab?.Accent);
+        }
+        catch { /* thème par défaut */ }
         var w = new MainWindow();
         MainWindow = w;
         w.Show();

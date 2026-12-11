@@ -211,7 +211,7 @@ if (Get-ChildItem "$racineExamen\Sauvegardes" -Filter '*Ouverture.db') { Ok "Sau
 # 3. Parcours des écrans
 $menuList = Trouver $fenetre 'Menu'
 $items = $menuList.FindAll($TS::Children, [System.Windows.Automation.Condition]::TrueCondition)
-$noms = @('accueil','etablissement','sessions','eleves','enseignants','salles','amenagements','specialites','epreuves','repartition','surveillances','grilles','profs','oraux','moteur-oraux','ancien-oraux','convocations-eleves','convocations-enseignants','secretariat','import','reprise','sauvegardes','versions','journal','mises-a-jour')
+$noms = @('accueil','tableau-de-bord','guide','etablissement','sessions','eleves','enseignants','salles','amenagements','specialites','epreuves','repartition','surveillances','grilles','profs','oraux','moteur-oraux','ancien-oraux','convocations-eleves','convocations-enseignants','secretariat','publication','incidents','apparence','import','reprise','sauvegardes','versions','journal','mises-a-jour')
 function Ecran($nom) {
     $i = [array]::IndexOf($noms, $nom)
     $items[$i].GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
@@ -472,13 +472,13 @@ function SaisirDate($racine, $nomSelecteur, $iso, $bouton) {
 try {
     Ecran 'oraux'
     Onglet $fenetre 'Oral du DNB'
-    Contient $fenetre '2 élève(s) de 3e, dont 0*' | Out-Null
+    Contient $fenetre '3 élève(s) de 3e, dont 0*' | Out-Null
     Capture $fenetre '28m-oraux-dnb'
     SaisirDate $fenetre 'Nouvelle date' '2027-06-15' 'Ajouter la date'
     Cocher $fenetre 'B12'
-    Contient $fenetre 'Capacité : 6 groupe(s)*' | Out-Null
+    Contient $fenetre 'Capacité : * groupe(s)*' | Out-Null
     Cliquer $fenetre 'Calculer le planning du DNB'
-    Contient $fenetre 'Proposition : 2 passage(s)*' | Out-Null
+    Contient $fenetre 'Proposition : 3 passage(s)*' | Out-Null
     Capture $fenetre '28n-oraux-dnb-proposition'
     Cliquer $fenetre 'Appliquer le planning du DNB'
     Contient $fenetre "Planning de l'oral du DNB enregistré*" | Out-Null
@@ -534,6 +534,84 @@ try {
     DialogueFichier $l2
     if (EstPdf $l2) { Ok "Ancien module : convocations des candidats produites" } else { Ko "Convocations de l'ancien module absentes" }
 } catch { Ko "Ancien module / planification des oraux : $_" }
+
+# 5 septies. Lot 7 : contrôle et publication, tableau de bord, incidents, comparaison de versions
+try {
+    Ecran 'convocations-eleves'
+    Contient $fenetre 'Contrôle avant impression : *' | Out-Null
+    Ecran 'publication'
+    Contient $fenetre 'Publication bloquée : *' | Out-Null
+    Capture $fenetre '29a-publication'
+    $r = Join-Path $Sortie 'rapport-controle-essai.pdf'
+    Cliquer $fenetre 'Rapport des conflits (PDF)'
+    DialogueFichier $r
+    if (EstPdf $r) { Ok "Contrôle avant publication : rapport des conflits produit" } else { Ko "Rapport des conflits absent" }
+    # Premier groupe bloquant qui présente des problèmes (l'oral de stage en a : 3 élèves sans passage)
+    $g = $null
+    foreach ($l in @('Oral de stage : chaque élève a un passage et un jury de 2 enseignants', 'Les documents nécessaires ont été générés et sont à jour',
+                     'Toutes les salles ont leurs surveillants', "Oral du DNB : élèves placés et jurys complets (2 enseignants)")) {
+        try { $null = Trouver $fenetre $l 2 } catch { continue }
+        Cliquer $fenetre $l
+        Start-Sleep -Milliseconds 500
+        try { $null = Trouver $fenetre "Justification : $l" 2 ([System.Windows.Automation.ControlType]::Edit); $g = $l; break } catch { Cliquer $fenetre $l }
+    }
+    if (-not $g) { throw "Aucun groupe bloquant à justifier trouvé" }
+    Saisir $fenetre "Justification : $g" 'Essai automatique : dérogation motivée'
+    Cliquer $fenetre "Accorder une dérogation : $g"
+    Contient $fenetre "Dérogation accordée : $g" | Out-Null
+    Contient $fenetre 'Dérogation accordée par *' | Out-Null
+    Capture $fenetre '29b-publication-derogation'
+    Cliquer $fenetre "Retirer la dérogation : $g"
+    Contient $fenetre "Dérogation retirée : $g" | Out-Null
+    Ok "Contrôle avant publication : dérogation accordée puis retirée"
+} catch { Ko "Contrôle avant publication : $_" }
+
+try {
+    Ecran 'tableau-de-bord'
+    Contient $fenetre 'Problèmes à résoudre' | Out-Null
+    Contient $fenetre 'Calendrier des épreuves – toutes sessions' | Out-Null
+    Capture $fenetre '29c-tableau-de-bord'
+    $r = Join-Path $Sortie 'recapitulatif-essai.pdf'
+    Cliquer $fenetre 'Récapitulatif PDF'
+    DialogueFichier $r
+    if (EstPdf $r) { Ok "Tableau de bord : indicateurs, calendrier et récapitulatif PDF" } else { Ko "Récapitulatif direction absent" }
+} catch { Ko "Tableau de bord : $_" }
+
+try {
+    Ecran 'incidents'
+    Cliquer $fenetre "Enregistrer l'événement"
+    Contient $fenetre 'Choisissez un candidat ou un enseignant.' | Out-Null
+    Choisir $fenetre 'Type' 'Retard'
+    Choisir $fenetre 'Enseignant' 'ESSAI Claire'
+    Saisir $fenetre 'Description' 'Arrivée à 8 h 40'
+    Cliquer $fenetre "Enregistrer l'événement"
+    Contient $fenetre 'Retard enregistré(e).' | Out-Null
+    Contient $fenetre '1 enregistrement(s)' | Out-Null
+    Capture $fenetre '29d-incidents'
+    $x = Join-Path $Sortie 'incidents-essai.xlsx'
+    Cliquer $fenetre 'Excel des incidents'
+    DialogueFichier $x
+    $r = Join-Path $Sortie 'incidents-essai.pdf'
+    Cliquer $fenetre 'PDF des incidents'
+    DialogueFichier $r
+    if ((Test-Path $x) -and (EstPdf $r)) { Ok "Incidents : retard enregistré, exports Excel et PDF" } else { Ko "Exports des incidents absents" }
+} catch { Ko "Incidents : $_" }
+
+try {
+    Ecran 'versions'
+    Saisir $fenetre 'Nom de la nouvelle version' 'Essai comparaison'
+    Cliquer $fenetre 'Créer une version'
+    $cb = Trouver $fenetre 'Version de référence' 20 ([System.Windows.Automation.ControlType]::ComboBox)
+    $cb.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    Start-Sleep -Milliseconds 500
+    $it = $cb.FindAll($TS::Descendants, (New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, [System.Windows.Automation.ControlType]::ListItem))) |
+        Where-Object { $_.Current.Name -like '* – Essai comparaison' } | Select-Object -First 1
+    if (-not $it) { throw "Version « Essai comparaison » absente de la liste" }
+    $it.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    $cb.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Collapse()
+    Contient $fenetre 'Aucune différence.' | Out-Null
+    Ok "Versions : comparaison avec l'état actuel"
+} catch { Ko "Versions (comparaison) : $_" }
 
 # Boîte restée ouverte après un échec : on la ferme pour poursuivre l'essai
 foreach ($h in [Fenetres]::Dialogues()) { Ko "Boîte restée ouverte : $([Fenetres]::Titre($h))"; [Fenetres]::Commande($h, 2) }

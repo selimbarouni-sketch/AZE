@@ -29,6 +29,7 @@ public partial class MainViewModel : ObservableObject
         [
             accueil,
             new TableauDeBordViewModel(this),
+            new GuideViewModel(this),
             new EtablissementViewModel(this),
             new SessionsViewModel(this),
             new ElevesViewModel(this),
@@ -49,6 +50,7 @@ public partial class MainViewModel : ObservableObject
             new SecretariatViewModel(),
             new PublicationViewModel(this),
             new IncidentsViewModel(),
+            new ApparenceViewModel(this),
             new ImportViewModel(),
             new RepriseViewModel(this),
             new SauvegardesViewModel(),
@@ -75,6 +77,18 @@ public partial class MainViewModel : ObservableObject
         value.Refresh();
     }
 
+    /// <summary>Recrée l'écran affiché (après un changement de thème), en gardant son message.</summary>
+    public void Redessiner()
+    {
+        var p = PageCourante;
+        var (m, e) = (p.Message, p.MessageErreur);
+        _pageCourante = Pages[0];
+        OnPropertyChanged(nameof(PageCourante));
+        _pageCourante = p;
+        OnPropertyChanged(nameof(PageCourante));
+        p.Message = m; p.MessageErreur = e;
+    }
+
     public void Aller<T>() where T : PageViewModel => PageCourante = Pages.OfType<T>().First();
 
     public void RafraichirEnTete()
@@ -83,6 +97,8 @@ public partial class MainViewModel : ObservableObject
         var e = db.Etablissements.First();
         NomEtablissement = e.Nom;
         Logo = e.Logo;
+        // Le thème suit les données (reprise du fichier du site, restauration d'une version)
+        try { Apparence.Appliquer(e.Theme, e.Accent); } catch { }
         SessionActive = AppServices.Referentiel.SessionActive()?.Libelle ?? "";
     }
 
