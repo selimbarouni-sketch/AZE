@@ -99,6 +99,61 @@ public static class Dialogues
         return w.ShowDialog() == true ? cases.Where(c => c.IsChecked == true).Select(c => (string)c.Content).ToList() : null;
     }
 
+    /// <summary>Signature dessinée à la souris ou au stylet (SignaturePanel du site : cadre 600 × 220, trait #1e2a5a de 3,2).
+    /// Renvoie l'image PNG, ou null si annulé.</summary>
+    public static byte[]? DessinerSignature()
+    {
+        var encre = new InkCanvas { Width = 600, Height = 220, Background = System.Windows.Media.Brushes.White };
+        encre.DefaultDrawingAttributes = new System.Windows.Ink.DrawingAttributes
+        {
+            Color = (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString("#1e2a5a"), Width = 3.2, Height = 3.2, FitToCurve = true,
+        };
+        AutomationProperties_SetName(encre, "Zone de signature");
+        var effacer = new Button { Content = "Effacer", Padding = new Thickness(12, 6, 12, 6) };
+        effacer.Click += (_, _) => encre.Strokes.Clear();
+        var ok = new Button { Content = "Utiliser cette signature", IsDefault = true, Padding = new Thickness(16, 6, 16, 6), Margin = new Thickness(0, 0, 8, 0) };
+        var annuler = new Button { Content = "Annuler", IsCancel = true, Padding = new Thickness(16, 6, 16, 6) };
+        var w = new Window
+        {
+            Title = "Dessiner la signature", SizeToContent = SizeToContent.WidthAndHeight, ResizeMode = ResizeMode.NoResize,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner, Owner = Proprietaire, ShowInTaskbar = false,
+            Content = new StackPanel
+            {
+                Margin = new Thickness(20),
+                Children =
+                {
+                    new TextBlock { Text = "Signez dans le cadre avec la souris, le pavé tactile ou un stylet.", Margin = new Thickness(0, 0, 0, 10) },
+                    new Border { BorderBrush = System.Windows.Media.Brushes.LightGray, BorderThickness = new Thickness(1), Child = encre },
+                    new DockPanel
+                    {
+                        Margin = new Thickness(0, 12, 0, 0), LastChildFill = false,
+                        Children = { effacer, new StackPanel { Orientation = Orientation.Horizontal, Children = { ok, annuler } } },
+                    },
+                },
+            },
+        };
+        DockPanel.SetDock(effacer, Dock.Left);
+        DockPanel.SetDock((UIElement)((DockPanel)((StackPanel)w.Content).Children[2]).Children[1], Dock.Right);
+        ok.Click += (_, _) =>
+        {
+            if (encre.Strokes.Count == 0) { Information("Dessinez la signature dans le cadre."); return; }
+            w.DialogResult = true;
+        };
+        if (w.ShowDialog() != true) return null;
+        // Fond transparent, comme le canevas du site
+        encre.Background = System.Windows.Media.Brushes.Transparent;
+        encre.Measure(new Size(600, 220));
+        encre.Arrange(new Rect(0, 0, 600, 220));
+        encre.UpdateLayout();
+        var rtb = new System.Windows.Media.Imaging.RenderTargetBitmap(600, 220, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+        rtb.Render(encre);
+        var enc = new System.Windows.Media.Imaging.PngBitmapEncoder();
+        enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(rtb));
+        using var ms = new System.IO.MemoryStream();
+        enc.Save(ms);
+        return ms.ToArray();
+    }
+
     private static void AutomationProperties_SetName(DependencyObject o, string nom) =>
         System.Windows.Automation.AutomationProperties.SetName(o, nom);
 

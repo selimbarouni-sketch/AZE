@@ -56,7 +56,11 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: installeur-examenvh-${{ steps.v.outputs.version }}
-          path: artefacts/installeur
+          path: |
+            artefacts/installeur
+            desktop/docs/Guide-utilisateur.md
+            desktop/docs/Rapport-fin-de-projet.md
+            desktop/README.md
 
       # Publication des mises à jour : seulement si le secret RELEASES_TOKEN est configuré
       # (jeton GitHub ayant le droit d'écrire dans le dépôt public des installeurs).

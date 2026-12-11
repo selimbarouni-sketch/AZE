@@ -667,6 +667,23 @@ try {
     if ((Test-Path $x) -and (EstPdf $f)) { Ok "Résultats : simulation, export Excel, fiches PDF et verrou" } else { Ko "Exports de la simulation absents" }
 } catch { Ko "Résultats : $_" }
 
+try {
+    Ecran 'etablissement'
+    Cliquer $fenetre 'Dessiner'
+    $d = $null
+    for ($i = 0; $i -lt 40 -and -not $d; $i++) {
+        $cond = New-Object System.Windows.Automation.PropertyCondition($AE::NameProperty, 'Dessiner la signature')
+        $d = $AE::RootElement.FindFirst($TS::Children, $cond)
+        if (-not $d) { $d = $fenetre.FindFirst($TS::Descendants, $cond) }
+        if (-not $d) { Start-Sleep -Milliseconds 250 }
+    }
+    if (-not $d) { throw "Fenêtre de dessin absente" }
+    Trouver $d 'Zone de signature' 10 | Out-Null
+    Capture $d '29i-signature-dessin'
+    Cliquer $d 'Annuler'
+    Ok "Établissement : signature dessinée (cadre de dessin)"
+} catch { Ko "Signature dessinée : $_" }
+
 # Boîte restée ouverte après un échec : on la ferme pour poursuivre l'essai
 foreach ($h in [Fenetres]::Dialogues()) { Ko "Boîte restée ouverte : $([Fenetres]::Titre($h))"; [Fenetres]::Commande($h, 2) }
 Start-Sleep 1

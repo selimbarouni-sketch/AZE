@@ -106,5 +106,16 @@ public partial class EtablissementViewModel(MainViewModel main) : PageViewModel
     }
 
     [RelayCommand]
-    private void RetirerSignature() => Signature = null;
+    private void RetirerSignature()
+    {
+        if (Signature is not null && Dialogues.Confirmer("Supprimer la signature ?")) Signature = null;
+    }
+
+    /// <summary>Signature dessinée (bouton « Dessiner » du site).</summary>
+    [RelayCommand]
+    private void DessinerSignature()
+    {
+        try { if (Dialogues.DessinerSignature() is { } b) { Signature = b; Info("Signature dessinée : cliquez sur « Enregistrer » pour la conserver."); } }
+        catch (Exception ex) { Erreur(ex.Message); }
+    }
 }

@@ -138,7 +138,7 @@
                     <Border Style="{StaticResource Carte}" Padding="14">
                         <StackPanel>
                             <TextBlock Text="Indicateurs de performance" Style="{StaticResource TitreCarte}" />
-                            <TextBlock Text="{Binding DetailMatiere}" TextWrapping="Wrap" Margin="0,6,0,0" AutomationProperties.Name="Détail de la discipline" />
+                            <TextBlock Text="{Binding DetailMatiere}" TextWrapping="Wrap" Margin="0,6,0,0" />
                         </StackPanel>
                     </Border>
                 </StackPanel>
@@ -181,7 +181,7 @@
                                 <Rectangle Width="12" Height="12" Fill="#E74C3C" Margin="0,0,4,0" /><TextBlock Text="Filles" Margin="0,0,12,0" />
                                 <Rectangle Width="12" Height="12" Fill="#2980B9" Margin="0,0,4,0" /><TextBlock Text="Garçons" />
                             </StackPanel>
-                            <TextBlock Text="{Binding LegendeSexes}" HorizontalAlignment="Center" Margin="0,6,0,0" AutomationProperties.Name="Répartition par sexe" />
+                            <TextBlock Text="{Binding LegendeSexes}" HorizontalAlignment="Center" Margin="0,6,0,0" />
                         </StackPanel>
                     </Border>
                 </Grid>
@@ -258,7 +258,7 @@
                     </Border>
                     <Border Style="{StaticResource Carte}" Padding="14">
                         <StackPanel>
-                            <TextBlock Text="{Binding CompteSimulation}" Style="{StaticResource TitreCarte}" Margin="0,0,0,8" AutomationProperties.Name="Compte de la simulation" />
+                            <TextBlock Text="{Binding CompteSimulation}" Style="{StaticResource TitreCarte}" Margin="0,0,0,8" />
                             <DataGrid ItemsSource="{Binding Simulation}" Style="{StaticResource Grille}" AutomationProperties.Name="Simulation des résultats">
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="Candidat" Width="2*" Binding="{Binding Nom}" FontWeight="Bold" />

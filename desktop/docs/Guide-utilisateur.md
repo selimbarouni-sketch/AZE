@@ -1,4 +1,4 @@
-# EXAMENVH – Guide d'utilisation (lots 1 à 6)
+# EXAMENVH – Guide d'utilisation
 
 ## Installer
 
@@ -9,6 +9,15 @@
 3. EXAMENVH s'installe sans droits d'administrateur et crée un raccourci sur le Bureau et dans le menu Démarrer.
 
 Au premier démarrage, le dossier `C:\examen` et ses sous-dossiers sont créés automatiquement.
+
+## Tableau de bord et guide pas à pas
+
+**Tableau de bord** : nombre d'élèves, d'épreuves, de salles et d'enseignants, couverture des surveillances, problèmes
+à résoudre (avec un bouton vers l'écran concerné) et calendrier des épreuves de toutes les sessions, filtrable par
+session et par type. **Récapitulatif PDF** imprime la synthèse pour la direction.
+
+**Guide** : les huit étapes de préparation d'une session, dans l'ordre, chacune avec un bouton qui ouvre l'écran ;
+questions fréquentes ; **Imprimer le guide** (PDF).
 
 ## Établissement
 
@@ -204,6 +213,47 @@ copies, émargement par spécialité (Terminales), synthèse des effectifs, éti
 (DNB, BAC, EAF, tout), listes d'affichage (filtres jour, épreuve, salle) et PV de présence et d'émargement.
 L'ordre des élèves sur les PV, plans et émargements est mélangé, mais toujours le même pour une épreuve et une salle.
 
+## Contrôle & publication
+
+L'écran liste les contrôles du site, groupe par groupe : les groupes **bloquants** (rouge) empêchent la publication,
+les **avertissements** (orange) non. Cliquez sur un groupe pour voir le détail. Pour publier malgré un problème
+bloquant, saisissez une justification (10 caractères au moins) et **Accorder une dérogation** ; elle est tracée dans le
+journal et peut être retirée.
+
+1. **Valider la session** (depuis « En préparation ») : une version « Version validée » est créée.
+2. **Publier** (quand rien ne bloque) : une version « Publication » est créée, la session passe en « Publiée ».
+3. Après publication, la carte « Convocations obsolètes » liste les élèves et enseignants dont la convocation a changé :
+   régénérez-les puis **Republier**.
+
+**Rapport des conflits (PDF)** imprime tous les contrôles. Les écrans de convocations affichent aussi un bandeau
+« Contrôle avant impression » avec un lien vers cet écran.
+
+## Incidents
+
+Absences, retards, incidents et aménagements : type, date, candidat ou enseignant, épreuve, description. Chaque
+enregistrement garde la date de saisie et le nom de la session Windows. Recherche, export Excel et PDF.
+
+## Résultats
+
+Cinq onglets :
+
+- **Import des notes** : classeur Excel ou CSV ; les colonnes sont reconnues par leur intitulé (Français, Math, HG,
+  SVT, PC ou Physique, Techno) et chaque ligne est rapprochée d'un élève par son numéro d'anonymat, ou par son nom en
+  majuscules et son prénom. **Bordereaux vides** donne un fichier Excel prêt à remplir avec ces intitulés.
+  **Effacer les notes** vide toutes les notes après confirmation. « HG et EMC notées séparément » calcule la note
+  HG/EMC = (HG × 1,5 + EMC × 0,5) / 2. Le bouton rouge/bleu verrouille ou déverrouille la saisie.
+- **Analyse statistique** : moyenne, minimum, maximum et médiane par discipline ; **Exporter rapport** (PDF).
+- **Graphiques** : moyenne générale par classe et répartition filles / garçons.
+- **Relevés de notes** : un relevé par élève (classe puis nom) et une pochette divisionnelle par classe.
+- **Simulation** : moyenne des épreuves (60 %), moyenne générale (40 %), moyenne finale et mention, comme sur le site.
+  Import des notes d'oral (colonne « Oral » ou « Note ») et des moyennes générales (colonne « Moyenne »),
+  **Fiches PDF**, **Exporter XLS**, verrou propre à la simulation.
+
+## Apparence
+
+Les sept thèmes du site et le thème EXAMENVH (bleu marine, par défaut). Couleur d'accent : pastilles, « Du thème » ou
+couleur libre (#RRGGBB) puis **Appliquer**. Le choix est enregistré et appliqué immédiatement.
+
 ## Importer des listes
 
 Écran **Import de données** : choisissez ce que vous importez (élèves de 3e, de Première, de Terminale, autres classes,
@@ -236,6 +286,8 @@ Sur un nouveau PC : installez EXAMENVH, puis **Restaurer depuis un fichier…** 
 
 Avant une étape importante, écran **Versions** : donnez un nom (« Avant publication DNB ») et cliquez sur **Créer une
 version**. **Restaurer la sélection** revient à cet état ; l'état actuel est conservé dans une version « Avant restauration ».
+Pour voir ce qui a changé, choisissez une « Version de référence » et une « Version comparée », ou **Comparer à l'état
+actuel** : la liste indique les élèves, épreuves et surveillances ajoutés, retirés ou modifiés.
 
 ## Journal
 

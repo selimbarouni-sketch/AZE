@@ -3,7 +3,7 @@
 Application Windows native (C# / .NET 10, WPF) qui remplacera le site examenvh.vercel.app sur un poste unique.
 Un seul utilisateur, sans écran de connexion ; Internet ne sert qu'aux mises à jour.
 
-## Contenu (lots 1 à 6 : socle, données, épreuves et répartition, surveillances, documents, oraux)
+## Contenu (lots 1 à 7 : socle, données, épreuves et répartition, surveillances, documents, oraux, pilotage et résultats)
 
 | Dossier | Rôle |
 |---|---|
@@ -21,8 +21,13 @@ Un seul utilisateur, sans écran de connexion ; Internet ne sert qu'aux mises à
 | `src/ExamenVH.Core/Domain/OrauxModeles.cs`, `OrauxExamen.cs`, `OrauxAnciens.cs` | Oraux (`oralsExam.ts`, `oralDuties.ts`, `orals.ts`, OralExams.tsx) : oral de stage (séries consécutives, 2 jurés, emplois du temps), oral de français (jurys de professeurs de français, répartition équilibrée, journée type), oral du DNB (groupes par langue, 2 jurés), ancien module (créneaux, ordre, déplacement contrôlé, modèles) |
 | `src/ExamenVH.Core/Domain/Pronote.cs`, `Services/LecturePdf.cs` | Lecture des emplois du temps Pronote en PDF (`pronote.ts`) : texte et cases colorées extraits avec PdfPig (Apache 2.0), grille ou liste, enseignant deviné |
 | `src/ExamenVH.Core/Services/Oraux.cs`, `Rapports/DocumentsOraux.cs` | Enregistrement des oraux de la session active et documents : plannings Excel et PDF, listes de passage, convocations et planning global de l'ancien module |
+| `src/ExamenVH.Core/Domain/Controles.cs`, `Services/Publication.cs` | Contrôles avant publication (`checks.ts`) : groupes bloquants et avertissements, dérogations motivées, bandeau avant impression, validation puis publication (version créée à chaque étape), convocations devenues obsolètes, rapport PDF |
+| `src/ExamenVH.Core/Domain/Pilotage.cs`, `Services/Incidents.cs` | Tableau de bord (indicateurs, problèmes, calendrier toutes sessions, récapitulatif PDF) ; absences, retards, incidents et aménagements datés (Excel, PDF) |
+| `src/ExamenVH.Core/Domain/DiffVersions.cs` | Comparaison de deux versions, ou d'une version et de l'état actuel (`diffDatasets`) |
+| `src/ExamenVH.Core/Domain/Themes.cs` | Les 7 thèmes du site, l'identité EXAMENVH par défaut, couleur d'accent |
+| `src/ExamenVH.Core/Domain/Resultats.cs`, `Services/Notes.cs`, `Rapports/DocumentsResultats.cs` | Résultats (ResultsImport, ResultsAnalysis, ResultsDatavis, ResultsReleves, ResultsSimul) : import des notes, verrous, statistiques, moyennes par classe, simulation DNB et mentions, relevés de notes, pochettes divisionnelles, fiches de simulation, rapport d'analyse, bordereau vierge |
 | `src/ExamenVH.Core/Import` | Assistant d'import (reprise de `src/domain/imports.ts`), lecture CSV / Excel / OpenDocument, écriture Excel |
-| `src/ExamenVH.App` | Application WPF : Accueil, Établissement, Sessions, Élèves, Enseignants, Salles, Aménagements, Spécialités Tle, Épreuves et horaires, Répartition dans les salles, Moteur de surveillance, Planning des salles, Vue par enseignant, Oraux, Oraux : planification auto, Ancien module d'oraux, Convocations élèves, Convocations enseignants, Secrétariat / affichages, Import de données, Reprise du site, Sauvegardes, Versions, Journal, Mises à jour |
+| `src/ExamenVH.App` | Application WPF : Accueil, Tableau de bord, Guide, Établissement, Sessions, Élèves, Enseignants, Salles, Aménagements, Spécialités Tle, Épreuves et horaires, Répartition dans les salles, Moteur de surveillance, Planning des salles, Vue par enseignant, Oraux, Oraux : planification auto, Ancien module d'oraux, Convocations élèves, Convocations enseignants, Secrétariat / affichages, Contrôle & publication, Incidents, Résultats, Apparence, Import de données, Reprise du site, Sauvegardes, Versions, Journal, Mises à jour |
 | `tests/ExamenVH.Core.Tests` | Tests automatiques (xUnit) |
 | `build/essai-windows.ps1` | Essai réel sous Windows : installation, raccourcis, écrans, sauvegardes, réouverture |
 
@@ -64,6 +69,10 @@ Règles du site reprises telles quelles dans le planning saisi à la main (à re
 discipline passe avant celle de la dictée du DNB (un professeur de Lettres sur le français du DNB reçoit le message
 « conflit de matière ») ; en philosophie au BAC, seules les surveillances de MM. ADDAD et HAJ YEDDER entrent dans le
 temps total de la grille des salles.
+
+`Donnees/controles-site.json` (script `tests/outils/scenarios-controles.ts`) contient les contrôles avant publication
+et les comparaisons de versions calculés par le site ; `PariteControlesTests` et `ComparaisonVersionsTests` vérifient le même résultat.
+Les calculs des résultats sont vérifiés sur des valeurs calculées à la main (`ResultatsTests`).
 
 `Donnees/oraux-site.json` (script `tests/outils/scenarios-oraux.ts`) contient trois scénarios calculés par les moteurs
 d'oraux du site (occupations des examinateurs, oral de stage, EAF, DNB, ancien module avec déplacements) ;
