@@ -34,7 +34,7 @@ public sealed class NullToVisibilityConverter : IValueConverter
     public bool Inverse { get; set; }
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
-        var visible = value is not null && !(value is string s && s.Length == 0) && !(value is bool b && !b);
+        var visible = value is not null && !(value is string s && s.Length == 0) && !(value is bool b && !b) && !(value is int n && n == 0);
         if (Inverse) visible = !visible;
         return visible ? Visibility.Visible : Visibility.Collapsed;
     }

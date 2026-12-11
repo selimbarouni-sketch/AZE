@@ -1,0 +1,51 @@
+<UserControl x:Class="ExamenVH.App.Views.OrauxView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:ExamenVH.App.Controls"
+             xmlns:v="clr-namespace:ExamenVH.App.Views">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="OrauxRessources.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <StackPanel>
+        <TextBlock Text="Oraux" Style="{StaticResource TitrePage}" />
+        <TextBlock Style="{StaticResource SousTitre}" TextWrapping="Wrap"
+                   Text="Un écran par oral. Les plannings sont calculés automatiquement puis restent modifiables à la main ; les conflits sont signalés et repris dans le contrôle avant publication." />
+        <TextBlock Text="{Binding Session, StringFormat=Session : {0}}" Style="{StaticResource Note}" Visibility="{Binding Session, Converter={StaticResource Vis}}" />
+        <c:BandeauMessage />
+        <Button Content="Ouvrir le document" Style="{StaticResource Bouton}" HorizontalAlignment="Left" Margin="0,0,0,10" Command="{Binding OuvrirDocumentCommand}"
+                Visibility="{Binding DernierDocument, Converter={StaticResource Vis}}" />
+        <TabControl SelectedIndex="{Binding Onglet}" Visibility="{Binding Charge, Converter={StaticResource Vis}}" AutomationProperties.Name="Oraux" Background="Transparent" BorderThickness="0,1,0,0">
+            <TabItem AutomationProperties.Name="Oral de stage">
+                <TabItem.Header>
+                    <StackPanel Orientation="Horizontal" Margin="6,3">
+                        <TextBlock Text="Oral de stage" FontWeight="SemiBold" />
+                        <Border Style="{StaticResource Badge}" Margin="8,0,0,0"><TextBlock Text="{Binding CompteStage}" FontSize="11" /></Border>
+                    </StackPanel>
+                </TabItem.Header>
+                <v:OralStageView DataContext="{Binding Stage}" Margin="0,12,0,0" />
+            </TabItem>
+            <TabItem AutomationProperties.Name="Oral de français (EAF)">
+                <TabItem.Header>
+                    <StackPanel Orientation="Horizontal" Margin="6,3">
+                        <TextBlock Text="Oral de français (EAF)" FontWeight="SemiBold" />
+                        <Border Style="{StaticResource Badge}" Margin="8,0,0,0"><TextBlock Text="{Binding CompteEaf}" FontSize="11" /></Border>
+                    </StackPanel>
+                </TabItem.Header>
+                <v:OralEafView DataContext="{Binding Eaf}" Margin="0,12,0,0" />
+            </TabItem>
+            <TabItem AutomationProperties.Name="Oral du DNB">
+                <TabItem.Header>
+                    <StackPanel Orientation="Horizontal" Margin="6,3">
+                        <TextBlock Text="Oral du DNB" FontWeight="SemiBold" />
+                        <Border Style="{StaticResource Badge}" Margin="8,0,0,0"><TextBlock Text="{Binding CompteDnb}" FontSize="11" /></Border>
+                    </StackPanel>
+                </TabItem.Header>
+                <v:OralDnbView DataContext="{Binding Dnb}" Margin="0,12,0,0" />
+            </TabItem>
+        </TabControl>
+    </StackPanel>
+</UserControl>

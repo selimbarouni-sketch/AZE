@@ -28,6 +28,7 @@
         <DataTemplate DataType="{x:Type vm:EpreuvesViewModel}"><v:EpreuvesView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:RepartitionViewModel}"><v:RepartitionView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:SurveillancesViewModel}"><v:SurveillancesView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:OrauxViewModel}"><v:OrauxView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:GrillesViewModel}"><v:GrillesView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:PlanningProfsViewModel}"><v:PlanningProfsView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:ConvocationsElevesViewModel}"><v:ConvocationsElevesView /></DataTemplate>

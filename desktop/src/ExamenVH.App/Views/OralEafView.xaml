@@ -1,0 +1,179 @@
+<UserControl x:Class="ExamenVH.App.Views.OralEafView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="OrauxRessources.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <StackPanel>
+        <!-- 1. Horaires -->
+        <Border Style="{StaticResource Carte}" Padding="14">
+            <StackPanel>
+                <TextBlock Text="1. Horaires de passage" Style="{StaticResource TitreCarte}" />
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="24" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                    <StackPanel IsEnabled="{Binding Modifiable}">
+                        <TextBlock Text="Dates de l'oral" Style="{StaticResource Etiquette}" />
+                        <ContentControl Content="{Binding DatesEd}" Focusable="False" />
+                        <WrapPanel>
+                            <StackPanel Margin="0,0,12,0"><TextBlock Text="Accueil du 1er candidat" Style="{StaticResource Etiquette}" /><TextBox Text="{Binding Accueil, UpdateSourceTrigger=LostFocus}" Width="80" HorizontalAlignment="Left" AutomationProperties.Name="Accueil du 1er candidat" /></StackPanel>
+                            <StackPanel Margin="0,0,12,0"><TextBlock Text="Fin de journée" Style="{StaticResource Etiquette}" /><TextBox Text="{Binding Fin, UpdateSourceTrigger=LostFocus}" Width="80" HorizontalAlignment="Left" AutomationProperties.Name="Fin de journée" /></StackPanel>
+                            <StackPanel Margin="0,0,12,0"><TextBlock Text="Un candidat toutes les (min)" Style="{StaticResource Etiquette}" /><TextBox Text="{Binding Intervalle, UpdateSourceTrigger=LostFocus}" Width="80" HorizontalAlignment="Left" AutomationProperties.Name="Un candidat toutes les (min)" /></StackPanel>
+                            <StackPanel Margin="0,0,12,0"><TextBlock Text="Accueil → préparation (min)" Style="{StaticResource Etiquette}" /><TextBox Text="{Binding AvantPrep, UpdateSourceTrigger=LostFocus}" Width="80" HorizontalAlignment="Left" AutomationProperties.Name="Accueil vers préparation (min)" /></StackPanel>
+                            <StackPanel Margin="0,0,12,0"><TextBlock Text="Préparation (min)" Style="{StaticResource Etiquette}" /><TextBox Text="{Binding Preparation, UpdateSourceTrigger=LostFocus}" Width="80" HorizontalAlignment="Left" AutomationProperties.Name="Préparation (min)" /></StackPanel>
+                            <StackPanel><TextBlock Text="Passage (min)" Style="{StaticResource Etiquette}" /><TextBox Text="{Binding Passage, UpdateSourceTrigger=LostFocus}" Width="80" HorizontalAlignment="Left" AutomationProperties.Name="Passage EAF (min)" /></StackPanel>
+                        </WrapPanel>
+                        <TextBlock Text="Pauses (lignes « Pause » du planning imprimé)" Style="{StaticResource Etiquette}" />
+                        <ContentControl Content="{Binding PausesEd}" Focusable="False" />
+                        <TextBlock Style="{StaticResource Note}" Margin="0,4,0,0" Text="« Reprise avec accueil » (pause méridienne) : le premier candidat de l'après-midi est accueilli à la fin de la pause et ne prépare pas pendant la pause." />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="{Binding TitreJourneeType}" FontWeight="SemiBold" Margin="0,10,0,6" />
+                        <Border BorderBrush="{StaticResource Acier}" BorderThickness="1" CornerRadius="6">
+                            <ScrollViewer MaxHeight="320" VerticalScrollBarVisibility="Auto">
+                                <StackPanel>
+                                    <Grid Background="#F2F5F9" TextBlock.Foreground="{StaticResource TexteDiscret}" TextBlock.FontSize="11">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                        <TextBlock Text="Accueil" Margin="6,4" /><TextBlock Grid.Column="1" Text="Préparation" Margin="6,4" /><TextBlock Grid.Column="2" Text="Passage" Margin="6,4" />
+                                    </Grid>
+                                    <ItemsControl ItemsSource="{Binding JourneeType}" AutomationProperties.Name="Journée type">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                                    <Border Grid.ColumnSpan="3" Background="#EEF1F5" Visibility="{Binding Pause, Converter={StaticResource Vis}}">
+                                                        <TextBlock Text="{Binding Texte}" FontStyle="Italic" FontSize="12" Margin="6,3" />
+                                                    </Border>
+                                                    <TextBlock Text="{Binding Accueil}" FontSize="12" Margin="6,3" />
+                                                    <TextBlock Grid.Column="1" Text="{Binding Preparation}" FontSize="12" Margin="6,3" />
+                                                    <TextBlock Grid.Column="2" Text="{Binding Passage}" FontSize="12" Margin="6,3" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </Border>
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <!-- 2. Jurys -->
+        <Border Style="{StaticResource Carte}" Padding="14">
+            <StackPanel>
+                <DockPanel>
+                    <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" IsEnabled="{Binding Modifiable}">
+                        <TextBlock Text="Proposer" VerticalAlignment="Center" Margin="0,0,6,0" />
+                        <TextBox Text="{Binding NbJurys, UpdateSourceTrigger=PropertyChanged}" Width="44" VerticalAlignment="Center" AutomationProperties.Name="Nombre de jurys" />
+                        <TextBlock Text="jury(s)" VerticalAlignment="Center" Margin="6,0,8,0" />
+                        <Button Content="Proposer" Style="{StaticResource Bouton}" Command="{Binding ProposerCommand}" IsEnabled="{Binding DatesEd.Aucune, Converter={StaticResource InverseBool}}" AutomationProperties.Name="Proposer des jurys" />
+                        <Button Content="Ajouter un jury" Style="{StaticResource Bouton}" Command="{Binding AjouterJuryCommand}" />
+                    </StackPanel>
+                    <TextBlock Text="2. Jurys : une salle et un examinateur (professeur de français) par série d'élèves" Style="{StaticResource TitreCarte}" TextWrapping="Wrap" />
+                </DockPanel>
+                <TextBlock Text="{Binding TexteFrancais}" Style="{StaticResource Note}" />
+                <TextBlock Text="Aucun jury." Style="{StaticResource Note}" Visibility="{Binding AucunJury, Converter={StaticResource Vis}}" />
+                <ItemsControl ItemsSource="{Binding Jurys}" IsEnabled="{Binding Modifiable}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border BorderBrush="{StaticResource Acier}" BorderThickness="1" CornerRadius="6" Padding="10" Margin="0,0,0,6" AutomationProperties.Name="{Binding Titre}">
+                                <DockPanel>
+                                    <Button Content="Supprimer" Style="{StaticResource Petit}" DockPanel.Dock="Right" VerticalAlignment="Top" Command="{Binding SupprimerCommand}"
+                                            AutomationProperties.Name="{Binding Titre, StringFormat=Supprimer {0}}" />
+                                    <WrapPanel>
+                                        <TextBlock Text="{Binding Titre}" FontWeight="Bold" Margin="0,22,12,0" />
+                                        <StackPanel Margin="0,0,12,0">
+                                            <TextBlock Text="Salle" Style="{StaticResource Etiquette}" />
+                                            <ComboBox ItemsSource="{Binding Salles}" SelectedItem="{Binding Salle}" Width="120" AutomationProperties.Name="Salle du jury" />
+                                        </StackPanel>
+                                        <StackPanel Margin="0,0,12,0" Width="260">
+                                            <TextBlock Text="Examinateur" Style="{StaticResource Etiquette}" />
+                                            <ComboBox ItemsSource="{Binding Examinateurs}" DisplayMemberPath="Libelle" SelectedValuePath="Valeur" SelectedValue="{Binding Examinateur}" AutomationProperties.Name="Examinateur" />
+                                            <TextBlock Text="{Binding Alerte}" Style="{StaticResource TexteAlerte}" Visibility="{Binding Alerte, Converter={StaticResource Vis}}" />
+                                        </StackPanel>
+                                        <StackPanel>
+                                            <TextBlock Text="Dates" Style="{StaticResource Etiquette}" />
+                                            <ItemsControl ItemsSource="{Binding Dates}" ItemsPanel="{StaticResource Ligne}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate><CheckBox Content="{Binding Libelle}" IsChecked="{Binding Coche}" Margin="0,0,10,2" /></DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </WrapPanel>
+                                </DockPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <ItemsControl ItemsSource="{Binding Messages}" ItemTemplate="{StaticResource Puce}" Foreground="#8A5A00" Margin="0,6,0,0" />
+            </StackPanel>
+        </Border>
+
+        <!-- 3. Répartition -->
+        <Border Style="{StaticResource Carte}" Padding="14">
+            <StackPanel>
+                <DockPanel>
+                    <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" IsEnabled="{Binding APassages}">
+                        <Button Content="Excel" Style="{StaticResource Bouton}" Command="{Binding ExcelCommand}" AutomationProperties.Name="Excel de l'oral EAF" />
+                        <Button Content="Imprimer le planning" Style="{StaticResource Bouton}" Command="{Binding ImprimerCommand}" />
+                    </StackPanel>
+                    <TextBlock Text="3. Répartition des candidats" Style="{StaticResource TitreCarte}" />
+                </DockPanel>
+                <TextBlock Style="{StaticResource Note}" Text="Les élèves de Première sont répartis en séries (classe puis ordre alphabétique) : chaque jury reçoit une part équilibrée. Un élève n'est pas interrogé par son propre professeur (si les classes des professeurs sont renseignées), ni pendant un écrit." />
+                <WrapPanel>
+                    <Button Content="Répartir les candidats" Style="{StaticResource BoutonPrincipal}" Command="{Binding RepartirCommand}" IsEnabled="{Binding PeutRepartir}" />
+                    <CheckBox Content="Conserver les passages existants" IsChecked="{Binding Conserver}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                    <StackPanel Orientation="Horizontal" Visibility="{Binding AProposition, Converter={StaticResource Vis}}">
+                        <Button Content="Annuler" Style="{StaticResource Bouton}" Command="{Binding AnnulerCommand}" />
+                        <Button Content="Appliquer" Style="{StaticResource BoutonPrincipal}" Command="{Binding AppliquerCommand}" AutomationProperties.Name="Appliquer la répartition EAF" />
+                    </StackPanel>
+                </WrapPanel>
+                <ItemsControl ItemsSource="{Binding NonPlaces}" ItemTemplate="{StaticResource Puce}" Foreground="{StaticResource Alerte}" Margin="0,8,0,0" />
+                <ItemsControl ItemsSource="{Binding Stats}" ItemTemplate="{StaticResource Tuile}" ItemsPanel="{StaticResource Ligne}" Margin="0,10,0,0" />
+            </StackPanel>
+        </Border>
+
+        <!-- Plannings par jury et par date -->
+        <ItemsControl ItemsSource="{Binding Groupes}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <Border Style="{StaticResource Carte}" Padding="14">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="{Binding Titre}" Style="{StaticResource TitreCarte}" TextWrapping="Wrap" />
+                                <Border Style="{StaticResource Badge}" Margin="8,0,0,12" VerticalAlignment="Top" Visibility="{Binding Proposition, Converter={StaticResource Vis}}"><TextBlock Text="proposition" FontSize="11" /></Border>
+                            </StackPanel>
+                            <Grid TextBlock.Foreground="{StaticResource TexteDiscret}" TextBlock.FontSize="11" Margin="0,0,0,4">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="320" /><ColumnDefinition Width="100" /><ColumnDefinition Width="80" /><ColumnDefinition Width="130" /><ColumnDefinition Width="80" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                <TextBlock Text="ÉLÈVE" /><TextBlock Grid.Column="1" Text="NÉ(E) LE" /><TextBlock Grid.Column="2" Text="ACCUEIL" /><TextBlock Grid.Column="3" Text="DÉBUT PRÉPARATION" /><TextBlock Grid.Column="4" Text="PASSAGE" /><TextBlock Grid.Column="5" Text="SALLE" />
+                            </Grid>
+                            <ItemsControl ItemsSource="{Binding Lignes}" IsEnabled="{Binding DataContext.Modifiable, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,1">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="320" /><ColumnDefinition Width="100" /><ColumnDefinition Width="80" /><ColumnDefinition Width="130" /><ColumnDefinition Width="80" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                            <Border Grid.ColumnSpan="6" Background="#EEF1F5" Visibility="{Binding Pause, Converter={StaticResource Vis}}">
+                                                <TextBlock Text="{Binding TextePause}" FontStyle="Italic" Margin="6,4" />
+                                            </Border>
+                                            <ComboBox ItemsSource="{Binding Eleves}" DisplayMemberPath="Libelle" SelectedValuePath="Valeur" SelectedValue="{Binding Eleve}" Margin="0,0,8,0"
+                                                      AutomationProperties.Name="{Binding NomAutomation}" Visibility="{Binding Pause, Converter={StaticResource VisInverse}}" />
+                                            <TextBlock Grid.Column="1" Text="{Binding NeLe}" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="2" Text="{Binding Accueil}" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="3" Text="{Binding Preparation}" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="4" Text="{Binding Passage}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="5" Text="{Binding Salle}" VerticalAlignment="Center" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </StackPanel>
+</UserControl>

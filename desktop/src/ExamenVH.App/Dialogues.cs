@@ -108,6 +108,12 @@ public static class Dialogues
         return dlg.ShowDialog(Proprietaire) == true ? dlg.FileName : null;
     }
 
+    public static string[]? OuvrirPlusieurs(string titre, string filtre, string? dossier = null)
+    {
+        var dlg = new OpenFileDialog { Title = titre, Filter = filtre, InitialDirectory = dossier ?? "", Multiselect = true };
+        return dlg.ShowDialog(Proprietaire) == true ? dlg.FileNames : null;
+    }
+
     public static string? Enregistrer(string titre, string filtre, string nom, string? dossier = null)
     {
         var dlg = new SaveFileDialog { Title = titre, Filter = filtre, FileName = nom, InitialDirectory = dossier ?? "" };
