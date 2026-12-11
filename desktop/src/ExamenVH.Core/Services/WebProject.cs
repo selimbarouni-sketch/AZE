@@ -34,7 +34,7 @@ public static class WebProject
 {
     public const int SchemaVersion = 5;
 
-    private static readonly JsonSerializerOptions Camel = new()
+    internal static readonly JsonSerializerOptions Camel = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull,

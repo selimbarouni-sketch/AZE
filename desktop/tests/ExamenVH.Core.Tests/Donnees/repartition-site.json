@@ -1,0 +1,7953 @@
+{
+ "scenarios": [
+  {
+   "nom": "trois examens",
+   "mode": "reconstruire",
+   "projet": {
+    "schemaVersion": 5,
+    "config": {
+     "schoolName": "LFI Victor Hugo",
+     "year": "2026-2027",
+     "examType": "MIXTE",
+     "labels": [],
+     "nbSurv": 2
+    },
+    "rooms": [
+     {
+      "id": 1,
+      "nom": "Salle 100",
+      "capacite": 17,
+      "isTT": false,
+      "isAmen": false,
+      "niveaux": [
+       "3e"
+      ]
+     },
+     {
+      "id": 2,
+      "nom": "Salle 104",
+      "capacite": 12,
+      "isTT": false,
+      "isAmen": false,
+      "niveaux": [
+       "3e"
+      ]
+     },
+     {
+      "id": 3,
+      "nom": "Salle 106",
+      "capacite": 20,
+      "isTT": false,
+      "isAmen": false,
+      "niveaux": [
+       "3e"
+      ]
+     },
+     {
+      "id": 4,
+      "nom": "Salle 110",
+      "capacite": 18,
+      "isTT": false,
+      "isAmen": true,
+      "niveaux": [
+       "3e"
+      ]
+     },
+     {
+      "id": 5,
+      "nom": "Salle 112",
+      "capacite": 19,
+      "isTT": false,
+      "isAmen": false,
+      "niveaux": [
+       "1re"
+      ]
+     },
+     {
+      "id": 6,
+      "nom": "Salle 116",
+      "capacite": 11,
+      "isTT": false,
+      "isAmen": false,
+      "niveaux": [
+       "1re"
+      ]
+     },
+     {
+      "id": 7,
+      "nom": "Salle 118",
+      "capacite": 13,
+      "isTT": false,
+      "isAmen": false,
+      "niveaux": [
+       "1re"
+      ]
+     },
+     {
+      "id": 8,
+      "nom": "Salle 122",
+      "capacite": 16,
+      "isTT": false,
+      "isAmen": false,
+      "niveaux": [
+       "Tle"
+      ]
+     },
+     {
+      "id": 9,
+      "nom": "Salle 124",
+      "capacite": 16,
+      "isTT": false,
+      "isAmen": false,
+      "niveaux": [
+       "Tle"
+      ]
+     },
+     {
+      "id": 10,
+      "nom": "Salle 128",
+      "capacite": 8,
+      "isTT": false,
+      "isAmen": false,
+      "niveaux": [
+       "Tle"
+      ]
+     },
+     {
+      "id": 11,
+      "nom": "Salle 130",
+      "capacite": 18,
+      "isTT": false,
+      "isAmen": true,
+      "niveaux": [
+       "Tle"
+      ]
+     },
+     {
+      "id": 12,
+      "nom": "Salle 134",
+      "capacite": 13,
+      "isTT": false,
+      "isAmen": false,
+      "niveaux": [
+       "3e",
+       "Tle"
+      ]
+     }
+    ],
+    "teachers": [],
+    "datasets": {
+     "S1": {
+      "students": [
+       {
+        "id": "e1",
+        "nom": "MOREAU",
+        "prenom": "Yasmine",
+        "classe": "3A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e2",
+        "nom": "LEROY",
+        "prenom": "Emma",
+        "classe": "3B",
+        "sexe": "M",
+        "tt": true,
+        "grades": {}
+       },
+       {
+        "id": "e3",
+        "nom": "THOMAS",
+        "prenom": "Adam",
+        "classe": "3C",
+        "sexe": "M",
+        "tt": true,
+        "grades": {}
+       },
+       {
+        "id": "e4",
+        "nom": "MARTIN",
+        "prenom": "Lina",
+        "classe": "3A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e5",
+        "nom": "LAURENT",
+        "prenom": "Lina",
+        "classe": "3B",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e6",
+        "nom": "ben ali",
+        "prenom": "Lina",
+        "classe": "3C",
+        "sexe": "M",
+        "tt": false,
+        "grades": {},
+        "labels": [
+         "PAP"
+        ]
+       },
+       {
+        "id": "e7",
+        "nom": "LAURENT",
+        "prenom": "Hugo",
+        "classe": "3A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e8",
+        "nom": "LAURENT",
+        "prenom": "Lina",
+        "classe": "3B",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e9",
+        "nom": "PETIT",
+        "prenom": "Yasmine",
+        "classe": "3C",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e10",
+        "nom": "LEROY",
+        "prenom": "Yasmine",
+        "classe": "3A",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e11",
+        "nom": "ROBERT",
+        "prenom": "Emma",
+        "classe": "3B",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e12",
+        "nom": "MOREAU",
+        "prenom": "Sami",
+        "classe": "3C",
+        "sexe": "M",
+        "tt": false,
+        "grades": {},
+        "labels": [
+         "ORDI"
+        ]
+       },
+       {
+        "id": "e13",
+        "nom": "MOREAU",
+        "prenom": "Omar",
+        "classe": "3A",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e14",
+        "nom": "BERNARD",
+        "prenom": "Hugo",
+        "classe": "3B",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e15",
+        "nom": "MOREAU",
+        "prenom": "Lea",
+        "classe": "3C",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e16",
+        "nom": "PETIT",
+        "prenom": "Lea",
+        "classe": "3A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e17",
+        "nom": "MOREAU",
+        "prenom": "Lina",
+        "classe": "3B",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e18",
+        "nom": "PETIT",
+        "prenom": "Sami",
+        "classe": "3C",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e19",
+        "nom": "ÉTIENNE",
+        "prenom": "Yasmine",
+        "classe": "3A",
+        "sexe": "M",
+        "tt": true,
+        "grades": {}
+       },
+       {
+        "id": "e20",
+        "nom": "SIMON",
+        "prenom": "Ines",
+        "classe": "3B",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e21",
+        "nom": "THOMAS",
+        "prenom": "Ines",
+        "classe": "3C",
+        "sexe": "M",
+        "tt": false,
+        "grades": {},
+        "labels": [
+         "PAP"
+        ]
+       },
+       {
+        "id": "e22",
+        "nom": "PETIT",
+        "prenom": "Adam",
+        "classe": "3A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e23",
+        "nom": "MOREAU",
+        "prenom": "Emma",
+        "classe": "3B",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e24",
+        "nom": "THOMAS",
+        "prenom": "Ines",
+        "classe": "3C",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e25",
+        "nom": "Ben Salah",
+        "prenom": "Hugo",
+        "classe": "3A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e26",
+        "nom": "MOREAU",
+        "prenom": "Emma",
+        "classe": "3B",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e27",
+        "nom": "ben ali",
+        "prenom": "Emma",
+        "classe": "3C",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e28",
+        "nom": "MARTIN",
+        "prenom": "Adam",
+        "classe": "3A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e29",
+        "nom": "LEROY",
+        "prenom": "Yasmine",
+        "classe": "3B",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e30",
+        "nom": "ben ali",
+        "prenom": "Noah",
+        "classe": "3C",
+        "sexe": "F",
+        "tt": false,
+        "grades": {},
+        "labels": [
+         "ORDI"
+        ]
+       },
+       {
+        "id": "e31",
+        "nom": "ÉTIENNE",
+        "prenom": "Sami",
+        "classe": "3A",
+        "sexe": "F",
+        "tt": false,
+        "grades": {},
+        "labels": [
+         "ORDI"
+        ]
+       },
+       {
+        "id": "e32",
+        "nom": "ÉTIENNE",
+        "prenom": "Sami",
+        "classe": "3B",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e33",
+        "nom": "LEROY",
+        "prenom": "Noah",
+        "classe": "3C",
+        "sexe": "F",
+        "tt": false,
+        "grades": {},
+        "labels": [
+         "PAP"
+        ]
+       },
+       {
+        "id": "e34",
+        "nom": "MOREAU",
+        "prenom": "Lea",
+        "classe": "3A",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e35",
+        "nom": "MOREAU",
+        "prenom": "Lina",
+        "classe": "3B",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e36",
+        "nom": "ÉTIENNE",
+        "prenom": "Hugo",
+        "classe": "3C",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e37",
+        "nom": "BERNARD",
+        "prenom": "Yasmine",
+        "classe": "3A",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e38",
+        "nom": "MOREAU",
+        "prenom": "Lina",
+        "classe": "3B",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e39",
+        "nom": "DUBOIS",
+        "prenom": "Yasmine",
+        "classe": "3C",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e40",
+        "nom": "ROBERT",
+        "prenom": "Lea",
+        "classe": "3A",
+        "sexe": "F",
+        "tt": false,
+        "grades": {},
+        "labels": [
+         "ORDI"
+        ]
+       },
+       {
+        "id": "e41",
+        "nom": "Ben Salah",
+        "prenom": "Adam",
+        "classe": "1A",
+        "sexe": "F",
+        "tt": true,
+        "grades": {}
+       },
+       {
+        "id": "e42",
+        "nom": "PETIT",
+        "prenom": "Lea",
+        "classe": "1B",
+        "sexe": "F",
+        "tt": true,
+        "grades": {},
+        "labels": [
+         "PAP"
+        ]
+       },
+       {
+        "id": "e43",
+        "nom": "BERNARD",
+        "prenom": "Ines",
+        "classe": "1A",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e44",
+        "nom": "DUBOIS",
+        "prenom": "Yasmine",
+        "classe": "1B",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e45",
+        "nom": "Ben Salah",
+        "prenom": "Hugo",
+        "classe": "1A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e46",
+        "nom": "Élie",
+        "prenom": "Hugo",
+        "classe": "1B",
+        "sexe": "F",
+        "tt": true,
+        "grades": {}
+       },
+       {
+        "id": "e47",
+        "nom": "LAURENT",
+        "prenom": "Lina",
+        "classe": "1A",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e48",
+        "nom": "ROBERT",
+        "prenom": "Lea",
+        "classe": "1B",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e49",
+        "nom": "ÉTIENNE",
+        "prenom": "Omar",
+        "classe": "1A",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e50",
+        "nom": "LEROY",
+        "prenom": "Hugo",
+        "classe": "1B",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e51",
+        "nom": "ben ali",
+        "prenom": "Sami",
+        "classe": "1A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e52",
+        "nom": "Ben Salah",
+        "prenom": "Noah",
+        "classe": "1B",
+        "sexe": "M",
+        "tt": false,
+        "grades": {},
+        "labels": [
+         "PAP"
+        ]
+       },
+       {
+        "id": "e53",
+        "nom": "LAURENT",
+        "prenom": "Lina",
+        "classe": "1A",
+        "sexe": "M",
+        "tt": true,
+        "grades": {}
+       },
+       {
+        "id": "e54",
+        "nom": "MARTIN",
+        "prenom": "Emma",
+        "classe": "1B",
+        "sexe": "M",
+        "tt": true,
+        "grades": {}
+       },
+       {
+        "id": "e55",
+        "nom": "BERNARD",
+        "prenom": "Omar",
+        "classe": "1A",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e56",
+        "nom": "PETIT",
+        "prenom": "Hugo",
+        "classe": "1B",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e57",
+        "nom": "ÉTIENNE",
+        "prenom": "Omar",
+        "classe": "1A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e58",
+        "nom": "LEROY",
+        "prenom": "Lina",
+        "classe": "1B",
+        "sexe": "F",
+        "tt": true,
+        "grades": {}
+       },
+       {
+        "id": "e59",
+        "nom": "RICHARD",
+        "prenom": "Sami",
+        "classe": "1A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e60",
+        "nom": "MOREAU",
+        "prenom": "Noah",
+        "classe": "1B",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e61",
+        "nom": "LAURENT",
+        "prenom": "Lina",
+        "classe": "1A",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e62",
+        "nom": "SIMON",
+        "prenom": "Lina",
+        "classe": "1B",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e63",
+        "nom": "LAURENT",
+        "prenom": "Hugo",
+        "classe": "1A",
+        "sexe": "F",
+        "tt": true,
+        "grades": {}
+       },
+       {
+        "id": "e64",
+        "nom": "SIMON",
+        "prenom": "Lea",
+        "classe": "1B",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e65",
+        "nom": "ROBERT",
+        "prenom": "Lina",
+        "classe": "1A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {},
+        "labels": [
+         "ORDI"
+        ]
+       },
+       {
+        "id": "e66",
+        "nom": "PETIT",
+        "prenom": "Sami",
+        "classe": "1B",
+        "sexe": "M",
+        "tt": false,
+        "grades": {},
+        "labels": [
+         "ORDI"
+        ]
+       },
+       {
+        "id": "e67",
+        "nom": "THOMAS",
+        "prenom": "Adam",
+        "classe": "1A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e68",
+        "nom": "Ben Salah",
+        "prenom": "Yasmine",
+        "classe": "1B",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e69",
+        "nom": "SIMON",
+        "prenom": "Lea",
+        "classe": "1A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e70",
+        "nom": "LEROY",
+        "prenom": "Hugo",
+        "classe": "1B",
+        "sexe": "M",
+        "tt": true,
+        "grades": {}
+       },
+       {
+        "id": "e71",
+        "nom": "Ben Salah",
+        "prenom": "Emma",
+        "classe": "TA",
+        "sexe": "M",
+        "tt": false,
+        "grades": {},
+        "specialty1": "NSI",
+        "specialty2": "SVT"
+       },
+       {
+        "id": "e72",
+        "nom": "Ben Salah",
+        "prenom": "Lea",
+        "classe": "TB",
+        "sexe": "F",
+        "tt": false,
+        "grades": {},
+        "specialty1": "SVT",
+        "specialty2": "LLCER ANGLAIS"
+       },
+       {
+        "id": "e73",
+        "nom": "MARTIN",
+        "prenom": "Lina",
+        "classe": "TC",
+        "sexe": "F",
+        "tt": false,
+        "grades": {},
+        "specialty1": "SVT",
+        "specialty2": "NSI"
+       },
+       {
+        "id": "e74",
+        "nom": "MOREAU",
+        "prenom": "Omar",
+        "classe": "TA",
+        "sexe": "F",
+        "tt": false,
+        "grades": {},
+        "specialty1": "SVT",
+        "specialty2": "NSI"
+       },
+       {
+        "id": "e75",
+        "nom": "ROBERT",
+        "prenom": "Adam",
+        "classe": "TB",
+        "sexe": "F",
+        "tt": false,
+        "grades": {},
+        "specialty1": "LLCER ANGLAIS",
+        "specialty2": "HLP"
+       },
+       {
+        "id": "e76",
+        "nom": "Ben Salah",
+        "prenom": "Adam",
+        "classe": "TC",
+        "sexe": "M",
+        "tt": false,
+        "grades": {},
+        "specialty1": "PC",
+        "specialty2": "NSI"
+       },
+       {
+        "id": "e77",
+        "nom": "BERNARD",
+        "prenom": "Lina",
+        "classe": "TA",
+        "sexe": "F",
+        "tt": false,
+        "grades": {},
+        "specialty1": "NSI",
+        "specialty2": "HGGSP"
+       },
+       {
+        "id": "e78",
+        "nom": "MARTIN",
+        "prenom": "Lea",
+        "classe": "TB",
+        "sexe": "F",
+        "tt": false,
+        "grades": {},
+        "labels": [
+         "AUTRE"
+        ],
+        "specialty1": "NSI",
+        "specialty2": "MATHS"
+       },
+       {
+        "id": "e79",
+        "nom": "MOREAU",
+        "prenom": "Emma",
+        "classe": "TC",
+        "sexe": "M",
+        "tt": false,
+        "grades": {},
+        "labels": [
+         "AUTRE"
+        ],
+        "specialty1": "SVT",
+        "specialty2": "MATHS"
+       },
+       {
+        "id": "e80",
+        "nom": "BERNARD",
+        "prenom": "Lina",
+        "classe": "TA",
+        "sexe": "F",
+        "tt": false,
+        "grades": {},
+        "labels": [
+         "ORDI"
+        ],
+        "specialty1": "SES",
+        "specialty2": "MATHS"
+       },
+       {
+        "id": "e81",
+        "nom": "ben ali",
+        "prenom": "Adam",
+        "classe": "TB",
+        "sexe": "F",
+        "tt": true,
+        "grades": {},
+        "specialty1": "LLCER ANGLAIS",
+        "specialty2": "MATHS"
+       },
+       {
+        "id": "e82",
+        "nom": "DURAND",
+        "prenom": "Emma",
+        "classe": "TC",
+        "sexe": "F",
+        "tt": false,
+        "grades": {},
+        "specialty1": "HLP",
+        "specialty2": "SES"
+       },
+       {
+        "id": "e83",
+        "nom": "Élie",
+        "prenom": "Lea",
+        "classe": "TA",
+        "sexe": "M",
+        "tt": false,
+        "grades": {},
+        "specialty1": "PC",
+        "specialty2": "LLCER ANGLAIS"
+       },
+       {
+        "id": "e84",
+        "nom": "DUBOIS",
+        "prenom": "Sami",
+        "classe": "TB",
+        "sexe": "M",
+        "tt": false,
+        "grades": {},
+        "specialty1": "SVT",
+        "specialty2": "SES"
+       },
+       {
+        "id": "e85",
+        "nom": "MOREAU",
+        "prenom": "Lea",
+        "classe": "TC",
+        "sexe": "F",
+        "tt": false,
+        "grades": {},
+        "specialty1": "HGGSP",
+        "specialty2": "HLP"
+       },
+       {
+        "id": "e86",
+        "nom": "SIMON",
+        "prenom": "Ines",
+        "classe": "TA",
+        "sexe": "F",
+        "tt": false,
+        "grades": {},
+        "specialty1": "PC",
+        "specialty2": "MATHS"
+       },
+       {
+        "id": "e87",
+        "nom": "ROBERT",
+        "prenom": "Hugo",
+        "classe": "TB",
+        "sexe": "M",
+        "tt": false,
+        "grades": {},
+        "specialty1": "LLCER ANGLAIS",
+        "specialty2": "SVT"
+       },
+       {
+        "id": "e88",
+        "nom": "ben ali",
+        "prenom": "Omar",
+        "classe": "TC",
+        "sexe": "F",
+        "tt": true,
+        "grades": {},
+        "specialty1": "HGGSP",
+        "specialty2": "PC"
+       },
+       {
+        "id": "e89",
+        "nom": "SIMON",
+        "prenom": "Noah",
+        "classe": "TA",
+        "sexe": "F",
+        "tt": true,
+        "grades": {},
+        "specialty1": "MATHS",
+        "specialty2": "SES"
+       },
+       {
+        "id": "e90",
+        "nom": "MARTIN",
+        "prenom": "Adam",
+        "classe": "TB",
+        "sexe": "M",
+        "tt": false,
+        "grades": {},
+        "specialty1": "HGGSP",
+        "specialty2": "SVT"
+       },
+       {
+        "id": "e91",
+        "nom": "SIMON",
+        "prenom": "Noah",
+        "classe": "TC",
+        "sexe": "M",
+        "tt": false,
+        "grades": {},
+        "specialty1": "HGGSP",
+        "specialty2": "NSI"
+       },
+       {
+        "id": "e92",
+        "nom": "SIMON",
+        "prenom": "Lea",
+        "classe": "TA",
+        "sexe": "M",
+        "tt": true,
+        "grades": {},
+        "labels": [
+         "PAP"
+        ],
+        "specialty1": "MATHS",
+        "specialty2": "SES"
+       },
+       {
+        "id": "e93",
+        "nom": "ROBERT",
+        "prenom": "Noah",
+        "classe": "TB",
+        "sexe": "F",
+        "tt": false,
+        "grades": {},
+        "specialty1": "PC",
+        "specialty2": "NSI"
+       },
+       {
+        "id": "e94",
+        "nom": "THOMAS",
+        "prenom": "Sami",
+        "classe": "TC",
+        "sexe": "M",
+        "tt": false,
+        "grades": {},
+        "specialty1": "HGGSP",
+        "specialty2": "SES"
+       },
+       {
+        "id": "e95",
+        "nom": "PETIT",
+        "prenom": "Yasmine",
+        "classe": "TA",
+        "sexe": "F",
+        "tt": false,
+        "grades": {},
+        "labels": [
+         "PAP"
+        ],
+        "specialty1": "SES",
+        "specialty2": "LLCER ANGLAIS"
+       },
+       {
+        "id": "e96",
+        "nom": "MARTIN",
+        "prenom": "Noah",
+        "classe": "TB",
+        "sexe": "M",
+        "tt": false,
+        "grades": {},
+        "specialty1": "MATHS",
+        "specialty2": "NSI"
+       },
+       {
+        "id": "e97",
+        "nom": "DURAND",
+        "prenom": "Adam",
+        "classe": "TC",
+        "sexe": "F",
+        "tt": false,
+        "grades": {},
+        "specialty1": "LLCER ANGLAIS",
+        "specialty2": "HLP"
+       },
+       {
+        "id": "e98",
+        "nom": "ROBERT",
+        "prenom": "Adam",
+        "classe": "TA",
+        "sexe": "F",
+        "tt": true,
+        "grades": {},
+        "specialty1": "HGGSP",
+        "specialty2": "NSI"
+       },
+       {
+        "id": "e99",
+        "nom": "RICHARD",
+        "prenom": "Omar",
+        "classe": "TB",
+        "sexe": "F",
+        "tt": false,
+        "grades": {},
+        "specialty1": "PC",
+        "specialty2": "MATHS"
+       },
+       {
+        "id": "e100",
+        "nom": "LAURENT",
+        "prenom": "Ines",
+        "classe": "TC",
+        "sexe": "F",
+        "tt": false,
+        "grades": {},
+        "specialty1": "PC",
+        "specialty2": "SVT"
+       },
+       {
+        "id": "e101",
+        "nom": "RICHARD",
+        "prenom": "Sami",
+        "classe": "TA",
+        "sexe": "M",
+        "tt": false,
+        "grades": {},
+        "specialty1": "SES",
+        "specialty2": "PC"
+       },
+       {
+        "id": "e102",
+        "nom": "ben ali",
+        "prenom": "Adam",
+        "classe": "TB",
+        "sexe": "F",
+        "tt": false,
+        "grades": {},
+        "specialty1": "NSI",
+        "specialty2": "MATHS"
+       },
+       {
+        "id": "e103",
+        "nom": "THOMAS",
+        "prenom": "Lea",
+        "classe": "TC",
+        "sexe": "F",
+        "tt": false,
+        "grades": {},
+        "specialty1": "LLCER ANGLAIS",
+        "specialty2": "SVT"
+       },
+       {
+        "id": "e104",
+        "nom": "LEROY",
+        "prenom": "Sami",
+        "classe": "TA",
+        "sexe": "M",
+        "tt": false,
+        "grades": {},
+        "specialty1": "HLP",
+        "specialty2": "PC"
+       },
+       {
+        "id": "e105",
+        "nom": "MOREAU",
+        "prenom": "Ines",
+        "classe": "TB",
+        "sexe": "F",
+        "tt": false,
+        "grades": {},
+        "labels": [
+         "PAP"
+        ],
+        "specialty1": "SES",
+        "specialty2": "LLCER ANGLAIS"
+       }
+      ],
+      "exams": [
+       {
+        "id": "x0",
+        "name": "Français – partie 1 (dont dictée)",
+        "date": "2027-06-14",
+        "time": "08:30",
+        "timeTT": "08:30",
+        "durStd": 90,
+        "durTT": 120,
+        "slots": {
+         "std": [],
+         "tt": []
+        },
+        "category": "DNB",
+        "discipline": "Français"
+       },
+       {
+        "id": "x1",
+        "name": "Français – partie 2",
+        "date": "2027-06-14",
+        "time": "10:15",
+        "timeTT": "10:45",
+        "durStd": 90,
+        "durTT": 120,
+        "slots": {
+         "std": [],
+         "tt": []
+        },
+        "category": "DNB",
+        "discipline": "Français"
+       },
+       {
+        "id": "x2",
+        "name": "Mathématiques",
+        "date": "2027-06-14",
+        "time": "14:00",
+        "timeTT": "14:00",
+        "durStd": 120,
+        "durTT": 160,
+        "slots": {
+         "std": [],
+         "tt": []
+        },
+        "category": "DNB",
+        "discipline": "Mathématiques"
+       },
+       {
+        "id": "x3",
+        "name": "Histoire-géographie-EMC",
+        "date": "2027-06-15",
+        "time": "08:30",
+        "timeTT": "08:30",
+        "durStd": 120,
+        "durTT": 160,
+        "slots": {
+         "std": [],
+         "tt": []
+        },
+        "category": "DNB",
+        "discipline": "Histoire-géographie"
+       },
+       {
+        "id": "x4",
+        "name": "Sciences",
+        "date": "2027-06-15",
+        "time": "10:45",
+        "timeTT": "11:20",
+        "durStd": 60,
+        "durTT": 80,
+        "slots": {
+         "std": [],
+         "tt": []
+        },
+        "category": "DNB",
+        "discipline": "Sciences"
+       },
+       {
+        "id": "x5",
+        "name": "Français",
+        "date": "2027-06-15",
+        "time": "08:00",
+        "timeTT": "08:00",
+        "durStd": 240,
+        "durTT": 320,
+        "slots": {
+         "std": [],
+         "tt": []
+        },
+        "category": "EAF",
+        "discipline": "Français"
+       },
+       {
+        "id": "x6",
+        "name": "Mathématiques",
+        "date": "2027-06-15",
+        "time": "14:00",
+        "timeTT": "14:00",
+        "durStd": 120,
+        "durTT": 160,
+        "slots": {
+         "std": [],
+         "tt": []
+        },
+        "category": "EAF",
+        "discipline": "Mathématiques"
+       },
+       {
+        "id": "x7",
+        "name": "Spécialité 1",
+        "date": "2027-06-14",
+        "time": "08:00",
+        "timeTT": "08:00",
+        "durStd": 240,
+        "durTT": 320,
+        "slots": {
+         "std": [],
+         "tt": []
+        },
+        "category": "BAC",
+        "specialtySlot": 1
+       },
+       {
+        "id": "x8",
+        "name": "Spécialité 2",
+        "date": "2027-06-15",
+        "time": "08:00",
+        "timeTT": "08:00",
+        "durStd": 240,
+        "durTT": 320,
+        "slots": {
+         "std": [],
+         "tt": []
+        },
+        "category": "BAC",
+        "specialtySlot": 2
+       },
+       {
+        "id": "x9",
+        "name": "Philosophie",
+        "date": "2027-06-19",
+        "time": "08:00",
+        "timeTT": "08:00",
+        "durStd": 240,
+        "durTT": 320,
+        "slots": {
+         "std": [],
+         "tt": []
+        },
+        "category": "BAC",
+        "discipline": "Philosophie"
+       }
+      ],
+      "distribution": {},
+      "planning": {},
+      "planningLocks": {},
+      "session": {
+       "label": "Session juin",
+       "year": "2026-2027",
+       "examType": "MIXTE",
+       "status": "preparation"
+      },
+      "distributionLocks": {}
+     }
+    },
+    "uiState": {
+     "activeDataset": "S1",
+     "locked": {}
+    },
+    "students": [
+     {
+      "id": "e1",
+      "nom": "MOREAU",
+      "prenom": "Yasmine",
+      "classe": "3A",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e2",
+      "nom": "LEROY",
+      "prenom": "Emma",
+      "classe": "3B",
+      "sexe": "M",
+      "tt": true,
+      "grades": {}
+     },
+     {
+      "id": "e3",
+      "nom": "THOMAS",
+      "prenom": "Adam",
+      "classe": "3C",
+      "sexe": "M",
+      "tt": true,
+      "grades": {}
+     },
+     {
+      "id": "e4",
+      "nom": "MARTIN",
+      "prenom": "Lina",
+      "classe": "3A",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e5",
+      "nom": "LAURENT",
+      "prenom": "Lina",
+      "classe": "3B",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e6",
+      "nom": "ben ali",
+      "prenom": "Lina",
+      "classe": "3C",
+      "sexe": "M",
+      "tt": false,
+      "grades": {},
+      "labels": [
+       "PAP"
+      ]
+     },
+     {
+      "id": "e7",
+      "nom": "LAURENT",
+      "prenom": "Hugo",
+      "classe": "3A",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e8",
+      "nom": "LAURENT",
+      "prenom": "Lina",
+      "classe": "3B",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e9",
+      "nom": "PETIT",
+      "prenom": "Yasmine",
+      "classe": "3C",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e10",
+      "nom": "LEROY",
+      "prenom": "Yasmine",
+      "classe": "3A",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e11",
+      "nom": "ROBERT",
+      "prenom": "Emma",
+      "classe": "3B",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e12",
+      "nom": "MOREAU",
+      "prenom": "Sami",
+      "classe": "3C",
+      "sexe": "M",
+      "tt": false,
+      "grades": {},
+      "labels": [
+       "ORDI"
+      ]
+     },
+     {
+      "id": "e13",
+      "nom": "MOREAU",
+      "prenom": "Omar",
+      "classe": "3A",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e14",
+      "nom": "BERNARD",
+      "prenom": "Hugo",
+      "classe": "3B",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e15",
+      "nom": "MOREAU",
+      "prenom": "Lea",
+      "classe": "3C",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e16",
+      "nom": "PETIT",
+      "prenom": "Lea",
+      "classe": "3A",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e17",
+      "nom": "MOREAU",
+      "prenom": "Lina",
+      "classe": "3B",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e18",
+      "nom": "PETIT",
+      "prenom": "Sami",
+      "classe": "3C",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e19",
+      "nom": "ÉTIENNE",
+      "prenom": "Yasmine",
+      "classe": "3A",
+      "sexe": "M",
+      "tt": true,
+      "grades": {}
+     },
+     {
+      "id": "e20",
+      "nom": "SIMON",
+      "prenom": "Ines",
+      "classe": "3B",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e21",
+      "nom": "THOMAS",
+      "prenom": "Ines",
+      "classe": "3C",
+      "sexe": "M",
+      "tt": false,
+      "grades": {},
+      "labels": [
+       "PAP"
+      ]
+     },
+     {
+      "id": "e22",
+      "nom": "PETIT",
+      "prenom": "Adam",
+      "classe": "3A",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e23",
+      "nom": "MOREAU",
+      "prenom": "Emma",
+      "classe": "3B",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e24",
+      "nom": "THOMAS",
+      "prenom": "Ines",
+      "classe": "3C",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e25",
+      "nom": "Ben Salah",
+      "prenom": "Hugo",
+      "classe": "3A",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e26",
+      "nom": "MOREAU",
+      "prenom": "Emma",
+      "classe": "3B",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e27",
+      "nom": "ben ali",
+      "prenom": "Emma",
+      "classe": "3C",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e28",
+      "nom": "MARTIN",
+      "prenom": "Adam",
+      "classe": "3A",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e29",
+      "nom": "LEROY",
+      "prenom": "Yasmine",
+      "classe": "3B",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e30",
+      "nom": "ben ali",
+      "prenom": "Noah",
+      "classe": "3C",
+      "sexe": "F",
+      "tt": false,
+      "grades": {},
+      "labels": [
+       "ORDI"
+      ]
+     },
+     {
+      "id": "e31",
+      "nom": "ÉTIENNE",
+      "prenom": "Sami",
+      "classe": "3A",
+      "sexe": "F",
+      "tt": false,
+      "grades": {},
+      "labels": [
+       "ORDI"
+      ]
+     },
+     {
+      "id": "e32",
+      "nom": "ÉTIENNE",
+      "prenom": "Sami",
+      "classe": "3B",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e33",
+      "nom": "LEROY",
+      "prenom": "Noah",
+      "classe": "3C",
+      "sexe": "F",
+      "tt": false,
+      "grades": {},
+      "labels": [
+       "PAP"
+      ]
+     },
+     {
+      "id": "e34",
+      "nom": "MOREAU",
+      "prenom": "Lea",
+      "classe": "3A",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e35",
+      "nom": "MOREAU",
+      "prenom": "Lina",
+      "classe": "3B",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e36",
+      "nom": "ÉTIENNE",
+      "prenom": "Hugo",
+      "classe": "3C",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e37",
+      "nom": "BERNARD",
+      "prenom": "Yasmine",
+      "classe": "3A",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e38",
+      "nom": "MOREAU",
+      "prenom": "Lina",
+      "classe": "3B",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e39",
+      "nom": "DUBOIS",
+      "prenom": "Yasmine",
+      "classe": "3C",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e40",
+      "nom": "ROBERT",
+      "prenom": "Lea",
+      "classe": "3A",
+      "sexe": "F",
+      "tt": false,
+      "grades": {},
+      "labels": [
+       "ORDI"
+      ]
+     },
+     {
+      "id": "e41",
+      "nom": "Ben Salah",
+      "prenom": "Adam",
+      "classe": "1A",
+      "sexe": "F",
+      "tt": true,
+      "grades": {}
+     },
+     {
+      "id": "e42",
+      "nom": "PETIT",
+      "prenom": "Lea",
+      "classe": "1B",
+      "sexe": "F",
+      "tt": true,
+      "grades": {},
+      "labels": [
+       "PAP"
+      ]
+     },
+     {
+      "id": "e43",
+      "nom": "BERNARD",
+      "prenom": "Ines",
+      "classe": "1A",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e44",
+      "nom": "DUBOIS",
+      "prenom": "Yasmine",
+      "classe": "1B",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e45",
+      "nom": "Ben Salah",
+      "prenom": "Hugo",
+      "classe": "1A",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e46",
+      "nom": "Élie",
+      "prenom": "Hugo",
+      "classe": "1B",
+      "sexe": "F",
+      "tt": true,
+      "grades": {}
+     },
+     {
+      "id": "e47",
+      "nom": "LAURENT",
+      "prenom": "Lina",
+      "classe": "1A",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e48",
+      "nom": "ROBERT",
+      "prenom": "Lea",
+      "classe": "1B",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e49",
+      "nom": "ÉTIENNE",
+      "prenom": "Omar",
+      "classe": "1A",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e50",
+      "nom": "LEROY",
+      "prenom": "Hugo",
+      "classe": "1B",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e51",
+      "nom": "ben ali",
+      "prenom": "Sami",
+      "classe": "1A",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e52",
+      "nom": "Ben Salah",
+      "prenom": "Noah",
+      "classe": "1B",
+      "sexe": "M",
+      "tt": false,
+      "grades": {},
+      "labels": [
+       "PAP"
+      ]
+     },
+     {
+      "id": "e53",
+      "nom": "LAURENT",
+      "prenom": "Lina",
+      "classe": "1A",
+      "sexe": "M",
+      "tt": true,
+      "grades": {}
+     },
+     {
+      "id": "e54",
+      "nom": "MARTIN",
+      "prenom": "Emma",
+      "classe": "1B",
+      "sexe": "M",
+      "tt": true,
+      "grades": {}
+     },
+     {
+      "id": "e55",
+      "nom": "BERNARD",
+      "prenom": "Omar",
+      "classe": "1A",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e56",
+      "nom": "PETIT",
+      "prenom": "Hugo",
+      "classe": "1B",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e57",
+      "nom": "ÉTIENNE",
+      "prenom": "Omar",
+      "classe": "1A",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e58",
+      "nom": "LEROY",
+      "prenom": "Lina",
+      "classe": "1B",
+      "sexe": "F",
+      "tt": true,
+      "grades": {}
+     },
+     {
+      "id": "e59",
+      "nom": "RICHARD",
+      "prenom": "Sami",
+      "classe": "1A",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e60",
+      "nom": "MOREAU",
+      "prenom": "Noah",
+      "classe": "1B",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e61",
+      "nom": "LAURENT",
+      "prenom": "Lina",
+      "classe": "1A",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e62",
+      "nom": "SIMON",
+      "prenom": "Lina",
+      "classe": "1B",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e63",
+      "nom": "LAURENT",
+      "prenom": "Hugo",
+      "classe": "1A",
+      "sexe": "F",
+      "tt": true,
+      "grades": {}
+     },
+     {
+      "id": "e64",
+      "nom": "SIMON",
+      "prenom": "Lea",
+      "classe": "1B",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e65",
+      "nom": "ROBERT",
+      "prenom": "Lina",
+      "classe": "1A",
+      "sexe": "M",
+      "tt": false,
+      "grades": {},
+      "labels": [
+       "ORDI"
+      ]
+     },
+     {
+      "id": "e66",
+      "nom": "PETIT",
+      "prenom": "Sami",
+      "classe": "1B",
+      "sexe": "M",
+      "tt": false,
+      "grades": {},
+      "labels": [
+       "ORDI"
+      ]
+     },
+     {
+      "id": "e67",
+      "nom": "THOMAS",
+      "prenom": "Adam",
+      "classe": "1A",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e68",
+      "nom": "Ben Salah",
+      "prenom": "Yasmine",
+      "classe": "1B",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e69",
+      "nom": "SIMON",
+      "prenom": "Lea",
+      "classe": "1A",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e70",
+      "nom": "LEROY",
+      "prenom": "Hugo",
+      "classe": "1B",
+      "sexe": "M",
+      "tt": true,
+      "grades": {}
+     },
+     {
+      "id": "e71",
+      "nom": "Ben Salah",
+      "prenom": "Emma",
+      "classe": "TA",
+      "sexe": "M",
+      "tt": false,
+      "grades": {},
+      "specialty1": "NSI",
+      "specialty2": "SVT"
+     },
+     {
+      "id": "e72",
+      "nom": "Ben Salah",
+      "prenom": "Lea",
+      "classe": "TB",
+      "sexe": "F",
+      "tt": false,
+      "grades": {},
+      "specialty1": "SVT",
+      "specialty2": "LLCER ANGLAIS"
+     },
+     {
+      "id": "e73",
+      "nom": "MARTIN",
+      "prenom": "Lina",
+      "classe": "TC",
+      "sexe": "F",
+      "tt": false,
+      "grades": {},
+      "specialty1": "SVT",
+      "specialty2": "NSI"
+     },
+     {
+      "id": "e74",
+      "nom": "MOREAU",
+      "prenom": "Omar",
+      "classe": "TA",
+      "sexe": "F",
+      "tt": false,
+      "grades": {},
+      "specialty1": "SVT",
+      "specialty2": "NSI"
+     },
+     {
+      "id": "e75",
+      "nom": "ROBERT",
+      "prenom": "Adam",
+      "classe": "TB",
+      "sexe": "F",
+      "tt": false,
+      "grades": {},
+      "specialty1": "LLCER ANGLAIS",
+      "specialty2": "HLP"
+     },
+     {
+      "id": "e76",
+      "nom": "Ben Salah",
+      "prenom": "Adam",
+      "classe": "TC",
+      "sexe": "M",
+      "tt": false,
+      "grades": {},
+      "specialty1": "PC",
+      "specialty2": "NSI"
+     },
+     {
+      "id": "e77",
+      "nom": "BERNARD",
+      "prenom": "Lina",
+      "classe": "TA",
+      "sexe": "F",
+      "tt": false,
+      "grades": {},
+      "specialty1": "NSI",
+      "specialty2": "HGGSP"
+     },
+     {
+      "id": "e78",
+      "nom": "MARTIN",
+      "prenom": "Lea",
+      "classe": "TB",
+      "sexe": "F",
+      "tt": false,
+      "grades": {},
+      "labels": [
+       "AUTRE"
+      ],
+      "specialty1": "NSI",
+      "specialty2": "MATHS"
+     },
+     {
+      "id": "e79",
+      "nom": "MOREAU",
+      "prenom": "Emma",
+      "classe": "TC",
+      "sexe": "M",
+      "tt": false,
+      "grades": {},
+      "labels": [
+       "AUTRE"
+      ],
+      "specialty1": "SVT",
+      "specialty2": "MATHS"
+     },
+     {
+      "id": "e80",
+      "nom": "BERNARD",
+      "prenom": "Lina",
+      "classe": "TA",
+      "sexe": "F",
+      "tt": false,
+      "grades": {},
+      "labels": [
+       "ORDI"
+      ],
+      "specialty1": "SES",
+      "specialty2": "MATHS"
+     },
+     {
+      "id": "e81",
+      "nom": "ben ali",
+      "prenom": "Adam",
+      "classe": "TB",
+      "sexe": "F",
+      "tt": true,
+      "grades": {},
+      "specialty1": "LLCER ANGLAIS",
+      "specialty2": "MATHS"
+     },
+     {
+      "id": "e82",
+      "nom": "DURAND",
+      "prenom": "Emma",
+      "classe": "TC",
+      "sexe": "F",
+      "tt": false,
+      "grades": {},
+      "specialty1": "HLP",
+      "specialty2": "SES"
+     },
+     {
+      "id": "e83",
+      "nom": "Élie",
+      "prenom": "Lea",
+      "classe": "TA",
+      "sexe": "M",
+      "tt": false,
+      "grades": {},
+      "specialty1": "PC",
+      "specialty2": "LLCER ANGLAIS"
+     },
+     {
+      "id": "e84",
+      "nom": "DUBOIS",
+      "prenom": "Sami",
+      "classe": "TB",
+      "sexe": "M",
+      "tt": false,
+      "grades": {},
+      "specialty1": "SVT",
+      "specialty2": "SES"
+     },
+     {
+      "id": "e85",
+      "nom": "MOREAU",
+      "prenom": "Lea",
+      "classe": "TC",
+      "sexe": "F",
+      "tt": false,
+      "grades": {},
+      "specialty1": "HGGSP",
+      "specialty2": "HLP"
+     },
+     {
+      "id": "e86",
+      "nom": "SIMON",
+      "prenom": "Ines",
+      "classe": "TA",
+      "sexe": "F",
+      "tt": false,
+      "grades": {},
+      "specialty1": "PC",
+      "specialty2": "MATHS"
+     },
+     {
+      "id": "e87",
+      "nom": "ROBERT",
+      "prenom": "Hugo",
+      "classe": "TB",
+      "sexe": "M",
+      "tt": false,
+      "grades": {},
+      "specialty1": "LLCER ANGLAIS",
+      "specialty2": "SVT"
+     },
+     {
+      "id": "e88",
+      "nom": "ben ali",
+      "prenom": "Omar",
+      "classe": "TC",
+      "sexe": "F",
+      "tt": true,
+      "grades": {},
+      "specialty1": "HGGSP",
+      "specialty2": "PC"
+     },
+     {
+      "id": "e89",
+      "nom": "SIMON",
+      "prenom": "Noah",
+      "classe": "TA",
+      "sexe": "F",
+      "tt": true,
+      "grades": {},
+      "specialty1": "MATHS",
+      "specialty2": "SES"
+     },
+     {
+      "id": "e90",
+      "nom": "MARTIN",
+      "prenom": "Adam",
+      "classe": "TB",
+      "sexe": "M",
+      "tt": false,
+      "grades": {},
+      "specialty1": "HGGSP",
+      "specialty2": "SVT"
+     },
+     {
+      "id": "e91",
+      "nom": "SIMON",
+      "prenom": "Noah",
+      "classe": "TC",
+      "sexe": "M",
+      "tt": false,
+      "grades": {},
+      "specialty1": "HGGSP",
+      "specialty2": "NSI"
+     },
+     {
+      "id": "e92",
+      "nom": "SIMON",
+      "prenom": "Lea",
+      "classe": "TA",
+      "sexe": "M",
+      "tt": true,
+      "grades": {},
+      "labels": [
+       "PAP"
+      ],
+      "specialty1": "MATHS",
+      "specialty2": "SES"
+     },
+     {
+      "id": "e93",
+      "nom": "ROBERT",
+      "prenom": "Noah",
+      "classe": "TB",
+      "sexe": "F",
+      "tt": false,
+      "grades": {},
+      "specialty1": "PC",
+      "specialty2": "NSI"
+     },
+     {
+      "id": "e94",
+      "nom": "THOMAS",
+      "prenom": "Sami",
+      "classe": "TC",
+      "sexe": "M",
+      "tt": false,
+      "grades": {},
+      "specialty1": "HGGSP",
+      "specialty2": "SES"
+     },
+     {
+      "id": "e95",
+      "nom": "PETIT",
+      "prenom": "Yasmine",
+      "classe": "TA",
+      "sexe": "F",
+      "tt": false,
+      "grades": {},
+      "labels": [
+       "PAP"
+      ],
+      "specialty1": "SES",
+      "specialty2": "LLCER ANGLAIS"
+     },
+     {
+      "id": "e96",
+      "nom": "MARTIN",
+      "prenom": "Noah",
+      "classe": "TB",
+      "sexe": "M",
+      "tt": false,
+      "grades": {},
+      "specialty1": "MATHS",
+      "specialty2": "NSI"
+     },
+     {
+      "id": "e97",
+      "nom": "DURAND",
+      "prenom": "Adam",
+      "classe": "TC",
+      "sexe": "F",
+      "tt": false,
+      "grades": {},
+      "specialty1": "LLCER ANGLAIS",
+      "specialty2": "HLP"
+     },
+     {
+      "id": "e98",
+      "nom": "ROBERT",
+      "prenom": "Adam",
+      "classe": "TA",
+      "sexe": "F",
+      "tt": true,
+      "grades": {},
+      "specialty1": "HGGSP",
+      "specialty2": "NSI"
+     },
+     {
+      "id": "e99",
+      "nom": "RICHARD",
+      "prenom": "Omar",
+      "classe": "TB",
+      "sexe": "F",
+      "tt": false,
+      "grades": {},
+      "specialty1": "PC",
+      "specialty2": "MATHS"
+     },
+     {
+      "id": "e100",
+      "nom": "LAURENT",
+      "prenom": "Ines",
+      "classe": "TC",
+      "sexe": "F",
+      "tt": false,
+      "grades": {},
+      "specialty1": "PC",
+      "specialty2": "SVT"
+     },
+     {
+      "id": "e101",
+      "nom": "RICHARD",
+      "prenom": "Sami",
+      "classe": "TA",
+      "sexe": "M",
+      "tt": false,
+      "grades": {},
+      "specialty1": "SES",
+      "specialty2": "PC"
+     },
+     {
+      "id": "e102",
+      "nom": "ben ali",
+      "prenom": "Adam",
+      "classe": "TB",
+      "sexe": "F",
+      "tt": false,
+      "grades": {},
+      "specialty1": "NSI",
+      "specialty2": "MATHS"
+     },
+     {
+      "id": "e103",
+      "nom": "THOMAS",
+      "prenom": "Lea",
+      "classe": "TC",
+      "sexe": "F",
+      "tt": false,
+      "grades": {},
+      "specialty1": "LLCER ANGLAIS",
+      "specialty2": "SVT"
+     },
+     {
+      "id": "e104",
+      "nom": "LEROY",
+      "prenom": "Sami",
+      "classe": "TA",
+      "sexe": "M",
+      "tt": false,
+      "grades": {},
+      "specialty1": "HLP",
+      "specialty2": "PC"
+     },
+     {
+      "id": "e105",
+      "nom": "MOREAU",
+      "prenom": "Ines",
+      "classe": "TB",
+      "sexe": "F",
+      "tt": false,
+      "grades": {},
+      "labels": [
+       "PAP"
+      ],
+      "specialty1": "SES",
+      "specialty2": "LLCER ANGLAIS"
+     }
+    ],
+    "exams": [
+     {
+      "id": "x0",
+      "name": "Français – partie 1 (dont dictée)",
+      "date": "2027-06-14",
+      "time": "08:30",
+      "timeTT": "08:30",
+      "durStd": 90,
+      "durTT": 120,
+      "slots": {
+       "std": [],
+       "tt": []
+      },
+      "category": "DNB",
+      "discipline": "Français"
+     },
+     {
+      "id": "x1",
+      "name": "Français – partie 2",
+      "date": "2027-06-14",
+      "time": "10:15",
+      "timeTT": "10:45",
+      "durStd": 90,
+      "durTT": 120,
+      "slots": {
+       "std": [],
+       "tt": []
+      },
+      "category": "DNB",
+      "discipline": "Français"
+     },
+     {
+      "id": "x2",
+      "name": "Mathématiques",
+      "date": "2027-06-14",
+      "time": "14:00",
+      "timeTT": "14:00",
+      "durStd": 120,
+      "durTT": 160,
+      "slots": {
+       "std": [],
+       "tt": []
+      },
+      "category": "DNB",
+      "discipline": "Mathématiques"
+     },
+     {
+      "id": "x3",
+      "name": "Histoire-géographie-EMC",
+      "date": "2027-06-15",
+      "time": "08:30",
+      "timeTT": "08:30",
+      "durStd": 120,
+      "durTT": 160,
+      "slots": {
+       "std": [],
+       "tt": []
+      },
+      "category": "DNB",
+      "discipline": "Histoire-géographie"
+     },
+     {
+      "id": "x4",
+      "name": "Sciences",
+      "date": "2027-06-15",
+      "time": "10:45",
+      "timeTT": "11:20",
+      "durStd": 60,
+      "durTT": 80,
+      "slots": {
+       "std": [],
+       "tt": []
+      },
+      "category": "DNB",
+      "discipline": "Sciences"
+     },
+     {
+      "id": "x5",
+      "name": "Français",
+      "date": "2027-06-15",
+      "time": "08:00",
+      "timeTT": "08:00",
+      "durStd": 240,
+      "durTT": 320,
+      "slots": {
+       "std": [],
+       "tt": []
+      },
+      "category": "EAF",
+      "discipline": "Français"
+     },
+     {
+      "id": "x6",
+      "name": "Mathématiques",
+      "date": "2027-06-15",
+      "time": "14:00",
+      "timeTT": "14:00",
+      "durStd": 120,
+      "durTT": 160,
+      "slots": {
+       "std": [],
+       "tt": []
+      },
+      "category": "EAF",
+      "discipline": "Mathématiques"
+     },
+     {
+      "id": "x7",
+      "name": "Spécialité 1",
+      "date": "2027-06-14",
+      "time": "08:00",
+      "timeTT": "08:00",
+      "durStd": 240,
+      "durTT": 320,
+      "slots": {
+       "std": [],
+       "tt": []
+      },
+      "category": "BAC",
+      "specialtySlot": 1
+     },
+     {
+      "id": "x8",
+      "name": "Spécialité 2",
+      "date": "2027-06-15",
+      "time": "08:00",
+      "timeTT": "08:00",
+      "durStd": 240,
+      "durTT": 320,
+      "slots": {
+       "std": [],
+       "tt": []
+      },
+      "category": "BAC",
+      "specialtySlot": 2
+     },
+     {
+      "id": "x9",
+      "name": "Philosophie",
+      "date": "2027-06-19",
+      "time": "08:00",
+      "timeTT": "08:00",
+      "durStd": 240,
+      "durTT": 320,
+      "slots": {
+       "std": [],
+       "tt": []
+      },
+      "category": "BAC",
+      "discipline": "Philosophie"
+     }
+    ],
+    "distribution": {},
+    "planning": {},
+    "planningLocks": {},
+    "session": {
+     "label": "Session juin",
+     "year": "2026-2027",
+     "examType": "MIXTE",
+     "status": "preparation"
+    },
+    "distributionLocks": {}
+   },
+   "inscriptions": [
+    "2027-06-14 510-600|2027-06-14 615-705|2027-06-14 840-960|2027-06-15 510-630|2027-06-15 645-705|-|-|-|-|-",
+    "2027-06-14 510-630|2027-06-14 645-765|2027-06-14 840-1000|2027-06-15 510-670|2027-06-15 680-760|-|-|-|-|-",
+    "2027-06-14 510-630|2027-06-14 645-765|2027-06-14 840-1000|2027-06-15 510-670|2027-06-15 680-760|-|-|-|-|-",
+    "2027-06-14 510-600|2027-06-14 615-705|2027-06-14 840-960|2027-06-15 510-630|2027-06-15 645-705|-|-|-|-|-",
+    "2027-06-14 510-600|2027-06-14 615-705|2027-06-14 840-960|2027-06-15 510-630|2027-06-15 645-705|-|-|-|-|-",
+    "2027-06-14 510-600|2027-06-14 615-705|2027-06-14 840-960|2027-06-15 510-630|2027-06-15 645-705|-|-|-|-|-",
+    "2027-06-14 510-600|2027-06-14 615-705|2027-06-14 840-960|2027-06-15 510-630|2027-06-15 645-705|-|-|-|-|-",
+    "2027-06-14 510-600|2027-06-14 615-705|2027-06-14 840-960|2027-06-15 510-630|2027-06-15 645-705|-|-|-|-|-",
+    "2027-06-14 510-600|2027-06-14 615-705|2027-06-14 840-960|2027-06-15 510-630|2027-06-15 645-705|-|-|-|-|-",
+    "2027-06-14 510-600|2027-06-14 615-705|2027-06-14 840-960|2027-06-15 510-630|2027-06-15 645-705|-|-|-|-|-",
+    "2027-06-14 510-600|2027-06-14 615-705|2027-06-14 840-960|2027-06-15 510-630|2027-06-15 645-705|-|-|-|-|-",
+    "2027-06-14 510-600|2027-06-14 615-705|2027-06-14 840-960|2027-06-15 510-630|2027-06-15 645-705|-|-|-|-|-",
+    "2027-06-14 510-600|2027-06-14 615-705|2027-06-14 840-960|2027-06-15 510-630|2027-06-15 645-705|-|-|-|-|-",
+    "2027-06-14 510-600|2027-06-14 615-705|2027-06-14 840-960|2027-06-15 510-630|2027-06-15 645-705|-|-|-|-|-",
+    "2027-06-14 510-600|2027-06-14 615-705|2027-06-14 840-960|2027-06-15 510-630|2027-06-15 645-705|-|-|-|-|-",
+    "2027-06-14 510-600|2027-06-14 615-705|2027-06-14 840-960|2027-06-15 510-630|2027-06-15 645-705|-|-|-|-|-",
+    "2027-06-14 510-600|2027-06-14 615-705|2027-06-14 840-960|2027-06-15 510-630|2027-06-15 645-705|-|-|-|-|-",
+    "2027-06-14 510-600|2027-06-14 615-705|2027-06-14 840-960|2027-06-15 510-630|2027-06-15 645-705|-|-|-|-|-",
+    "2027-06-14 510-630|2027-06-14 645-765|2027-06-14 840-1000|2027-06-15 510-670|2027-06-15 680-760|-|-|-|-|-",
+    "2027-06-14 510-600|2027-06-14 615-705|2027-06-14 840-960|2027-06-15 510-630|2027-06-15 645-705|-|-|-|-|-",
+    "2027-06-14 510-600|2027-06-14 615-705|2027-06-14 840-960|2027-06-15 510-630|2027-06-15 645-705|-|-|-|-|-",
+    "2027-06-14 510-600|2027-06-14 615-705|2027-06-14 840-960|2027-06-15 510-630|2027-06-15 645-705|-|-|-|-|-",
+    "2027-06-14 510-600|2027-06-14 615-705|2027-06-14 840-960|2027-06-15 510-630|2027-06-15 645-705|-|-|-|-|-",
+    "2027-06-14 510-600|2027-06-14 615-705|2027-06-14 840-960|2027-06-15 510-630|2027-06-15 645-705|-|-|-|-|-",
+    "2027-06-14 510-600|2027-06-14 615-705|2027-06-14 840-960|2027-06-15 510-630|2027-06-15 645-705|-|-|-|-|-",
+    "2027-06-14 510-600|2027-06-14 615-705|2027-06-14 840-960|2027-06-15 510-630|2027-06-15 645-705|-|-|-|-|-",
+    "2027-06-14 510-600|2027-06-14 615-705|2027-06-14 840-960|2027-06-15 510-630|2027-06-15 645-705|-|-|-|-|-",
+    "2027-06-14 510-600|2027-06-14 615-705|2027-06-14 840-960|2027-06-15 510-630|2027-06-15 645-705|-|-|-|-|-",
+    "2027-06-14 510-600|2027-06-14 615-705|2027-06-14 840-960|2027-06-15 510-630|2027-06-15 645-705|-|-|-|-|-",
+    "2027-06-14 510-600|2027-06-14 615-705|2027-06-14 840-960|2027-06-15 510-630|2027-06-15 645-705|-|-|-|-|-",
+    "2027-06-14 510-600|2027-06-14 615-705|2027-06-14 840-960|2027-06-15 510-630|2027-06-15 645-705|-|-|-|-|-",
+    "2027-06-14 510-600|2027-06-14 615-705|2027-06-14 840-960|2027-06-15 510-630|2027-06-15 645-705|-|-|-|-|-",
+    "2027-06-14 510-600|2027-06-14 615-705|2027-06-14 840-960|2027-06-15 510-630|2027-06-15 645-705|-|-|-|-|-",
+    "2027-06-14 510-600|2027-06-14 615-705|2027-06-14 840-960|2027-06-15 510-630|2027-06-15 645-705|-|-|-|-|-",
+    "2027-06-14 510-600|2027-06-14 615-705|2027-06-14 840-960|2027-06-15 510-630|2027-06-15 645-705|-|-|-|-|-",
+    "2027-06-14 510-600|2027-06-14 615-705|2027-06-14 840-960|2027-06-15 510-630|2027-06-15 645-705|-|-|-|-|-",
+    "2027-06-14 510-600|2027-06-14 615-705|2027-06-14 840-960|2027-06-15 510-630|2027-06-15 645-705|-|-|-|-|-",
+    "2027-06-14 510-600|2027-06-14 615-705|2027-06-14 840-960|2027-06-15 510-630|2027-06-15 645-705|-|-|-|-|-",
+    "2027-06-14 510-600|2027-06-14 615-705|2027-06-14 840-960|2027-06-15 510-630|2027-06-15 645-705|-|-|-|-|-",
+    "2027-06-14 510-600|2027-06-14 615-705|2027-06-14 840-960|2027-06-15 510-630|2027-06-15 645-705|-|-|-|-|-",
+    "-|-|-|-|-|2027-06-15 480-800|2027-06-15 840-1000|-|-|-",
+    "-|-|-|-|-|2027-06-15 480-800|2027-06-15 840-1000|-|-|-",
+    "-|-|-|-|-|2027-06-15 480-720|2027-06-15 840-960|-|-|-",
+    "-|-|-|-|-|2027-06-15 480-720|2027-06-15 840-960|-|-|-",
+    "-|-|-|-|-|2027-06-15 480-720|2027-06-15 840-960|-|-|-",
+    "-|-|-|-|-|2027-06-15 480-800|2027-06-15 840-1000|-|-|-",
+    "-|-|-|-|-|2027-06-15 480-720|2027-06-15 840-960|-|-|-",
+    "-|-|-|-|-|2027-06-15 480-720|2027-06-15 840-960|-|-|-",
+    "-|-|-|-|-|2027-06-15 480-720|2027-06-15 840-960|-|-|-",
+    "-|-|-|-|-|2027-06-15 480-720|2027-06-15 840-960|-|-|-",
+    "-|-|-|-|-|2027-06-15 480-720|2027-06-15 840-960|-|-|-",
+    "-|-|-|-|-|2027-06-15 480-720|2027-06-15 840-960|-|-|-",
+    "-|-|-|-|-|2027-06-15 480-800|2027-06-15 840-1000|-|-|-",
+    "-|-|-|-|-|2027-06-15 480-800|2027-06-15 840-1000|-|-|-",
+    "-|-|-|-|-|2027-06-15 480-720|2027-06-15 840-960|-|-|-",
+    "-|-|-|-|-|2027-06-15 480-720|2027-06-15 840-960|-|-|-",
+    "-|-|-|-|-|2027-06-15 480-720|2027-06-15 840-960|-|-|-",
+    "-|-|-|-|-|2027-06-15 480-800|2027-06-15 840-1000|-|-|-",
+    "-|-|-|-|-|2027-06-15 480-720|2027-06-15 840-960|-|-|-",
+    "-|-|-|-|-|2027-06-15 480-720|2027-06-15 840-960|-|-|-",
+    "-|-|-|-|-|2027-06-15 480-720|2027-06-15 840-960|-|-|-",
+    "-|-|-|-|-|2027-06-15 480-720|2027-06-15 840-960|-|-|-",
+    "-|-|-|-|-|2027-06-15 480-800|2027-06-15 840-1000|-|-|-",
+    "-|-|-|-|-|2027-06-15 480-720|2027-06-15 840-960|-|-|-",
+    "-|-|-|-|-|2027-06-15 480-720|2027-06-15 840-960|-|-|-",
+    "-|-|-|-|-|2027-06-15 480-720|2027-06-15 840-960|-|-|-",
+    "-|-|-|-|-|2027-06-15 480-720|2027-06-15 840-960|-|-|-",
+    "-|-|-|-|-|2027-06-15 480-720|2027-06-15 840-960|-|-|-",
+    "-|-|-|-|-|2027-06-15 480-720|2027-06-15 840-960|-|-|-",
+    "-|-|-|-|-|2027-06-15 480-800|2027-06-15 840-1000|-|-|-",
+    "-|-|-|-|-|-|-|2027-06-14 480-690|2027-06-15 480-690|2027-06-19 480-720",
+    "-|-|-|-|-|-|-|2027-06-14 480-690|2027-06-15 480-720|2027-06-19 480-720",
+    "-|-|-|-|-|-|-|2027-06-14 480-690|2027-06-15 480-690|2027-06-19 480-720",
+    "-|-|-|-|-|-|-|2027-06-14 480-690|2027-06-15 480-690|2027-06-19 480-720",
+    "-|-|-|-|-|-|-|2027-06-14 480-720|2027-06-15 480-720|2027-06-19 480-720",
+    "-|-|-|-|-|-|-|2027-06-14 480-690|2027-06-15 480-690|2027-06-19 480-720",
+    "-|-|-|-|-|-|-|2027-06-14 480-690|2027-06-15 480-720|2027-06-19 480-720",
+    "-|-|-|-|-|-|-|2027-06-14 480-690|2027-06-15 480-720|2027-06-19 480-720",
+    "-|-|-|-|-|-|-|2027-06-14 480-690|2027-06-15 480-720|2027-06-19 480-720",
+    "-|-|-|-|-|-|-|2027-06-14 480-720|2027-06-15 480-720|2027-06-19 480-720",
+    "-|-|-|-|-|-|-|2027-06-14 480-800|2027-06-15 480-800|2027-06-19 480-800",
+    "-|-|-|-|-|-|-|2027-06-14 480-720|2027-06-15 480-720|2027-06-19 480-720",
+    "-|-|-|-|-|-|-|2027-06-14 480-690|2027-06-15 480-720|2027-06-19 480-720",
+    "-|-|-|-|-|-|-|2027-06-14 480-690|2027-06-15 480-720|2027-06-19 480-720",
+    "-|-|-|-|-|-|-|2027-06-14 480-720|2027-06-15 480-720|2027-06-19 480-720",
+    "-|-|-|-|-|-|-|2027-06-14 480-690|2027-06-15 480-720|2027-06-19 480-720",
+    "-|-|-|-|-|-|-|2027-06-14 480-720|2027-06-15 480-690|2027-06-19 480-720",
+    "-|-|-|-|-|-|-|2027-06-14 480-800|2027-06-15 480-760|2027-06-19 480-800",
+    "-|-|-|-|-|-|-|2027-06-14 480-800|2027-06-15 480-800|2027-06-19 480-800",
+    "-|-|-|-|-|-|-|2027-06-14 480-720|2027-06-15 480-690|2027-06-19 480-720",
+    "-|-|-|-|-|-|-|2027-06-14 480-720|2027-06-15 480-690|2027-06-19 480-720",
+    "-|-|-|-|-|-|-|2027-06-14 480-800|2027-06-15 480-800|2027-06-19 480-800",
+    "-|-|-|-|-|-|-|2027-06-14 480-690|2027-06-15 480-690|2027-06-19 480-720",
+    "-|-|-|-|-|-|-|2027-06-14 480-720|2027-06-15 480-720|2027-06-19 480-720",
+    "-|-|-|-|-|-|-|2027-06-14 480-720|2027-06-15 480-720|2027-06-19 480-720",
+    "-|-|-|-|-|-|-|2027-06-14 480-720|2027-06-15 480-690|2027-06-19 480-720",
+    "-|-|-|-|-|-|-|2027-06-14 480-720|2027-06-15 480-720|2027-06-19 480-720",
+    "-|-|-|-|-|-|-|2027-06-14 480-800|2027-06-15 480-760|2027-06-19 480-800",
+    "-|-|-|-|-|-|-|2027-06-14 480-690|2027-06-15 480-720|2027-06-19 480-720",
+    "-|-|-|-|-|-|-|2027-06-14 480-690|2027-06-15 480-690|2027-06-19 480-720",
+    "-|-|-|-|-|-|-|2027-06-14 480-720|2027-06-15 480-690|2027-06-19 480-720",
+    "-|-|-|-|-|-|-|2027-06-14 480-690|2027-06-15 480-720|2027-06-19 480-720",
+    "-|-|-|-|-|-|-|2027-06-14 480-720|2027-06-15 480-690|2027-06-19 480-720",
+    "-|-|-|-|-|-|-|2027-06-14 480-720|2027-06-15 480-690|2027-06-19 480-720",
+    "-|-|-|-|-|-|-|2027-06-14 480-720|2027-06-15 480-720|2027-06-19 480-720"
+   ],
+   "attendu": {
+    "distribution": {
+     "Salle 100": [
+      "e25",
+      "e37",
+      "e7",
+      "e10",
+      "e28",
+      "e4",
+      "e34",
+      "e13",
+      "e1",
+      "e22",
+      "e16",
+      "e14",
+      "e32",
+      "e5",
+      "e8",
+      "e29",
+      "e23"
+     ],
+     "Salle 104": [
+      "e26",
+      "e17",
+      "e35",
+      "e38",
+      "e11",
+      "e20",
+      "e27",
+      "e39",
+      "e36",
+      "e15",
+      "e18",
+      "e9"
+     ],
+     "Salle 106": [
+      "e24"
+     ],
+     "Salle 112": [
+      "e51",
+      "e45",
+      "e43",
+      "e55",
+      "e49",
+      "e57",
+      "e47",
+      "e61",
+      "e59",
+      "e69",
+      "e67",
+      "e68",
+      "e44",
+      "e50",
+      "e60",
+      "e56",
+      "e48",
+      "e64",
+      "e62"
+     ],
+     "Salle 122": [
+      "e85",
+      "e91",
+      "e94",
+      "e90",
+      "e104",
+      "e82",
+      "e75",
+      "e97",
+      "e87",
+      "e103",
+      "e96",
+      "e77",
+      "e102",
+      "e78",
+      "e71",
+      "e83"
+     ],
+     "Salle 124": [
+      "e86",
+      "e99",
+      "e93",
+      "e76",
+      "e100",
+      "e101",
+      "e72",
+      "e79",
+      "e74",
+      "e73",
+      "e84"
+     ],
+     "Salle 110": [
+      "e31",
+      "e19",
+      "e40",
+      "e2",
+      "e6",
+      "e30",
+      "e33",
+      "e12",
+      "e3",
+      "e21"
+     ],
+     "Salle 118": [
+      "e41",
+      "e63",
+      "e53",
+      "e65",
+      "e52",
+      "e46",
+      "e70",
+      "e58",
+      "e54",
+      "e42",
+      "e66"
+     ],
+     "Salle 130": [
+      "e80",
+      "e95",
+      "e98",
+      "e92",
+      "e89",
+      "e81",
+      "e105",
+      "e88"
+     ]
+    },
+    "nonPlaces": [],
+    "avertissements": [],
+    "deplaces": 105,
+    "niveaux": [
+     {
+      "niveau": "3e",
+      "candidats": 40,
+      "amenages": 10,
+      "salleSeparee": true,
+      "salles": [
+       "Salle 100",
+       "Salle 104",
+       "Salle 106",
+       "Salle 110",
+       "Salle 134"
+      ],
+      "places": 80
+     },
+     {
+      "niveau": "1re",
+      "candidats": 30,
+      "amenages": 11,
+      "salleSeparee": true,
+      "salles": [
+       "Salle 112",
+       "Salle 116",
+       "Salle 118"
+      ],
+      "places": 43
+     },
+     {
+      "niveau": "Tle",
+      "candidats": 35,
+      "amenages": 8,
+      "salleSeparee": true,
+      "salles": [
+       "Salle 122",
+       "Salle 124",
+       "Salle 128",
+       "Salle 130",
+       "Salle 134"
+      ],
+      "places": 71
+     }
+    ]
+   }
+  },
+  {
+   "nom": "capacité et verrous",
+   "mode": "reconstruire",
+   "projet": {
+    "schemaVersion": 5,
+    "config": {
+     "schoolName": "LFI Victor Hugo",
+     "year": "2026-2027",
+     "examType": "MIXTE",
+     "labels": [],
+     "nbSurv": 2,
+     "papSeuilSalle": 2
+    },
+    "rooms": [
+     {
+      "id": 1,
+      "nom": "Salle 100",
+      "capacite": 13,
+      "isTT": false,
+      "isAmen": false,
+      "niveaux": [
+       "3e"
+      ],
+      "isSpecial": false
+     },
+     {
+      "id": 2,
+      "nom": "Salle 104",
+      "capacite": 17,
+      "isTT": false,
+      "isAmen": false,
+      "niveaux": [
+       "3e"
+      ],
+      "isSpecial": false
+     },
+     {
+      "id": 3,
+      "nom": "Salle 106",
+      "capacite": 11,
+      "isTT": false,
+      "isAmen": false,
+      "niveaux": [
+       "3e"
+      ],
+      "isSpecial": false
+     },
+     {
+      "id": 4,
+      "nom": "Salle 110",
+      "capacite": 15,
+      "isTT": false,
+      "isAmen": false,
+      "niveaux": [
+       "3e"
+      ],
+      "isSpecial": true
+     }
+    ],
+    "teachers": [],
+    "datasets": {
+     "S1": {
+      "students": [
+       {
+        "id": "e1",
+        "nom": "ÉTIENNE",
+        "prenom": "Adam",
+        "classe": "3A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e2",
+        "nom": "SIMON",
+        "prenom": "Adam",
+        "classe": "3B",
+        "sexe": "M",
+        "tt": false,
+        "grades": {},
+        "labels": [
+         "AUTRE"
+        ]
+       },
+       {
+        "id": "e3",
+        "nom": "SIMON",
+        "prenom": "Ines",
+        "classe": "3A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e4",
+        "nom": "ROBERT",
+        "prenom": "Adam",
+        "classe": "3B",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e5",
+        "nom": "ROBERT",
+        "prenom": "Lea",
+        "classe": "3A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e6",
+        "nom": "MOREAU",
+        "prenom": "Ines",
+        "classe": "3B",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e7",
+        "nom": "MARTIN",
+        "prenom": "Ines",
+        "classe": "3A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e8",
+        "nom": "PETIT",
+        "prenom": "Noah",
+        "classe": "3B",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e9",
+        "nom": "RICHARD",
+        "prenom": "Emma",
+        "classe": "3A",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e10",
+        "nom": "Élie",
+        "prenom": "Yasmine",
+        "classe": "3B",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e11",
+        "nom": "MOREAU",
+        "prenom": "Noah",
+        "classe": "3A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e12",
+        "nom": "ROBERT",
+        "prenom": "Hugo",
+        "classe": "3B",
+        "sexe": "F",
+        "tt": false,
+        "grades": {},
+        "labels": [
+         "AUTRE"
+        ]
+       },
+       {
+        "id": "e13",
+        "nom": "PETIT",
+        "prenom": "Sami",
+        "classe": "3A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e14",
+        "nom": "BERNARD",
+        "prenom": "Lea",
+        "classe": "3B",
+        "sexe": "F",
+        "tt": true,
+        "grades": {}
+       },
+       {
+        "id": "e15",
+        "nom": "MOREAU",
+        "prenom": "Adam",
+        "classe": "3A",
+        "sexe": "F",
+        "tt": true,
+        "grades": {}
+       },
+       {
+        "id": "e16",
+        "nom": "BERNARD",
+        "prenom": "Yasmine",
+        "classe": "3B",
+        "sexe": "F",
+        "tt": true,
+        "grades": {}
+       },
+       {
+        "id": "e17",
+        "nom": "SIMON",
+        "prenom": "Noah",
+        "classe": "3A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e18",
+        "nom": "MOREAU",
+        "prenom": "Ines",
+        "classe": "3B",
+        "sexe": "F",
+        "tt": true,
+        "grades": {}
+       },
+       {
+        "id": "e19",
+        "nom": "BERNARD",
+        "prenom": "Lina",
+        "classe": "3A",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e20",
+        "nom": "PETIT",
+        "prenom": "Lina",
+        "classe": "3B",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e21",
+        "nom": "BERNARD",
+        "prenom": "Omar",
+        "classe": "3A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e22",
+        "nom": "BERNARD",
+        "prenom": "Noah",
+        "classe": "3B",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e23",
+        "nom": "THOMAS",
+        "prenom": "Sami",
+        "classe": "3A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e24",
+        "nom": "THOMAS",
+        "prenom": "Yasmine",
+        "classe": "3B",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e25",
+        "nom": "ben ali",
+        "prenom": "Omar",
+        "classe": "3A",
+        "sexe": "M",
+        "tt": true,
+        "grades": {}
+       },
+       {
+        "id": "e26",
+        "nom": "BERNARD",
+        "prenom": "Noah",
+        "classe": "3B",
+        "sexe": "F",
+        "tt": false,
+        "grades": {},
+        "labels": [
+         "PAP"
+        ]
+       },
+       {
+        "id": "e27",
+        "nom": "Ben Salah",
+        "prenom": "Noah",
+        "classe": "3A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e28",
+        "nom": "ROBERT",
+        "prenom": "Ines",
+        "classe": "3B",
+        "sexe": "M",
+        "tt": true,
+        "grades": {}
+       },
+       {
+        "id": "e29",
+        "nom": "PETIT",
+        "prenom": "Emma",
+        "classe": "3A",
+        "sexe": "F",
+        "tt": false,
+        "grades": {},
+        "labels": [
+         "AUTRE"
+        ]
+       },
+       {
+        "id": "e30",
+        "nom": "THOMAS",
+        "prenom": "Lina",
+        "classe": "3B",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e31",
+        "nom": "ÉTIENNE",
+        "prenom": "Sami",
+        "classe": "3A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e32",
+        "nom": "DURAND",
+        "prenom": "Ines",
+        "classe": "3B",
+        "sexe": "M",
+        "tt": true,
+        "grades": {}
+       },
+       {
+        "id": "e33",
+        "nom": "ROBERT",
+        "prenom": "Emma",
+        "classe": "3A",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e34",
+        "nom": "PETIT",
+        "prenom": "Omar",
+        "classe": "3B",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e35",
+        "nom": "RICHARD",
+        "prenom": "Lina",
+        "classe": "3A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e36",
+        "nom": "RICHARD",
+        "prenom": "Noah",
+        "classe": "3B",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e37",
+        "nom": "DUBOIS",
+        "prenom": "Yasmine",
+        "classe": "3A",
+        "sexe": "F",
+        "tt": false,
+        "grades": {},
+        "labels": [
+         "ORDI"
+        ]
+       },
+       {
+        "id": "e38",
+        "nom": "MARTIN",
+        "prenom": "Ines",
+        "classe": "3B",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e39",
+        "nom": "ben ali",
+        "prenom": "Adam",
+        "classe": "3A",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e40",
+        "nom": "DUBOIS",
+        "prenom": "Emma",
+        "classe": "3B",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e41",
+        "nom": "PETIT",
+        "prenom": "Lina",
+        "classe": "3A",
+        "sexe": "F",
+        "tt": true,
+        "grades": {}
+       },
+       {
+        "id": "e42",
+        "nom": "THOMAS",
+        "prenom": "Ines",
+        "classe": "3B",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e43",
+        "nom": "ÉTIENNE",
+        "prenom": "Ines",
+        "classe": "3A",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e44",
+        "nom": "DURAND",
+        "prenom": "Sami",
+        "classe": "3B",
+        "sexe": "M",
+        "tt": true,
+        "grades": {}
+       },
+       {
+        "id": "e45",
+        "nom": "PETIT",
+        "prenom": "Sami",
+        "classe": "3A",
+        "sexe": "F",
+        "tt": false,
+        "grades": {},
+        "labels": [
+         "PAP"
+        ]
+       },
+       {
+        "id": "e46",
+        "nom": "BERNARD",
+        "prenom": "Noah",
+        "classe": "3B",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e47",
+        "nom": "RICHARD",
+        "prenom": "Noah",
+        "classe": "3A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e48",
+        "nom": "PETIT",
+        "prenom": "Ines",
+        "classe": "3B",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e49",
+        "nom": "LEROY",
+        "prenom": "Emma",
+        "classe": "3A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e50",
+        "nom": "SIMON",
+        "prenom": "Emma",
+        "classe": "3B",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e51",
+        "nom": "PETIT",
+        "prenom": "Hugo",
+        "classe": "1A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e52",
+        "nom": "MARTIN",
+        "prenom": "Ines",
+        "classe": "1A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e53",
+        "nom": "Ben Salah",
+        "prenom": "Omar",
+        "classe": "1A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e54",
+        "nom": "MOREAU",
+        "prenom": "Lea",
+        "classe": "1A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e55",
+        "nom": "ÉTIENNE",
+        "prenom": "Omar",
+        "classe": "1A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e56",
+        "nom": "Ben Salah",
+        "prenom": "Emma",
+        "classe": "1A",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e57",
+        "nom": "Élie",
+        "prenom": "Lina",
+        "classe": "2C",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e58",
+        "nom": "MARTIN",
+        "prenom": "Sami",
+        "classe": "Terminale 2",
+        "sexe": "F",
+        "tt": false,
+        "grades": {},
+        "specialty1": "HLP",
+        "specialty2": "MATHS"
+       }
+      ],
+      "exams": [
+       {
+        "id": "y0",
+        "name": "Français – partie 1 (dont dictée)",
+        "date": "2027-06-21",
+        "time": "08:30",
+        "timeTT": "08:30",
+        "durStd": 90,
+        "durTT": 120,
+        "slots": {
+         "std": [],
+         "tt": []
+        },
+        "category": "DNB",
+        "discipline": "Français"
+       },
+       {
+        "id": "y1",
+        "name": "Français – partie 2",
+        "date": "2027-06-21",
+        "time": "10:15",
+        "timeTT": "10:45",
+        "durStd": 90,
+        "durTT": 120,
+        "slots": {
+         "std": [],
+         "tt": []
+        },
+        "category": "DNB",
+        "discipline": "Français"
+       },
+       {
+        "id": "y2",
+        "name": "Mathématiques",
+        "date": "2027-06-21",
+        "time": "14:00",
+        "timeTT": "14:00",
+        "durStd": 120,
+        "durTT": 160,
+        "slots": {
+         "std": [],
+         "tt": []
+        },
+        "category": "DNB",
+        "discipline": "Mathématiques"
+       },
+       {
+        "id": "y3",
+        "name": "Histoire-géographie-EMC",
+        "date": "2027-06-22",
+        "time": "08:30",
+        "timeTT": "08:30",
+        "durStd": 120,
+        "durTT": 160,
+        "slots": {
+         "std": [],
+         "tt": []
+        },
+        "category": "DNB",
+        "discipline": "Histoire-géographie"
+       },
+       {
+        "id": "y4",
+        "name": "Sciences",
+        "date": "2027-06-22",
+        "time": "10:45",
+        "timeTT": "11:20",
+        "durStd": 60,
+        "durTT": 80,
+        "slots": {
+         "std": [],
+         "tt": []
+        },
+        "category": "DNB",
+        "discipline": "Sciences"
+       },
+       {
+        "id": "y5",
+        "name": "Français",
+        "date": "2027-06-21",
+        "time": "08:00",
+        "timeTT": "08:00",
+        "durStd": 240,
+        "durTT": 320,
+        "slots": {
+         "std": [],
+         "tt": []
+        },
+        "category": "EAF",
+        "discipline": "Français"
+       },
+       {
+        "id": "y6",
+        "name": "Mathématiques",
+        "date": "2027-06-21",
+        "time": "14:00",
+        "timeTT": "14:00",
+        "durStd": 120,
+        "durTT": 160,
+        "slots": {
+         "std": [],
+         "tt": []
+        },
+        "category": "EAF",
+        "discipline": "Mathématiques"
+       }
+      ],
+      "distribution": {
+       "Salle 104": [
+        {
+         "id": "e1",
+         "nom": "ÉTIENNE",
+         "prenom": "Adam",
+         "classe": "3A",
+         "sexe": "M",
+         "tt": false,
+         "grades": {}
+        },
+        {
+         "id": "e6",
+         "nom": "MOREAU",
+         "prenom": "Ines",
+         "classe": "3B",
+         "sexe": "F",
+         "tt": false,
+         "grades": {}
+        }
+       ],
+       "Salle 100": [
+        {
+         "id": "e3",
+         "nom": "SIMON",
+         "prenom": "Ines",
+         "classe": "3A",
+         "sexe": "M",
+         "tt": false,
+         "grades": {}
+        }
+       ]
+      },
+      "planning": {},
+      "planningLocks": {},
+      "session": {
+       "label": "DNB",
+       "year": "2026-2027",
+       "examType": "MIXTE",
+       "status": "preparation"
+      },
+      "distributionLocks": {
+       "e1": true,
+       "e6": true
+      }
+     }
+    },
+    "uiState": {
+     "activeDataset": "S1",
+     "locked": {}
+    },
+    "students": [
+     {
+      "id": "e1",
+      "nom": "ÉTIENNE",
+      "prenom": "Adam",
+      "classe": "3A",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e2",
+      "nom": "SIMON",
+      "prenom": "Adam",
+      "classe": "3B",
+      "sexe": "M",
+      "tt": false,
+      "grades": {},
+      "labels": [
+       "AUTRE"
+      ]
+     },
+     {
+      "id": "e3",
+      "nom": "SIMON",
+      "prenom": "Ines",
+      "classe": "3A",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e4",
+      "nom": "ROBERT",
+      "prenom": "Adam",
+      "classe": "3B",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e5",
+      "nom": "ROBERT",
+      "prenom": "Lea",
+      "classe": "3A",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e6",
+      "nom": "MOREAU",
+      "prenom": "Ines",
+      "classe": "3B",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e7",
+      "nom": "MARTIN",
+      "prenom": "Ines",
+      "classe": "3A",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e8",
+      "nom": "PETIT",
+      "prenom": "Noah",
+      "classe": "3B",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e9",
+      "nom": "RICHARD",
+      "prenom": "Emma",
+      "classe": "3A",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e10",
+      "nom": "Élie",
+      "prenom": "Yasmine",
+      "classe": "3B",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e11",
+      "nom": "MOREAU",
+      "prenom": "Noah",
+      "classe": "3A",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e12",
+      "nom": "ROBERT",
+      "prenom": "Hugo",
+      "classe": "3B",
+      "sexe": "F",
+      "tt": false,
+      "grades": {},
+      "labels": [
+       "AUTRE"
+      ]
+     },
+     {
+      "id": "e13",
+      "nom": "PETIT",
+      "prenom": "Sami",
+      "classe": "3A",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e14",
+      "nom": "BERNARD",
+      "prenom": "Lea",
+      "classe": "3B",
+      "sexe": "F",
+      "tt": true,
+      "grades": {}
+     },
+     {
+      "id": "e15",
+      "nom": "MOREAU",
+      "prenom": "Adam",
+      "classe": "3A",
+      "sexe": "F",
+      "tt": true,
+      "grades": {}
+     },
+     {
+      "id": "e16",
+      "nom": "BERNARD",
+      "prenom": "Yasmine",
+      "classe": "3B",
+      "sexe": "F",
+      "tt": true,
+      "grades": {}
+     },
+     {
+      "id": "e17",
+      "nom": "SIMON",
+      "prenom": "Noah",
+      "classe": "3A",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e18",
+      "nom": "MOREAU",
+      "prenom": "Ines",
+      "classe": "3B",
+      "sexe": "F",
+      "tt": true,
+      "grades": {}
+     },
+     {
+      "id": "e19",
+      "nom": "BERNARD",
+      "prenom": "Lina",
+      "classe": "3A",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e20",
+      "nom": "PETIT",
+      "prenom": "Lina",
+      "classe": "3B",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e21",
+      "nom": "BERNARD",
+      "prenom": "Omar",
+      "classe": "3A",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e22",
+      "nom": "BERNARD",
+      "prenom": "Noah",
+      "classe": "3B",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e23",
+      "nom": "THOMAS",
+      "prenom": "Sami",
+      "classe": "3A",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e24",
+      "nom": "THOMAS",
+      "prenom": "Yasmine",
+      "classe": "3B",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e25",
+      "nom": "ben ali",
+      "prenom": "Omar",
+      "classe": "3A",
+      "sexe": "M",
+      "tt": true,
+      "grades": {}
+     },
+     {
+      "id": "e26",
+      "nom": "BERNARD",
+      "prenom": "Noah",
+      "classe": "3B",
+      "sexe": "F",
+      "tt": false,
+      "grades": {},
+      "labels": [
+       "PAP"
+      ]
+     },
+     {
+      "id": "e27",
+      "nom": "Ben Salah",
+      "prenom": "Noah",
+      "classe": "3A",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e28",
+      "nom": "ROBERT",
+      "prenom": "Ines",
+      "classe": "3B",
+      "sexe": "M",
+      "tt": true,
+      "grades": {}
+     },
+     {
+      "id": "e29",
+      "nom": "PETIT",
+      "prenom": "Emma",
+      "classe": "3A",
+      "sexe": "F",
+      "tt": false,
+      "grades": {},
+      "labels": [
+       "AUTRE"
+      ]
+     },
+     {
+      "id": "e30",
+      "nom": "THOMAS",
+      "prenom": "Lina",
+      "classe": "3B",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e31",
+      "nom": "ÉTIENNE",
+      "prenom": "Sami",
+      "classe": "3A",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e32",
+      "nom": "DURAND",
+      "prenom": "Ines",
+      "classe": "3B",
+      "sexe": "M",
+      "tt": true,
+      "grades": {}
+     },
+     {
+      "id": "e33",
+      "nom": "ROBERT",
+      "prenom": "Emma",
+      "classe": "3A",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e34",
+      "nom": "PETIT",
+      "prenom": "Omar",
+      "classe": "3B",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e35",
+      "nom": "RICHARD",
+      "prenom": "Lina",
+      "classe": "3A",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e36",
+      "nom": "RICHARD",
+      "prenom": "Noah",
+      "classe": "3B",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e37",
+      "nom": "DUBOIS",
+      "prenom": "Yasmine",
+      "classe": "3A",
+      "sexe": "F",
+      "tt": false,
+      "grades": {},
+      "labels": [
+       "ORDI"
+      ]
+     },
+     {
+      "id": "e38",
+      "nom": "MARTIN",
+      "prenom": "Ines",
+      "classe": "3B",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e39",
+      "nom": "ben ali",
+      "prenom": "Adam",
+      "classe": "3A",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e40",
+      "nom": "DUBOIS",
+      "prenom": "Emma",
+      "classe": "3B",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e41",
+      "nom": "PETIT",
+      "prenom": "Lina",
+      "classe": "3A",
+      "sexe": "F",
+      "tt": true,
+      "grades": {}
+     },
+     {
+      "id": "e42",
+      "nom": "THOMAS",
+      "prenom": "Ines",
+      "classe": "3B",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e43",
+      "nom": "ÉTIENNE",
+      "prenom": "Ines",
+      "classe": "3A",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e44",
+      "nom": "DURAND",
+      "prenom": "Sami",
+      "classe": "3B",
+      "sexe": "M",
+      "tt": true,
+      "grades": {}
+     },
+     {
+      "id": "e45",
+      "nom": "PETIT",
+      "prenom": "Sami",
+      "classe": "3A",
+      "sexe": "F",
+      "tt": false,
+      "grades": {},
+      "labels": [
+       "PAP"
+      ]
+     },
+     {
+      "id": "e46",
+      "nom": "BERNARD",
+      "prenom": "Noah",
+      "classe": "3B",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e47",
+      "nom": "RICHARD",
+      "prenom": "Noah",
+      "classe": "3A",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e48",
+      "nom": "PETIT",
+      "prenom": "Ines",
+      "classe": "3B",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e49",
+      "nom": "LEROY",
+      "prenom": "Emma",
+      "classe": "3A",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e50",
+      "nom": "SIMON",
+      "prenom": "Emma",
+      "classe": "3B",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e51",
+      "nom": "PETIT",
+      "prenom": "Hugo",
+      "classe": "1A",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e52",
+      "nom": "MARTIN",
+      "prenom": "Ines",
+      "classe": "1A",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e53",
+      "nom": "Ben Salah",
+      "prenom": "Omar",
+      "classe": "1A",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e54",
+      "nom": "MOREAU",
+      "prenom": "Lea",
+      "classe": "1A",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e55",
+      "nom": "ÉTIENNE",
+      "prenom": "Omar",
+      "classe": "1A",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e56",
+      "nom": "Ben Salah",
+      "prenom": "Emma",
+      "classe": "1A",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e57",
+      "nom": "Élie",
+      "prenom": "Lina",
+      "classe": "2C",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e58",
+      "nom": "MARTIN",
+      "prenom": "Sami",
+      "classe": "Terminale 2",
+      "sexe": "F",
+      "tt": false,
+      "grades": {},
+      "specialty1": "HLP",
+      "specialty2": "MATHS"
+     }
+    ],
+    "exams": [
+     {
+      "id": "y0",
+      "name": "Français – partie 1 (dont dictée)",
+      "date": "2027-06-21",
+      "time": "08:30",
+      "timeTT": "08:30",
+      "durStd": 90,
+      "durTT": 120,
+      "slots": {
+       "std": [],
+       "tt": []
+      },
+      "category": "DNB",
+      "discipline": "Français"
+     },
+     {
+      "id": "y1",
+      "name": "Français – partie 2",
+      "date": "2027-06-21",
+      "time": "10:15",
+      "timeTT": "10:45",
+      "durStd": 90,
+      "durTT": 120,
+      "slots": {
+       "std": [],
+       "tt": []
+      },
+      "category": "DNB",
+      "discipline": "Français"
+     },
+     {
+      "id": "y2",
+      "name": "Mathématiques",
+      "date": "2027-06-21",
+      "time": "14:00",
+      "timeTT": "14:00",
+      "durStd": 120,
+      "durTT": 160,
+      "slots": {
+       "std": [],
+       "tt": []
+      },
+      "category": "DNB",
+      "discipline": "Mathématiques"
+     },
+     {
+      "id": "y3",
+      "name": "Histoire-géographie-EMC",
+      "date": "2027-06-22",
+      "time": "08:30",
+      "timeTT": "08:30",
+      "durStd": 120,
+      "durTT": 160,
+      "slots": {
+       "std": [],
+       "tt": []
+      },
+      "category": "DNB",
+      "discipline": "Histoire-géographie"
+     },
+     {
+      "id": "y4",
+      "name": "Sciences",
+      "date": "2027-06-22",
+      "time": "10:45",
+      "timeTT": "11:20",
+      "durStd": 60,
+      "durTT": 80,
+      "slots": {
+       "std": [],
+       "tt": []
+      },
+      "category": "DNB",
+      "discipline": "Sciences"
+     },
+     {
+      "id": "y5",
+      "name": "Français",
+      "date": "2027-06-21",
+      "time": "08:00",
+      "timeTT": "08:00",
+      "durStd": 240,
+      "durTT": 320,
+      "slots": {
+       "std": [],
+       "tt": []
+      },
+      "category": "EAF",
+      "discipline": "Français"
+     },
+     {
+      "id": "y6",
+      "name": "Mathématiques",
+      "date": "2027-06-21",
+      "time": "14:00",
+      "timeTT": "14:00",
+      "durStd": 120,
+      "durTT": 160,
+      "slots": {
+       "std": [],
+       "tt": []
+      },
+      "category": "EAF",
+      "discipline": "Mathématiques"
+     }
+    ],
+    "distribution": {
+     "Salle 104": [
+      {
+       "id": "e1",
+       "nom": "ÉTIENNE",
+       "prenom": "Adam",
+       "classe": "3A",
+       "sexe": "M",
+       "tt": false,
+       "grades": {}
+      },
+      {
+       "id": "e6",
+       "nom": "MOREAU",
+       "prenom": "Ines",
+       "classe": "3B",
+       "sexe": "F",
+       "tt": false,
+       "grades": {}
+      }
+     ],
+     "Salle 100": [
+      {
+       "id": "e3",
+       "nom": "SIMON",
+       "prenom": "Ines",
+       "classe": "3A",
+       "sexe": "M",
+       "tt": false,
+       "grades": {}
+      }
+     ]
+    },
+    "planning": {},
+    "planningLocks": {},
+    "session": {
+     "label": "DNB",
+     "year": "2026-2027",
+     "examType": "MIXTE",
+     "status": "preparation"
+    },
+    "distributionLocks": {
+     "e1": true,
+     "e6": true
+    }
+   },
+   "inscriptions": [
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-630|2027-06-21 645-765|2027-06-21 840-1000|2027-06-22 510-670|2027-06-22 680-760|-|-",
+    "2027-06-21 510-630|2027-06-21 645-765|2027-06-21 840-1000|2027-06-22 510-670|2027-06-22 680-760|-|-",
+    "2027-06-21 510-630|2027-06-21 645-765|2027-06-21 840-1000|2027-06-22 510-670|2027-06-22 680-760|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-630|2027-06-21 645-765|2027-06-21 840-1000|2027-06-22 510-670|2027-06-22 680-760|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-630|2027-06-21 645-765|2027-06-21 840-1000|2027-06-22 510-670|2027-06-22 680-760|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-630|2027-06-21 645-765|2027-06-21 840-1000|2027-06-22 510-670|2027-06-22 680-760|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-630|2027-06-21 645-765|2027-06-21 840-1000|2027-06-22 510-670|2027-06-22 680-760|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-630|2027-06-21 645-765|2027-06-21 840-1000|2027-06-22 510-670|2027-06-22 680-760|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-630|2027-06-21 645-765|2027-06-21 840-1000|2027-06-22 510-670|2027-06-22 680-760|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "-|-|-|-|-|2027-06-21 480-720|2027-06-21 840-960",
+    "-|-|-|-|-|2027-06-21 480-720|2027-06-21 840-960",
+    "-|-|-|-|-|2027-06-21 480-720|2027-06-21 840-960",
+    "-|-|-|-|-|2027-06-21 480-720|2027-06-21 840-960",
+    "-|-|-|-|-|2027-06-21 480-720|2027-06-21 840-960",
+    "-|-|-|-|-|2027-06-21 480-720|2027-06-21 840-960",
+    "-|-|-|-|-|-|-",
+    "-|-|-|-|-|-|-"
+   ],
+   "attendu": {
+    "distribution": {
+     "Salle 104": [
+      "e1",
+      "e6",
+      "e39",
+      "e27",
+      "e19",
+      "e21",
+      "e43",
+      "e31",
+      "e49",
+      "e7",
+      "e11",
+      "e29",
+      "e13",
+      "e9",
+      "e35",
+      "e47",
+      "e33"
+     ],
+     "Salle 100": [
+      "e5",
+      "e3",
+      "e17",
+      "e23",
+      "e22",
+      "e46",
+      "e40",
+      "e10",
+      "e38",
+      "e48",
+      "e20",
+      "e8",
+      "e34"
+     ],
+     "Salle 106": [
+      "e36",
+      "e4",
+      "e12",
+      "e2",
+      "e50",
+      "e42",
+      "e30",
+      "e24",
+      "e25",
+      "e37",
+      "e15"
+     ]
+    },
+    "nonPlaces": [
+     {
+      "id": "e56",
+      "raison": "Aucune salle n'est choisie pour le niveau 1re.",
+      "suggestions": [
+       "Cochez des salles pour ce niveau dans « Répartition dans les salles > Salles par niveau »."
+      ]
+     },
+     {
+      "id": "e53",
+      "raison": "Aucune salle n'est choisie pour le niveau 1re.",
+      "suggestions": [
+       "Cochez des salles pour ce niveau dans « Répartition dans les salles > Salles par niveau »."
+      ]
+     },
+     {
+      "id": "e55",
+      "raison": "Aucune salle n'est choisie pour le niveau 1re.",
+      "suggestions": [
+       "Cochez des salles pour ce niveau dans « Répartition dans les salles > Salles par niveau »."
+      ]
+     },
+     {
+      "id": "e52",
+      "raison": "Aucune salle n'est choisie pour le niveau 1re.",
+      "suggestions": [
+       "Cochez des salles pour ce niveau dans « Répartition dans les salles > Salles par niveau »."
+      ]
+     },
+     {
+      "id": "e54",
+      "raison": "Aucune salle n'est choisie pour le niveau 1re.",
+      "suggestions": [
+       "Cochez des salles pour ce niveau dans « Répartition dans les salles > Salles par niveau »."
+      ]
+     },
+     {
+      "id": "e51",
+      "raison": "Aucune salle n'est choisie pour le niveau 1re.",
+      "suggestions": [
+       "Cochez des salles pour ce niveau dans « Répartition dans les salles > Salles par niveau »."
+      ]
+     },
+     {
+      "id": "e41",
+      "raison": "Capacité insuffisante : salles du niveau pleines (ex. Salle 106 le 2027-06-21 à 08h30).",
+      "suggestions": [
+       "Ajouter une salle à ce niveau ou augmenter une capacité.",
+       "Choisir une salle aménagée supplémentaire pour ce niveau."
+      ]
+     },
+     {
+      "id": "e45",
+      "raison": "Capacité insuffisante : salles du niveau pleines (ex. Salle 106 le 2027-06-21 à 08h30).",
+      "suggestions": [
+       "Ajouter une salle à ce niveau ou augmenter une capacité.",
+       "Choisir une salle aménagée supplémentaire pour ce niveau."
+      ]
+     },
+     {
+      "id": "e14",
+      "raison": "Capacité insuffisante : salles du niveau pleines (ex. Salle 106 le 2027-06-21 à 08h30).",
+      "suggestions": [
+       "Ajouter une salle à ce niveau ou augmenter une capacité.",
+       "Choisir une salle aménagée supplémentaire pour ce niveau."
+      ]
+     },
+     {
+      "id": "e26",
+      "raison": "Capacité insuffisante : salles du niveau pleines (ex. Salle 106 le 2027-06-21 à 08h30).",
+      "suggestions": [
+       "Ajouter une salle à ce niveau ou augmenter une capacité.",
+       "Choisir une salle aménagée supplémentaire pour ce niveau."
+      ]
+     },
+     {
+      "id": "e16",
+      "raison": "Capacité insuffisante : salles du niveau pleines (ex. Salle 106 le 2027-06-21 à 08h30).",
+      "suggestions": [
+       "Ajouter une salle à ce niveau ou augmenter une capacité.",
+       "Choisir une salle aménagée supplémentaire pour ce niveau."
+      ]
+     },
+     {
+      "id": "e32",
+      "raison": "Capacité insuffisante : salles du niveau pleines (ex. Salle 106 le 2027-06-21 à 08h30).",
+      "suggestions": [
+       "Ajouter une salle à ce niveau ou augmenter une capacité.",
+       "Choisir une salle aménagée supplémentaire pour ce niveau."
+      ]
+     },
+     {
+      "id": "e44",
+      "raison": "Capacité insuffisante : salles du niveau pleines (ex. Salle 106 le 2027-06-21 à 08h30).",
+      "suggestions": [
+       "Ajouter une salle à ce niveau ou augmenter une capacité.",
+       "Choisir une salle aménagée supplémentaire pour ce niveau."
+      ]
+     },
+     {
+      "id": "e18",
+      "raison": "Capacité insuffisante : salles du niveau pleines (ex. Salle 106 le 2027-06-21 à 08h30).",
+      "suggestions": [
+       "Ajouter une salle à ce niveau ou augmenter une capacité.",
+       "Choisir une salle aménagée supplémentaire pour ce niveau."
+      ]
+     },
+     {
+      "id": "e28",
+      "raison": "Capacité insuffisante : salles du niveau pleines (ex. Salle 106 le 2027-06-21 à 08h30).",
+      "suggestions": [
+       "Ajouter une salle à ce niveau ou augmenter une capacité.",
+       "Choisir une salle aménagée supplémentaire pour ce niveau."
+      ]
+     }
+    ],
+    "avertissements": [
+     "ben ali Omar (3A) : pas de salle séparée disponible pour les aménagements du niveau 3e, placé(e) avec sa classe.",
+     "DUBOIS Yasmine (3A) : pas de salle séparée disponible pour les aménagements du niveau 3e, placé(e) avec sa classe.",
+     "MOREAU Adam (3A) : pas de salle séparée disponible pour les aménagements du niveau 3e, placé(e) avec sa classe."
+    ],
+    "deplaces": 38,
+    "niveaux": [
+     {
+      "niveau": "3e",
+      "candidats": 50,
+      "amenages": 12,
+      "salleSeparee": true,
+      "salles": [
+       "Salle 100",
+       "Salle 104",
+       "Salle 106"
+      ],
+      "places": 41
+     },
+     {
+      "niveau": "1re",
+      "candidats": 6,
+      "amenages": 0,
+      "salleSeparee": false,
+      "salles": [],
+      "places": 0
+     }
+    ]
+   }
+  },
+  {
+   "nom": "mode compléter",
+   "mode": "completer",
+   "projet": {
+    "schemaVersion": 5,
+    "config": {
+     "schoolName": "LFI Victor Hugo",
+     "year": "2026-2027",
+     "examType": "MIXTE",
+     "labels": [],
+     "nbSurv": 2,
+     "papSeuilSalle": 2
+    },
+    "rooms": [
+     {
+      "id": 1,
+      "nom": "Salle 100",
+      "capacite": 13,
+      "isTT": false,
+      "isAmen": false,
+      "niveaux": [
+       "3e"
+      ],
+      "isSpecial": false
+     },
+     {
+      "id": 2,
+      "nom": "Salle 104",
+      "capacite": 17,
+      "isTT": false,
+      "isAmen": false,
+      "niveaux": [
+       "3e"
+      ],
+      "isSpecial": false
+     },
+     {
+      "id": 3,
+      "nom": "Salle 106",
+      "capacite": 11,
+      "isTT": false,
+      "isAmen": false,
+      "niveaux": [
+       "3e"
+      ],
+      "isSpecial": false
+     },
+     {
+      "id": 4,
+      "nom": "Salle 110",
+      "capacite": 15,
+      "isTT": false,
+      "isAmen": false,
+      "niveaux": [
+       "3e"
+      ],
+      "isSpecial": true
+     }
+    ],
+    "teachers": [],
+    "datasets": {
+     "S1": {
+      "students": [
+       {
+        "id": "e1",
+        "nom": "ÉTIENNE",
+        "prenom": "Adam",
+        "classe": "3A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e2",
+        "nom": "SIMON",
+        "prenom": "Adam",
+        "classe": "3B",
+        "sexe": "M",
+        "tt": false,
+        "grades": {},
+        "labels": [
+         "AUTRE"
+        ]
+       },
+       {
+        "id": "e3",
+        "nom": "SIMON",
+        "prenom": "Ines",
+        "classe": "3A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e4",
+        "nom": "ROBERT",
+        "prenom": "Adam",
+        "classe": "3B",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e5",
+        "nom": "ROBERT",
+        "prenom": "Lea",
+        "classe": "3A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e6",
+        "nom": "MOREAU",
+        "prenom": "Ines",
+        "classe": "3B",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e7",
+        "nom": "MARTIN",
+        "prenom": "Ines",
+        "classe": "3A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e8",
+        "nom": "PETIT",
+        "prenom": "Noah",
+        "classe": "3B",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e9",
+        "nom": "RICHARD",
+        "prenom": "Emma",
+        "classe": "3A",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e10",
+        "nom": "Élie",
+        "prenom": "Yasmine",
+        "classe": "3B",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e11",
+        "nom": "MOREAU",
+        "prenom": "Noah",
+        "classe": "3A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e12",
+        "nom": "ROBERT",
+        "prenom": "Hugo",
+        "classe": "3B",
+        "sexe": "F",
+        "tt": false,
+        "grades": {},
+        "labels": [
+         "AUTRE"
+        ]
+       },
+       {
+        "id": "e13",
+        "nom": "PETIT",
+        "prenom": "Sami",
+        "classe": "3A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e14",
+        "nom": "BERNARD",
+        "prenom": "Lea",
+        "classe": "3B",
+        "sexe": "F",
+        "tt": true,
+        "grades": {}
+       },
+       {
+        "id": "e15",
+        "nom": "MOREAU",
+        "prenom": "Adam",
+        "classe": "3A",
+        "sexe": "F",
+        "tt": true,
+        "grades": {}
+       },
+       {
+        "id": "e16",
+        "nom": "BERNARD",
+        "prenom": "Yasmine",
+        "classe": "3B",
+        "sexe": "F",
+        "tt": true,
+        "grades": {}
+       },
+       {
+        "id": "e17",
+        "nom": "SIMON",
+        "prenom": "Noah",
+        "classe": "3A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e18",
+        "nom": "MOREAU",
+        "prenom": "Ines",
+        "classe": "3B",
+        "sexe": "F",
+        "tt": true,
+        "grades": {}
+       },
+       {
+        "id": "e19",
+        "nom": "BERNARD",
+        "prenom": "Lina",
+        "classe": "3A",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e20",
+        "nom": "PETIT",
+        "prenom": "Lina",
+        "classe": "3B",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e21",
+        "nom": "BERNARD",
+        "prenom": "Omar",
+        "classe": "3A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e22",
+        "nom": "BERNARD",
+        "prenom": "Noah",
+        "classe": "3B",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e23",
+        "nom": "THOMAS",
+        "prenom": "Sami",
+        "classe": "3A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e24",
+        "nom": "THOMAS",
+        "prenom": "Yasmine",
+        "classe": "3B",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e25",
+        "nom": "ben ali",
+        "prenom": "Omar",
+        "classe": "3A",
+        "sexe": "M",
+        "tt": true,
+        "grades": {}
+       },
+       {
+        "id": "e26",
+        "nom": "BERNARD",
+        "prenom": "Noah",
+        "classe": "3B",
+        "sexe": "F",
+        "tt": false,
+        "grades": {},
+        "labels": [
+         "PAP"
+        ]
+       },
+       {
+        "id": "e27",
+        "nom": "Ben Salah",
+        "prenom": "Noah",
+        "classe": "3A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e28",
+        "nom": "ROBERT",
+        "prenom": "Ines",
+        "classe": "3B",
+        "sexe": "M",
+        "tt": true,
+        "grades": {}
+       },
+       {
+        "id": "e29",
+        "nom": "PETIT",
+        "prenom": "Emma",
+        "classe": "3A",
+        "sexe": "F",
+        "tt": false,
+        "grades": {},
+        "labels": [
+         "AUTRE"
+        ]
+       },
+       {
+        "id": "e30",
+        "nom": "THOMAS",
+        "prenom": "Lina",
+        "classe": "3B",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e31",
+        "nom": "ÉTIENNE",
+        "prenom": "Sami",
+        "classe": "3A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e32",
+        "nom": "DURAND",
+        "prenom": "Ines",
+        "classe": "3B",
+        "sexe": "M",
+        "tt": true,
+        "grades": {}
+       },
+       {
+        "id": "e33",
+        "nom": "ROBERT",
+        "prenom": "Emma",
+        "classe": "3A",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e34",
+        "nom": "PETIT",
+        "prenom": "Omar",
+        "classe": "3B",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e35",
+        "nom": "RICHARD",
+        "prenom": "Lina",
+        "classe": "3A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e36",
+        "nom": "RICHARD",
+        "prenom": "Noah",
+        "classe": "3B",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e37",
+        "nom": "DUBOIS",
+        "prenom": "Yasmine",
+        "classe": "3A",
+        "sexe": "F",
+        "tt": false,
+        "grades": {},
+        "labels": [
+         "ORDI"
+        ]
+       },
+       {
+        "id": "e38",
+        "nom": "MARTIN",
+        "prenom": "Ines",
+        "classe": "3B",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e39",
+        "nom": "ben ali",
+        "prenom": "Adam",
+        "classe": "3A",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e40",
+        "nom": "DUBOIS",
+        "prenom": "Emma",
+        "classe": "3B",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e41",
+        "nom": "PETIT",
+        "prenom": "Lina",
+        "classe": "3A",
+        "sexe": "F",
+        "tt": true,
+        "grades": {}
+       },
+       {
+        "id": "e42",
+        "nom": "THOMAS",
+        "prenom": "Ines",
+        "classe": "3B",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e43",
+        "nom": "ÉTIENNE",
+        "prenom": "Ines",
+        "classe": "3A",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e44",
+        "nom": "DURAND",
+        "prenom": "Sami",
+        "classe": "3B",
+        "sexe": "M",
+        "tt": true,
+        "grades": {}
+       },
+       {
+        "id": "e45",
+        "nom": "PETIT",
+        "prenom": "Sami",
+        "classe": "3A",
+        "sexe": "F",
+        "tt": false,
+        "grades": {},
+        "labels": [
+         "PAP"
+        ]
+       },
+       {
+        "id": "e46",
+        "nom": "BERNARD",
+        "prenom": "Noah",
+        "classe": "3B",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e47",
+        "nom": "RICHARD",
+        "prenom": "Noah",
+        "classe": "3A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e48",
+        "nom": "PETIT",
+        "prenom": "Ines",
+        "classe": "3B",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e49",
+        "nom": "LEROY",
+        "prenom": "Emma",
+        "classe": "3A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e50",
+        "nom": "SIMON",
+        "prenom": "Emma",
+        "classe": "3B",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e51",
+        "nom": "PETIT",
+        "prenom": "Hugo",
+        "classe": "1A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e52",
+        "nom": "MARTIN",
+        "prenom": "Ines",
+        "classe": "1A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e53",
+        "nom": "Ben Salah",
+        "prenom": "Omar",
+        "classe": "1A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e54",
+        "nom": "MOREAU",
+        "prenom": "Lea",
+        "classe": "1A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e55",
+        "nom": "ÉTIENNE",
+        "prenom": "Omar",
+        "classe": "1A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e56",
+        "nom": "Ben Salah",
+        "prenom": "Emma",
+        "classe": "1A",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e57",
+        "nom": "Élie",
+        "prenom": "Lina",
+        "classe": "2C",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e58",
+        "nom": "MARTIN",
+        "prenom": "Sami",
+        "classe": "Terminale 2",
+        "sexe": "F",
+        "tt": false,
+        "grades": {},
+        "specialty1": "HLP",
+        "specialty2": "MATHS"
+       }
+      ],
+      "exams": [
+       {
+        "id": "y0",
+        "name": "Français – partie 1 (dont dictée)",
+        "date": "2027-06-21",
+        "time": "08:30",
+        "timeTT": "08:30",
+        "durStd": 90,
+        "durTT": 120,
+        "slots": {
+         "std": [],
+         "tt": []
+        },
+        "category": "DNB",
+        "discipline": "Français"
+       },
+       {
+        "id": "y1",
+        "name": "Français – partie 2",
+        "date": "2027-06-21",
+        "time": "10:15",
+        "timeTT": "10:45",
+        "durStd": 90,
+        "durTT": 120,
+        "slots": {
+         "std": [],
+         "tt": []
+        },
+        "category": "DNB",
+        "discipline": "Français"
+       },
+       {
+        "id": "y2",
+        "name": "Mathématiques",
+        "date": "2027-06-21",
+        "time": "14:00",
+        "timeTT": "14:00",
+        "durStd": 120,
+        "durTT": 160,
+        "slots": {
+         "std": [],
+         "tt": []
+        },
+        "category": "DNB",
+        "discipline": "Mathématiques"
+       },
+       {
+        "id": "y3",
+        "name": "Histoire-géographie-EMC",
+        "date": "2027-06-22",
+        "time": "08:30",
+        "timeTT": "08:30",
+        "durStd": 120,
+        "durTT": 160,
+        "slots": {
+         "std": [],
+         "tt": []
+        },
+        "category": "DNB",
+        "discipline": "Histoire-géographie"
+       },
+       {
+        "id": "y4",
+        "name": "Sciences",
+        "date": "2027-06-22",
+        "time": "10:45",
+        "timeTT": "11:20",
+        "durStd": 60,
+        "durTT": 80,
+        "slots": {
+         "std": [],
+         "tt": []
+        },
+        "category": "DNB",
+        "discipline": "Sciences"
+       },
+       {
+        "id": "y5",
+        "name": "Français",
+        "date": "2027-06-21",
+        "time": "08:00",
+        "timeTT": "08:00",
+        "durStd": 240,
+        "durTT": 320,
+        "slots": {
+         "std": [],
+         "tt": []
+        },
+        "category": "EAF",
+        "discipline": "Français"
+       },
+       {
+        "id": "y6",
+        "name": "Mathématiques",
+        "date": "2027-06-21",
+        "time": "14:00",
+        "timeTT": "14:00",
+        "durStd": 120,
+        "durTT": 160,
+        "slots": {
+         "std": [],
+         "tt": []
+        },
+        "category": "EAF",
+        "discipline": "Mathématiques"
+       }
+      ],
+      "distribution": {
+       "Salle 104": [
+        {
+         "id": "e1",
+         "nom": "ÉTIENNE",
+         "prenom": "Adam",
+         "classe": "3A",
+         "sexe": "M",
+         "tt": false,
+         "grades": {}
+        },
+        {
+         "id": "e6",
+         "nom": "MOREAU",
+         "prenom": "Ines",
+         "classe": "3B",
+         "sexe": "F",
+         "tt": false,
+         "grades": {}
+        }
+       ],
+       "Salle 100": [
+        {
+         "id": "e3",
+         "nom": "SIMON",
+         "prenom": "Ines",
+         "classe": "3A",
+         "sexe": "M",
+         "tt": false,
+         "grades": {}
+        }
+       ]
+      },
+      "planning": {},
+      "planningLocks": {},
+      "session": {
+       "label": "DNB",
+       "year": "2026-2027",
+       "examType": "MIXTE",
+       "status": "preparation"
+      },
+      "distributionLocks": {}
+     }
+    },
+    "uiState": {
+     "activeDataset": "S1",
+     "locked": {}
+    },
+    "students": [
+     {
+      "id": "e1",
+      "nom": "ÉTIENNE",
+      "prenom": "Adam",
+      "classe": "3A",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e2",
+      "nom": "SIMON",
+      "prenom": "Adam",
+      "classe": "3B",
+      "sexe": "M",
+      "tt": false,
+      "grades": {},
+      "labels": [
+       "AUTRE"
+      ]
+     },
+     {
+      "id": "e3",
+      "nom": "SIMON",
+      "prenom": "Ines",
+      "classe": "3A",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e4",
+      "nom": "ROBERT",
+      "prenom": "Adam",
+      "classe": "3B",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e5",
+      "nom": "ROBERT",
+      "prenom": "Lea",
+      "classe": "3A",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e6",
+      "nom": "MOREAU",
+      "prenom": "Ines",
+      "classe": "3B",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e7",
+      "nom": "MARTIN",
+      "prenom": "Ines",
+      "classe": "3A",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e8",
+      "nom": "PETIT",
+      "prenom": "Noah",
+      "classe": "3B",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e9",
+      "nom": "RICHARD",
+      "prenom": "Emma",
+      "classe": "3A",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e10",
+      "nom": "Élie",
+      "prenom": "Yasmine",
+      "classe": "3B",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e11",
+      "nom": "MOREAU",
+      "prenom": "Noah",
+      "classe": "3A",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e12",
+      "nom": "ROBERT",
+      "prenom": "Hugo",
+      "classe": "3B",
+      "sexe": "F",
+      "tt": false,
+      "grades": {},
+      "labels": [
+       "AUTRE"
+      ]
+     },
+     {
+      "id": "e13",
+      "nom": "PETIT",
+      "prenom": "Sami",
+      "classe": "3A",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e14",
+      "nom": "BERNARD",
+      "prenom": "Lea",
+      "classe": "3B",
+      "sexe": "F",
+      "tt": true,
+      "grades": {}
+     },
+     {
+      "id": "e15",
+      "nom": "MOREAU",
+      "prenom": "Adam",
+      "classe": "3A",
+      "sexe": "F",
+      "tt": true,
+      "grades": {}
+     },
+     {
+      "id": "e16",
+      "nom": "BERNARD",
+      "prenom": "Yasmine",
+      "classe": "3B",
+      "sexe": "F",
+      "tt": true,
+      "grades": {}
+     },
+     {
+      "id": "e17",
+      "nom": "SIMON",
+      "prenom": "Noah",
+      "classe": "3A",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e18",
+      "nom": "MOREAU",
+      "prenom": "Ines",
+      "classe": "3B",
+      "sexe": "F",
+      "tt": true,
+      "grades": {}
+     },
+     {
+      "id": "e19",
+      "nom": "BERNARD",
+      "prenom": "Lina",
+      "classe": "3A",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e20",
+      "nom": "PETIT",
+      "prenom": "Lina",
+      "classe": "3B",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e21",
+      "nom": "BERNARD",
+      "prenom": "Omar",
+      "classe": "3A",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e22",
+      "nom": "BERNARD",
+      "prenom": "Noah",
+      "classe": "3B",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e23",
+      "nom": "THOMAS",
+      "prenom": "Sami",
+      "classe": "3A",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e24",
+      "nom": "THOMAS",
+      "prenom": "Yasmine",
+      "classe": "3B",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e25",
+      "nom": "ben ali",
+      "prenom": "Omar",
+      "classe": "3A",
+      "sexe": "M",
+      "tt": true,
+      "grades": {}
+     },
+     {
+      "id": "e26",
+      "nom": "BERNARD",
+      "prenom": "Noah",
+      "classe": "3B",
+      "sexe": "F",
+      "tt": false,
+      "grades": {},
+      "labels": [
+       "PAP"
+      ]
+     },
+     {
+      "id": "e27",
+      "nom": "Ben Salah",
+      "prenom": "Noah",
+      "classe": "3A",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e28",
+      "nom": "ROBERT",
+      "prenom": "Ines",
+      "classe": "3B",
+      "sexe": "M",
+      "tt": true,
+      "grades": {}
+     },
+     {
+      "id": "e29",
+      "nom": "PETIT",
+      "prenom": "Emma",
+      "classe": "3A",
+      "sexe": "F",
+      "tt": false,
+      "grades": {},
+      "labels": [
+       "AUTRE"
+      ]
+     },
+     {
+      "id": "e30",
+      "nom": "THOMAS",
+      "prenom": "Lina",
+      "classe": "3B",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e31",
+      "nom": "ÉTIENNE",
+      "prenom": "Sami",
+      "classe": "3A",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e32",
+      "nom": "DURAND",
+      "prenom": "Ines",
+      "classe": "3B",
+      "sexe": "M",
+      "tt": true,
+      "grades": {}
+     },
+     {
+      "id": "e33",
+      "nom": "ROBERT",
+      "prenom": "Emma",
+      "classe": "3A",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e34",
+      "nom": "PETIT",
+      "prenom": "Omar",
+      "classe": "3B",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e35",
+      "nom": "RICHARD",
+      "prenom": "Lina",
+      "classe": "3A",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e36",
+      "nom": "RICHARD",
+      "prenom": "Noah",
+      "classe": "3B",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e37",
+      "nom": "DUBOIS",
+      "prenom": "Yasmine",
+      "classe": "3A",
+      "sexe": "F",
+      "tt": false,
+      "grades": {},
+      "labels": [
+       "ORDI"
+      ]
+     },
+     {
+      "id": "e38",
+      "nom": "MARTIN",
+      "prenom": "Ines",
+      "classe": "3B",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e39",
+      "nom": "ben ali",
+      "prenom": "Adam",
+      "classe": "3A",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e40",
+      "nom": "DUBOIS",
+      "prenom": "Emma",
+      "classe": "3B",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e41",
+      "nom": "PETIT",
+      "prenom": "Lina",
+      "classe": "3A",
+      "sexe": "F",
+      "tt": true,
+      "grades": {}
+     },
+     {
+      "id": "e42",
+      "nom": "THOMAS",
+      "prenom": "Ines",
+      "classe": "3B",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e43",
+      "nom": "ÉTIENNE",
+      "prenom": "Ines",
+      "classe": "3A",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e44",
+      "nom": "DURAND",
+      "prenom": "Sami",
+      "classe": "3B",
+      "sexe": "M",
+      "tt": true,
+      "grades": {}
+     },
+     {
+      "id": "e45",
+      "nom": "PETIT",
+      "prenom": "Sami",
+      "classe": "3A",
+      "sexe": "F",
+      "tt": false,
+      "grades": {},
+      "labels": [
+       "PAP"
+      ]
+     },
+     {
+      "id": "e46",
+      "nom": "BERNARD",
+      "prenom": "Noah",
+      "classe": "3B",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e47",
+      "nom": "RICHARD",
+      "prenom": "Noah",
+      "classe": "3A",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e48",
+      "nom": "PETIT",
+      "prenom": "Ines",
+      "classe": "3B",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e49",
+      "nom": "LEROY",
+      "prenom": "Emma",
+      "classe": "3A",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e50",
+      "nom": "SIMON",
+      "prenom": "Emma",
+      "classe": "3B",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e51",
+      "nom": "PETIT",
+      "prenom": "Hugo",
+      "classe": "1A",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e52",
+      "nom": "MARTIN",
+      "prenom": "Ines",
+      "classe": "1A",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e53",
+      "nom": "Ben Salah",
+      "prenom": "Omar",
+      "classe": "1A",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e54",
+      "nom": "MOREAU",
+      "prenom": "Lea",
+      "classe": "1A",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e55",
+      "nom": "ÉTIENNE",
+      "prenom": "Omar",
+      "classe": "1A",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e56",
+      "nom": "Ben Salah",
+      "prenom": "Emma",
+      "classe": "1A",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e57",
+      "nom": "Élie",
+      "prenom": "Lina",
+      "classe": "2C",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e58",
+      "nom": "MARTIN",
+      "prenom": "Sami",
+      "classe": "Terminale 2",
+      "sexe": "F",
+      "tt": false,
+      "grades": {},
+      "specialty1": "HLP",
+      "specialty2": "MATHS"
+     }
+    ],
+    "exams": [
+     {
+      "id": "y0",
+      "name": "Français – partie 1 (dont dictée)",
+      "date": "2027-06-21",
+      "time": "08:30",
+      "timeTT": "08:30",
+      "durStd": 90,
+      "durTT": 120,
+      "slots": {
+       "std": [],
+       "tt": []
+      },
+      "category": "DNB",
+      "discipline": "Français"
+     },
+     {
+      "id": "y1",
+      "name": "Français – partie 2",
+      "date": "2027-06-21",
+      "time": "10:15",
+      "timeTT": "10:45",
+      "durStd": 90,
+      "durTT": 120,
+      "slots": {
+       "std": [],
+       "tt": []
+      },
+      "category": "DNB",
+      "discipline": "Français"
+     },
+     {
+      "id": "y2",
+      "name": "Mathématiques",
+      "date": "2027-06-21",
+      "time": "14:00",
+      "timeTT": "14:00",
+      "durStd": 120,
+      "durTT": 160,
+      "slots": {
+       "std": [],
+       "tt": []
+      },
+      "category": "DNB",
+      "discipline": "Mathématiques"
+     },
+     {
+      "id": "y3",
+      "name": "Histoire-géographie-EMC",
+      "date": "2027-06-22",
+      "time": "08:30",
+      "timeTT": "08:30",
+      "durStd": 120,
+      "durTT": 160,
+      "slots": {
+       "std": [],
+       "tt": []
+      },
+      "category": "DNB",
+      "discipline": "Histoire-géographie"
+     },
+     {
+      "id": "y4",
+      "name": "Sciences",
+      "date": "2027-06-22",
+      "time": "10:45",
+      "timeTT": "11:20",
+      "durStd": 60,
+      "durTT": 80,
+      "slots": {
+       "std": [],
+       "tt": []
+      },
+      "category": "DNB",
+      "discipline": "Sciences"
+     },
+     {
+      "id": "y5",
+      "name": "Français",
+      "date": "2027-06-21",
+      "time": "08:00",
+      "timeTT": "08:00",
+      "durStd": 240,
+      "durTT": 320,
+      "slots": {
+       "std": [],
+       "tt": []
+      },
+      "category": "EAF",
+      "discipline": "Français"
+     },
+     {
+      "id": "y6",
+      "name": "Mathématiques",
+      "date": "2027-06-21",
+      "time": "14:00",
+      "timeTT": "14:00",
+      "durStd": 120,
+      "durTT": 160,
+      "slots": {
+       "std": [],
+       "tt": []
+      },
+      "category": "EAF",
+      "discipline": "Mathématiques"
+     }
+    ],
+    "distribution": {
+     "Salle 104": [
+      {
+       "id": "e1",
+       "nom": "ÉTIENNE",
+       "prenom": "Adam",
+       "classe": "3A",
+       "sexe": "M",
+       "tt": false,
+       "grades": {}
+      },
+      {
+       "id": "e6",
+       "nom": "MOREAU",
+       "prenom": "Ines",
+       "classe": "3B",
+       "sexe": "F",
+       "tt": false,
+       "grades": {}
+      }
+     ],
+     "Salle 100": [
+      {
+       "id": "e3",
+       "nom": "SIMON",
+       "prenom": "Ines",
+       "classe": "3A",
+       "sexe": "M",
+       "tt": false,
+       "grades": {}
+      }
+     ]
+    },
+    "planning": {},
+    "planningLocks": {},
+    "session": {
+     "label": "DNB",
+     "year": "2026-2027",
+     "examType": "MIXTE",
+     "status": "preparation"
+    },
+    "distributionLocks": {}
+   },
+   "inscriptions": [
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-630|2027-06-21 645-765|2027-06-21 840-1000|2027-06-22 510-670|2027-06-22 680-760|-|-",
+    "2027-06-21 510-630|2027-06-21 645-765|2027-06-21 840-1000|2027-06-22 510-670|2027-06-22 680-760|-|-",
+    "2027-06-21 510-630|2027-06-21 645-765|2027-06-21 840-1000|2027-06-22 510-670|2027-06-22 680-760|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-630|2027-06-21 645-765|2027-06-21 840-1000|2027-06-22 510-670|2027-06-22 680-760|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-630|2027-06-21 645-765|2027-06-21 840-1000|2027-06-22 510-670|2027-06-22 680-760|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-630|2027-06-21 645-765|2027-06-21 840-1000|2027-06-22 510-670|2027-06-22 680-760|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-630|2027-06-21 645-765|2027-06-21 840-1000|2027-06-22 510-670|2027-06-22 680-760|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-630|2027-06-21 645-765|2027-06-21 840-1000|2027-06-22 510-670|2027-06-22 680-760|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-630|2027-06-21 645-765|2027-06-21 840-1000|2027-06-22 510-670|2027-06-22 680-760|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "2027-06-21 510-600|2027-06-21 615-705|2027-06-21 840-960|2027-06-22 510-630|2027-06-22 645-705|-|-",
+    "-|-|-|-|-|2027-06-21 480-720|2027-06-21 840-960",
+    "-|-|-|-|-|2027-06-21 480-720|2027-06-21 840-960",
+    "-|-|-|-|-|2027-06-21 480-720|2027-06-21 840-960",
+    "-|-|-|-|-|2027-06-21 480-720|2027-06-21 840-960",
+    "-|-|-|-|-|2027-06-21 480-720|2027-06-21 840-960",
+    "-|-|-|-|-|2027-06-21 480-720|2027-06-21 840-960",
+    "-|-|-|-|-|-|-",
+    "-|-|-|-|-|-|-"
+   ],
+   "attendu": {
+    "distribution": {
+     "Salle 104": [
+      "e1",
+      "e6",
+      "e35",
+      "e47",
+      "e33",
+      "e5",
+      "e17",
+      "e23",
+      "e22",
+      "e46",
+      "e40",
+      "e10",
+      "e38",
+      "e48",
+      "e20",
+      "e8",
+      "e34"
+     ],
+     "Salle 100": [
+      "e3",
+      "e39",
+      "e27",
+      "e19",
+      "e21",
+      "e43",
+      "e31",
+      "e49",
+      "e7",
+      "e11",
+      "e29",
+      "e13",
+      "e9"
+     ],
+     "Salle 106": [
+      "e36",
+      "e4",
+      "e12",
+      "e2",
+      "e50",
+      "e42",
+      "e30",
+      "e24",
+      "e25",
+      "e37",
+      "e15"
+     ]
+    },
+    "nonPlaces": [
+     {
+      "id": "e56",
+      "raison": "Aucune salle n'est choisie pour le niveau 1re.",
+      "suggestions": [
+       "Cochez des salles pour ce niveau dans « Répartition dans les salles > Salles par niveau »."
+      ]
+     },
+     {
+      "id": "e53",
+      "raison": "Aucune salle n'est choisie pour le niveau 1re.",
+      "suggestions": [
+       "Cochez des salles pour ce niveau dans « Répartition dans les salles > Salles par niveau »."
+      ]
+     },
+     {
+      "id": "e55",
+      "raison": "Aucune salle n'est choisie pour le niveau 1re.",
+      "suggestions": [
+       "Cochez des salles pour ce niveau dans « Répartition dans les salles > Salles par niveau »."
+      ]
+     },
+     {
+      "id": "e52",
+      "raison": "Aucune salle n'est choisie pour le niveau 1re.",
+      "suggestions": [
+       "Cochez des salles pour ce niveau dans « Répartition dans les salles > Salles par niveau »."
+      ]
+     },
+     {
+      "id": "e54",
+      "raison": "Aucune salle n'est choisie pour le niveau 1re.",
+      "suggestions": [
+       "Cochez des salles pour ce niveau dans « Répartition dans les salles > Salles par niveau »."
+      ]
+     },
+     {
+      "id": "e51",
+      "raison": "Aucune salle n'est choisie pour le niveau 1re.",
+      "suggestions": [
+       "Cochez des salles pour ce niveau dans « Répartition dans les salles > Salles par niveau »."
+      ]
+     },
+     {
+      "id": "e41",
+      "raison": "Capacité insuffisante : salles du niveau pleines (ex. Salle 106 le 2027-06-21 à 08h30).",
+      "suggestions": [
+       "Ajouter une salle à ce niveau ou augmenter une capacité.",
+       "Choisir une salle aménagée supplémentaire pour ce niveau."
+      ]
+     },
+     {
+      "id": "e45",
+      "raison": "Capacité insuffisante : salles du niveau pleines (ex. Salle 106 le 2027-06-21 à 08h30).",
+      "suggestions": [
+       "Ajouter une salle à ce niveau ou augmenter une capacité.",
+       "Choisir une salle aménagée supplémentaire pour ce niveau."
+      ]
+     },
+     {
+      "id": "e14",
+      "raison": "Capacité insuffisante : salles du niveau pleines (ex. Salle 106 le 2027-06-21 à 08h30).",
+      "suggestions": [
+       "Ajouter une salle à ce niveau ou augmenter une capacité.",
+       "Choisir une salle aménagée supplémentaire pour ce niveau."
+      ]
+     },
+     {
+      "id": "e26",
+      "raison": "Capacité insuffisante : salles du niveau pleines (ex. Salle 106 le 2027-06-21 à 08h30).",
+      "suggestions": [
+       "Ajouter une salle à ce niveau ou augmenter une capacité.",
+       "Choisir une salle aménagée supplémentaire pour ce niveau."
+      ]
+     },
+     {
+      "id": "e16",
+      "raison": "Capacité insuffisante : salles du niveau pleines (ex. Salle 106 le 2027-06-21 à 08h30).",
+      "suggestions": [
+       "Ajouter une salle à ce niveau ou augmenter une capacité.",
+       "Choisir une salle aménagée supplémentaire pour ce niveau."
+      ]
+     },
+     {
+      "id": "e32",
+      "raison": "Capacité insuffisante : salles du niveau pleines (ex. Salle 106 le 2027-06-21 à 08h30).",
+      "suggestions": [
+       "Ajouter une salle à ce niveau ou augmenter une capacité.",
+       "Choisir une salle aménagée supplémentaire pour ce niveau."
+      ]
+     },
+     {
+      "id": "e44",
+      "raison": "Capacité insuffisante : salles du niveau pleines (ex. Salle 106 le 2027-06-21 à 08h30).",
+      "suggestions": [
+       "Ajouter une salle à ce niveau ou augmenter une capacité.",
+       "Choisir une salle aménagée supplémentaire pour ce niveau."
+      ]
+     },
+     {
+      "id": "e18",
+      "raison": "Capacité insuffisante : salles du niveau pleines (ex. Salle 106 le 2027-06-21 à 08h30).",
+      "suggestions": [
+       "Ajouter une salle à ce niveau ou augmenter une capacité.",
+       "Choisir une salle aménagée supplémentaire pour ce niveau."
+      ]
+     },
+     {
+      "id": "e28",
+      "raison": "Capacité insuffisante : salles du niveau pleines (ex. Salle 106 le 2027-06-21 à 08h30).",
+      "suggestions": [
+       "Ajouter une salle à ce niveau ou augmenter une capacité.",
+       "Choisir une salle aménagée supplémentaire pour ce niveau."
+      ]
+     }
+    ],
+    "avertissements": [
+     "ben ali Omar (3A) : pas de salle séparée disponible pour les aménagements du niveau 3e, placé(e) avec sa classe.",
+     "DUBOIS Yasmine (3A) : pas de salle séparée disponible pour les aménagements du niveau 3e, placé(e) avec sa classe.",
+     "MOREAU Adam (3A) : pas de salle séparée disponible pour les aménagements du niveau 3e, placé(e) avec sa classe."
+    ],
+    "deplaces": 38,
+    "niveaux": [
+     {
+      "niveau": "3e",
+      "candidats": 50,
+      "amenages": 12,
+      "salleSeparee": true,
+      "salles": [
+       "Salle 100",
+       "Salle 104",
+       "Salle 106"
+      ],
+      "places": 41
+     },
+     {
+      "niveau": "1re",
+      "candidats": 6,
+      "amenages": 0,
+      "salleSeparee": false,
+      "salles": [],
+      "places": 0
+     }
+    ]
+   }
+  },
+  {
+   "nom": "blanc et autre session",
+   "mode": "reconstruire",
+   "projet": {
+    "schemaVersion": 5,
+    "config": {
+     "schoolName": "LFI Victor Hugo",
+     "year": "2026-2027",
+     "examType": "MIXTE",
+     "labels": [],
+     "nbSurv": 2,
+     "papSeuilSalle": 3
+    },
+    "rooms": [
+     {
+      "id": 1,
+      "nom": "Salle 100",
+      "capacite": 8,
+      "isTT": false,
+      "isAmen": false
+     },
+     {
+      "id": 2,
+      "nom": "Salle 104",
+      "capacite": 12,
+      "isTT": false,
+      "isAmen": false
+     },
+     {
+      "id": 3,
+      "nom": "Salle 106",
+      "capacite": 9,
+      "isTT": false,
+      "isAmen": false
+     },
+     {
+      "id": 4,
+      "nom": "Salle 110",
+      "capacite": 9,
+      "isTT": false,
+      "isAmen": false
+     },
+     {
+      "id": 5,
+      "nom": "Salle 112",
+      "capacite": 20,
+      "isTT": false,
+      "isAmen": false
+     },
+     {
+      "id": 99,
+      "nom": "CDI",
+      "capacite": 30,
+      "isTT": false,
+      "isAmen": false,
+      "isSpecial": true
+     }
+    ],
+    "teachers": [],
+    "datasets": {
+     "S1": {
+      "students": [
+       {
+        "id": "e1",
+        "nom": "MARTIN",
+        "prenom": "Sami",
+        "classe": "2A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e2",
+        "nom": "BERNARD",
+        "prenom": "Noah",
+        "classe": "2B",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e3",
+        "nom": "LAURENT",
+        "prenom": "Emma",
+        "classe": "2C",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e4",
+        "nom": "ben ali",
+        "prenom": "Sami",
+        "classe": "2A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e5",
+        "nom": "BERNARD",
+        "prenom": "Sami",
+        "classe": "2B",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e6",
+        "nom": "ben ali",
+        "prenom": "Ines",
+        "classe": "2C",
+        "sexe": "M",
+        "tt": false,
+        "grades": {},
+        "labels": [
+         "PAP"
+        ]
+       },
+       {
+        "id": "e7",
+        "nom": "ÉTIENNE",
+        "prenom": "Hugo",
+        "classe": "2A",
+        "sexe": "M",
+        "tt": true,
+        "grades": {}
+       },
+       {
+        "id": "e8",
+        "nom": "ÉTIENNE",
+        "prenom": "Adam",
+        "classe": "2B",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e9",
+        "nom": "PETIT",
+        "prenom": "Omar",
+        "classe": "2C",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e10",
+        "nom": "DUBOIS",
+        "prenom": "Hugo",
+        "classe": "2A",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e11",
+        "nom": "Ben Salah",
+        "prenom": "Emma",
+        "classe": "2B",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e12",
+        "nom": "THOMAS",
+        "prenom": "Ines",
+        "classe": "2C",
+        "sexe": "F",
+        "tt": false,
+        "grades": {},
+        "labels": [
+         "PAP"
+        ]
+       },
+       {
+        "id": "e13",
+        "nom": "DUBOIS",
+        "prenom": "Noah",
+        "classe": "2A",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e14",
+        "nom": "SIMON",
+        "prenom": "Omar",
+        "classe": "2B",
+        "sexe": "M",
+        "tt": true,
+        "grades": {}
+       },
+       {
+        "id": "e15",
+        "nom": "ben ali",
+        "prenom": "Emma",
+        "classe": "2C",
+        "sexe": "M",
+        "tt": true,
+        "grades": {}
+       },
+       {
+        "id": "e16",
+        "nom": "LEROY",
+        "prenom": "Ines",
+        "classe": "2A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e17",
+        "nom": "LEROY",
+        "prenom": "Hugo",
+        "classe": "2B",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e18",
+        "nom": "MOREAU",
+        "prenom": "Adam",
+        "classe": "2C",
+        "sexe": "M",
+        "tt": true,
+        "grades": {},
+        "labels": [
+         "PAP"
+        ]
+       },
+       {
+        "id": "e19",
+        "nom": "DUBOIS",
+        "prenom": "Lina",
+        "classe": "2A",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e20",
+        "nom": "ROBERT",
+        "prenom": "Noah",
+        "classe": "2B",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e21",
+        "nom": "PETIT",
+        "prenom": "Sami",
+        "classe": "2C",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e22",
+        "nom": "ÉTIENNE",
+        "prenom": "Sami",
+        "classe": "2A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e23",
+        "nom": "SIMON",
+        "prenom": "Adam",
+        "classe": "2B",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e24",
+        "nom": "Ben Salah",
+        "prenom": "Ines",
+        "classe": "2C",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e25",
+        "nom": "MARTIN",
+        "prenom": "Yasmine",
+        "classe": "2A",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e26",
+        "nom": "BERNARD",
+        "prenom": "Adam",
+        "classe": "2B",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e27",
+        "nom": "SIMON",
+        "prenom": "Emma",
+        "classe": "2C",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e28",
+        "nom": "Ben Salah",
+        "prenom": "Omar",
+        "classe": "2A",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e29",
+        "nom": "BERNARD",
+        "prenom": "Yasmine",
+        "classe": "2B",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e30",
+        "nom": "BERNARD",
+        "prenom": "Ines",
+        "classe": "2C",
+        "sexe": "F",
+        "tt": true,
+        "grades": {}
+       },
+       {
+        "id": "e31",
+        "nom": "BERNARD",
+        "prenom": "Lina",
+        "classe": "2A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e32",
+        "nom": "RICHARD",
+        "prenom": "Lea",
+        "classe": "2B",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e33",
+        "nom": "SIMON",
+        "prenom": "Adam",
+        "classe": "2C",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e34",
+        "nom": "ÉTIENNE",
+        "prenom": "Yasmine",
+        "classe": "2A",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e35",
+        "nom": "THOMAS",
+        "prenom": "Emma",
+        "classe": "2B",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e36",
+        "nom": "THOMAS",
+        "prenom": "Hugo",
+        "classe": "2C",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e37",
+        "nom": "RICHARD",
+        "prenom": "Ines",
+        "classe": "2A",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e38",
+        "nom": "MARTIN",
+        "prenom": "Yasmine",
+        "classe": "2B",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e39",
+        "nom": "DUBOIS",
+        "prenom": "Yasmine",
+        "classe": "2C",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e40",
+        "nom": "MOREAU",
+        "prenom": "Sami",
+        "classe": "2A",
+        "sexe": "M",
+        "tt": true,
+        "grades": {}
+       },
+       {
+        "id": "e41",
+        "nom": "MARTIN",
+        "prenom": "Adam",
+        "classe": "2B",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e42",
+        "nom": "RICHARD",
+        "prenom": "Lea",
+        "classe": "2C",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e43",
+        "nom": "LEROY",
+        "prenom": "Lea",
+        "classe": "2A",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e44",
+        "nom": "THOMAS",
+        "prenom": "Sami",
+        "classe": "2B",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e45",
+        "nom": "LEROY",
+        "prenom": "Emma",
+        "classe": "2C",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       }
+      ],
+      "exams": [
+       {
+        "id": "b1",
+        "name": "Mathématiques",
+        "date": "2027-01-12",
+        "time": "08:00",
+        "timeTT": "08:00",
+        "durStd": 120,
+        "durTT": 160,
+        "slots": {
+         "std": [],
+         "tt": []
+        },
+        "category": "BLANC",
+        "classes": [
+         "2A",
+         "2 b"
+        ]
+       },
+       {
+        "id": "b2",
+        "name": "Mathématiques",
+        "date": "2027-01-12",
+        "time": "10:30",
+        "timeTT": "10:30",
+        "durStd": 120,
+        "durTT": 160,
+        "slots": {
+         "std": [],
+         "tt": []
+        },
+        "category": "BLANC",
+        "classes": [
+         "2C"
+        ]
+       },
+       {
+        "id": "b3",
+        "name": "Français",
+        "date": "2027-01-13",
+        "time": "08:00",
+        "timeTT": "08:00",
+        "durStd": 240,
+        "durTT": 320,
+        "slots": {
+         "std": [],
+         "tt": []
+        },
+        "category": "BLANC",
+        "classes": []
+       },
+       {
+        "id": "b4",
+        "name": "Oral",
+        "date": "2027-01-13",
+        "time": "14:00",
+        "timeTT": "14:00",
+        "durStd": 60,
+        "durTT": 80,
+        "slots": {
+         "std": [
+          {
+           "start": "14:00",
+           "end": "15:00"
+          },
+          {
+           "start": "15:30",
+           "end": "16:00"
+          }
+         ],
+         "tt": []
+        },
+        "category": "BLANC",
+        "classes": [
+         "2A"
+        ],
+        "forcedRoom": "CDI"
+       }
+      ],
+      "distribution": {},
+      "planning": {},
+      "planningLocks": {},
+      "session": {
+       "label": "Blanc secondes",
+       "year": "2026-2027",
+       "examType": "MIXTE",
+       "status": "preparation"
+      },
+      "distributionLocks": {}
+     },
+     "S2": {
+      "students": [
+       {
+        "id": "e46",
+        "nom": "Élie",
+        "prenom": "Adam",
+        "classe": "3A",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e47",
+        "nom": "ben ali",
+        "prenom": "Noah",
+        "classe": "3A",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e48",
+        "nom": "PETIT",
+        "prenom": "Omar",
+        "classe": "3A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e49",
+        "nom": "Élie",
+        "prenom": "Sami",
+        "classe": "3A",
+        "sexe": "F",
+        "tt": true,
+        "grades": {}
+       },
+       {
+        "id": "e50",
+        "nom": "RICHARD",
+        "prenom": "Lina",
+        "classe": "3A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e51",
+        "nom": "Élie",
+        "prenom": "Sami",
+        "classe": "3A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {},
+        "labels": [
+         "PAP"
+        ]
+       },
+       {
+        "id": "e52",
+        "nom": "MOREAU",
+        "prenom": "Lea",
+        "classe": "3A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e53",
+        "nom": "Ben Salah",
+        "prenom": "Omar",
+        "classe": "3A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {},
+        "labels": [
+         "AUTRE"
+        ]
+       },
+       {
+        "id": "e54",
+        "nom": "MOREAU",
+        "prenom": "Omar",
+        "classe": "3A",
+        "sexe": "M",
+        "tt": true,
+        "grades": {}
+       },
+       {
+        "id": "e55",
+        "nom": "Ben Salah",
+        "prenom": "Adam",
+        "classe": "3A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e56",
+        "nom": "BERNARD",
+        "prenom": "Yasmine",
+        "classe": "3A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e57",
+        "nom": "BERNARD",
+        "prenom": "Sami",
+        "classe": "3A",
+        "sexe": "F",
+        "tt": false,
+        "grades": {},
+        "labels": [
+         "ORDI"
+        ]
+       },
+       {
+        "id": "e58",
+        "nom": "PETIT",
+        "prenom": "Omar",
+        "classe": "3A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e59",
+        "nom": "ben ali",
+        "prenom": "Emma",
+        "classe": "3A",
+        "sexe": "M",
+        "tt": true,
+        "grades": {}
+       },
+       {
+        "id": "e60",
+        "nom": "THOMAS",
+        "prenom": "Lina",
+        "classe": "3A",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e61",
+        "nom": "Ben Salah",
+        "prenom": "Emma",
+        "classe": "3A",
+        "sexe": "F",
+        "tt": false,
+        "grades": {},
+        "labels": [
+         "ORDI"
+        ]
+       },
+       {
+        "id": "e62",
+        "nom": "ben ali",
+        "prenom": "Noah",
+        "classe": "3A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e63",
+        "nom": "ROBERT",
+        "prenom": "Omar",
+        "classe": "3A",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       },
+       {
+        "id": "e64",
+        "nom": "LAURENT",
+        "prenom": "Lina",
+        "classe": "3A",
+        "sexe": "M",
+        "tt": false,
+        "grades": {},
+        "labels": [
+         "ORDI"
+        ]
+       },
+       {
+        "id": "e65",
+        "nom": "PETIT",
+        "prenom": "Sami",
+        "classe": "3A",
+        "sexe": "F",
+        "tt": false,
+        "grades": {}
+       }
+      ],
+      "exams": [
+       {
+        "id": "o1",
+        "name": "Brevet blanc",
+        "date": "2027-01-12",
+        "time": "08:00",
+        "timeTT": "08:00",
+        "durStd": 180,
+        "durTT": 240,
+        "slots": {
+         "std": [],
+         "tt": []
+        },
+        "category": "BLANC",
+        "classes": [
+         "3A"
+        ]
+       }
+      ],
+      "distribution": {
+       "Salle 100": [
+        {
+         "id": "e46",
+         "nom": "Élie",
+         "prenom": "Adam",
+         "classe": "3A",
+         "sexe": "F",
+         "tt": false,
+         "grades": {}
+        },
+        {
+         "id": "e47",
+         "nom": "ben ali",
+         "prenom": "Noah",
+         "classe": "3A",
+         "sexe": "F",
+         "tt": false,
+         "grades": {}
+        },
+        {
+         "id": "e48",
+         "nom": "PETIT",
+         "prenom": "Omar",
+         "classe": "3A",
+         "sexe": "M",
+         "tt": false,
+         "grades": {}
+        },
+        {
+         "id": "e49",
+         "nom": "Élie",
+         "prenom": "Sami",
+         "classe": "3A",
+         "sexe": "F",
+         "tt": true,
+         "grades": {}
+        },
+        {
+         "id": "e50",
+         "nom": "RICHARD",
+         "prenom": "Lina",
+         "classe": "3A",
+         "sexe": "M",
+         "tt": false,
+         "grades": {}
+        },
+        {
+         "id": "e51",
+         "nom": "Élie",
+         "prenom": "Sami",
+         "classe": "3A",
+         "sexe": "M",
+         "tt": false,
+         "grades": {},
+         "labels": [
+          "PAP"
+         ]
+        },
+        {
+         "id": "e52",
+         "nom": "MOREAU",
+         "prenom": "Lea",
+         "classe": "3A",
+         "sexe": "M",
+         "tt": false,
+         "grades": {}
+        },
+        {
+         "id": "e53",
+         "nom": "Ben Salah",
+         "prenom": "Omar",
+         "classe": "3A",
+         "sexe": "M",
+         "tt": false,
+         "grades": {},
+         "labels": [
+          "AUTRE"
+         ]
+        },
+        {
+         "id": "e54",
+         "nom": "MOREAU",
+         "prenom": "Omar",
+         "classe": "3A",
+         "sexe": "M",
+         "tt": true,
+         "grades": {}
+        },
+        {
+         "id": "e55",
+         "nom": "Ben Salah",
+         "prenom": "Adam",
+         "classe": "3A",
+         "sexe": "M",
+         "tt": false,
+         "grades": {}
+        },
+        {
+         "id": "e56",
+         "nom": "BERNARD",
+         "prenom": "Yasmine",
+         "classe": "3A",
+         "sexe": "M",
+         "tt": false,
+         "grades": {}
+        },
+        {
+         "id": "e57",
+         "nom": "BERNARD",
+         "prenom": "Sami",
+         "classe": "3A",
+         "sexe": "F",
+         "tt": false,
+         "grades": {},
+         "labels": [
+          "ORDI"
+         ]
+        }
+       ],
+       "Salle 106": [
+        {
+         "id": "e58",
+         "nom": "PETIT",
+         "prenom": "Omar",
+         "classe": "3A",
+         "sexe": "M",
+         "tt": false,
+         "grades": {}
+        },
+        {
+         "id": "e59",
+         "nom": "ben ali",
+         "prenom": "Emma",
+         "classe": "3A",
+         "sexe": "M",
+         "tt": true,
+         "grades": {}
+        },
+        {
+         "id": "e60",
+         "nom": "THOMAS",
+         "prenom": "Lina",
+         "classe": "3A",
+         "sexe": "F",
+         "tt": false,
+         "grades": {}
+        },
+        {
+         "id": "e61",
+         "nom": "Ben Salah",
+         "prenom": "Emma",
+         "classe": "3A",
+         "sexe": "F",
+         "tt": false,
+         "grades": {},
+         "labels": [
+          "ORDI"
+         ]
+        },
+        {
+         "id": "e62",
+         "nom": "ben ali",
+         "prenom": "Noah",
+         "classe": "3A",
+         "sexe": "M",
+         "tt": false,
+         "grades": {}
+        },
+        {
+         "id": "e63",
+         "nom": "ROBERT",
+         "prenom": "Omar",
+         "classe": "3A",
+         "sexe": "F",
+         "tt": false,
+         "grades": {}
+        },
+        {
+         "id": "e64",
+         "nom": "LAURENT",
+         "prenom": "Lina",
+         "classe": "3A",
+         "sexe": "M",
+         "tt": false,
+         "grades": {},
+         "labels": [
+          "ORDI"
+         ]
+        },
+        {
+         "id": "e65",
+         "nom": "PETIT",
+         "prenom": "Sami",
+         "classe": "3A",
+         "sexe": "F",
+         "tt": false,
+         "grades": {}
+        }
+       ]
+      },
+      "planning": {},
+      "planningLocks": {},
+      "session": {
+       "label": "Brevet blanc",
+       "year": "2026-2027",
+       "examType": "MIXTE",
+       "status": "preparation"
+      }
+     }
+    },
+    "uiState": {
+     "activeDataset": "S1",
+     "locked": {}
+    },
+    "students": [
+     {
+      "id": "e1",
+      "nom": "MARTIN",
+      "prenom": "Sami",
+      "classe": "2A",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e2",
+      "nom": "BERNARD",
+      "prenom": "Noah",
+      "classe": "2B",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e3",
+      "nom": "LAURENT",
+      "prenom": "Emma",
+      "classe": "2C",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e4",
+      "nom": "ben ali",
+      "prenom": "Sami",
+      "classe": "2A",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e5",
+      "nom": "BERNARD",
+      "prenom": "Sami",
+      "classe": "2B",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e6",
+      "nom": "ben ali",
+      "prenom": "Ines",
+      "classe": "2C",
+      "sexe": "M",
+      "tt": false,
+      "grades": {},
+      "labels": [
+       "PAP"
+      ]
+     },
+     {
+      "id": "e7",
+      "nom": "ÉTIENNE",
+      "prenom": "Hugo",
+      "classe": "2A",
+      "sexe": "M",
+      "tt": true,
+      "grades": {}
+     },
+     {
+      "id": "e8",
+      "nom": "ÉTIENNE",
+      "prenom": "Adam",
+      "classe": "2B",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e9",
+      "nom": "PETIT",
+      "prenom": "Omar",
+      "classe": "2C",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e10",
+      "nom": "DUBOIS",
+      "prenom": "Hugo",
+      "classe": "2A",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e11",
+      "nom": "Ben Salah",
+      "prenom": "Emma",
+      "classe": "2B",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e12",
+      "nom": "THOMAS",
+      "prenom": "Ines",
+      "classe": "2C",
+      "sexe": "F",
+      "tt": false,
+      "grades": {},
+      "labels": [
+       "PAP"
+      ]
+     },
+     {
+      "id": "e13",
+      "nom": "DUBOIS",
+      "prenom": "Noah",
+      "classe": "2A",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e14",
+      "nom": "SIMON",
+      "prenom": "Omar",
+      "classe": "2B",
+      "sexe": "M",
+      "tt": true,
+      "grades": {}
+     },
+     {
+      "id": "e15",
+      "nom": "ben ali",
+      "prenom": "Emma",
+      "classe": "2C",
+      "sexe": "M",
+      "tt": true,
+      "grades": {}
+     },
+     {
+      "id": "e16",
+      "nom": "LEROY",
+      "prenom": "Ines",
+      "classe": "2A",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e17",
+      "nom": "LEROY",
+      "prenom": "Hugo",
+      "classe": "2B",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e18",
+      "nom": "MOREAU",
+      "prenom": "Adam",
+      "classe": "2C",
+      "sexe": "M",
+      "tt": true,
+      "grades": {},
+      "labels": [
+       "PAP"
+      ]
+     },
+     {
+      "id": "e19",
+      "nom": "DUBOIS",
+      "prenom": "Lina",
+      "classe": "2A",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e20",
+      "nom": "ROBERT",
+      "prenom": "Noah",
+      "classe": "2B",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e21",
+      "nom": "PETIT",
+      "prenom": "Sami",
+      "classe": "2C",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e22",
+      "nom": "ÉTIENNE",
+      "prenom": "Sami",
+      "classe": "2A",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e23",
+      "nom": "SIMON",
+      "prenom": "Adam",
+      "classe": "2B",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e24",
+      "nom": "Ben Salah",
+      "prenom": "Ines",
+      "classe": "2C",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e25",
+      "nom": "MARTIN",
+      "prenom": "Yasmine",
+      "classe": "2A",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e26",
+      "nom": "BERNARD",
+      "prenom": "Adam",
+      "classe": "2B",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e27",
+      "nom": "SIMON",
+      "prenom": "Emma",
+      "classe": "2C",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e28",
+      "nom": "Ben Salah",
+      "prenom": "Omar",
+      "classe": "2A",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e29",
+      "nom": "BERNARD",
+      "prenom": "Yasmine",
+      "classe": "2B",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e30",
+      "nom": "BERNARD",
+      "prenom": "Ines",
+      "classe": "2C",
+      "sexe": "F",
+      "tt": true,
+      "grades": {}
+     },
+     {
+      "id": "e31",
+      "nom": "BERNARD",
+      "prenom": "Lina",
+      "classe": "2A",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e32",
+      "nom": "RICHARD",
+      "prenom": "Lea",
+      "classe": "2B",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e33",
+      "nom": "SIMON",
+      "prenom": "Adam",
+      "classe": "2C",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e34",
+      "nom": "ÉTIENNE",
+      "prenom": "Yasmine",
+      "classe": "2A",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e35",
+      "nom": "THOMAS",
+      "prenom": "Emma",
+      "classe": "2B",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e36",
+      "nom": "THOMAS",
+      "prenom": "Hugo",
+      "classe": "2C",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e37",
+      "nom": "RICHARD",
+      "prenom": "Ines",
+      "classe": "2A",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e38",
+      "nom": "MARTIN",
+      "prenom": "Yasmine",
+      "classe": "2B",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e39",
+      "nom": "DUBOIS",
+      "prenom": "Yasmine",
+      "classe": "2C",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e40",
+      "nom": "MOREAU",
+      "prenom": "Sami",
+      "classe": "2A",
+      "sexe": "M",
+      "tt": true,
+      "grades": {}
+     },
+     {
+      "id": "e41",
+      "nom": "MARTIN",
+      "prenom": "Adam",
+      "classe": "2B",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e42",
+      "nom": "RICHARD",
+      "prenom": "Lea",
+      "classe": "2C",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e43",
+      "nom": "LEROY",
+      "prenom": "Lea",
+      "classe": "2A",
+      "sexe": "F",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e44",
+      "nom": "THOMAS",
+      "prenom": "Sami",
+      "classe": "2B",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     },
+     {
+      "id": "e45",
+      "nom": "LEROY",
+      "prenom": "Emma",
+      "classe": "2C",
+      "sexe": "M",
+      "tt": false,
+      "grades": {}
+     }
+    ],
+    "exams": [
+     {
+      "id": "b1",
+      "name": "Mathématiques",
+      "date": "2027-01-12",
+      "time": "08:00",
+      "timeTT": "08:00",
+      "durStd": 120,
+      "durTT": 160,
+      "slots": {
+       "std": [],
+       "tt": []
+      },
+      "category": "BLANC",
+      "classes": [
+       "2A",
+       "2 b"
+      ]
+     },
+     {
+      "id": "b2",
+      "name": "Mathématiques",
+      "date": "2027-01-12",
+      "time": "10:30",
+      "timeTT": "10:30",
+      "durStd": 120,
+      "durTT": 160,
+      "slots": {
+       "std": [],
+       "tt": []
+      },
+      "category": "BLANC",
+      "classes": [
+       "2C"
+      ]
+     },
+     {
+      "id": "b3",
+      "name": "Français",
+      "date": "2027-01-13",
+      "time": "08:00",
+      "timeTT": "08:00",
+      "durStd": 240,
+      "durTT": 320,
+      "slots": {
+       "std": [],
+       "tt": []
+      },
+      "category": "BLANC",
+      "classes": []
+     },
+     {
+      "id": "b4",
+      "name": "Oral",
+      "date": "2027-01-13",
+      "time": "14:00",
+      "timeTT": "14:00",
+      "durStd": 60,
+      "durTT": 80,
+      "slots": {
+       "std": [
+        {
+         "start": "14:00",
+         "end": "15:00"
+        },
+        {
+         "start": "15:30",
+         "end": "16:00"
+        }
+       ],
+       "tt": []
+      },
+      "category": "BLANC",
+      "classes": [
+       "2A"
+      ],
+      "forcedRoom": "CDI"
+     }
+    ],
+    "distribution": {},
+    "planning": {},
+    "planningLocks": {},
+    "session": {
+     "label": "Blanc secondes",
+     "year": "2026-2027",
+     "examType": "MIXTE",
+     "status": "preparation"
+    },
+    "distributionLocks": {}
+   },
+   "inscriptions": [
+    "2027-01-12 480-600|-|-|2027-01-13 840-900,2027-01-13 930-960",
+    "2027-01-12 480-600|-|-|-",
+    "-|2027-01-12 630-750|-|-",
+    "2027-01-12 480-600|-|-|2027-01-13 840-900,2027-01-13 930-960",
+    "2027-01-12 480-600|-|-|-",
+    "-|2027-01-12 630-750|-|-",
+    "2027-01-12 480-640|-|-|2027-01-13 840-920",
+    "2027-01-12 480-600|-|-|-",
+    "-|2027-01-12 630-750|-|-",
+    "2027-01-12 480-600|-|-|2027-01-13 840-900,2027-01-13 930-960",
+    "2027-01-12 480-600|-|-|-",
+    "-|2027-01-12 630-750|-|-",
+    "2027-01-12 480-600|-|-|2027-01-13 840-900,2027-01-13 930-960",
+    "2027-01-12 480-640|-|-|-",
+    "-|2027-01-12 630-790|-|-",
+    "2027-01-12 480-600|-|-|2027-01-13 840-900,2027-01-13 930-960",
+    "2027-01-12 480-600|-|-|-",
+    "-|2027-01-12 630-790|-|-",
+    "2027-01-12 480-600|-|-|2027-01-13 840-900,2027-01-13 930-960",
+    "2027-01-12 480-600|-|-|-",
+    "-|2027-01-12 630-750|-|-",
+    "2027-01-12 480-600|-|-|2027-01-13 840-900,2027-01-13 930-960",
+    "2027-01-12 480-600|-|-|-",
+    "-|2027-01-12 630-750|-|-",
+    "2027-01-12 480-600|-|-|2027-01-13 840-900,2027-01-13 930-960",
+    "2027-01-12 480-600|-|-|-",
+    "-|2027-01-12 630-750|-|-",
+    "2027-01-12 480-600|-|-|2027-01-13 840-900,2027-01-13 930-960",
+    "2027-01-12 480-600|-|-|-",
+    "-|2027-01-12 630-790|-|-",
+    "2027-01-12 480-600|-|-|2027-01-13 840-900,2027-01-13 930-960",
+    "2027-01-12 480-600|-|-|-",
+    "-|2027-01-12 630-750|-|-",
+    "2027-01-12 480-600|-|-|2027-01-13 840-900,2027-01-13 930-960",
+    "2027-01-12 480-600|-|-|-",
+    "-|2027-01-12 630-750|-|-",
+    "2027-01-12 480-600|-|-|2027-01-13 840-900,2027-01-13 930-960",
+    "2027-01-12 480-600|-|-|-",
+    "-|2027-01-12 630-750|-|-",
+    "2027-01-12 480-640|-|-|2027-01-13 840-920",
+    "2027-01-12 480-600|-|-|-",
+    "-|2027-01-12 630-750|-|-",
+    "2027-01-12 480-600|-|-|2027-01-13 840-900,2027-01-13 930-960",
+    "2027-01-12 480-600|-|-|-",
+    "-|2027-01-12 630-750|-|-"
+   ],
+   "attendu": {
+    "distribution": {
+     "Salle 104": [
+      "e4",
+      "e28",
+      "e31",
+      "e10",
+      "e19",
+      "e13",
+      "e22",
+      "e34",
+      "e16",
+      "e43",
+      "e1",
+      "e25",
+      "e24",
+      "e39",
+      "e3",
+      "e45",
+      "e9",
+      "e21",
+      "e42",
+      "e33",
+      "e27",
+      "e36"
+     ],
+     "Salle 110": [
+      "e37",
+      "e11",
+      "e26",
+      "e2",
+      "e5",
+      "e29",
+      "e8",
+      "e17",
+      "e41"
+     ],
+     "Salle 112": [
+      "e38",
+      "e32",
+      "e20",
+      "e23",
+      "e35",
+      "e44",
+      "e7",
+      "e40",
+      "e14",
+      "e15",
+      "e6",
+      "e30",
+      "e18",
+      "e12"
+     ]
+    },
+    "nonPlaces": [],
+    "avertissements": [
+     "ÉTIENNE Hugo (2A) : pas de salle séparée disponible pour les aménagements du niveau , placé(e) avec sa classe.",
+     "MOREAU Sami (2A) : pas de salle séparée disponible pour les aménagements du niveau , placé(e) avec sa classe.",
+     "SIMON Omar (2B) : pas de salle séparée disponible pour les aménagements du niveau , placé(e) avec sa classe.",
+     "ben ali Emma (2C) : pas de salle séparée disponible pour les aménagements du niveau , placé(e) avec sa classe.",
+     "ben ali Ines (2C) : pas de salle séparée disponible pour les aménagements du niveau , placé(e) avec sa classe.",
+     "BERNARD Ines (2C) : pas de salle séparée disponible pour les aménagements du niveau , placé(e) avec sa classe.",
+     "MOREAU Adam (2C) : pas de salle séparée disponible pour les aménagements du niveau , placé(e) avec sa classe.",
+     "THOMAS Ines (2C) : pas de salle séparée disponible pour les aménagements du niveau , placé(e) avec sa classe."
+    ],
+    "deplaces": 45,
+    "niveaux": [
+     {
+      "niveau": null,
+      "candidats": 45,
+      "amenages": 8,
+      "salleSeparee": true,
+      "salles": [
+       "Salle 100",
+       "Salle 104",
+       "Salle 106",
+       "Salle 110",
+       "Salle 112"
+      ],
+      "places": 58
+     }
+    ]
+   }
+  }
+ ]
+}

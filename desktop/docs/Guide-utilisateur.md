@@ -1,4 +1,4 @@
-# EXAMENVH – Guide d'utilisation (lots 1 et 2)
+# EXAMENVH – Guide d'utilisation (lots 1 à 3)
 
 ## Installer
 
@@ -50,6 +50,40 @@ EFFACER. Une sauvegarde est faite avant chacune de ces opérations.
   les attribuer ou les retirer. TTEMPS ne se supprime pas. Les cases MEF filtrent les élèves affichés.
 - **Spécialités Tle** : pour chaque épreuve de spécialité du bac, la matière passée par chaque élève ; **Auto S1/S2** et
   **Exporter CSV**.
+
+## Épreuves et horaires
+
+Un onglet par examen : **Terminale – bac**, **3e – DNB**, **Première – EAF**, **Examens blancs** (et **Autres épreuves**
+s'il y en a). Le nombre entre parenthèses est le nombre d'épreuves.
+
+- **Modèle** (bac, DNB, EAF) : choisissez le premier jour d'épreuves puis **Appliquer le modèle**. Les épreuves de cet
+  examen sont remplacées (après confirmation, en indiquant les surveillances déjà affectées qui seront retirées) ; les
+  autres examens ne changent pas. Tout reste modifiable.
+- **Ajouter une épreuve**, **Dupliquer** (même épreuve pour un autre horaire ou d'autres classes), **Supprimer l'épreuve**.
+- Dans le tableau : nom, date (double-clic pour le calendrier), heure, heure tiers-temps (elle suit l'heure tant qu'elles
+  sont identiques), durée (la durée tiers-temps est recalculée : + un tiers), durée TT, spécialité (onglet bac :
+  « Spécialité 1 / 2 de l'élève »), **Classes**, discipline, salle imposée, surveillance automatique.
+- **Classes** : laissez vide pour la règle automatique (tout le niveau de l'examen) ; cochez des classes pour limiter
+  l'épreuve à ces classes ou l'ouvrir à d'autres (examens blancs, Seconde comprise ; une classe absente peut être
+  ajoutée). Le nombre d'élèves concernés s'affiche sous le bouton.
+- Les alertes en bas signalent : date ou heure manquante, durée TT trop courte, examen blanc sans classe, philosophie
+  hors samedi, épreuves qui se chevauchent (y compris pour les tiers-temps).
+- **Enregistrer** : les surveillances déjà affectées suivent leurs épreuves.
+
+## Répartition dans les salles
+
+- **Salles par niveau** : cochez les salles de la 3e, de la Première et de la Terminale, et les salles aménagées. Le
+  seuil indique à partir de combien d'élèves à aménagements (PAP, tiers-temps, ordinateur…) d'un niveau ils composent à
+  part. Le bilan par niveau signale les places insuffisantes. Chaque modification est enregistrée aussitôt.
+- **Répartition automatique** : un bilan (candidats par niveau, placés, changements de salle, non placés avec la raison et
+  les solutions, points à vérifier) est présenté avant d'appliquer. Les niveaux ne sont jamais mélangés au même moment,
+  y compris avec les autres sessions (DNB, bac et EAF la même semaine) ; la capacité est respectée à chaque instant ;
+  les salles spéciales ne sont pas utilisées ; les élèves verrouillés gardent leur salle.
+- **Ajustements** : glissez un élève d'une salle à l'autre ou vers « Attente répartition », ou choisissez-le puis
+  **Déplacer vers**. Si la salle accueille un autre niveau, une confirmation est demandée. Une salle trop remplie
+  apparaît en rouge.
+- Onglets par niveau, filtre par spécialité, **Réinitialiser** (tous les élèves en attente) et verrou
+  **Répartition figée / Mode édition**.
 
 ## Importer des listes
 

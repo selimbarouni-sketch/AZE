@@ -60,6 +60,7 @@ public abstract partial class ListeViewModel : PageViewModel
         if (Valider() is { } err) { Erreur(err); return; }
         try
         {
+            AvantEnregistrement();
             var n = Db.ChangeTracker.HasChanges();
             Db.SaveChanges();
             Modifie = false;
@@ -69,6 +70,7 @@ public abstract partial class ListeViewModel : PageViewModel
         catch (Exception ex) { Erreur("Enregistrement impossible : " + (ex.InnerException?.Message ?? ex.Message)); }
     }
 
+    protected virtual void AvantEnregistrement() { }
     protected virtual void ApresEnregistrement() { }
 
     [RelayCommand]

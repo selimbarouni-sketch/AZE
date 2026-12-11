@@ -26,6 +26,16 @@ public static partial class Texte
     /// <summary>Majuscules comme JavaScript toUpperCase (invariant).</summary>
     public static string Upper(string s) => s.ToUpperInvariant();
 
+    private static readonly CultureInfo Fr = CultureInfo.GetCultureInfo("fr-FR");
+
+    /// <summary>Date du site (frDate) : « lun. 14/06/2027 ».</summary>
+    public static string FrDate(string? iso)
+    {
+        if (string.IsNullOrEmpty(iso)) return "";
+        if (!DateTime.TryParseExact(iso, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)) return iso;
+        return $"{Fr.DateTimeFormat.GetAbbreviatedDayName(d.DayOfWeek)} {d:dd/MM/yyyy}";
+    }
+
     [GeneratedRegex("[^a-z0-9]+")] private static partial Regex NonAlnum();
 }
 

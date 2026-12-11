@@ -31,6 +31,8 @@ public partial class MainViewModel : ObservableObject
             new SallesViewModel(),
             new AmenagementsViewModel(),
             new SpecialitesViewModel(),
+            new EpreuvesViewModel(),
+            new RepartitionViewModel(),
             new ImportViewModel(),
             new RepriseViewModel(this),
             new SauvegardesViewModel(),

@@ -25,6 +25,8 @@
         <DataTemplate DataType="{x:Type vm:SpecialitesViewModel}"><v:SpecialitesView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:ImportViewModel}"><v:ImportView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:RepriseViewModel}"><v:RepriseView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:EpreuvesViewModel}"><v:EpreuvesView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:RepartitionViewModel}"><v:RepartitionView /></DataTemplate>
     </Window.Resources>
 
     <DockPanel>

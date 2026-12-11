@@ -151,7 +151,7 @@ if (Get-ChildItem "$racineExamen\Sauvegardes" -Filter '*Ouverture.db') { Ok "Sau
 # 3. Parcours des écrans
 $menuList = Trouver $fenetre 'Menu'
 $items = $menuList.FindAll($TS::Children, [System.Windows.Automation.Condition]::TrueCondition)
-$noms = @('accueil','etablissement','sessions','eleves','enseignants','salles','amenagements','specialites','import','reprise','sauvegardes','versions','journal','mises-a-jour')
+$noms = @('accueil','etablissement','sessions','eleves','enseignants','salles','amenagements','specialites','epreuves','repartition','import','reprise','sauvegardes','versions','journal','mises-a-jour')
 function Ecran($nom) {
     $i = [array]::IndexOf($noms, $nom)
     $items[$i].GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
@@ -252,6 +252,31 @@ try {
     Ok "Session créée"
 } catch { Ko "Sessions : $_" }
 
+# 5 ter. Lot 3 : épreuves (examen blanc par classes) et répartition automatique
+try {
+    Ecran 'epreuves'
+    Contient $fenetre '2 épreuve(s) dans la session*' | Out-Null
+    $onglet = Trouver $fenetre 'Examens blancs' 20 ([System.Windows.Automation.ControlType]::ListItem)
+    $onglet.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    Cliquer $fenetre 'Ajouter une épreuve'
+    Contient $fenetre '*aucune classe choisie, personne ne compose*' | Out-Null
+    Capture $fenetre '28b-epreuves-blanc'
+    Cliquer $fenetre 'Enregistrer'
+    Contient $fenetre '3 épreuve(s) dans la session*' | Out-Null
+    Ok "Épreuve d'examen blanc ajoutée (alerte « aucune classe » affichée)"
+} catch { Ko "Épreuves : $_" }
+
+try {
+    Ecran 'repartition'
+    Capture $fenetre '28c-repartition-avant'
+    Cliquer $fenetre 'Répartition automatique'
+    Repondre 'OK'
+    Contient $fenetre 'Répartition appliquée : 3 candidat(s) placé(s)*' | Out-Null
+    Contient $fenetre '3 élève(s) placé(s) sur 3*' | Out-Null
+    Capture $fenetre '28d-repartition-apres'
+    Ok "Répartition automatique (3 candidats placés)"
+} catch { Ko "Répartition : $_" }
+
 try {
     $export = Join-Path $Sortie 'export-essai.json'
     Ecran 'reprise'
@@ -259,7 +284,7 @@ try {
     DialogueFichier $export
     Start-Sleep 1
     $j = Get-Content $export -Raw -Encoding utf8 | ConvertFrom-Json
-    if ($j.config.schoolName -eq 'LFI Victor Hugo' -and $j.schemaVersion -eq 5 -and $j.teachers.Count -eq 2 -and $j.rooms.Count -eq 5) { Ok "Export au format du site relisible" } else { Ko "Export incomplet" }
+    if ($j.config.schoolName -eq 'LFI Victor Hugo' -and $j.schemaVersion -eq 5 -and $j.teachers.Count -eq 2 -and $j.rooms.Count -eq 5 -and $j.exams.Count -eq 3 -and $j.distribution.B12.Count -eq 3) { Ok "Export au format du site relisible (épreuves et répartition comprises)" } else { Ko "Export incomplet" }
 } catch { Ko "Export : $_" }
 
 # 6. Modification non sauvegardée puis fermeture : sauvegarde « Fermeture »
