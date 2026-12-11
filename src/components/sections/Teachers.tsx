@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import { DB, Teacher } from '../../types';
 import { GraduationCap, Lock, Unlock, Plus, Trash2, Edit2, AlertCircle, Upload, FileSpreadsheet, Clock, X, Calendar } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import { UnavailabilityInput } from '../pilotage/UnavailabilityInput';
 import * as XLSX from 'xlsx';
 
 interface SectionProps {
@@ -203,6 +204,7 @@ export function Teachers({ db, updateDb }: SectionProps) {
                 <th className="py-4 px-6 text-[10px] font-bold text-slate-400 uppercase tracking-widest text-center w-32">Refus HSE</th>
                 <th className="py-4 px-6 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Dispo. (Plages Horaires)</th>
                 <th className="py-4 px-6 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Discipline</th>
+                <th className="py-4 px-6 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Indisponibilités de surveillance</th>
                 {!isLocked && <th className="py-4 px-6 text-[10px] font-bold text-slate-400 uppercase tracking-widest text-center w-16">Actions</th>}
               </tr>
             </thead>
@@ -325,6 +327,10 @@ export function Teachers({ db, updateDb }: SectionProps) {
                       onChange={(e) => updateTeacher(teacher.id, 'matiere', e.target.value)}
                       className="bg-indigo-50 text-indigo-700 px-3 py-1 rounded-xl text-xs font-black border-none focus:ring-2 focus:ring-indigo-500 transition-all text-center min-w-[100px]"
                     />
+                  </td>
+                  <td className="py-4 px-6">
+                    <UnavailabilityInput teacher={teacher} disabled={isLocked}
+                      onSave={patch => updateDb(prev => ({ ...prev, teachers: prev.teachers.map(t => t.id === teacher.id ? { ...t, ...patch } : t) }))} />
                   </td>
                   {!isLocked && (
                     <td className="py-4 px-6 text-center">

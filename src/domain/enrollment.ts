@@ -53,6 +53,13 @@ export const isPap = (s: Student) => (s.labels || []).includes('PAP');
 
 export const studentType = (s: Student): SlotType => (isTT(s) ? 'tt' : 'std');
 
+/** Nom de classe normalisé pour les comparaisons (« 2 a » = « 2A »). */
+export const normClasse = (c?: string): string => (c || '').toUpperCase().replace(/\s+/g, '').trim();
+
+/** Classes présentes parmi les élèves, triées. */
+export const classesOf = (students: Student[]): string[] =>
+  [...new Set(students.map(s => (s.classe || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr', { numeric: true }));
+
 /** L'élève passe-t-il cette épreuve ? */
 export function takesExam(student: Student, exam: Exam): boolean {
   if (exam.id && student.dispenses?.includes(exam.id)) return false;
@@ -61,11 +68,19 @@ export function takesExam(student: Student, exam: Exam): boolean {
   }
   const level = getLevelRank(student.classe);
   const cat = (exam.category || '').toUpperCase();
-  if (level === 10 && cat !== 'DNB') return false;
-  if (level === 20 && cat !== 'EAF') return false;
-  if (level === 30 && cat !== 'BAC') return false;
-  // Niveaux sans examen (2nde, collège hors 3e) : aucune épreuve
-  if (level !== 10 && level !== 20 && level !== 30) return false;
+  const classes = (exam.classes || []).map(normClasse).filter(Boolean);
+  if (classes.length > 0) {
+    // Classes choisies explicitement (examens blancs, épreuve propre à certaines classes) : tout niveau accepté
+    if (!classes.includes(normClasse(student.classe))) return false;
+  } else {
+    // Examen blanc sans classe choisie : personne ne compose
+    if (cat === 'BLANC') return false;
+    if (level === 10 && cat !== 'DNB') return false;
+    if (level === 20 && cat !== 'EAF') return false;
+    if (level === 30 && cat !== 'BAC') return false;
+    // Niveaux sans examen (2nde, collège hors 3e) : aucune épreuve
+    if (level !== 10 && level !== 20 && level !== 30) return false;
+  }
   // La dictée DNB ne figure pas sur les convocations (règle historique)
   // (épreuve distincte nommée « Dictée » ; une partie de français « dont dictée » est bien convoquée)
   if (cat === 'DNB' && /^dict[ée]e\b/i.test(exam.name.trim())) return false;

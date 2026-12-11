@@ -1,8 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import * as XLSX from 'xlsx';
-import { Upload, Download, CheckCircle2 } from 'lucide-react';
+import { Upload, Download, CheckCircle2, FileUp } from 'lucide-react';
 import { PageProps, Page, Card, Badge, Button, Field, DataTable, inputCls } from './ui';
-import { Entity, Mapping, applyImportPlan, autoMap, buildImportPlan, detectHeaderRow, fieldsFor, parseCsv, ImportRow, templateFor, frDateShort } from '../../domain/imports';
+import { Entity, Mapping, applyImportPlan, autoMap, buildImportPlan, detectHeaderRow, fieldsFor, parseCsv, ImportPlan, ImportRow, templateFor, frDateShort } from '../../domain/imports';
 import { Niveau, NIVEAU_LABELS, levelOf } from '../../domain/enrollment';
 import { DEFAULT_STAGE } from '../../domain/oralDuties';
 import { can, withAudit } from '../../domain/store';
@@ -10,11 +10,12 @@ import { exportXlsx } from '../../lib/reports';
 import { DB } from '../../types';
 
 /** Onglets d'import : un par niveau (jamais mélangés), les professeurs, la liste de l'oral de stage. */
-type Target = '3e' | '1re' | 'Tle' | 'enseignants' | 'stage';
+type Target = '3e' | '1re' | 'Tle' | 'autres' | 'enseignants' | 'stage';
 const TARGETS: { id: Target; label: string; hint: string }[] = [
   { id: '3e', label: 'Élèves de 3e (DNB)', hint: 'Nom, Prénom, Né(e) le, Classe, PAP (oui/non).' },
   { id: '1re', label: 'Élèves de Première (EAF)', hint: 'Nom, Prénom, Né(e) le, Classe, PAP (oui/non).' },
   { id: 'Tle', label: 'Élèves de Terminale (bac)', hint: 'Nom, Prénom, Né(e) le, Classe, PAP (oui/non), Spécialité 1, Spécialité 2.' },
+  { id: 'autres', label: 'Autres classes (examens blancs)', hint: 'Nom, Prénom, Né(e) le, Classe, PAP (oui/non). Classes hors 3e, Première et Terminale (ex. Seconde, 4e) qui passent des examens blancs.' },
   { id: 'enseignants', label: 'Professeurs', hint: 'Civilité, Nom, Prénom, Discipline, Indisponibilités de surveillance (« lundi matin ; 19/05/2026 14:00-17:00 »).' },
   { id: 'stage', label: 'Oral de stage (3e)', hint: 'Nom, Prénom, Classe (3e uniquement), Intitulé du stage.' },
 ];
@@ -50,7 +51,21 @@ async function readFile(file: File): Promise<unknown[][]> {
 
 /** Enregistrements comparés : pour les élèves, uniquement ceux du niveau importé (jamais d'homonyme d'un autre niveau). */
 const existingFor = (db: DB, t: Target) =>
-  t === 'enseignants' ? db.teachers : t === 'stage' ? (db.orals?.stage?.candidates || []) : db.students.filter(s => levelOf(s.classe) === t);
+  t === 'enseignants' ? db.teachers : t === 'stage' ? (db.orals?.stage?.candidates || [])
+    : t === 'autres' ? db.students.filter(s => levelOf(s.classe) === null)
+    : db.students.filter(s => levelOf(s.classe) === t);
+
+/** « Autres classes » : les classes de 3e, Première et Terminale restent dans leur propre import. */
+function rejectExamLevels(plan: ImportPlan): ImportPlan {
+  const rows = plan.rows.map(r => {
+    const l = r.record.classe ? levelOf(String(r.record.classe)) : null;
+    if (!l || r.status === 'erreur') return r;
+    return { ...r, status: 'erreur' as const, changes: [], errors: [...r.errors, `La classe « ${r.record.classe} » est une classe de ${NIVEAU_LABELS[l]} : importez-la dans l'onglet de ce niveau`] };
+  });
+  const counts = { nouveau: 0, identique: 0, mise_a_jour: 0, erreur: 0, doublon: 0 };
+  rows.forEach(r => counts[r.status]++);
+  return { ...plan, rows, counts };
+}
 
 export function ImportWizard({ db, updateDb }: PageProps) {
   const [target, setTarget] = useState<Target>(() => {
@@ -73,9 +88,13 @@ export function ImportWizard({ db, updateDb }: PageProps) {
   const [filter, setFilter] = useState<ImportRow['status'] | ''>('');
 
   const existing = existingFor(db, target);
-  const fields = fieldsFor(entity, niveau);
+  const fields = fieldsFor(entity, niveau).filter(f => target !== 'autres' || !f.tleOnly);
   const headers = rows[headerRow] || [];
-  const plan = useMemo(() => rows.length ? buildImportPlan(entity, rows.slice(headerRow + 1), mapping, existing as any, db.exams, headerRow + 2, niveau) : null, [rows, headerRow, mapping, entity, existing, db.exams, niveau]);
+  const plan = useMemo(() => {
+    if (!rows.length) return null;
+    const p = buildImportPlan(entity, rows.slice(headerRow + 1), mapping, existing as any, db.exams, headerRow + 2, niveau);
+    return target === 'autres' ? rejectExamLevels(p) : p;
+  }, [rows, headerRow, mapping, entity, existing, db.exams, niveau, target]);
 
   const onFile = async (f?: File) => {
     setError(''); setDone('');
@@ -123,7 +142,8 @@ export function ImportWizard({ db, updateDb }: PageProps) {
   const locked = entity !== 'enseignants' && db.session?.status === 'archive';
   const counts = { '3e': 0, '1re': 0, Tle: 0 } as Record<Niveau, number>;
   db.students.forEach(s => { const l = levelOf(s.classe); if (l) counts[l]++; });
-  const countOf = (t: Target) => (t === 'enseignants' ? db.teachers.length : t === 'stage' ? (db.orals?.stage?.candidates.length || 0) : counts[t]);
+  const countOf = (t: Target) => (t === 'enseignants' ? db.teachers.length : t === 'stage' ? (db.orals?.stage?.candidates.length || 0)
+    : t === 'autres' ? db.students.filter(s => levelOf(s.classe) === null).length : counts[t]);
 
   const describe = (r: ImportRow) => {
     const rec = r.record;
@@ -133,7 +153,7 @@ export function ImportWizard({ db, updateDb }: PageProps) {
   };
 
   return (
-    <Page title="Import des élèves et des professeurs" subtitle="Un import par niveau (3e, Première, Terminale) : les niveaux ne sont jamais mélangés. CSV ou Excel, avec aperçu, correspondance des colonnes et contrôle des doublons avant toute modification. Les salles se créent à la main (menu Salles)." icon={Upload}>
+    <Page title="Import des élèves et des professeurs" subtitle="Un import par niveau (3e, Première, Terminale, et autres classes pour les examens blancs) : les niveaux ne sont jamais mélangés. CSV ou Excel, avec aperçu, correspondance des colonnes et contrôle des doublons avant toute modification. Les salles se créent à la main (menu Salles)." icon={Upload}>
       <Card title="1. Que voulez-vous importer ?">
         <div className="flex flex-wrap gap-2 items-center">
           {TARGETS.map(t => (
@@ -152,7 +172,15 @@ export function ImportWizard({ db, updateDb }: PageProps) {
       <Card title="2. Fichier">
         {!can(db.uiState.currentRole, 'modifier') || locked
           ? <p className="text-sm text-rose-700">{locked ? 'Session archivée : import impossible.' : 'Votre rôle ne permet pas d\'importer.'}</p>
-          : <input type="file" accept=".csv,.txt,.xlsx,.xls,.ods" onChange={e => { onFile(e.target.files?.[0]); e.target.value = ''; }} className="text-sm" aria-label="Choisir un fichier" />}
+          : (
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold bg-indigo-600 text-white hover:bg-indigo-700 cursor-pointer focus-within:ring-2 focus-within:ring-indigo-400">
+                <FileUp size={16} />Importer un fichier
+                <input type="file" accept=".csv,.txt,.xlsx,.xls,.ods" onChange={e => { onFile(e.target.files?.[0]); e.target.value = ''; }} className="sr-only" aria-label="Importer un fichier" />
+              </label>
+              <span className="text-sm text-slate-600">{fileName ? <>Fichier : <strong>{fileName}</strong></> : 'Aucun fichier choisi (CSV ou Excel, 10 Mo maximum)'}</span>
+            </div>
+          )}
         {error && <p role="alert" className="mt-3 text-sm text-rose-700 font-semibold">{error}</p>}
         {done && <p className="mt-3 text-sm text-emerald-700 font-semibold flex items-center gap-2"><CheckCircle2 size={16} />Import terminé : {done}</p>}
       </Card>

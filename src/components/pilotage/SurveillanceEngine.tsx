@@ -7,6 +7,7 @@ import { fmtMin } from '../../domain/enrollment';
 import { can, isFrozen, isReadOnly, withAudit } from '../../domain/store';
 import { exportXlsx, pdfTable } from '../../lib/reports';
 import { Teacher } from '../../types';
+import { UnavailabilityInput } from './UnavailabilityInput';
 
 export function SurveillanceEngine({ db, updateDb }: PageProps) {
   const role = db.uiState.currentRole;
@@ -14,6 +15,7 @@ export function SurveillanceEngine({ db, updateDb }: PageProps) {
   const needs = useMemo(() => buildNeeds(ctx, ctx), [ctx]);
   const current = useMemo(() => buildReport(ctx, db.planning, needs), [ctx, db.planning, needs]);
   const [proposal, setProposal] = useState<SurveillanceResult | null>(null);
+  const [unavFilter, setUnavFilter] = useState('');
   const [unav, setUnav] = useState({ teacher: '', date: '', start: '08:00', end: '12:00', motif: '', weekday: '' });
   const report = proposal?.report || current;
   const readOnly = isReadOnly(db.session) || !can(role, 'generer');
@@ -181,7 +183,31 @@ export function SurveillanceEngine({ db, updateDb }: PageProps) {
           ]} />
       </Card>
 
-      <Card title="Indisponibilités ponctuelles">
+      <Card title="Indisponibilités de surveillance">
+        <p className="text-sm text-slate-600 mb-3">Même format que l'import des professeurs, plages séparées par « ; » : <code className="text-xs bg-slate-100 px-1 rounded">lundi matin ; mardi 14:00-17:00 ; 19/05/2026 14:00-17:00 ; 20/05/2026</code> (jour seul = journée entière ; matin = 07:00-12:30, après-midi = 12:30-19:00). Enregistrement à la sortie du champ ou avec Entrée.</p>
+        <input aria-label="Filtrer les enseignants" className={inputCls + ' max-w-xs mb-3'} placeholder="Rechercher un enseignant…" value={unavFilter} onChange={e => setUnavFilter(e.target.value)} />
+        <div className="overflow-x-auto max-h-[28rem] overflow-y-auto">
+          <table className="w-full text-sm">
+            <thead className="text-left text-xs uppercase tracking-wide text-slate-500 bg-slate-50 sticky top-0">
+              <tr><th className="px-2 py-2">Enseignant</th><th className="px-2 py-2">Discipline</th><th className="px-2 py-2 w-[55%]">Indisponibilités</th></tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {[...db.teachers].sort((a, b) => teacherName(a).localeCompare(teacherName(b)))
+                .filter(t => !unavFilter.trim() || `${teacherName(t)} ${t.matiere}`.toLowerCase().includes(unavFilter.trim().toLowerCase()))
+                .map(t => (
+                  <tr key={t.id}>
+                    <td className="px-2 py-2 font-semibold whitespace-nowrap">{teacherName(t)}</td>
+                    <td className="px-2 py-2 text-slate-600">{t.matiere}</td>
+                    <td className="px-2 py-2"><UnavailabilityInput teacher={t} disabled={readOnly} onSave={patch => { updateTeacher(t.id, patch); updateDb(prev => withAudit(prev, 'Indisponibilités modifiées', teacherName(t))); }} /></td>
+                  </tr>
+                ))}
+              {db.teachers.length === 0 && <tr><td colSpan={3} className="px-2 py-3 text-slate-500">Aucun enseignant : importez d'abord les professeurs.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+
+      <Card title="Ajout rapide d'une indisponibilité (avec motif)">
         <div className="grid sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
           <Field label="Enseignant"><select className={inputCls} value={unav.teacher} onChange={e => setUnav({ ...unav, teacher: e.target.value })}><option value="">Choisir…</option>{[...db.teachers].sort((a, b) => teacherName(a).localeCompare(teacherName(b))).map(t => <option key={t.id} value={String(t.id)}>{teacherName(t)}</option>)}</select></Field>
           <Field label="Date (ou jour récurrent)">

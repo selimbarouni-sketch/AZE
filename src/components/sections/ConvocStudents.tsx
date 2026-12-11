@@ -5,6 +5,7 @@ import React, { useState } from 'react';
 import { DB } from '../../types';
 import { markGenerated } from '../../lib/reports';
 import { convocationsEleves } from '../../lib/officialDocs';
+import { takesExam } from '../../domain/enrollment';
 import { Mail, FileText, Printer, AlertTriangle, ClipboardCheck } from 'lucide-react';
 import { cn, getComputedSlots, getLevelRank, shuffleArray, DEFAULT_STUDENT_INFO, renderRichText } from '../../lib/utils';
 import { jsPDF } from 'jspdf';
@@ -224,26 +225,10 @@ export function ConvocStudents({ db, updateDb, go }: SectionProps) {
         finalRooms.forEach((roomName) => {
             const room = db.rooms.find(r => r.nom === roomName) || { nom: roomName, isTT: false, nbSurv: db.config.nbSurv, isAmen: false };
             
-            let examStudents = [];
-            if (exam.forcedRoom) {
-                const targetLevel = exam.category === 'DNB' ? 10 : exam.category === 'EAF' ? 20 : exam.category === 'BAC' ? 30 : -1;
-                examStudents = db.students.filter(s => getLevelRank(s.classe) === targetLevel);
-            } else {
-                examStudents = (db.distribution[roomName] || []).filter(s => {
-                    const studentLevel = getLevelRank(s.classe);
-                    if (studentLevel === 10 && exam.category !== 'DNB') return false;
-                    if (studentLevel === 20 && exam.category !== 'EAF') return false;
-                    if (studentLevel === 30 && exam.category !== 'BAC') return false;
-                    
-                    if (studentLevel === 30 && exam.specialty) {
-                        const s1 = (s.specialty1 || "").toUpperCase().trim();
-                        const s2 = (s.specialty2 || "").toUpperCase().trim();
-                        const exSpec = exam.specialty.toUpperCase().trim();
-                        if (exSpec && exSpec !== s1 && exSpec !== s2) return false;
-                    }
-                    return true;
-                });
-            }
+            // Mêmes règles d'inscription que partout ailleurs (niveau, classes choisies, spécialités, dispenses)
+            const examStudents = exam.forcedRoom
+                ? db.students.filter(s => takesExam(s, exam))
+                : (db.distribution[roomName] || []).filter(s => takesExam(s, exam));
 
             if (examStudents.length === 0) return;
 
