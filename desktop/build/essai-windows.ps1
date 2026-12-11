@@ -57,6 +57,11 @@ public static class Fenetres {
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+    [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+    public static string Titre(IntPtr h) { var sb = new StringBuilder(256); GetWindowText(h, sb, 256); return sb.ToString(); }
+    // WM_COMMAND avec l'identifiant du bouton : équivalent d'un clic, quelle que soit la langue de Windows
+    public static void Commande(IntPtr h, int id) { PostMessage(h, 0x0111, (IntPtr)id, IntPtr.Zero); }
     public static List<IntPtr> Dialogues() {
         var l = new List<IntPtr>();
         EnumWindows((h, _) => { var sb = new StringBuilder(64); GetClassName(h, sb, 64); if (IsWindowVisible(h) && sb.ToString() == "#32770") l.Add(h); return true; }, IntPtr.Zero);
@@ -71,17 +76,14 @@ function Repondre($nom) {
         (New-Object System.Windows.Automation.PropertyCondition($AE::NameProperty, $nom)),
         (New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)))
     for ($i = 0; $i -lt 60; $i++) {
-        # Boîtes de message Windows (#32770) : bouton par identifiant, indépendant de la langue de Windows
+        # Boîtes de message Windows (#32770) de l'application (titre EXAMENVH ou titre de l'action)
         foreach ($h in [Fenetres]::Dialogues()) {
-            try {
-                $d = $AE::FromHandle($h)
-                $b = $null
-                if ($idsBoutons.ContainsKey($nom)) {
-                    $b = $d.FindFirst($TS::Descendants, (New-Object System.Windows.Automation.PropertyCondition($AE::AutomationIdProperty, $idsBoutons[$nom])))
-                }
-                if (-not $b) { $b = $d.FindFirst($TS::Descendants, $cb) }
-                if ($b) { $b.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep -Milliseconds 500; return }
-            } catch { }
+            $t = [Fenetres]::Titre($h)
+            if ($idsBoutons.ContainsKey($nom) -and $t -notmatch '^(Ouvrir|Open|Enregistrer|Save)') {
+                [Fenetres]::Commande($h, [int]$idsBoutons[$nom])
+                Start-Sleep -Milliseconds 700
+                return
+            }
         }
         # Fenêtres WPF (saisie de confirmation…)
         foreach ($w in $AE::RootElement.FindAll($TS::Children, [System.Windows.Automation.Condition]::TrueCondition)) {
@@ -91,7 +93,7 @@ function Repondre($nom) {
         Start-Sleep -Milliseconds 250
     }
     $vues = ($AE::RootElement.FindAll($TS::Children, [System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object { "« $($_.Current.Name) » ($($_.Current.ClassName))" }) -join ', '
-    throw "Bouton de dialogue introuvable : $nom (fenêtres : $vues ; boîtes Windows : $([Fenetres]::Dialogues().Count))"
+    throw "Bouton de dialogue introuvable : $nom (fenêtres : $vues ; boîtes Windows : $(([Fenetres]::Dialogues() | ForEach-Object { [Fenetres]::Titre($_) }) -join ' | '))"
 }
 # Boîte « Ouvrir » / « Enregistrer sous » de Windows : saisir le chemin puis Entrée
 function DialogueFichier($chemin) {
