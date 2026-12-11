@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ExamenVH.App/ExamenVH.App.csproj" />
+    <Project Path="src/ExamenVH.Core/ExamenVH.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ExamenVH.Core.Tests/ExamenVH.Core.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,43 @@
+<UserControl x:Class="ExamenVH.App.Views.VersionsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:ExamenVH.App">
+    <UserControl.Resources>
+        <local:BytesToImageConverter x:Key="Img" />
+        <local:NullToVisibilityConverter x:Key="Vis" />
+        <local:NullToVisibilityConverter x:Key="VisInv" Inverse="True" />
+    </UserControl.Resources>
+    <DockPanel MaxWidth="1100" HorizontalAlignment="Stretch">
+        <StackPanel DockPanel.Dock="Top">
+            <TextBlock Text="Versions" Style="{StaticResource TitrePage}" />
+            <TextBlock Style="{StaticResource SousTitre}" Text="Une version est une photographie complète des données, à créer avant une étape importante (publication des convocations, nouvelle répartition). Restaurer une version conserve toujours l'état actuel." />
+        </StackPanel>
+        <Border DockPanel.Dock="Top" Padding="12,8" Margin="0,0,0,16" CornerRadius="6" Background="#EAF1FB"
+                Visibility="{Binding Message, Converter={StaticResource Vis}}">
+            <TextBlock Text="{Binding Message}" TextWrapping="Wrap">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding MessageErreur}" Value="True">
+                                <Setter Property="Foreground" Value="{StaticResource Alerte}" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+        </Border>
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,12">
+            <TextBox Text="{Binding Libelle, UpdateSourceTrigger=PropertyChanged}" Width="320" Margin="0,0,8,0" AutomationProperties.Name="Nom de la nouvelle version" />
+            <Button Content="Créer une version" Command="{Binding CreerCommand}" Style="{StaticResource BoutonPrincipal}" />
+            <Button Content="Restaurer la sélection" Command="{Binding RestaurerCommand}" Style="{StaticResource Bouton}" />
+            <Button Content="Supprimer" Command="{Binding SupprimerCommand}" Style="{StaticResource Bouton}" />
+        </StackPanel>
+        <DataGrid ItemsSource="{Binding Versions}" SelectedItem="{Binding Selection}" AutoGenerateColumns="False" IsReadOnly="True"
+                  SelectionMode="Single" HeadersVisibility="Column" MinHeight="300" AutomationProperties.Name="Liste des versions">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Date" Binding="{Binding CreeLe, StringFormat=dd/MM/yyyy HH:mm}" Width="170" />
+                <DataGridTextColumn Header="Nom" Binding="{Binding Libelle}" Width="*" />
+            </DataGrid.Columns>
+        </DataGrid>
+    </DockPanel>
+</UserControl>

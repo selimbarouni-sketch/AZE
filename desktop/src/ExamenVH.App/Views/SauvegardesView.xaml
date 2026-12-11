@@ -1,0 +1,70 @@
+<UserControl x:Class="ExamenVH.App.Views.SauvegardesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:ExamenVH.App">
+    <UserControl.Resources>
+        <local:BytesToImageConverter x:Key="Img" />
+        <local:NullToVisibilityConverter x:Key="Vis" />
+        <local:NullToVisibilityConverter x:Key="VisInv" Inverse="True" />
+    </UserControl.Resources>
+    <DockPanel MaxWidth="1100" HorizontalAlignment="Stretch">
+        <StackPanel DockPanel.Dock="Top">
+            <TextBlock Text="Sauvegardes" Style="{StaticResource TitrePage}" />
+            <TextBlock Style="{StaticResource SousTitre}" Text="EXAMENVH sauvegarde automatiquement vos données deux minutes après chaque modification (au plus tard toutes les 15 minutes), à l'ouverture et à la fermeture. Copiez-les régulièrement sur une clé USB ou un disque externe : sans copie hors du PC, une panne du disque ferait tout perdre." />
+        </StackPanel>
+        <Border DockPanel.Dock="Top" Padding="12,8" Margin="0,0,0,16" CornerRadius="6" Background="#EAF1FB"
+                Visibility="{Binding Message, Converter={StaticResource Vis}}">
+            <TextBlock Text="{Binding Message}" TextWrapping="Wrap">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding MessageErreur}" Value="True">
+                                <Setter Property="Foreground" Value="{StaticResource Alerte}" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+        </Border>
+        <StackPanel DockPanel.Dock="Top">
+            <WrapPanel Margin="0,0,0,12">
+                <Button Content="Sauvegarder maintenant" Command="{Binding SauvegarderCommand}" Style="{StaticResource BoutonPrincipal}" />
+                <Button Content="Restaurer la sélection" Command="{Binding RestaurerCommand}" Style="{StaticResource Bouton}" />
+                <Button Content="Vérifier la sélection" Command="{Binding VerifierCommand}" Style="{StaticResource Bouton}" />
+                <Button Content="Restaurer depuis un fichier…" Command="{Binding RestaurerDepuisFichierCommand}" Style="{StaticResource Bouton}" />
+                <Button Content="Ouvrir le dossier" Command="{Binding OuvrirDossierCommand}" Style="{StaticResource Bouton}" />
+            </WrapPanel>
+            <TextBlock Text="{Binding Resume}" Foreground="{StaticResource TexteDiscret}" Margin="0,0,0,6" />
+        </StackPanel>
+        <StackPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
+            <Border Style="{StaticResource Carte}">
+                <StackPanel>
+                    <TextBlock Text="Copie sur clé USB ou disque externe" Style="{StaticResource TitreCarte}" />
+                    <StackPanel Orientation="Horizontal">
+                        <ComboBox ItemsSource="{Binding Lecteurs}" SelectedItem="{Binding LecteurChoisi}" DisplayMemberPath="Libelle" MinWidth="220" Margin="0,0,8,0" AutomationProperties.Name="Lecteur" />
+                        <Button Content="Actualiser" Command="{Binding ActualiserLecteursCommand}" Style="{StaticResource Bouton}" />
+                        <Button Content="Copier sur ce lecteur" Command="{Binding CopierCommand}" Style="{StaticResource BoutonPrincipal}" />
+                        <Button Content="Copier vers un dossier…" Command="{Binding CopierVersDossierCommand}" Style="{StaticResource Bouton}" />
+                    </StackPanel>
+                    <TextBlock Text="Aucune clé USB ni disque externe détecté." Foreground="{StaticResource TexteDiscret}" Margin="0,8,0,0"
+                               Visibility="{Binding LecteurChoisi, Converter={StaticResource VisInv}}" />
+                    <CheckBox Content="Proposer la copie dès qu'une clé ou un disque est branché" IsChecked="{Binding ProposerCopieUsb}" Margin="0,12,0,0" />
+                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                        <TextBlock Text="Conserver les sauvegardes pendant" VerticalAlignment="Center" />
+                        <TextBox Text="{Binding JoursConservation}" Width="70" Margin="8,0" AutomationProperties.Name="Jours de conservation" />
+                        <TextBlock Text="jours (les 10 plus récentes et une par mois sont toujours gardées)" VerticalAlignment="Center" Foreground="{StaticResource TexteDiscret}" />
+                    </StackPanel>
+                    <Button Content="Enregistrer les réglages" Command="{Binding EnregistrerReglagesCommand}" Style="{StaticResource Bouton}" HorizontalAlignment="Left" Margin="0,12,0,0" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+        <DataGrid ItemsSource="{Binding Sauvegardes}" SelectedItem="{Binding Selection}" AutoGenerateColumns="False" IsReadOnly="True"
+                  SelectionMode="Single" HeadersVisibility="Column" MinHeight="220" MaxHeight="420" AutomationProperties.Name="Liste des sauvegardes">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Date" Binding="{Binding Date}" Width="170" />
+                <DataGridTextColumn Header="Motif" Binding="{Binding Motif}" Width="*" />
+                <DataGridTextColumn Header="Taille" Binding="{Binding Taille}" Width="100" />
+            </DataGrid.Columns>
+        </DataGrid>
+    </DockPanel>
+</UserControl>
