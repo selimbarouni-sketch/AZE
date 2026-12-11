@@ -202,6 +202,28 @@ export function parseSlots(text: string): { slots: { date: string; start: string
   return { slots, weekly, errors };
 }
 
+const WEEKDAY_NAMES = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+
+/** Plage horaire lisible et relisible par `parseSlots` : rien (journée), « matin », « après-midi » ou « 14:00-17:00 ». */
+function rangeText(start: string, end: string): string {
+  if (start === '00:00' && end >= '23:59') return '';
+  const half = HALF_DAYS.find(([, a, b]) => a === start && b === end);
+  if (half) return half === HALF_DAYS[0] ? ' matin' : ' après-midi';
+  return ` ${start}-${end}`;
+}
+
+/**
+ * Texte des indisponibilités d'un enseignant, dans le format de l'import
+ * (« lundi matin ; 19/05/2026 14:00-17:00 »). `parseSlots` relit exactement ce texte.
+ */
+export function formatSlots(t: { unavailabilitySlots?: { date: string; start: string; end: string }[]; weeklyUnavailability?: WeeklySlot[] }): string {
+  const weekly = [...(t.weeklyUnavailability || [])].sort((a, b) => ((a.weekday + 6) % 7) - ((b.weekday + 6) % 7) || a.start.localeCompare(b.start))
+    .map(w => `${WEEKDAY_NAMES[w.weekday] ?? ''}${rangeText(w.start, w.end)}`);
+  const dated = [...(t.unavailabilitySlots || [])].sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start))
+    .map(u => { const [y, m, d] = u.date.split('-'); return `${d}/${m}/${y}${rangeText(u.start, u.end)}`; });
+  return [...weekly, ...dated].join(' ; ');
+}
+
 const truthy = (v: unknown) => ['oui', 'o', 'x', '1', 'true', 'vrai', 'tt', 'yes', 'y'].includes(normValue(v));
 const splitList = (v: unknown) => String(v ?? '').split(/[;,\n]+/).map(s => s.trim()).filter(Boolean);
 

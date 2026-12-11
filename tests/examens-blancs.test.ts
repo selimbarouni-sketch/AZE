@@ -47,3 +47,20 @@ describe('Examens blancs (classes choisies)', () => {
     expect(templateFor('eleves')[1][3]).toBe('2A');
   });
 });
+
+import { formatSlots, parseSlots } from '../src/domain/imports';
+
+describe('Indisponibilités saisies dans l\'application', () => {
+  it('le texte affiché se relit à l\'identique', () => {
+    const text = 'lundi matin ; mardi 14:00-17:00 ; mercredi ; 19/05/2026 14:00-17:00 ; 20/05/2026 ; 21/05/2026 après-midi';
+    const { slots, weekly, errors } = parseSlots(text);
+    expect(errors).toEqual([]);
+    const shown = formatSlots({ unavailabilitySlots: slots, weeklyUnavailability: weekly });
+    expect(shown).toBe(text);
+    expect(parseSlots(shown)).toEqual({ slots, weekly, errors: [] });
+  });
+
+  it('aucune indisponibilité : texte vide', () => {
+    expect(formatSlots({})).toBe('');
+  });
+});
