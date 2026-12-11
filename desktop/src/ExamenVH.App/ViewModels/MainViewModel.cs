@@ -50,6 +50,7 @@ public partial class MainViewModel : ObservableObject
             new SecretariatViewModel(),
             new PublicationViewModel(this),
             new IncidentsViewModel(),
+            new ResultatsViewModel(),
             new ApparenceViewModel(this),
             new ImportViewModel(),
             new RepriseViewModel(this),

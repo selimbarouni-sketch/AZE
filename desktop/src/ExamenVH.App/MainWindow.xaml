@@ -39,6 +39,7 @@
         <DataTemplate DataType="{x:Type vm:PublicationViewModel}"><v:PublicationView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:TableauDeBordViewModel}"><v:TableauDeBordView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:IncidentsViewModel}"><v:IncidentsView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:ResultatsViewModel}"><v:ResultatsView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:GuideViewModel}"><v:GuideView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:ApparenceViewModel}"><v:ApparenceView /></DataTemplate>
     </Window.Resources>

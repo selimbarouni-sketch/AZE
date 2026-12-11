@@ -22,6 +22,7 @@ public static class AppServices
     public static Oraux Oraux { get; private set; } = null!;
     public static Publication Publication { get; private set; } = null!;
     public static Incidents Incidents { get; private set; } = null!;
+    public static Notes Notes { get; private set; } = null!;
     public static Services.UpdateService Updates { get; private set; } = null!;
 
     public static readonly AutoBackupPolicy AutoBackup = new();
@@ -50,6 +51,7 @@ public static class AppServices
         Oraux = new Oraux(Database, Referentiel, Journal);
         Publication = new Publication(Database, Referentiel, Versions, Journal);
         Incidents = new Incidents(Database, Referentiel, Journal);
+        Notes = new Notes(Database, Referentiel, Journal);
 
         var r = Database.Open(Backups);
         if (r.Creee) Journal.Add("Installation", "Base de données", $"Base créée dans {Database.Path}");

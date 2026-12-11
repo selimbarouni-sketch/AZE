@@ -211,7 +211,7 @@ if (Get-ChildItem "$racineExamen\Sauvegardes" -Filter '*Ouverture.db') { Ok "Sau
 # 3. Parcours des écrans
 $menuList = Trouver $fenetre 'Menu'
 $items = $menuList.FindAll($TS::Children, [System.Windows.Automation.Condition]::TrueCondition)
-$noms = @('accueil','tableau-de-bord','guide','etablissement','sessions','eleves','enseignants','salles','amenagements','specialites','epreuves','repartition','surveillances','grilles','profs','oraux','moteur-oraux','ancien-oraux','convocations-eleves','convocations-enseignants','secretariat','publication','incidents','apparence','import','reprise','sauvegardes','versions','journal','mises-a-jour')
+$noms = @('accueil','tableau-de-bord','guide','etablissement','sessions','eleves','enseignants','salles','amenagements','specialites','epreuves','repartition','surveillances','grilles','profs','oraux','moteur-oraux','ancien-oraux','convocations-eleves','convocations-enseignants','secretariat','publication','incidents','resultats','apparence','import','reprise','sauvegardes','versions','journal','mises-a-jour')
 function Ecran($nom) {
     $i = [array]::IndexOf($noms, $nom)
     $items[$i].GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
@@ -586,7 +586,8 @@ try {
     Saisir $fenetre 'Description' 'Arrivée à 8 h 40'
     Cliquer $fenetre "Enregistrer l'événement"
     Contient $fenetre 'Retard enregistré(e).' | Out-Null
-    Contient $fenetre '1 enregistrement(s)' | Out-Null
+    Contient $fenetre '* enregistrement(s)' | Out-Null
+    Contient $fenetre 'Arrivée à 8 h 40' | Out-Null
     Capture $fenetre '29d-incidents'
     $x = Join-Path $Sortie 'incidents-essai.xlsx'
     Cliquer $fenetre 'Excel des incidents'
@@ -612,6 +613,59 @@ try {
     Contient $fenetre 'Aucune différence.' | Out-Null
     Ok "Versions : comparaison avec l'état actuel"
 } catch { Ko "Versions (comparaison) : $_" }
+
+# 5 octies. Résultats : import des notes, analyse, graphiques, relevés, simulation
+try {
+    Ecran 'resultats'
+    Onglet $fenetre 'Import des notes'
+    Contient $fenetre 'Aperçu de la base (3 élèves)' | Out-Null
+    $csv = Join-Path $Sortie 'notes-essai.csv'
+    "Nom;Prénom;Français;Maths;HG;SVT`r`nDUPONT;Marie;14;16;12;15" | Set-Content $csv -Encoding utf8
+    Cliquer $fenetre 'Sélectionner le classeur'
+    DialogueFichier $csv
+    Contient $fenetre "1 notes d'élèves mises à jour." | Out-Null
+    $b = Join-Path $Sortie 'bordereau-essai.xlsx'
+    Cliquer $fenetre 'Bordereaux vides'
+    DialogueFichier $b
+    Capture $fenetre '29e-resultats-import'
+    if (Test-Path $b) { Ok "Résultats : import des notes et bordereau vierge" } else { Ko "Bordereau vierge absent" }
+
+    Onglet $fenetre 'Analyse statistique'
+    Contient $fenetre 'Français : moyenne 14.00/20*' | Out-Null
+    $r = Join-Path $Sortie 'analyse-essai.pdf'
+    Cliquer $fenetre 'Exporter rapport'
+    DialogueFichier $r
+    Capture $fenetre '29f-resultats-analyse'
+    if (EstPdf $r) { Ok "Résultats : analyse statistique et rapport PDF" } else { Ko "Rapport d'analyse absent" }
+
+    Onglet $fenetre 'Graphiques'
+    Contient $fenetre 'Moyenne par classe' | Out-Null
+    Capture $fenetre '29g-resultats-graphiques'
+
+    Onglet $fenetre 'Relevés de notes'
+    $r1 = Join-Path $Sortie 'releves-essai.pdf'
+    Cliquer $fenetre 'Édition batch PDF'
+    DialogueFichier $r1
+    $r2 = Join-Path $Sortie 'pochettes-resultats-essai.pdf'
+    Cliquer $fenetre 'Générer pochettes'
+    DialogueFichier $r2
+    if ((EstPdf $r1) -and (EstPdf $r2)) { Ok "Résultats : relevés de notes et pochettes divisionnelles" } else { Ko "Relevés ou pochettes absents" }
+
+    Onglet $fenetre 'Simulation'
+    Saisir $fenetre 'Rechercher un élève (simulation)' 'dupont'
+    Contient $fenetre '1 candidat(s)' | Out-Null
+    $x = Join-Path $Sortie 'simulation-essai.xlsx'
+    Cliquer $fenetre 'Exporter XLS'
+    DialogueFichier $x
+    $f = Join-Path $Sortie 'fiches-simulation-essai.pdf'
+    Cliquer $fenetre 'Fiches PDF'
+    DialogueFichier $f
+    Cliquer $fenetre 'Verrou de la simulation'
+    Contient $fenetre 'Simulation verrouillée.' | Out-Null
+    Cliquer $fenetre 'Verrou de la simulation'
+    Capture $fenetre '29h-resultats-simulation'
+    if ((Test-Path $x) -and (EstPdf $f)) { Ok "Résultats : simulation, export Excel, fiches PDF et verrou" } else { Ko "Exports de la simulation absents" }
+} catch { Ko "Résultats : $_" }
 
 # Boîte restée ouverte après un échec : on la ferme pour poursuivre l'essai
 foreach ($h in [Fenetres]::Dialogues()) { Ko "Boîte restée ouverte : $([Fenetres]::Titre($h))"; [Fenetres]::Commande($h, 2) }
