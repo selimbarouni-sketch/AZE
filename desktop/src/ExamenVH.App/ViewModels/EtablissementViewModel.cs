@@ -12,7 +12,7 @@ public partial class EtablissementViewModel(MainViewModel main) : PageViewModel
     public override string Icone => "\uE825";
 
     public string[] TitresChef => Etablissement.TitresChef;
-    public string[] Civilites { get; } = ["M.", "Mme"];
+    public string[] TypesEvaluation => Etablissement.TypesEvaluation;
 
     [ObservableProperty] private string _nom = "";
     [ObservableProperty] private string _ville = "";
@@ -23,7 +23,18 @@ public partial class EtablissementViewModel(MainViewModel main) : PageViewModel
     [ObservableProperty] private byte[]? _logo;
     [ObservableProperty] private byte[]? _signature;
     [ObservableProperty] private bool _signerTousLesDocuments;
+    [ObservableProperty] private string _dateImpression = "";
+    [ObservableProperty] private string _typeEvaluation = "";
+    [ObservableProperty] private string _intituleEvaluation = "";
+    [ObservableProperty] private string _visaLibelle = "";
+    [ObservableProperty] private bool _visaMasque;
     [ObservableProperty] private bool _modifie;
+
+    /// <summary>Comme le site : le titre choisi (« Le Proviseur »…) est aussi la formule de signature.</summary>
+    partial void OnTitreChefChanged(string value) { if (!_chargement) CiviliteChef = value; }
+
+    public bool IntitulePersonnalise => TypeEvaluation == "CUSTOM";
+    partial void OnTypeEvaluationChanged(string value) => OnPropertyChanged(nameof(IntitulePersonnalise));
 
     private bool _chargement;
 
@@ -35,6 +46,8 @@ public partial class EtablissementViewModel(MainViewModel main) : PageViewModel
         Nom = e.Nom; Ville = e.Ville; AnneeScolaire = e.AnneeScolaire;
         TitreChef = e.TitreChef; CiviliteChef = e.CiviliteChef; NomChef = e.NomChef;
         Logo = e.Logo; Signature = e.Signature; SignerTousLesDocuments = e.SignerTousLesDocuments;
+        DateImpression = e.DateImpression; TypeEvaluation = e.TypeEvaluation; IntituleEvaluation = e.IntituleEvaluation;
+        VisaLibelle = e.VisaLibelle; VisaMasque = e.VisaMasque;
         Modifie = false;
         _chargement = false;
     }
@@ -42,7 +55,7 @@ public partial class EtablissementViewModel(MainViewModel main) : PageViewModel
     protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
     {
         base.OnPropertyChanged(e);
-        if (!_chargement && e.PropertyName is not (nameof(Modifie) or nameof(Message) or nameof(MessageErreur)))
+        if (!_chargement && e.PropertyName is not (nameof(Modifie) or nameof(Message) or nameof(MessageErreur) or nameof(IntitulePersonnalise)))
             Modifie = true;
     }
 
@@ -55,6 +68,8 @@ public partial class EtablissementViewModel(MainViewModel main) : PageViewModel
         e.Nom = Nom.Trim(); e.Ville = Ville.Trim(); e.AnneeScolaire = AnneeScolaire.Trim();
         e.TitreChef = TitreChef; e.CiviliteChef = CiviliteChef; e.NomChef = NomChef.Trim();
         e.Logo = Logo; e.Signature = Signature; e.SignerTousLesDocuments = SignerTousLesDocuments;
+        e.DateImpression = DateImpression.Trim(); e.TypeEvaluation = (TypeEvaluation ?? "").Trim(); e.IntituleEvaluation = IntituleEvaluation.Trim();
+        e.VisaLibelle = VisaLibelle.Trim(); e.VisaMasque = VisaMasque;
         db.SaveChanges();
         Refresh();
         main.RafraichirEnTete();

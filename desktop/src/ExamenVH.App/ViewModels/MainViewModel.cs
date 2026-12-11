@@ -13,6 +13,7 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private string _nomEtablissement = "";
     [ObservableProperty] private byte[]? _logo;
     [ObservableProperty] private string _bandeauMiseAJour = "";
+    [ObservableProperty] private string _sessionActive = "";
 
     public string Version => "Version " + AppServices.Version;
 
@@ -24,6 +25,14 @@ public partial class MainViewModel : ObservableObject
         [
             accueil,
             new EtablissementViewModel(this),
+            new SessionsViewModel(this),
+            new ElevesViewModel(this),
+            new EnseignantsViewModel(this),
+            new SallesViewModel(),
+            new AmenagementsViewModel(),
+            new SpecialitesViewModel(),
+            new ImportViewModel(),
+            new RepriseViewModel(this),
             new SauvegardesViewModel(),
             new VersionsViewModel(this),
             new JournalViewModel(),
@@ -33,6 +42,13 @@ public partial class MainViewModel : ObservableObject
         RafraichirEnTete();
         accueil.Refresh();
         AppServices.SauvegardeFaite += () => { if (PageCourante is AccueilViewModel or SauvegardesViewModel) PageCourante.Refresh(); };
+    }
+
+    partial void OnPageCouranteChanging(PageViewModel value)
+    {
+        // Quitter une liste : proposer d'enregistrer ce qui ne l'est pas
+        if (PageCourante is ListeViewModel l && l.Modifie && Dialogues.Confirmer($"« {l.Titre} » : des modifications n'ont pas été enregistrées. Les enregistrer maintenant ?"))
+            l.EnregistrerCommand.Execute(null);
     }
 
     partial void OnPageCouranteChanged(PageViewModel value)
@@ -49,6 +65,7 @@ public partial class MainViewModel : ObservableObject
         var e = db.Etablissements.First();
         NomEtablissement = e.Nom;
         Logo = e.Logo;
+        SessionActive = AppServices.Referentiel.SessionActive()?.Libelle ?? "";
     }
 
     /// <summary>Recherche discrète d'une nouvelle version au démarrage.</summary>

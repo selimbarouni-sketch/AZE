@@ -1,0 +1,52 @@
+{
+  "config": {
+    "schoolName": "LFI Victor Hugo", "city": "Djerba", "year": "2026-2027",
+    "logo": "data:image/png;base64,iVBORw0KGgo=",
+    "director": { "civ": "Le Proviseur", "name": "M. TEST" },
+    "headTitle": "Le Proviseur", "signAllDocs": true, "examType": "Examens blancs",
+    "nbSurv": 2, "minSurvParSalle": 2, "papSeuilSalle": 4, "nbVolants": 2, "ruleNoOwnSubject": true, "minBreakBetweenSurv": 0,
+    "docTexts": { "convocEleve": "Texte personnalisé é ü « »" },
+    "labels": [ { "id": "_l1", "code": "TTEMPS", "color": "#8e44ad", "name": "Tiers-Temps" }, { "id": "_l12", "code": "PAP", "color": "#5b6b7f", "name": "PAP / PPS" } ]
+  },
+  "rooms": [
+    { "id": 1, "nom": "B12", "capacite": 30, "isTT": false, "isAmen": false, "nbSurv": 2, "niveaux": ["3e"] },
+    { "id": "r2", "nom": "CDI", "capacite": 12, "isTT": true, "isAmen": true, "layoutCols": 3, "futurChamp": { "a": 1 } }
+  ],
+  "teachers": [
+    { "id": 17, "civ": "Mme", "nom": "MARTIN", "prenom": "Claire", "matiere": "Lettres", "noHSE": false, "availability": "full",
+      "availabilitySlots": [], "unavailabilitySlots": [ { "date": "2027-01-19", "start": "14:00", "end": "17:00" } ],
+      "weeklyUnavailability": [ { "weekday": 1, "start": "07:00", "end": "12:30" } ], "maxSurveillances": 4 }
+  ],
+  "datasets": {
+    "Bac blanc": {
+      "students": [ { "id": "s9", "nom": "ZED", "prenom": "Ali", "classe": "TG1", "sexe": "M", "tt": false, "grades": {} } ],
+      "distribution": {}, "planning": {}, "oralPlanning": {}, "exams": [],
+      "corrections": { "settings": {}, "lots": {} },
+      "locked": { "students": false, "rooms": false, "teachers": false, "distrib": false, "grades": false, "simul": false },
+      "planningLocks": {}, "distributionLocks": {}, "incidents": [],
+      "session": { "label": "Bac blanc", "year": "2026-2027", "examType": "BAC", "status": "brouillon" }
+    }
+  },
+  "students": [
+    { "id": "e1", "nom": "DUPONT", "prenom": "Marie", "classe": "3A", "sexe": "F", "tt": true, "labels": ["TTEMPS", "PAP"],
+      "grades": { "ex_a": 12.5, "ex_b": null }, "dateNaissance": "2012-05-14", "ine": "123456789AB", "epreuves": ["ex_a"] },
+    { "id": "e2", "nom": "BEN SALAH", "prenom": "Youssef", "classe": "3B", "sexe": "M", "tt": false, "grades": {}, "champInconnu": [1, 2] }
+  ],
+  "distribution": { "B12": [ { "id": "e1", "nom": "DUPONT" } ] },
+  "planning": { "0_B12_std_0": 17 },
+  "oralPlanning": {},
+  "exams": [
+    { "name": "Français", "date": "2027-01-18", "time": "09:00", "timeTT": "09:00", "durStd": 180, "durTT": 240,
+      "slots": { "std": [ { "start": "09:00", "end": "12:00" } ], "tt": [ { "start": "09:00", "end": "13:00" } ] }, "id": "ex_a", "category": "DNB" },
+    { "name": "Maths", "date": "2027-01-19", "time": "09:00", "timeTT": "09:00", "durStd": 120, "durTT": 160,
+      "slots": { "std": [], "tt": [] }, "id": "ex_b", "classes": ["3A"] }
+  ],
+  "corrections": { "settings": {}, "lots": {} },
+  "locked": { "students": false, "rooms": false, "teachers": false, "distrib": false, "grades": false, "simul": false },
+  "planningLocks": {}, "distributionLocks": {}, "incidents": [ { "id": "i1", "texte": "Retard" } ],
+  "session": { "label": "DNB blanc janvier", "year": "2026-2027", "examType": "DNB", "status": "valide", "startDate": "2027-01-18", "endDate": "2027-01-19" },
+  "orals": { "stage": { "candidates": [ { "id": "c1", "nom": "DUPONT", "prenom": "Marie", "classe": "3A", "intitule": "Garage" } ], "dates": [], "startTime": "08:30", "endTime": "16:30", "duration": 20, "gap": 5, "pauses": [], "rooms": [], "passages": [] } },
+  "uiState": { "activeDataset": "DNB blanc janvier", "locked": { "teachers": true, "rooms": false }, "currentUser": "admin", "currentRole": "admin" },
+  "audit": [ { "at": "2026-12-01T10:00:00.000Z", "action": "Import", "dataset": "DNB blanc janvier", "details": "2 élèves", "by": "admin" } ],
+  "schemaVersion": 5
+}

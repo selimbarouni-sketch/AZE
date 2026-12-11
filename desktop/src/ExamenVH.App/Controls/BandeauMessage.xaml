@@ -1,0 +1,22 @@
+<UserControl x:Class="ExamenVH.App.Controls.BandeauMessage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:ExamenVH.App">
+    <UserControl.Resources>
+        <local:NullToVisibilityConverter x:Key="Vis" />
+    </UserControl.Resources>
+    <Border Padding="12,8" Margin="0,0,0,12" CornerRadius="6" Background="#EAF1FB"
+            Visibility="{Binding Message, Converter={StaticResource Vis}}">
+        <TextBlock Text="{Binding Message}" TextWrapping="Wrap">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding MessageErreur}" Value="True">
+                            <Setter Property="Foreground" Value="{StaticResource Alerte}" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
+    </Border>
+</UserControl>

@@ -8,6 +8,9 @@ public abstract partial class PageViewModel : ObservableObject
     /// <summary>Glyphe de la police Segoe Fluent Icons / Segoe MDL2 Assets.</summary>
     public abstract string Icone { get; }
 
+    /// <summary>L'écran gère lui-même son défilement (grandes listes) : pas de barre de défilement générale.</summary>
+    public virtual bool DefileSeul => false;
+
     [ObservableProperty] private string _message = "";
     [ObservableProperty] private bool _messageErreur;
 

@@ -17,14 +17,31 @@ public class Etablissement : IJournalise
     [MaxLength(100)] public string Ville { get; set; } = "Djerba";
     [MaxLength(20)] public string AnneeScolaire { get; set; } = "";
     [MaxLength(60)] public string TitreChef { get; set; } = "Le Proviseur";
-    [MaxLength(20)] public string CiviliteChef { get; set; } = "M.";
+    /// <summary>« director.civ » du site : titre affiché au-dessus de la signature (le site le règle comme le titre).</summary>
+    [MaxLength(60)] public string CiviliteChef { get; set; } = "Le Proviseur";
     [MaxLength(120)] public string NomChef { get; set; } = "";
+    /// <summary>Date imprimée sur les documents (texte libre, ex. « 27 avril 2026 »).</summary>
+    [MaxLength(60)] public string DateImpression { get; set; } = "";
+    /// <summary>Évaluation (« DNB Blanc », « Examens blancs »…, ou « CUSTOM »).</summary>
+    [MaxLength(80)] public string TypeEvaluation { get; set; } = "Examens blancs";
+    [MaxLength(120)] public string IntituleEvaluation { get; set; } = "";
+    [MaxLength(120)] public string VisaLibelle { get; set; } = "";
+    public bool VisaMasque { get; set; }
+    [MaxLength(30)] public string Theme { get; set; } = "";
+    [MaxLength(20)] public string Accent { get; set; } = "";
+    /// <summary>Autres paramètres du site (textes des documents, règles de surveillance…), conservés tels quels (JSON).</summary>
+    public string AutresParametres { get; set; } = "{}";
     public byte[]? Logo { get; set; }
     public byte[]? Signature { get; set; }
     /// <summary>Apposer la signature du chef d'établissement sur chaque document généré.</summary>
     public bool SignerTousLesDocuments { get; set; } = true;
 
     public string LibelleJournal => "Établissement";
+
+    public static readonly string[] TypesEvaluation =
+    [
+        "Examen Blanc (DNB/BAC/EAF)", "DNB Blanc", "BAC Blanc", "EAF Blanc", "Devoir Commun", "CUSTOM",
+    ];
 
     public static readonly string[] TitresChef =
     [

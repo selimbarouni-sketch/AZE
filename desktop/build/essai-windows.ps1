@@ -40,6 +40,44 @@ function Cliquer($racine, $nom) {
     $b = Trouver $racine $nom 20 ([System.Windows.Automation.ControlType]::Button)
     $b.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
 }
+function Contient($racine, $motif, $timeout = 20) {
+    $c = New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, [System.Windows.Automation.ControlType]::Text)
+    for ($i = 0; $i -lt $timeout * 2; $i++) {
+        foreach ($t in $racine.FindAll($TS::Descendants, $c)) { if ($t.Current.Name -like $motif) { return $t.Current.Name } }
+        Start-Sleep -Milliseconds 500
+    }
+    throw "Texte introuvable : $motif"
+}
+# Bouton d'une boîte de dialogue (OK, Valider…) dans n'importe quelle fenêtre ouverte
+function Repondre($nom) {
+    $cb = New-Object System.Windows.Automation.AndCondition(
+        (New-Object System.Windows.Automation.PropertyCondition($AE::NameProperty, $nom)),
+        (New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)))
+    for ($i = 0; $i -lt 40; $i++) {
+        foreach ($w in $AE::RootElement.FindAll($TS::Children, [System.Windows.Automation.Condition]::TrueCondition)) {
+            $b = $w.FindFirst($TS::Descendants, $cb)
+            if ($b) { $b.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); return }
+        }
+        Start-Sleep -Milliseconds 250
+    }
+    throw "Bouton de dialogue introuvable : $nom"
+}
+# Boîte « Ouvrir » / « Enregistrer sous » de Windows : saisir le chemin puis Entrée
+function DialogueFichier($chemin) {
+    Start-Sleep 2
+    [System.Windows.Forms.SendKeys]::SendWait($chemin)
+    Start-Sleep -Milliseconds 500
+    [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+    Start-Sleep 2
+}
+function Choisir($racine, $nomCombo, $element) {
+    $cb = Trouver $racine $nomCombo 20 ([System.Windows.Automation.ControlType]::ComboBox)
+    $cb.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    Start-Sleep -Milliseconds 500
+    $it = Trouver $cb $element 10 ([System.Windows.Automation.ControlType]::ListItem)
+    $it.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    $cb.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Collapse()
+}
 function Saisir($racine, $nom, $texte) {
     $t = Trouver $racine $nom 20 ([System.Windows.Automation.ControlType]::Edit)
     $t.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($texte)
@@ -80,37 +118,119 @@ if (Get-ChildItem "$racineExamen\Sauvegardes" -Filter '*Ouverture.db') { Ok "Sau
 # 3. Parcours des écrans
 $menuList = Trouver $fenetre 'Menu'
 $items = $menuList.FindAll($TS::Children, [System.Windows.Automation.Condition]::TrueCondition)
-$noms = @('1-accueil','2-etablissement','3-sauvegardes','4-versions','5-journal','6-mises-a-jour')
+$noms = @('accueil','etablissement','sessions','eleves','enseignants','salles','amenagements','specialites','import','reprise','sauvegardes','versions','journal','mises-a-jour')
+function Ecran($nom) {
+    $i = [array]::IndexOf($noms, $nom)
+    $items[$i].GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    Start-Sleep -Milliseconds 700
+}
 for ($i = 0; $i -lt $items.Count; $i++) {
     $items[$i].GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
-    Capture $fenetre $noms[$i]
+    Capture $fenetre ("{0:00}-{1}" -f ($i + 1), $noms[$i])
 }
-Ok "$($items.Count) écrans ouverts et capturés"
+if ($items.Count -eq $noms.Count) { Ok "$($items.Count) écrans ouverts et capturés" } else { Ko "$($items.Count) écrans au lieu de $($noms.Count)" }
 
 # 4. Établissement : modification enregistrée et journalisée
-$items[1].GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+Ecran 'etablissement'
 Saisir $fenetre "Nom du chef d'établissement" 'Essai Automatique'
 Cliquer $fenetre 'Enregistrer'
 Start-Sleep 1
-Capture $fenetre '7-etablissement-enregistre'
-$items[4].GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+Capture $fenetre '20-etablissement-enregistre'
+Ecran 'journal'
 Start-Sleep 1
-Capture $fenetre '8-journal-apres-modification'
+Capture $fenetre '21-journal-apres-modification'
 
 # 5. Sauvegarde manuelle et version
-$items[2].GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+Ecran 'sauvegardes'
 Cliquer $fenetre 'Sauvegarder maintenant'
 Start-Sleep 1
-Capture $fenetre '9-sauvegardes-apres-clic'
+Capture $fenetre '22-sauvegardes-apres-clic'
 if (Get-ChildItem "$racineExamen\Sauvegardes" -Filter '*Sauvegarde manuelle.db') { Ok "Sauvegarde manuelle créée" } else { Ko "Sauvegarde manuelle absente" }
-$items[3].GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+Ecran 'versions'
 Saisir $fenetre 'Nom de la nouvelle version' 'Avant publication (essai)'
 Cliquer $fenetre 'Créer une version'
 Start-Sleep 1
-Capture $fenetre '10-versions-apres-creation'
+Capture $fenetre '23-versions-apres-creation'
+
+# 5 bis. Lot 2 : reprise du fichier du site, sessions, élèves, salles, import, export
+$fixture = (Resolve-Path (Join-Path $PSScriptRoot '..\tests\ExamenVH.Core.Tests\Donnees\projet-v5.json')).Path
+try {
+    Ecran 'reprise'
+    Cliquer $fenetre 'Choisir le fichier .json…'
+    DialogueFichier $fixture
+    Contient $fenetre '*Contenu : 2 session(s), 3 élève(s)*' | Out-Null
+    Capture $fenetre '24-reprise-apercu'
+    Cliquer $fenetre 'Remplacer les données par ce fichier'
+    Repondre 'OK'
+    Contient $fenetre 'Reprise terminée*' | Out-Null
+    Capture $fenetre '25-reprise-terminee'
+    if (Get-ChildItem "$racineExamen\Sauvegardes" -Filter '*Avant reprise.db') { Ok "Reprise du fichier du site (sauvegarde « Avant reprise » faite)" } else { Ko "Sauvegarde « Avant reprise » absente" }
+    Contient $fenetre '*Session : DNB blanc janvier*' 5 | Out-Null
+    Ok "Session active du fichier reprise (en-tête)"
+} catch { Ko "Reprise du site : $_" }
+
+try {
+    Ecran 'eleves'
+    Contient $fenetre '2 élève(s) affiché(s) sur 2*' | Out-Null
+    Capture $fenetre '26-eleves-apres-reprise'
+    Ok "Élèves de la session repris"
+    Cliquer $fenetre 'Ajouter un élève'
+    Cliquer $fenetre 'Enregistrer'
+    Contient $fenetre '3 élève(s) affiché(s) sur 3*' | Out-Null
+    Ok "Élève ajouté et enregistré"
+} catch { Ko "Élèves : $_" }
+
+try {
+    Ecran 'salles'
+    Saisir $fenetre 'Nom de la salle' 'Salle'
+    Saisir $fenetre 'Série de' '101'
+    Saisir $fenetre 'Série à' '103'
+    Cliquer $fenetre 'Créer la salle'
+    Contient $fenetre '3 salle(s) créée(s)*' | Out-Null
+    Capture $fenetre '27-salles-creees'
+    Ok "Série de salles créée"
+} catch { Ko "Salles : $_" }
+
+try {
+    $csv = Join-Path $Sortie 'professeurs.csv'
+    "Civilité;Nom;Prénom;Discipline;Indisponibilités de surveillance`r`nMme;ESSAI;Claire;Lettres;lundi matin`r`nM.;MARTIN;Claire;Lettres;" | Set-Content $csv -Encoding utf8
+    # La liste des enseignants est figée dans le fichier repris : on la rouvre à la modification
+    Ecran 'enseignants'
+    Cliquer $fenetre 'Verrou de la liste'
+    Capture $fenetre '27b-enseignants'
+    Ecran 'import'
+    Choisir $fenetre "Type d'import" 'Professeurs'
+    Cliquer $fenetre 'Choisir le fichier…'
+    DialogueFichier $csv
+    Contient $fenetre '1 nouveau(x)*1 mise(s) à jour*' | Out-Null
+    Capture $fenetre '28-import-apercu'
+    Cliquer $fenetre 'Importer'
+    Repondre 'OK'
+    Contient $fenetre 'Import terminé : 1 ajouté(s), 1 mis à jour*' | Out-Null
+    Ok "Import des professeurs (aperçu, ajout, mise à jour)"
+} catch { Ko "Import : $_" }
+
+try {
+    Ecran 'sessions'
+    Saisir $fenetre 'Nom de la nouvelle session' 'Bac blanc essai'
+    Cliquer $fenetre 'Créer la session'
+    Contient $fenetre "Session « Bac blanc essai » créée*" | Out-Null
+    Capture $fenetre '29-sessions'
+    Ok "Session créée"
+} catch { Ko "Sessions : $_" }
+
+try {
+    $export = Join-Path $Sortie 'export-essai.json'
+    Ecran 'reprise'
+    Cliquer $fenetre 'Exporter le projet (.json)…'
+    DialogueFichier $export
+    Start-Sleep 1
+    $j = Get-Content $export -Raw -Encoding utf8 | ConvertFrom-Json
+    if ($j.config.schoolName -eq 'LFI Victor Hugo' -and $j.schemaVersion -eq 5 -and $j.teachers.Count -eq 2 -and $j.rooms.Count -eq 5) { Ok "Export au format du site relisible" } else { Ko "Export incomplet" }
+} catch { Ko "Export : $_" }
 
 # 6. Modification non sauvegardée puis fermeture : sauvegarde « Fermeture »
-$items[1].GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+Ecran 'etablissement'
 Saisir $fenetre 'Ville' 'Houmt Souk'
 Cliquer $fenetre 'Enregistrer'
 Start-Sleep 1
@@ -128,8 +248,8 @@ for ($i = 0; $i -lt 120 -and -not $fenetre; $i++) {
     if (-not $fenetre) { Start-Sleep -Milliseconds 500 }
 }
 try { $fenetre.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).SetWindowVisualState('Maximized') } catch {}
-Capture $fenetre '11-reouverture-accueil'
-try { Trouver $fenetre 'Le Proviseur : M. Essai Automatique' 10 | Out-Null; Ok "Données retrouvées après réouverture" } catch { Ko "Données non retrouvées après réouverture" }
+Capture $fenetre '30-reouverture-accueil'
+try { Trouver $fenetre 'Le Proviseur : M. TEST' 10 | Out-Null; Ok "Données retrouvées après réouverture" } catch { Ko "Données non retrouvées après réouverture" }
 $fenetre.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close()
 Start-Sleep 2
 

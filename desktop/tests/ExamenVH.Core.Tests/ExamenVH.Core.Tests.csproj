@@ -22,4 +22,7 @@
     <ProjectReference Include="..\..\src\ExamenVH.Core\ExamenVH.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="Donnees\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

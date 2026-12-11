@@ -1,0 +1,9 @@
+{
+  "config": { "schoolName": "Collège", "year": "2025-2026", "examType": "DNB Blanc", "nbSurv": 1 },
+  "rooms": [ { "id": 1, "nom": "A1", "capacite": 20, "isTT": false, "isAmen": false, "nbSurv": 1 }, { "id": "demo-r-1", "nom": "Démo", "capacite": 10, "isTT": false, "isAmen": false } ],
+  "teachers": [ { "id": 1, "civ": "M.", "nom": "ADDAD", "prenom": "Sami", "matiere": "Maths" }, { "id": "demo-p-1", "civ": "M.", "nom": "DEMO", "prenom": "X", "matiere": "Divers" } ],
+  "students": [ { "id": "a1", "nom": "ALPHA", "prenom": "Un", "classe": "3A", "sexe": "M", "tt": false, "grades": {} }, { "id": "demo-9", "nom": "DEMO", "prenom": "Y", "classe": "3A", "sexe": "F", "tt": false, "grades": {} } ],
+  "exams": [ { "name": "Histoire", "date": "2026-06-26", "time": "09:00", "timeTT": "09:00", "durStd": 120, "durTT": 160, "slots": { "std": [], "tt": [] } } ],
+  "planning": { "0_VOLANT_1_2": 1 },
+  "uiState": { "locked": { "teachers": false, "rooms": false } }
+}

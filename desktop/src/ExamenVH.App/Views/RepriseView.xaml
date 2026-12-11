@@ -1,0 +1,37 @@
+<UserControl x:Class="ExamenVH.App.Views.RepriseView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:ExamenVH.App.Controls"
+             xmlns:local="clr-namespace:ExamenVH.App">
+    <UserControl.Resources>
+        <local:NullToVisibilityConverter x:Key="Vis" />
+    </UserControl.Resources>
+    <StackPanel MaxWidth="1000" HorizontalAlignment="Stretch">
+        <TextBlock Text="Reprise des données du site" Style="{StaticResource TitrePage}" />
+        <TextBlock Text="Reprend le fichier .json produit par « Sauvegarder Projet » sur examenvh.vercel.app : établissement, sessions, élèves, enseignants, salles, épreuves, aménagements, répartitions, surveillances, oraux et journal. Rien n'est perdu : les informations que l'application ne traite pas encore sont conservées et réécrites à l'export." Style="{StaticResource SousTitre}" />
+        <c:BandeauMessage />
+        <Border Style="{StaticResource Carte}">
+            <StackPanel>
+                <TextBlock Text="Reprendre un fichier du site" Style="{StaticResource TitreCarte}" />
+                <TextBlock Text="{Binding Actuel}" Foreground="{StaticResource TexteDiscret}" Margin="0,0,0,8" />
+                <StackPanel Orientation="Horizontal">
+                    <Button Content="Choisir le fichier .json…" Command="{Binding ChoisirCommand}" Style="{StaticResource BoutonPrincipal}" />
+                    <TextBlock Text="{Binding Fichier}" VerticalAlignment="Center" Foreground="{StaticResource TexteDiscret}" />
+                </StackPanel>
+                <Border Margin="0,12,0,0" Padding="12" Background="White" BorderBrush="{StaticResource Acier}" BorderThickness="1" CornerRadius="6"
+                        Visibility="{Binding Apercu, Converter={StaticResource Vis}}">
+                    <TextBlock Text="{Binding Apercu}" TextWrapping="Wrap" />
+                </Border>
+                <Button Content="Remplacer les données par ce fichier" Command="{Binding ReprendreCommand}" IsEnabled="{Binding Pret}" Style="{StaticResource BoutonPrincipal}"
+                        HorizontalAlignment="Left" Margin="0,12,0,0" />
+            </StackPanel>
+        </Border>
+        <Border Style="{StaticResource Carte}">
+            <StackPanel>
+                <TextBlock Text="Exporter au format du site" Style="{StaticResource TitreCarte}" />
+                <TextBlock TextWrapping="Wrap" Text="Produit un fichier .json identique à « Sauvegarder Projet » : il se recharge dans le site web ou dans une autre installation de l'application." />
+                <Button Content="Exporter le projet (.json)…" Command="{Binding ExporterCommand}" Style="{StaticResource Bouton}" HorizontalAlignment="Left" Margin="0,12,0,0" />
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

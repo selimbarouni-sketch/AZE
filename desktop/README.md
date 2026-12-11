@@ -3,12 +3,15 @@
 Application Windows native (C# / .NET 10, WPF) qui remplacera le site examenvh.vercel.app sur un poste unique.
 Un seul utilisateur, sans écran de connexion ; Internet ne sert qu'aux mises à jour.
 
-## Contenu (lot 1 : socle)
+## Contenu (lots 1 et 2 : socle et données)
 
 | Dossier | Rôle |
 |---|---|
 | `src/ExamenVH.Core` | Données et règles, sans interface : base SQLite (EF Core), journal, versions, sauvegardes, réglages |
-| `src/ExamenVH.App` | Application WPF : Accueil, Établissement, Sauvegardes, Versions, Journal, Mises à jour |
+| `src/ExamenVH.Core/Services/WebProject.cs` | Reprise du fichier « Sauvegarder Projet » du site (migrations du site, schéma 1 → 5) et export dans le même format, sans perte |
+| `src/ExamenVH.Core/Services/Referentiel.cs` | Session active, verrous, sessions (création, copie, statuts, suppression), données de test, remise à zéro |
+| `src/ExamenVH.Core/Import` | Assistant d'import (reprise de `src/domain/imports.ts`), lecture CSV / Excel / OpenDocument, écriture Excel |
+| `src/ExamenVH.App` | Application WPF : Accueil, Établissement, Sessions, Élèves, Enseignants, Salles, Aménagements, Spécialités Tle, Import de données, Reprise du site, Sauvegardes, Versions, Journal, Mises à jour |
 | `tests/ExamenVH.Core.Tests` | Tests automatiques (xUnit) |
 | `build/essai-windows.ps1` | Essai réel sous Windows : installation, raccourcis, écrans, sauvegardes, réouverture |
 
@@ -22,7 +25,12 @@ Tous les composants sont gratuits (licences MIT, Apache 2.0, domaine public).
 - Chaque évolution du schéma est une migration EF Core (`src/ExamenVH.Core/Data/Migrations`). Au démarrage, une base
   existante est d'abord sauvegardée (« Avant mise à niveau »), puis mise à niveau.
 - Toute entité qui implémente `IJournalise` est journalisée automatiquement (création, modification avec avant → après, suppression).
-- Toute table ajoutée à `DataSnapshot` est automatiquement incluse dans les versions restaurables.
+- Une version contient tout le projet, au format du fichier du site (`DataSnapshot`, format 2).
+- Tables : `Sessions` (une par « dataset » du site), `Eleves`, `Epreuves` et `StageCandidats` (par session), `Enseignants`,
+  `Salles`, `Amenagements`. Les propriétés du site que l'application ne traite pas encore sont gardées dans la colonne `Extra`
+  (JSON) ; les données de session des lots suivants (répartition, surveillances, oraux, corrections, incidents…) dans
+  `Sessions.Donnees`. L'export les réécrit à l'identique : le test `Reprise_puis_export_sans_perte` le vérifie.
+- L'ordre des épreuves est conservé (`Ordre`) : les surveillances du site y font référence par position.
 
 ## Sauvegardes
 

@@ -1,0 +1,70 @@
+<UserControl x:Class="ExamenVH.App.Views.SallesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:ExamenVH.App.Controls"
+             xmlns:local="clr-namespace:ExamenVH.App">
+    <UserControl.Resources>
+        <local:NullToVisibilityConverter x:Key="Vis" />
+    </UserControl.Resources>
+    <DockPanel>
+        <StackPanel DockPanel.Dock="Top">
+            <TextBlock Text="Salles" Style="{StaticResource TitrePage}" />
+            <TextBlock Text="Salles communes à toutes les sessions. Elles se créent ici (une salle, ou une série comme 101 à 110)." Style="{StaticResource SousTitre}" />
+            <c:BandeauMessage />
+            <Border Style="{StaticResource Carte}" Padding="14" IsEnabled="{Binding Modifiable}">
+                <StackPanel>
+                    <TextBlock Text="Créer des salles" Style="{StaticResource TitreCarte}" />
+                    <WrapPanel>
+                        <StackPanel Margin="0,0,12,0"><TextBlock Text="Nom ou préfixe" Style="{StaticResource Etiquette}" /><TextBox Text="{Binding FormNom, UpdateSourceTrigger=PropertyChanged}" Width="140" AutomationProperties.Name="Nom de la salle" /></StackPanel>
+                        <StackPanel Margin="0,0,12,0"><TextBlock Text="Série : de" Style="{StaticResource Etiquette}" /><TextBox Text="{Binding FormSerieDe, UpdateSourceTrigger=PropertyChanged}" Width="60" AutomationProperties.Name="Série de" /></StackPanel>
+                        <StackPanel Margin="0,0,12,0"><TextBlock Text="à" Style="{StaticResource Etiquette}" /><TextBox Text="{Binding FormSerieA, UpdateSourceTrigger=PropertyChanged}" Width="60" AutomationProperties.Name="Série à" /></StackPanel>
+                        <StackPanel Margin="0,0,12,0"><TextBlock Text="Capacité" Style="{StaticResource Etiquette}" /><TextBox Text="{Binding FormCapacite, UpdateSourceTrigger=PropertyChanged}" Width="70" AutomationProperties.Name="Capacité" /></StackPanel>
+                        <StackPanel Margin="0,0,12,0"><TextBlock Text="Type" Style="{StaticResource Etiquette}" /><ComboBox ItemsSource="{Binding Types}" SelectedItem="{Binding FormType}" Width="200" AutomationProperties.Name="Type de salle" /></StackPanel>
+                        <StackPanel Margin="0,0,12,0"><TextBlock Text="Surveillants" Style="{StaticResource Etiquette}" /><TextBox Text="{Binding FormNbSurv, UpdateSourceTrigger=PropertyChanged}" Width="60" AutomationProperties.Name="Surveillants" /></StackPanel>
+                        <StackPanel Margin="0,0,12,0"><TextBlock Text="Contraintes" Style="{StaticResource Etiquette}" /><TextBox Text="{Binding FormContraintes, UpdateSourceTrigger=PropertyChanged}" Width="180" AutomationProperties.Name="Contraintes" /></StackPanel>
+                    </WrapPanel>
+                    <WrapPanel Margin="0,10,0,0">
+                        <TextBlock Text="Réservée aux niveaux :" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <CheckBox Content="3e" IsChecked="{Binding Form3e}" Margin="0,0,10,0" />
+                        <CheckBox Content="Première" IsChecked="{Binding Form1re}" Margin="0,0,10,0" />
+                        <CheckBox Content="Terminale" IsChecked="{Binding FormTle}" Margin="0,0,20,0" />
+                        <CheckBox Content="Accessible (PMR)" IsChecked="{Binding FormAccessible}" Margin="0,0,20,0" />
+                        <Button Content="Créer" Command="{Binding CreerCommand}" Style="{StaticResource BoutonPrincipal}" AutomationProperties.Name="Créer la salle" />
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+            <WrapPanel Margin="0,0,0,8">
+                <Button Content="{Binding LibelleVerrou}" Command="{Binding BasculerVerrouCommand}" Style="{StaticResource Bouton}" AutomationProperties.Name="Verrou de la liste" />
+                <Button Content="Supprimer la salle" Command="{Binding SupprimerCommand}" Style="{StaticResource Bouton}" IsEnabled="{Binding Modifiable}" />
+                <Button Content="Réinitialiser (vider)" Command="{Binding ViderCommand}" Style="{StaticResource Bouton}" IsEnabled="{Binding Modifiable}" />
+                <TextBlock Text="Afficher" VerticalAlignment="Center" Margin="16,0,8,0" />
+                <ComboBox ItemsSource="{Binding Filtres}" SelectedItem="{Binding Filtre}" Width="150" AutomationProperties.Name="Filtre type" Margin="0,0,16,0" />
+                <TextBlock Text="Rechercher" VerticalAlignment="Center" Margin="0,0,8,0" />
+                <TextBox Text="{Binding Recherche, UpdateSourceTrigger=PropertyChanged}" Width="160" AutomationProperties.Name="Rechercher" />
+            </WrapPanel>
+        </StackPanel>
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
+            <Button Content="Enregistrer" Command="{Binding EnregistrerCommand}" Style="{StaticResource BoutonPrincipal}" />
+            <Button Content="Annuler les modifications" Command="{Binding AnnulerCommand}" Style="{StaticResource Bouton}" />
+            <TextBlock Text="Modifications non enregistrées" VerticalAlignment="Center" Foreground="{StaticResource Alerte}" Margin="0,0,16,0"
+                       Visibility="{Binding Modifie, Converter={StaticResource Vis}}" />
+            <TextBlock Text="{Binding Resume}" VerticalAlignment="Center" Foreground="{StaticResource TexteDiscret}" />
+        </StackPanel>
+        <DataGrid ItemsSource="{Binding Lignes}" SelectedItem="{Binding Selection}" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                  IsReadOnly="{Binding Modifiable, Converter={x:Static local:InverseBool.Instance}}" AutomationProperties.Name="Liste des salles"
+                  HeadersVisibility="Column" GridLinesVisibility="Horizontal" SelectionMode="Single" MinHeight="160">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Salle" Binding="{Binding Nom}" Width="120" />
+                <DataGridTextColumn Header="Capacité" Binding="{Binding Capacite, ValidatesOnExceptions=True}" Width="75" />
+                <DataGridTextColumn Header="Surveillants" Binding="{Binding NbSurv, ValidatesOnExceptions=True}" Width="85" />
+                <DataGridCheckBoxColumn Header="Tiers-temps" Binding="{Binding TiersTemps, UpdateSourceTrigger=PropertyChanged}" Width="80" />
+                <DataGridCheckBoxColumn Header="Aménagée" Binding="{Binding Amenagee, UpdateSourceTrigger=PropertyChanged}" Width="75" />
+                <DataGridCheckBoxColumn Header="Spéciale" Binding="{Binding Speciale, UpdateSourceTrigger=PropertyChanged}" Width="70" />
+                <DataGridCheckBoxColumn Header="Accessible" Binding="{Binding Accessible, UpdateSourceTrigger=PropertyChanged}" Width="75" />
+                <DataGridTextColumn Header="Niveaux (3e ; 1re ; Tle)" Binding="{Binding Niveaux, ValidatesOnExceptions=True}" Width="150" />
+                <DataGridTextColumn Header="Colonnes (plan)" Binding="{Binding Colonnes, ValidatesOnExceptions=True}" Width="100" />
+                <DataGridTextColumn Header="Contraintes" Binding="{Binding Contraintes}" Width="*" />
+            </DataGrid.Columns>
+        </DataGrid>
+    </DockPanel>
+</UserControl>

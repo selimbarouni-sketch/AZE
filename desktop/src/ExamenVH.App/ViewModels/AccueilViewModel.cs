@@ -31,7 +31,7 @@ public partial class AccueilViewModel(MainViewModel main) : PageViewModel
             var e = db.Etablissements.First();
             NomEtablissement = e.Nom;
             AnneeScolaire = string.IsNullOrWhiteSpace(e.AnneeScolaire) ? "" : "Année scolaire " + e.AnneeScolaire;
-            Chef = string.IsNullOrWhiteSpace(e.NomChef) ? "Chef d'établissement : à renseigner" : $"{e.TitreChef} : {e.CiviliteChef} {e.NomChef}";
+            Chef = string.IsNullOrWhiteSpace(e.NomChef) ? "Chef d'établissement : à renseigner" : $"{(e.TitreChef.Length > 0 ? e.TitreChef : e.CiviliteChef)} : {e.NomChef}";
         }
         Dossier = AppServices.Folders.Root;
         var fi = new FileInfo(AppServices.Database.Path);

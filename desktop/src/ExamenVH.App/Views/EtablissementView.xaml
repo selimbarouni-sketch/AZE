@@ -6,6 +6,7 @@
         <local:BytesToImageConverter x:Key="Img" />
         <local:NullToVisibilityConverter x:Key="Vis" />
         <local:NullToVisibilityConverter x:Key="VisInv" Inverse="True" />
+        <BooleanToVisibilityConverter x:Key="BoolVis" />
     </UserControl.Resources>
     <DockPanel MaxWidth="1100" HorizontalAlignment="Stretch">
         <StackPanel DockPanel.Dock="Top">
@@ -59,15 +60,19 @@
                         <Button Content="Choisir une image…" Command="{Binding ChoisirLogoCommand}" Style="{StaticResource Bouton}" />
                         <Button Content="Retirer" Command="{Binding RetirerLogoCommand}" Style="{StaticResource Bouton}" />
                     </StackPanel>
+                    <TextBlock Text="Évaluation (titre des documents)" Style="{StaticResource Etiquette}" />
+                    <ComboBox ItemsSource="{Binding TypesEvaluation}" Text="{Binding TypeEvaluation, UpdateSourceTrigger=PropertyChanged}" IsEditable="True" AutomationProperties.Name="Type d'évaluation" />
+                    <TextBlock Text="Intitulé personnalisé" Style="{StaticResource Etiquette}" Visibility="{Binding IntitulePersonnalise, Converter={StaticResource BoolVis}}" />
+                    <TextBox Text="{Binding IntituleEvaluation, UpdateSourceTrigger=PropertyChanged}" Visibility="{Binding IntitulePersonnalise, Converter={StaticResource BoolVis}}" AutomationProperties.Name="Intitulé personnalisé" />
+                    <TextBlock Text="Date d'impression des documents (vide = date du jour)" Style="{StaticResource Etiquette}" />
+                    <TextBox Text="{Binding DateImpression, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Date d'impression" />
                 </StackPanel>
             </Border>
             <Border Grid.Column="2" Style="{StaticResource Carte}" VerticalAlignment="Top">
                 <StackPanel>
                     <TextBlock Text="Chef d'établissement" Style="{StaticResource TitreCarte}" />
-                    <TextBlock Text="Titre" Style="{StaticResource Etiquette}" />
-                    <ComboBox ItemsSource="{Binding TitresChef}" SelectedItem="{Binding TitreChef}" AutomationProperties.Name="Titre du chef d'établissement" />
-                    <TextBlock Text="Civilité" Style="{StaticResource Etiquette}" />
-                    <ComboBox ItemsSource="{Binding Civilites}" SelectedItem="{Binding CiviliteChef}" AutomationProperties.Name="Civilité" />
+                    <TextBlock Text="Titre (formule de signature des documents)" Style="{StaticResource Etiquette}" />
+                    <ComboBox ItemsSource="{Binding TitresChef}" Text="{Binding TitreChef, UpdateSourceTrigger=PropertyChanged}" IsEditable="True" AutomationProperties.Name="Titre du chef d'établissement" />
                     <TextBlock Text="Nom" Style="{StaticResource Etiquette}" />
                     <TextBox Text="{Binding NomChef, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Nom du chef d'établissement" />
                     <TextBlock Text="Signature numérique" Style="{StaticResource Etiquette}" />
@@ -83,6 +88,9 @@
                         <Button Content="Retirer" Command="{Binding RetirerSignatureCommand}" Style="{StaticResource Bouton}" />
                     </StackPanel>
                     <CheckBox Content="Apposer la signature sur chaque document" IsChecked="{Binding SignerTousLesDocuments}" Margin="0,12,0,0" />
+                    <TextBlock Text="Libellé du visa (bas des documents)" Style="{StaticResource Etiquette}" />
+                    <TextBox Text="{Binding VisaLibelle, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Libellé du visa" />
+                    <CheckBox Content="Masquer le visa" IsChecked="{Binding VisaMasque}" Margin="0,8,0,0" />
                 </StackPanel>
             </Border>
         </Grid>

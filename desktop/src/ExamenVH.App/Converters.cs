@@ -51,3 +51,22 @@ public static class Format
         _ => $"{octets / (1024.0 * 1024):0.#} Mo",
     };
 }
+
+/// <summary>Inverse un booléen (liste modifiable → tableau en lecture seule).</summary>
+public sealed class InverseBool : System.Windows.Data.IValueConverter
+{
+    public static readonly InverseBool Instance = new();
+    public object Convert(object value, Type t, object p, System.Globalization.CultureInfo c) => value is not true;
+    public object ConvertBack(object value, Type t, object p, System.Globalization.CultureInfo c) => value is not true;
+}
+
+/// <summary>« #8e44ad » → pinceau (gris si la couleur est illisible).</summary>
+public sealed class CouleurConverter : IValueConverter
+{
+    public object Convert(object? value, Type t, object? p, CultureInfo c)
+    {
+        try { return new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(value as string ?? "#999999")); }
+        catch (FormatException) { return System.Windows.Media.Brushes.Gray; }
+    }
+    public object ConvertBack(object? value, Type t, object? p, CultureInfo c) => throw new NotSupportedException();
+}

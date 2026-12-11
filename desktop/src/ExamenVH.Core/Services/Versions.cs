@@ -5,36 +5,39 @@ using Microsoft.EntityFrameworkCore;
 namespace ExamenVH.Core.Services;
 
 /// <summary>
-/// Contenu d'une version : toutes les données métier. Chaque lot ajoute ici ses tables
-/// (élèves, salles, épreuves…), ce qui les rend automatiquement versionnées et restaurables.
+/// Contenu d'une version : toutes les données, au format du fichier « Sauvegarder Projet » du site
+/// (format 2). Le format 1 (lot 1 : établissement seul) reste relisible.
 /// </summary>
-public sealed class DataSnapshot
+public static class DataSnapshot
 {
-    public int Format { get; set; } = 1;
-    public Etablissement? Etablissement { get; set; }
-
-    private static readonly JsonSerializerOptions Json = new() { WriteIndented = false };
-    public string ToJson() => JsonSerializer.Serialize(this, Json);
-    public static DataSnapshot FromJson(string json) =>
-        JsonSerializer.Deserialize<DataSnapshot>(json, Json) ?? throw new InvalidDataException("Version illisible.");
-
-    public static DataSnapshot Capture(ExamenDbContext db) => new()
+    public static string Capture(ExamenDbContext db)
     {
-        Etablissement = db.Etablissements.AsNoTracking().FirstOrDefault(),
-    };
-
-    /// <summary>Remplace les données actuelles par celles de l'instantané (dans le contexte, sans enregistrer).</summary>
-    public void ApplyTo(ExamenDbContext db)
-    {
-        if (Etablissement is { } src)
-        {
-            var cur = db.Etablissements.FirstOrDefault();
-            if (cur is null) db.Etablissements.Add(Copy(src));
-            else db.Entry(cur).CurrentValues.SetValues(src);
-        }
+        string R(string cle) => db.Reglages.AsNoTracking().FirstOrDefault(r => r.Cle == cle)?.Valeur ?? "";
+        var verrous = R(Settings.Verrous);
+        var p = WebProject.Lire(db, R(Settings.SessionActive), verrous.Length > 0 ? verrous : "{}");
+        var o = new System.Text.Json.Nodes.JsonObject { ["format"] = 2, ["projet"] = WebProject.Export(p) };
+        return o.ToJsonString();
     }
 
-    private static Etablissement Copy(Etablissement e) => FromJson(new DataSnapshot { Etablissement = e }.ToJson()).Etablissement!;
+    /// <summary>Remplace les données actuelles par celles de la version (enregistre).</summary>
+    public static void Restore(ExamenDbContext db, string json)
+    {
+        var node = System.Text.Json.Nodes.JsonNode.Parse(json) as System.Text.Json.Nodes.JsonObject ?? throw new InvalidDataException("Version illisible.");
+        if (node["projet"] is System.Text.Json.Nodes.JsonObject projet)
+        {
+            WebProject.Remplacer(db, WebProject.Import(projet));
+            return;
+        }
+        // Format 1 : établissement seul
+        if (node["Etablissement"] is { } e && e.Deserialize<Etablissement>() is { } src)
+        {
+            src.Id = 1;
+            var cur = db.Etablissements.FirstOrDefault();
+            if (cur is null) db.Etablissements.Add(src);
+            else db.Entry(cur).CurrentValues.SetValues(src);
+            db.SaveChanges();
+        }
+    }
 }
 
 /// <summary>Versions nommées des données, comparables à l'écran « Versions et journal » de l'application web.</summary>
@@ -55,7 +58,7 @@ public sealed class Versions(Database database)
         {
             CreeLe = database.Maintenant(),
             Libelle = string.IsNullOrWhiteSpace(libelle) ? "Version sans nom" : libelle.Trim(),
-            Donnees = DataSnapshot.Capture(db).ToJson(),
+            Donnees = DataSnapshot.Capture(db),
         };
         db.Versions.Add(v);
         db.Journal.Add(new JournalEntry { Horodatage = v.CreeLe, Action = "Version", Objet = v.Libelle, Details = "Version créée" });
@@ -68,17 +71,18 @@ public sealed class Versions(Database database)
     {
         using var db = database.CreateContext();
         var v = db.Versions.AsNoTracking().FirstOrDefault(x => x.Id == id) ?? throw new KeyNotFoundException("Version introuvable.");
-        var snap = DataSnapshot.FromJson(v.Donnees);
         var now = database.Maintenant();
         db.Versions.Add(new VersionSnapshot
         {
             CreeLe = now,
             Libelle = $"Avant restauration de « {v.Libelle} »",
-            Donnees = DataSnapshot.Capture(db).ToJson(),
+            Donnees = DataSnapshot.Capture(db),
         });
-        snap.ApplyTo(db);
+        db.SaveChanges();
+        DataSnapshot.Restore(db, v.Donnees);
         db.Journal.Add(new JournalEntry { Horodatage = now, Action = "Restauration", Objet = v.Libelle, Details = $"Version du {v.CreeLe:dd/MM/yyyy HH:mm} restaurée" });
         db.SaveChanges();
+        db.ApresModification?.Invoke();
     }
 
     public void Delete(int id)

@@ -63,6 +63,35 @@ public sealed class Database
             db.Etablissements.Add(new Etablissement { AnneeScolaire = Etablissement.AnneeScolaireAu(Maintenant()) });
             db.SaveChanges();
         }
+        Initialiser(db);
         return new OpenResult(!existed, pending, backup);
+    }
+
+    /// <summary>Valeurs de départ du site : étiquettes d'aménagement par défaut et une session « Examens blancs ».</summary>
+    private static void Initialiser(ExamenDbContext db)
+    {
+        if (db.Reglages.Any(r => r.Cle == "initialisation.lot2")) return;
+        var detaille = db.JournalDetaille;
+        db.JournalDetaille = false;
+        try
+        {
+            if (!db.Amenagements.Any()) db.Amenagements.AddRange(Amenagement.ParDefaut().Select((a, i) => { a.Ordre = i; return a; }));
+            if (!db.Sessions.Any())
+            {
+                var annee = db.Etablissements.Select(e => e.AnneeScolaire).FirstOrDefault() ?? "";
+                const string nom = "Examens blancs";
+                var ds = WebProject.EmptyDataset(nom, annee, "MIXTE", StatutsSession.Preparation);
+                ds.Remove("students"); ds.Remove("exams"); ds.Remove("session");
+                db.Sessions.Add(new Session
+                {
+                    Id = nom, Libelle = nom, Annee = annee, TypeExamen = "MIXTE",
+                    Statut = StatutsSession.Preparation, Donnees = ds.ToJsonString(),
+                });
+                db.Reglages.Add(new Reglage { Cle = Settings.SessionActive, Valeur = nom });
+            }
+            db.Reglages.Add(new Reglage { Cle = "initialisation.lot2", Valeur = "1" });
+            db.SaveChanges();
+        }
+        finally { db.JournalDetaille = detaille; }
     }
 }

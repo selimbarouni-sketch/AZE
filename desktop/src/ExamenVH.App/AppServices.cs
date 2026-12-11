@@ -15,6 +15,7 @@ public static class AppServices
     public static Journal Journal { get; private set; } = null!;
     public static Versions Versions { get; private set; } = null!;
     public static Settings Settings { get; private set; } = null!;
+    public static Referentiel Referentiel { get; private set; } = null!;
     public static Services.UpdateService Updates { get; private set; } = null!;
 
     public static readonly AutoBackupPolicy AutoBackup = new();
@@ -36,6 +37,7 @@ public static class AppServices
         Journal = new Journal(Database);
         Versions = new Versions(Database);
         Settings = new Settings(Database);
+        Referentiel = new Referentiel(Database, Backups, Journal);
 
         var r = Database.Open(Backups);
         if (r.Creee) Journal.Add("Installation", "Base de données", $"Base créée dans {Database.Path}");

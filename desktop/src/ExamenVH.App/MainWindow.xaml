@@ -17,6 +17,14 @@
         <DataTemplate DataType="{x:Type vm:VersionsViewModel}"><v:VersionsView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:JournalViewModel}"><v:JournalView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:MisesAJourViewModel}"><v:MisesAJourView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:SessionsViewModel}"><v:SessionsView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:ElevesViewModel}"><v:ElevesView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:EnseignantsViewModel}"><v:EnseignantsView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:SallesViewModel}"><v:SallesView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:AmenagementsViewModel}"><v:AmenagementsView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:SpecialitesViewModel}"><v:SpecialitesView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:ImportViewModel}"><v:ImportView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:RepriseViewModel}"><v:RepriseView /></DataTemplate>
     </Window.Resources>
 
     <DockPanel>
@@ -30,7 +38,9 @@
                 </Border>
                 <StackPanel VerticalAlignment="Center">
                     <TextBlock Text="EXAMENVH" Foreground="White" FontSize="20" FontWeight="Bold" />
-                    <TextBlock Text="{Binding NomEtablissement}" Foreground="{StaticResource Acier}" />
+                    <TextBlock Foreground="{StaticResource Acier}">
+                        <Run Text="{Binding NomEtablissement, Mode=OneWay}" /><Run Text="  ·  Session : " /><Run Text="{Binding SessionActive, Mode=OneWay}" FontWeight="SemiBold" />
+                    </TextBlock>
                 </StackPanel>
             </DockPanel>
         </Border>
@@ -62,7 +72,17 @@
         </Border>
 
         <!-- Contenu de l'écran choisi -->
-        <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="32,24">
+        <ScrollViewer Padding="32,24">
+            <ScrollViewer.Style>
+                <Style TargetType="ScrollViewer">
+                    <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding PageCourante.DefileSeul}" Value="True">
+                            <Setter Property="VerticalScrollBarVisibility" Value="Disabled" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </ScrollViewer.Style>
             <ContentControl Content="{Binding PageCourante}" />
         </ScrollViewer>
     </DockPanel>

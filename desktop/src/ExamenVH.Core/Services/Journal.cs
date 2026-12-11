@@ -50,6 +50,10 @@ public sealed class Settings(Database database)
     public const string ProposerCopieUsb = "sauvegardes.proposerCopieUsb";
     public const string AdresseMisesAJour = "misesAJour.adresse";
     public const string DerniereCopieExterne = "sauvegardes.derniereCopieExterne";
+    /// <summary>Session active (clé de la session).</summary>
+    public const string SessionActive = "session.active";
+    /// <summary>Verrous d'édition repris du site (uiState.locked), JSON.</summary>
+    public const string Verrous = "verrous";
 
     public const string AdresseMisesAJourParDefaut = "https://github.com/selimbarouni-sketch/examenvh-releases";
 
