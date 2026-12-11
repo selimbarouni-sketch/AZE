@@ -293,6 +293,24 @@ public static class Surveillance
         return busy;
     }
 
+    /// <summary>
+    /// Occupations des examinateurs d'oral (examinerBusy) : sans <paramref name="exclu"/>, ancien module d'oraux (ses propres
+    /// jurys ne sont pas comptés) ; avec, oral par examen (tout le reste compte). S'y ajoutent les surveillances de la session.
+    /// </summary>
+    public static Dictionary<string, List<Occupe>> OccupationsExaminateurs(ContexteSurveillance c, string? exclu = null)
+    {
+        var busy = OccupationsExternes(c, exclu is not null, exclu);
+        var needs = Besoins(c).GroupBy(n => n.Cle).ToDictionary(g => g.Key, g => g.Last());
+        foreach (var (key, name) in c.Session.Planning)
+        {
+            if (string.IsNullOrEmpty(name)) continue;
+            var w = FenetreCle(key, c.Session, needs);
+            if (w is null) continue;
+            Ajouter(busy, name, new Occupe(w.Date, w.Debut, w.Fin, $"surveillance {w.Epreuve} ({w.Salle ?? "volant"})"));
+        }
+        return busy;
+    }
+
     private static JsonObject? SansOral(JsonObject? o, string kind)
     {
         if (o is null) return null;
