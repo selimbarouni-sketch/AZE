@@ -46,6 +46,10 @@ import { DEFAULT_LABELS, cn } from './lib/utils';
 import { themeOf, themeStyle } from './lib/themes';
 import { migrateDb, pickDataset, withAudit, emptyDataset, ROLE_LABELS, can } from './domain/store';
 import { Save, FileInput, Menu, X } from 'lucide-react';
+import { SUBFOLDERS, autoBackup, saveFile } from './lib/examFolder';
+import { setSignatureSource } from './lib/signature';
+import { SignaturePanel } from './components/pilotage/SignaturePanel';
+import { ExamFolderPanel, ExamFolderBanner } from './components/pilotage/ExamFolderPanel';
 
 const STORAGE_KEY = 'OrgaExamCollege_State_v2'; // Changed key to force clean state if needed, or I can migrate
 
@@ -141,6 +145,26 @@ export default function App() {
   const setActiveSection = (id: string) => { setActiveSectionRaw(id); setMenuOpen(false); };
   const [lastUnsavedTime, setLastUnsavedTime] = useState<number | null>(null);
 
+  // Sauvegarde automatique dans le dossier examen\Sauvegardes (si connecté), 15 s après la dernière modification
+  useEffect(() => {
+    const t = setTimeout(() => { void autoBackup(db).then(ok => { if (ok) setLastUnsavedTime(null); }); }, 15000);
+    return () => clearTimeout(t);
+  }, [db]);
+  // …et à la fermeture de l'onglet ou au changement d'application
+  const dbRef = useRef(db);
+  dbRef.current = db;
+  useEffect(() => {
+    const flush = () => { if (document.visibilityState === 'hidden') void autoBackup(dbRef.current); };
+    document.addEventListener('visibilitychange', flush);
+    return () => document.removeEventListener('visibilitychange', flush);
+  }, []);
+
+  // Signature du chef d'établissement apposée sur chaque PDF généré
+  useEffect(() => {
+    const c = db.config;
+    setSignatureSource({ image: c.signatureImage || undefined, title: c.headTitle || c.director?.civ || undefined, name: c.director?.name || undefined, enabled: c.signAllDocs !== false });
+  }, [db.config.signatureImage, db.config.headTitle, db.config.director?.civ, db.config.director?.name, db.config.signAllDocs]);
+
   // Auto-save to localStorage
   useEffect(() => {
     try {
@@ -211,12 +235,7 @@ export default function App() {
     const filename = `${dateStr} - Sauvegarde Gestion des examens.json`;
     
     const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    a.click();
-    URL.revokeObjectURL(url);
+    void saveFile(blob, filename, SUBFOLDERS.sauvegardes).then(path => { if (path) alert(`Projet enregistré dans le dossier examen : ${path}`); });
     setLastUnsavedTime(null);
   };
 
@@ -343,10 +362,12 @@ export default function App() {
               <ul className="list-disc ml-5 mt-2">{migrationNotes.map((n, i) => <li key={i}>{n}</li>)}</ul>
             </div>
           )}
+          <ExamFolderBanner />
           {renderContent()}
           
           {/* Footer actions for saving/loading projects */}
           <div className="mt-12 pt-8 border-t border-slate-200 no-print">
+            <div className="mb-4 grid gap-4 xl:grid-cols-2 items-start"><ExamFolderPanel />{can(user.role, 'modifier') && <SignaturePanel db={db} updateDb={updateDb} />}</div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-2xl">
               <button 
                 onClick={handleGlobalSave}

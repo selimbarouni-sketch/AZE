@@ -4,6 +4,8 @@
  * ses proportions. Remplace les tailles fixes qui étiraient le logo.
  */
 
+import { markSigned } from './signature';
+
 export interface Box { x: number; y: number; w: number; h: number }
 export type Align = 'left' | 'center' | 'right';
 
@@ -34,6 +36,7 @@ export function drawImageFit(doc: any, dataUrl: string | undefined, box: Box, al
     const x = align === 'center' ? box.x + (box.w - w) / 2 : align === 'right' ? box.x + box.w - w : box.x;
     const y = valign === 'middle' ? box.y + (box.h - h) / 2 : box.y;
     doc.addImage(dataUrl, imageFormat(dataUrl), x, y, w, h);
+    markSigned(doc, dataUrl);
     return { x, y, w, h };
   } catch {
     return null; // image illisible : ignorée
