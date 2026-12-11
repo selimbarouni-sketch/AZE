@@ -36,13 +36,17 @@ public static class Disciplines
         (new(" (MUSIQUE|EDUCATION MUSICALE) "), ["MUSIQUE"]),
     ];
 
-    public static HashSet<string> Cles(string? texte)
+    public static HashSet<string> Cles(string? texte) => ClesOrdonnees(texte).ToHashSet();
+
+    /// <summary>Clés dans l'ordre où le site les ajoute (ordre des règles).</summary>
+    public static List<string> ClesOrdonnees(string? texte)
     {
         var n = Norm(texte);
-        var o = new HashSet<string>();
-        foreach (var (re, cles) in Regles) if (re.IsMatch(n)) o.UnionWith(cles);
+        var o = new List<string>();
+        void Add(IEnumerable<string> l) { foreach (var k in l) if (!o.Contains(k)) o.Add(k); }
+        foreach (var (re, cles) in Regles) if (re.IsMatch(n)) Add(cles);
         if (Regex.IsMatch(n, " SCIENCES ") && !Regex.IsMatch(n, " SCIENCES (ECONOMIQUES|DE L INGENIEUR|DE LA VIE|PHYSIQUES) ") && o.Count == 0)
-            o.UnionWith(["PC", "SVT", "TECHNO"]);
+            Add(["PC", "SVT", "TECHNO"]);
         return o;
     }
 

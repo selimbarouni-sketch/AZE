@@ -211,7 +211,7 @@ if (Get-ChildItem "$racineExamen\Sauvegardes" -Filter '*Ouverture.db') { Ok "Sau
 # 3. Parcours des écrans
 $menuList = Trouver $fenetre 'Menu'
 $items = $menuList.FindAll($TS::Children, [System.Windows.Automation.Condition]::TrueCondition)
-$noms = @('accueil','etablissement','sessions','eleves','enseignants','salles','amenagements','specialites','epreuves','repartition','import','reprise','sauvegardes','versions','journal','mises-a-jour')
+$noms = @('accueil','etablissement','sessions','eleves','enseignants','salles','amenagements','specialites','epreuves','repartition','surveillances','grilles','profs','import','reprise','sauvegardes','versions','journal','mises-a-jour')
 function Ecran($nom) {
     $i = [array]::IndexOf($noms, $nom)
     $items[$i].GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
@@ -336,6 +336,53 @@ try {
     Capture $fenetre '28d-repartition-apres'
     Ok "Répartition automatique (3 candidats placés)"
 } catch { Ko "Répartition : $_" }
+
+# 5 quater. Lot 4 : surveillances (moteur, grilles par salle, vue par enseignant, exports)
+try {
+    Ecran 'surveillances'
+    Capture $fenetre '28e-surveillances'
+    Cliquer $fenetre 'Générer les surveillances'
+    Contient $fenetre 'Proposition : * modification(s)*' | Out-Null
+    Capture $fenetre '28f-surveillances-proposition'
+    Cliquer $fenetre 'Appliquer'
+    Contient $fenetre 'Proposition appliquée : * modification(s)*' | Out-Null
+    Ok "Moteur de surveillance : proposition générée puis appliquée"
+} catch { Ko "Moteur de surveillance : $_" }
+
+try {
+    $xl = Join-Path $Sortie 'surveillances-essai.xlsx'
+    Cliquer $fenetre 'Excel'
+    DialogueFichier $xl
+    $pdf = Join-Path $Sortie 'tableau-service-essai.pdf'
+    Cliquer $fenetre 'Tableau de service'
+    DialogueFichier $pdf
+    if ((Test-Path $xl) -and (Test-Path $pdf) -and ([System.Text.Encoding]::ASCII.GetString([System.IO.File]::ReadAllBytes($pdf), 0, 4)) -eq '%PDF') { Ok "Exports Excel et PDF des surveillances" }
+    else { Ko "Exports des surveillances absents ou illisibles" }
+} catch { Ko "Exports des surveillances : $_" }
+
+try {
+    Ecran 'grilles'
+    Contient $fenetre '* épreuve(s) affichée(s).' | Out-Null
+    Capture $fenetre '28g-grilles'
+    Cliquer $fenetre 'Tout effacer'
+    Repondre 'OK'
+    Contient $fenetre 'Planning vidé*' | Out-Null
+    Cliquer $fenetre 'Auto-Planning'
+    Repondre 'OK'
+    Contient $fenetre 'Surveillances générées : *' | Out-Null
+    Capture $fenetre '28h-grilles-auto'
+    $pdfj = Join-Path $Sortie 'planning-jour-essai.pdf'
+    Cliquer $fenetre 'PDF jour visible (A4)'
+    DialogueFichier $pdfj
+    if (Test-Path $pdfj) { Ok "Planning des salles : effacer, auto-planning, PDF du jour" } else { Ko "PDF du planning du jour absent" }
+} catch { Ko "Planning des salles : $_" }
+
+try {
+    Ecran 'profs'
+    Trouver $fenetre 'Synthèse des charges' 20 | Out-Null
+    Capture $fenetre '28i-vue-enseignant'
+    Ok "Vue par enseignant ouverte (synthèse des charges)"
+} catch { Ko "Vue par enseignant : $_" }
 
 try {
     $export = Join-Path $Sortie 'export-essai.json'

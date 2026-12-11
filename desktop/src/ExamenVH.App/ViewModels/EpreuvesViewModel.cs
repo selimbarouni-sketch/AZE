@@ -130,7 +130,7 @@ public partial class LigneEpreuve(Epreuve e, Action change, Func<Epreuve, int> n
 public partial class EpreuvesViewModel : ListeViewModel
 {
     public override string Titre => "Épreuves et horaires";
-    public override string Icone => "";
+    public override string Icone => "\uE787";
     protected override bool UtiliseSession => true;
 
     public ObservableCollection<OngletVue> Onglets { get; } = new(OngletsEpreuves.Tous.Select(o => new OngletVue(o.Id, o.Libelle)));

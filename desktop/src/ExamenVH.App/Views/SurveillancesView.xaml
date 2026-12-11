@@ -1,0 +1,261 @@
+<UserControl x:Class="ExamenVH.App.Views.SurveillancesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:ExamenVH.App.Controls"
+             xmlns:local="clr-namespace:ExamenVH.App">
+    <UserControl.Resources>
+        <local:NullToVisibilityConverter x:Key="Vis" />
+        <DataTemplate x:Key="Tuile">
+            <Border BorderThickness="1" CornerRadius="6" Padding="10,6" Margin="0,0,10,8" MinWidth="170">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="BorderBrush" Value="{StaticResource Acier}" />
+                        <Setter Property="Background" Value="White" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Ton}" Value="bon"><Setter Property="BorderBrush" Value="{StaticResource Succes}" /><Setter Property="Background" Value="#EAF7EF" /></DataTrigger>
+                            <DataTrigger Binding="{Binding Ton}" Value="attention"><Setter Property="BorderBrush" Value="#D98E04" /><Setter Property="Background" Value="#FFF6E5" /></DataTrigger>
+                            <DataTrigger Binding="{Binding Ton}" Value="mauvais"><Setter Property="BorderBrush" Value="{StaticResource Alerte}" /><Setter Property="Background" Value="#FDECEC" /></DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <StackPanel AutomationProperties.Name="{Binding Libelle}">
+                    <TextBlock Text="{Binding Libelle}" FontSize="11" Foreground="{StaticResource TexteDiscret}" />
+                    <TextBlock Text="{Binding Valeur}" FontSize="18" FontWeight="Bold" />
+                    <TextBlock Text="{Binding Aide}" FontSize="10" Foreground="{StaticResource TexteDiscret}" TextWrapping="Wrap" MaxWidth="200"
+                               Visibility="{Binding Aide, Converter={StaticResource Vis}}" />
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+    <StackPanel>
+        <TextBlock Text="Moteur de surveillance" Style="{StaticResource TitrePage}" />
+        <TextBlock Text="Affectation automatique des enseignants : disponibilités, conflits, pauses, maximum, équité. Les affectations verrouillées sont toujours conservées." Style="{StaticResource SousTitre}" TextWrapping="Wrap" />
+        <c:BandeauMessage />
+
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+            <Button Content="Excel" Style="{StaticResource Bouton}" Command="{Binding ExporterExcelCommand}" />
+            <Button Content="Tableau de service" Style="{StaticResource Bouton}" Command="{Binding TableauServiceCommand}" />
+            <Button Content="Émargement surveillants" Style="{StaticResource Bouton}" Command="{Binding EmargementCommand}" />
+            <Button Content="Ouvrir le document" Style="{StaticResource Bouton}" Command="{Binding OuvrirDocumentCommand}"
+                    Visibility="{Binding DernierDocument, Converter={StaticResource Vis}}" />
+        </StackPanel>
+
+        <Border Style="{StaticResource Carte}" Padding="14">
+            <StackPanel>
+                <TextBlock Text="Paramètres" Style="{StaticResource TitreCarte}" />
+                <WrapPanel IsEnabled="{Binding Modifiable}">
+                    <StackPanel Margin="0,0,24,8">
+                        <TextBlock Text="Surveillants par salle (défaut)" Style="{StaticResource Etiquette}" />
+                        <TextBox Text="{Binding NbSurv, UpdateSourceTrigger=LostFocus}" Width="80" HorizontalAlignment="Left" AutomationProperties.Name="Surveillants par salle" />
+                        <TextBlock Text="Modifiable salle par salle dans Répartition > Salles par niveau" FontSize="10" Foreground="{StaticResource TexteDiscret}" />
+                    </StackPanel>
+                    <StackPanel Margin="0,0,24,8">
+                        <TextBlock Text="Volants par créneau" Style="{StaticResource Etiquette}" />
+                        <TextBox Text="{Binding NbVolants, UpdateSourceTrigger=LostFocus}" Width="80" HorizontalAlignment="Left" AutomationProperties.Name="Volants par créneau" />
+                    </StackPanel>
+                    <StackPanel Margin="0,0,24,8">
+                        <TextBlock Text="Pause minimale entre deux surveillances (min)" Style="{StaticResource Etiquette}" />
+                        <TextBox Text="{Binding PauseMin, UpdateSourceTrigger=LostFocus}" Width="80" HorizontalAlignment="Left" AutomationProperties.Name="Pause minimale" />
+                    </StackPanel>
+                    <StackPanel Margin="0,0,0,8" MaxWidth="420">
+                        <TextBlock Text="Règles toujours appliquées" Style="{StaticResource Etiquette}" />
+                        <TextBlock TextWrapping="Wrap" FontSize="11"
+                                   Text="Jamais une épreuve de sa propre discipline (en spécialité : discipline des élèves de la salle), jamais pendant une indisponibilité, jamais deux endroits à la fois (autres sessions et oraux compris), accompagnateur retenu pendant les épreuves de son élève." />
+                    </StackPanel>
+                </WrapPanel>
+                <DockPanel Margin="0,8,0,0" IsEnabled="{Binding Modifiable}">
+                    <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                        <Button Content="Tout verrouiller" Style="{StaticResource Bouton}" Command="{Binding ToutVerrouillerCommand}" />
+                        <Button Content="Tout déverrouiller" Style="{StaticResource Bouton}" Command="{Binding ToutDeverrouillerCommand}" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <Button Content="Générer les surveillances" Style="{StaticResource BoutonPrincipal}" Command="{Binding GenererCommand}" />
+                        <Button Content="Rééquilibrer les surveillances" Style="{StaticResource Bouton}" Command="{Binding ReequilibrerCommand}" />
+                    </StackPanel>
+                </DockPanel>
+                <TextBlock TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource TexteDiscret}" Margin="0,6,0,0"
+                           Text="« Générer » complète les postes vacants sans toucher aux affectations existantes. « Rééquilibrer » recalcule toutes les affectations non verrouillées. Rien n'est modifié avant « Appliquer »." />
+                <TextBlock TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource TexteDiscret}"
+                           Text="Algorithme : affectation gloutonne des postes du plus contraint au moins contraint (enseignant le moins chargé), puis amélioration locale par déplacements et échanges pour réduire l'écart de charge." />
+            </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource Carte}" Padding="12" Background="#EEF0FF" BorderBrush="#A5B4FC"
+                Visibility="{Binding AProposition, Converter={StaticResource Vis}}">
+            <DockPanel>
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                    <Button Content="Annuler" Style="{StaticResource Bouton}" Command="{Binding AnnulerPropositionCommand}" />
+                    <Button Content="Appliquer" Style="{StaticResource BoutonPrincipal}" Command="{Binding AppliquerCommand}" IsEnabled="{Binding Applicable}" />
+                </StackPanel>
+                <TextBlock Text="{Binding TexteProposition}" FontWeight="Bold" VerticalAlignment="Center" TextWrapping="Wrap" />
+            </DockPanel>
+        </Border>
+
+        <ItemsControl ItemsSource="{Binding Stats}" ItemTemplate="{StaticResource Tuile}" AutomationProperties.Name="Indicateurs">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        </ItemsControl>
+
+        <Border Style="{StaticResource Carte}" Padding="14" Visibility="{Binding ANonCouverts, Converter={StaticResource Vis}}">
+            <StackPanel>
+                <TextBlock Text="Créneaux impossibles à couvrir" Style="{StaticResource TitreCarte}" Foreground="{StaticResource Alerte}" />
+                <DataGrid ItemsSource="{Binding NonCouverts}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" MaxHeight="340"
+                          AutomationProperties.Name="Créneaux impossibles à couvrir">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Date" Binding="{Binding Date}" Width="190" />
+                        <DataGridTextColumn Header="Épreuve" Binding="{Binding Epreuve}" Width="200" />
+                        <DataGridTextColumn Header="Poste" Binding="{Binding Poste}" Width="120" />
+                        <DataGridTemplateColumn Header="Pourquoi aucun enseignant ?" Width="*">
+                            <DataGridTemplateColumn.CellTemplate><DataTemplate><TextBlock Text="{Binding Raisons}" TextWrapping="Wrap" FontSize="11" /></DataTemplate></DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                    </DataGrid.Columns>
+                </DataGrid>
+                <TextBlock FontSize="11" Foreground="{StaticResource TexteDiscret}" Margin="0,6,0,0" TextWrapping="Wrap"
+                           Text="Solutions : ajouter des enseignants disponibles, réduire le nombre de surveillants requis, autoriser la discipline, ou déplacer l'épreuve." />
+            </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource Carte}" Padding="14">
+            <StackPanel>
+                <DockPanel>
+                    <Button Content="Récapitulatif (PDF)" Style="{StaticResource Bouton}" Command="{Binding RecapPdfCommand}" DockPanel.Dock="Right" />
+                    <TextBlock Text="Récapitulatif des heures par professeur" Style="{StaticResource TitreCarte}" />
+                </DockPanel>
+                <ItemsControl ItemsSource="{Binding StatsRecap}" ItemTemplate="{StaticResource Tuile}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                </ItemsControl>
+                <TextBox Text="{Binding RechercheRecap, UpdateSourceTrigger=PropertyChanged}" Width="260" HorizontalAlignment="Left" Margin="0,0,0,6"
+                         AutomationProperties.Name="Rechercher dans le récapitulatif" ToolTip="Rechercher un enseignant" />
+                <DataGrid ItemsSource="{Binding Recap}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" MaxHeight="420"
+                          AutomationProperties.Name="Récapitulatif des heures">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Enseignant" Binding="{Binding Nom}" Width="200" FontWeight="SemiBold" />
+                        <DataGridTextColumn Header="Discipline" Binding="{Binding Discipline}" Width="160" />
+                        <DataGridTextColumn Header="Total" Binding="{Binding Total}" Width="80" SortMemberPath="Minutes" FontWeight="Bold" />
+                        <DataGridTemplateColumn Header="Écart à la moyenne" Width="130">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Ecart}">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Foreground" Value="{StaticResource TexteDiscret}" />
+                                                <Style.Triggers><DataTrigger Binding="{Binding EcartFort}" Value="True"><Setter Property="Foreground" Value="#A15C00" /><Setter Property="FontWeight" Value="SemiBold" /></DataTrigger></Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Header="Répartition" Width="*">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <Grid Width="160" Height="8" HorizontalAlignment="Left">
+                                        <Border Background="#E2E8F0" CornerRadius="3" />
+                                        <Border Background="{StaticResource Marine}" CornerRadius="3" Width="{Binding Part}" HorizontalAlignment="Left" />
+                                    </Grid>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource Carte}" Padding="14">
+            <StackPanel>
+                <TextBlock Text="Charge par enseignant" Style="{StaticResource TitreCarte}" />
+                <TextBox Text="{Binding RechercheCharge, UpdateSourceTrigger=PropertyChanged}" Width="260" HorizontalAlignment="Left" Margin="0,0,0,6"
+                         AutomationProperties.Name="Rechercher dans les charges" />
+                <DataGrid ItemsSource="{Binding Charges}" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" HeadersVisibility="Column"
+                          MaxHeight="420" AutomationProperties.Name="Charge par enseignant"
+                          IsReadOnly="{Binding Modifiable, Converter={x:Static local:InverseBool.Instance}}">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Enseignant" Binding="{Binding Nom}" IsReadOnly="True" Width="220" FontWeight="SemiBold" />
+                        <DataGridTextColumn Header="Surveillances" Binding="{Binding Nombre}" IsReadOnly="True" Width="100" />
+                        <DataGridTextColumn Header="Heures" Binding="{Binding Heures}" IsReadOnly="True" Width="80" />
+                        <DataGridTextColumn Header="Volants" Binding="{Binding Volants}" IsReadOnly="True" Width="100" />
+                        <DataGridTextColumn Header="Maximum" Binding="{Binding Maximum}" Width="90" />
+                        <DataGridCheckBoxColumn Header="Exclu de l'auto" Binding="{Binding Exclu, UpdateSourceTrigger=PropertyChanged}" Width="*" />
+                    </DataGrid.Columns>
+                </DataGrid>
+            </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource Carte}" Padding="14">
+            <StackPanel>
+                <TextBlock Text="Indisponibilités de surveillance" Style="{StaticResource TitreCarte}" />
+                <TextBlock TextWrapping="Wrap" Margin="0,0,0,6"
+                           Text="Même format que l'import des professeurs, plages séparées par « ; » : lundi matin ; mardi 14:00-17:00 ; 19/05/2026 14:00-17:00. Une saisie illisible n'est pas enregistrée." />
+                <TextBox Text="{Binding RechercheIndispo, UpdateSourceTrigger=PropertyChanged}" Width="260" HorizontalAlignment="Left" Margin="0,0,0,6"
+                         AutomationProperties.Name="Filtrer les enseignants" />
+                <DataGrid ItemsSource="{Binding SaisiesIndispo}" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" HeadersVisibility="Column"
+                          MaxHeight="420" AutomationProperties.Name="Indisponibilités par enseignant"
+                          IsReadOnly="{Binding Modifiable, Converter={x:Static local:InverseBool.Instance}}">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Enseignant" Binding="{Binding Nom}" IsReadOnly="True" Width="200" FontWeight="SemiBold" />
+                        <DataGridTextColumn Header="Discipline" Binding="{Binding Discipline}" IsReadOnly="True" Width="150" />
+                        <DataGridTextColumn Header="Indisponibilités" Binding="{Binding Texte}" Width="*" />
+                        <DataGridTextColumn Header="" Binding="{Binding Erreur}" IsReadOnly="True" Width="220" Foreground="{StaticResource Alerte}" />
+                    </DataGrid.Columns>
+                </DataGrid>
+            </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource Carte}" Padding="14">
+            <StackPanel>
+                <TextBlock Text="Ajout rapide d'une indisponibilité (avec motif)" Style="{StaticResource TitreCarte}" />
+                <WrapPanel IsEnabled="{Binding Modifiable}">
+                    <StackPanel Margin="0,0,12,6">
+                        <TextBlock Text="Enseignant" Style="{StaticResource Etiquette}" />
+                        <ComboBox ItemsSource="{Binding EnseignantsTries}" SelectedItem="{Binding IndispoEnseignant}" Width="220" AutomationProperties.Name="Enseignant de l'indisponibilité">
+                            <ComboBox.ItemTemplate><DataTemplate><TextBlock><Run Text="{Binding Nom}" /> <Run Text="{Binding Prenom}" /></TextBlock></DataTemplate></ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </StackPanel>
+                    <StackPanel Margin="0,0,12,6">
+                        <TextBlock Text="Date (ou jour récurrent)" Style="{StaticResource Etiquette}" />
+                        <DatePicker SelectedDate="{Binding IndispoDate}" Width="150" AutomationProperties.Name="Date de l'indisponibilité" />
+                        <ComboBox ItemsSource="{Binding Jours}" SelectedItem="{Binding IndispoJour}" Width="150" Margin="0,4,0,0" AutomationProperties.Name="Jour récurrent" />
+                    </StackPanel>
+                    <StackPanel Margin="0,0,12,6">
+                        <TextBlock Text="De" Style="{StaticResource Etiquette}" />
+                        <TextBox Text="{Binding IndispoDebut}" Width="70" AutomationProperties.Name="Début de l'indisponibilité" />
+                    </StackPanel>
+                    <StackPanel Margin="0,0,12,6">
+                        <TextBlock Text="À" Style="{StaticResource Etiquette}" />
+                        <TextBox Text="{Binding IndispoFin}" Width="70" AutomationProperties.Name="Fin de l'indisponibilité" />
+                    </StackPanel>
+                    <StackPanel Margin="0,0,12,6">
+                        <TextBlock Text="Motif" Style="{StaticResource Etiquette}" />
+                        <TextBox Text="{Binding IndispoMotif}" Width="200" AutomationProperties.Name="Motif de l'indisponibilité" />
+                    </StackPanel>
+                    <Button Content="Ajouter" Style="{StaticResource BoutonPrincipal}" Command="{Binding AjouterIndispoCommand}" VerticalAlignment="Bottom" Margin="0,0,0,6" />
+                </WrapPanel>
+                <ItemsControl ItemsSource="{Binding Indispos}" Margin="0,8,0,0" AutomationProperties.Name="Liste des indisponibilités">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <DockPanel Margin="0,2">
+                                <Button Content="Retirer" Style="{StaticResource Bouton}" DockPanel.Dock="Right"
+                                        Command="{Binding DataContext.RetirerIndispoCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                                        IsEnabled="{Binding DataContext.Modifiable, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                                <TextBlock VerticalAlignment="Center"><Run Text="{Binding Enseignant}" FontWeight="SemiBold" />  <Run Text="{Binding Plage}" />  <Run Text="{Binding Motif}" Foreground="{StaticResource TexteDiscret}" /></TextBlock>
+                            </DockPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource Carte}" Padding="14" Visibility="{Binding AProposition, Converter={StaticResource Vis}}">
+            <StackPanel>
+                <TextBlock Text="Détail des modifications proposées" Style="{StaticResource TitreCarte}" />
+                <DataGrid ItemsSource="{Binding Changements}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" MaxHeight="420"
+                          AutomationProperties.Name="Modifications proposées">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Créneau" Binding="{Binding Creneau}" Width="*" SortMemberPath="Tri" />
+                        <DataGridTextColumn Header="Avant" Binding="{Binding Avant}" Width="200" />
+                        <DataGridTextColumn Header="Après" Binding="{Binding Apres}" Width="200" FontWeight="Bold" />
+                    </DataGrid.Columns>
+                </DataGrid>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

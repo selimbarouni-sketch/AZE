@@ -82,7 +82,7 @@ public sealed partial class LigneSalleNiveau(Salle s, int survDefaut, Action<Sal
 public partial class RepartitionViewModel : PageViewModel
 {
     public override string Titre => "Répartition dans les salles";
-    public override string Icone => "";
+    public override string Icone => "\uE8B9";
 
     private ContexteRepartition? _ctx;
     private Dictionary<string, List<string>> _dist = [];

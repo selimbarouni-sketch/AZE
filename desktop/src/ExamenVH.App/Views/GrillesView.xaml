@@ -1,0 +1,72 @@
+<UserControl x:Class="ExamenVH.App.Views.GrillesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:ExamenVH.App.Controls"
+             xmlns:local="clr-namespace:ExamenVH.App">
+    <UserControl.Resources>
+        <local:NullToVisibilityConverter x:Key="Vis" />
+    </UserControl.Resources>
+    <StackPanel>
+        <TextBlock Text="Planning des salles" Style="{StaticResource TitrePage}" />
+        <TextBlock Text="Surveillants de chaque salle et de chaque créneau : choix à la main avec contrôle des conflits, verrous, volants, accompagnateurs et enseignants disponibles." Style="{StaticResource SousTitre}" TextWrapping="Wrap" />
+        <c:BandeauMessage />
+
+        <Border Style="{StaticResource Carte}" Padding="14">
+            <StackPanel>
+                <WrapPanel>
+                    <Button Content="PDF jour visible (A4)" Style="{StaticResource Bouton}" Command="{Binding PdfJourCommand}" />
+                    <Button Content="Exporter tout (A4)" Style="{StaticResource Bouton}" Command="{Binding PdfToutCommand}" />
+                    <Button Content="Planning matriciel A3" Style="{StaticResource Bouton}" Command="{Binding PdfA3Command}" />
+                    <Button Content="Récap heures profs" Style="{StaticResource Bouton}" Command="{Binding RecapHeuresCommand}" />
+                    <Button Content="Planning / salle (vertical)" Style="{StaticResource Bouton}" Command="{Binding PlanningVerticalCommand}" />
+                    <Button Content="Ouvrir le document" Style="{StaticResource Bouton}" Command="{Binding OuvrirDocumentCommand}"
+                            Visibility="{Binding DernierDocument, Converter={StaticResource Vis}}" />
+                </WrapPanel>
+                <WrapPanel Margin="0,6,0,0" IsEnabled="{Binding Modifiable}">
+                    <Button Content="Auto-Planning" Style="{StaticResource BoutonPrincipal}" Command="{Binding AutoPlanningCommand}"
+                            ToolTip="Complète les postes vacants sans modifier les affectations existantes" />
+                    <Button Content="Équilibrer" Style="{StaticResource Bouton}" Command="{Binding EquilibrerCommand}"
+                            ToolTip="Recalcule toutes les affectations non verrouillées pour équilibrer les charges" />
+                    <Button Content="Tout effacer" Style="{StaticResource Bouton}" Command="{Binding ToutEffacerCommand}" Foreground="{StaticResource Alerte}"
+                            ToolTip="Vide le planning ; les affectations verrouillées sont conservées" />
+                </WrapPanel>
+                <WrapPanel Margin="0,10,0,0">
+                    <StackPanel Margin="0,0,18,6">
+                        <TextBlock Text="Catégorie d'épreuve" Style="{StaticResource Etiquette}" />
+                        <ComboBox ItemsSource="{Binding Categories}" SelectedItem="{Binding Categorie}" Width="190" AutomationProperties.Name="Catégorie d'épreuve" />
+                    </StackPanel>
+                    <StackPanel Margin="0,0,18,6">
+                        <TextBlock Text="Affichage chronologique" Style="{StaticResource Etiquette}" />
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton Content="Un seul jour" IsChecked="{Binding UnSeulJour}" Margin="0,0,12,0" GroupName="Jours" />
+                            <RadioButton Content="Toute la session" IsChecked="{Binding TousLesJours}" GroupName="Jours" />
+                        </StackPanel>
+                    </StackPanel>
+                    <StackPanel Margin="0,0,18,6" Visibility="{Binding PlusieursDates, Converter={StaticResource Vis}}" IsEnabled="{Binding UnSeulJour}">
+                        <TextBlock Text="Date sélectionnée" Style="{StaticResource Etiquette}" />
+                        <ComboBox ItemsSource="{Binding Dates}" SelectedItem="{Binding Date}" Width="200" AutomationProperties.Name="Date sélectionnée" />
+                    </StackPanel>
+                    <StackPanel Margin="0,0,18,6" IsEnabled="{Binding Modifiable}">
+                        <TextBlock Text="Surveillants / salle" Style="{StaticResource Etiquette}" />
+                        <ComboBox ItemsSource="{Binding ChoixSurveillants}" SelectedItem="{Binding NbSurv}" Width="70" AutomationProperties.Name="Surveillants par salle" />
+                    </StackPanel>
+                    <StackPanel Margin="0,0,18,6" IsEnabled="{Binding Modifiable}">
+                        <TextBlock Text="Professeurs volants / séance" Style="{StaticResource Etiquette}" />
+                        <ComboBox ItemsSource="{Binding ChoixVolants}" SelectedItem="{Binding NbVolants}" Width="70" AutomationProperties.Name="Volants par séance" />
+                    </StackPanel>
+                    <StackPanel Margin="0,0,18,6">
+                        <TextBlock Text="Filtrer les professeurs" Style="{StaticResource Etiquette}" />
+                        <TextBox Text="{Binding Recherche, UpdateSourceTrigger=PropertyChanged, Delay=300}" Width="200" AutomationProperties.Name="Filtrer les professeurs" />
+                    </StackPanel>
+                </WrapPanel>
+                <Border Background="#FFF6E5" BorderBrush="#F2D49B" BorderThickness="1" CornerRadius="6" Padding="10,6" Margin="0,6,0,0">
+                    <TextBlock TextWrapping="Wrap" FontSize="11" Foreground="#8A4B00"
+                               Text="Utilisez l'auto-planning pour une répartition équitable basée sur la discipline et le volontariat HSE. Une case rouge signale un conflit (survolez-la pour le motif) ; le cadenas protège une affectation des optimisations." />
+                </Border>
+                <TextBlock Text="{Binding Resume}" Margin="0,8,0,0" Foreground="{StaticResource TexteDiscret}" />
+            </StackPanel>
+        </Border>
+
+        <StackPanel x:Name="Grilles" AutomationProperties.Name="Grilles des épreuves" />
+    </StackPanel>
+</UserControl>

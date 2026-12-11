@@ -107,6 +107,52 @@ public static partial class DonneesSession
         return o.ToJsonString(WebProject.Camel);
     }
 
+    // ------------------------------------------------------------------ planning des surveillances
+
+    /// <summary>Planning du site : clé → nom (les valeurs vides, nulles, 0 ou false ne comptent pas, comme sur le site).</summary>
+    public static Dictionary<string, string> Planning(string? donnees, string cle = "planning")
+    {
+        var d = new Dictionary<string, string>();
+        if (Objet(donnees)[cle] is not JsonObject o) return d;
+        foreach (var (k, v) in o)
+            if (Renseigne(v)) d[k] = v is JsonValue x && x.GetValueKind() == System.Text.Json.JsonValueKind.String ? x.GetValue<string>() : v!.ToJsonString();
+        return d;
+    }
+
+    public static Dictionary<string, bool> VerrousPlanning(string? donnees)
+    {
+        var d = new Dictionary<string, bool>();
+        if (Objet(donnees)["planningLocks"] is JsonObject o)
+            foreach (var (k, v) in o) if (Renseigne(v)) d[k] = true;
+        return d;
+    }
+
+    /// <summary>Remplace le planning ; une valeur inchangée garde sa forme d'origine dans le fichier.</summary>
+    public static string AvecPlanning(string? donnees, IReadOnlyDictionary<string, string> planning)
+    {
+        var o = Objet(donnees);
+        var ancien = o["planning"] as JsonObject ?? new JsonObject();
+        var avant = Planning(donnees);
+        var np = new JsonObject();
+        foreach (var (k, v) in planning)
+        {
+            if (string.IsNullOrEmpty(v)) continue;
+            np[k] = avant.TryGetValue(k, out var a) && a == v && ancien[k] is { } n ? n.DeepClone() : JsonValue.Create(v);
+        }
+        o["planning"] = np;
+        return o.ToJsonString(WebProject.Camel);
+    }
+
+    public static string AvecVerrouPlanning(string? donnees, string cle, bool verrou)
+    {
+        var o = Objet(donnees);
+        if (o["planningLocks"] is not JsonObject l) o["planningLocks"] = l = new JsonObject();
+        if (verrou) l[cle] = true; else l.Remove(cle);
+        return o.ToJsonString(WebProject.Camel);
+    }
+
+    public static JsonObject? Sous(string? donnees, string cle) => Objet(donnees)[cle] as JsonObject;
+
     // ------------------------------------------------------------------ réglages du site conservés
 
     public static int SeuilSalleSeparee(Etablissement e) =>

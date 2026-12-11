@@ -1,0 +1,89 @@
+<UserControl x:Class="ExamenVH.App.Views.PlanningProfsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:ExamenVH.App.Controls"
+             xmlns:local="clr-namespace:ExamenVH.App">
+    <UserControl.Resources>
+        <local:NullToVisibilityConverter x:Key="Vis" />
+    </UserControl.Resources>
+    <StackPanel>
+        <TextBlock Text="Vue par enseignant" Style="{StaticResource TitrePage}" />
+        <TextBlock Text="Charges de surveillance de chaque personnel, vue matricielle des affectations et service détaillé d'un enseignant." Style="{StaticResource SousTitre}" TextWrapping="Wrap" />
+        <c:BandeauMessage />
+
+        <TabControl SelectedIndex="{Binding Onglet}" AutomationProperties.Name="Vues" Background="Transparent">
+            <TabItem Header="Synthèse">
+                <Border Style="{StaticResource Carte}" Padding="14">
+                    <StackPanel>
+                        <TextBlock Text="Récapitulatif des charges de surveillance" Style="{StaticResource TitreCarte}" />
+                        <TextBlock TextWrapping="Wrap" Margin="0,0,0,8"
+                                   Text="Ce tableau présente le cumul des heures de surveillance affectées à chaque personnel. Les surveillances sont calculées sur la base des créneaux de chaque épreuve (accompagnements compris, volants et épreuves exclues de l'auto-planning non comptés)." />
+                        <DataGrid ItemsSource="{Binding Synthese}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" MaxHeight="560"
+                                  AutomationProperties.Name="Synthèse des charges">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Nom" Binding="{Binding Nom}" Width="160" FontWeight="Bold" />
+                                <DataGridTextColumn Header="Prénom" Binding="{Binding Prenom}" Width="140" />
+                                <DataGridTextColumn Header="Discipline" Binding="{Binding Discipline}" Width="180" />
+                                <DataGridTextColumn Header="Temps total" Binding="{Binding Temps}" Width="110" SortMemberPath="Minutes" FontWeight="Bold" />
+                                <DataGridTemplateColumn Header="Statut HSE" Width="*" SortMemberPath="Hse">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding Hse}" FontWeight="SemiBold">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Foreground" Value="{StaticResource Succes}" />
+                                                        <Style.Triggers><DataTrigger Binding="{Binding RefusHse}" Value="True"><Setter Property="Foreground" Value="{StaticResource Alerte}" /></DataTrigger></Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </StackPanel>
+                </Border>
+            </TabItem>
+            <TabItem Header="Planning">
+                <Border Style="{StaticResource Carte}" Padding="14">
+                    <StackPanel>
+                        <DockPanel>
+                            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                                <Button Content="Imprimer matriciel A3" Style="{StaticResource BoutonPrincipal}" Command="{Binding ImprimerA3Command}" />
+                                <Button Content="Ouvrir le document" Style="{StaticResource Bouton}" Command="{Binding OuvrirDocumentCommand}"
+                                        Visibility="{Binding DernierDocument, Converter={StaticResource Vis}}" />
+                            </StackPanel>
+                            <TextBlock Text="Vue matricielle du planning" Style="{StaticResource TitreCarte}" />
+                        </DockPanel>
+                        <TextBlock Text="Visualisation globale des affectations par créneau horaire et par épreuve." Margin="0,0,0,6" />
+                        <CheckBox Content="Toute la session (sinon le premier jour)" IsChecked="{Binding TousLesJours}" Margin="0,0,0,8" />
+                        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                            <Grid x:Name="Matrice" AutomationProperties.Name="Vue matricielle" />
+                        </ScrollViewer>
+                    </StackPanel>
+                </Border>
+            </TabItem>
+            <TabItem Header="Service d'un enseignant">
+                <Border Style="{StaticResource Carte}" Padding="14">
+                    <StackPanel>
+                        <TextBlock Text="Service d'un enseignant" Style="{StaticResource TitreCarte}" />
+                        <ComboBox ItemsSource="{Binding Enseignants}" SelectedItem="{Binding Enseignant}" Width="260" HorizontalAlignment="Left" Margin="0,0,0,8"
+                                  AutomationProperties.Name="Enseignant">
+                            <ComboBox.ItemTemplate><DataTemplate><TextBlock><Run Text="{Binding Nom}" /> <Run Text="{Binding Prenom}" /> – <Run Text="{Binding Matiere}" /></TextBlock></DataTemplate></ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <TextBlock Text="{Binding TotalEnseignant}" FontWeight="SemiBold" Margin="0,0,0,6" />
+                        <DataGrid ItemsSource="{Binding Taches}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" MaxHeight="480"
+                                  AutomationProperties.Name="Service de l'enseignant">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Date" Binding="{Binding Date}" Width="140" />
+                                <DataGridTextColumn Header="Horaire" Binding="{Binding Horaire}" Width="120" />
+                                <DataGridTextColumn Header="Épreuve / mission" Binding="{Binding Libelle}" Width="*" />
+                                <DataGridTextColumn Header="Salle" Binding="{Binding Salle}" Width="140" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </StackPanel>
+                </Border>
+            </TabItem>
+        </TabControl>
+    </StackPanel>
+</UserControl>

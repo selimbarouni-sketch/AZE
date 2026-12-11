@@ -3,7 +3,7 @@
 Application Windows native (C# / .NET 10, WPF) qui remplacera le site examenvh.vercel.app sur un poste unique.
 Un seul utilisateur, sans écran de connexion ; Internet ne sert qu'aux mises à jour.
 
-## Contenu (lots 1 à 3 : socle, données, épreuves et répartition)
+## Contenu (lots 1 à 4 : socle, données, épreuves et répartition, surveillances)
 
 | Dossier | Rôle |
 |---|---|
@@ -12,12 +12,17 @@ Un seul utilisateur, sans écran de connexion ; Internet ne sert qu'aux mises à
 | `src/ExamenVH.Core/Services/Referentiel.cs` | Session active, verrous, sessions (création, copie, statuts, suppression), données de test, remise à zéro |
 | `src/ExamenVH.Core/Domain` | Règles du site reprises en C# : inscriptions et horaires (`enrollment.ts`), disciplines, modèles d'épreuves (`examTemplates.ts`), moteur de répartition (`distribution.ts`), contrôles de l'écran Épreuves |
 | `src/ExamenVH.Core/Services/Organisation.cs`, `DonneesSession.cs` | Répartition de la session active (format du site dans `Sessions.Donnees`), renumérotation des surveillances quand les épreuves changent (`replaceExams`) |
+| `src/ExamenVH.Core/Domain/Surveillance.cs` | Moteur d'affectation des surveillants (`surveillance.ts`) : postes, conflits, disponibilités, pause, maximum, discipline, accompagnateurs, génération gloutonne puis déplacements et échanges, rapport |
+| `src/ExamenVH.Core/Domain/GrilleSurveillance.cs` | Planning saisi salle par salle (écrans PlanningRooms et PlanningProfs du site) : grilles, conflits d'une affectation manuelle, enseignants proposés, accompagnateurs, disponibles, charges |
+| `src/ExamenVH.Core/Services/Surveillances.cs` | Surveillances de la session active : contexte, application d'une proposition, affectations, verrous, paramètres, indisponibilités |
+| `src/ExamenVH.Core/Rapports` | Documents PDF (PDFsharp-MigraDoc 6.2.4, MIT) et Excel des surveillances : tableau de service, émargement, récapitulatif des heures, plannings matriciels A4/A3, planning par salle, planning global A3 |
 | `src/ExamenVH.Core/Import` | Assistant d'import (reprise de `src/domain/imports.ts`), lecture CSV / Excel / OpenDocument, écriture Excel |
-| `src/ExamenVH.App` | Application WPF : Accueil, Établissement, Sessions, Élèves, Enseignants, Salles, Aménagements, Spécialités Tle, Épreuves et horaires, Répartition dans les salles, Import de données, Reprise du site, Sauvegardes, Versions, Journal, Mises à jour |
+| `src/ExamenVH.App` | Application WPF : Accueil, Établissement, Sessions, Élèves, Enseignants, Salles, Aménagements, Spécialités Tle, Épreuves et horaires, Répartition dans les salles, Moteur de surveillance, Planning des salles, Vue par enseignant, Import de données, Reprise du site, Sauvegardes, Versions, Journal, Mises à jour |
 | `tests/ExamenVH.Core.Tests` | Tests automatiques (xUnit) |
 | `build/essai-windows.ps1` | Essai réel sous Windows : installation, raccourcis, écrans, sauvegardes, réouverture |
 
-Tous les composants sont gratuits (licences MIT, Apache 2.0, domaine public).
+Tous les composants sont gratuits (licences MIT, Apache 2.0, domaine public). PDFsharp-MigraDoc est figé en 6.2.4 :
+c'est la dernière version sous licence MIT (la 6.5 est passée en AGPL avec contrôle de licence).
 
 ## Données
 
@@ -44,6 +49,16 @@ insuffisante, verrous, mode compléter, examen blanc par classes, salle imposée
 le résultat a été calculé par le moteur du site (`src/domain/distribution.ts`). Les tests `PariteRepartitionTests`
 vérifient que l'application donne exactement la même répartition, les mêmes candidats non placés (raisons et
 solutions), les mêmes avertissements et les mêmes horaires de chaque candidat.
+
+`Donnees/surveillance-site.json` fait de même pour le moteur de surveillance (`src/domain/surveillance.ts`) :
+compléter, rééquilibrer, volants à poids réduit, pénurie d'enseignants. `PariteSurveillanceTests` vérifie les mêmes
+postes, le même planning, le même nombre de changements, la même charge par enseignant, les mêmes postes non couverts
+(avec leurs raisons) et le même service de chaque enseignant.
+
+Règles du site reprises telles quelles dans le planning saisi à la main (à revoir ensemble si besoin) : la règle de
+discipline passe avant celle de la dictée du DNB (un professeur de Lettres sur le français du DNB reçoit le message
+« conflit de matière ») ; en philosophie au BAC, seules les surveillances de MM. ADDAD et HAJ YEDDER entrent dans le
+temps total de la grille des salles.
 
 Écart volontaire : sur le site, un élève glissé dans « Attente répartition » est rangé dans une salle fictive
 « Zone Tampon » et disparaît de l'écran ; l'application le remet réellement en attente.

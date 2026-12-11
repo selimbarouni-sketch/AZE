@@ -1,4 +1,4 @@
-# EXAMENVH – Guide d'utilisation (lots 1 à 3)
+# EXAMENVH – Guide d'utilisation (lots 1 à 4)
 
 ## Installer
 
@@ -84,6 +84,47 @@ s'il y en a). Le nombre entre parenthèses est le nombre d'épreuves.
   apparaît en rouge.
 - Onglets par niveau, filtre par spécialité, **Réinitialiser** (tous les élèves en attente) et verrou
   **Répartition figée / Mode édition**.
+
+## Surveillances
+
+### Moteur de surveillance
+
+1. Réglez le nombre de surveillants par salle (modifiable salle par salle dans Répartition), les volants par créneau et
+   la pause minimale entre deux surveillances.
+2. « Générer les surveillances » complète les postes vacants sans toucher aux affectations existantes ; « Rééquilibrer »
+   recalcule toutes les affectations non verrouillées pour égaliser les charges. Rien n'est modifié tant que vous n'avez
+   pas cliqué sur « Appliquer » : vérifiez d'abord la couverture, les postes impossibles (avec la raison) et le détail
+   des modifications proposées.
+3. « Tout verrouiller » protège toutes les affectations actuelles des optimisations.
+4. Le récapitulatif des heures donne la moyenne, l'écart-type et l'écart de chacun ; « Charge par enseignant » permet de
+   fixer un maximum de surveillances ou d'exclure quelqu'un de la planification automatique.
+5. Indisponibilités : saisissez-les comme à l'import (« lundi matin ; mardi 14:00-17:00 ; 19/05/2026 14:00-17:00 ») ou
+   ajoutez-en une avec un motif (date précise ou jour de la semaine).
+6. Exports : Excel (affectations, service des enseignants, postes vacants), tableau de service (une page par
+   enseignant), émargement des surveillants (par jour), récapitulatif des heures.
+
+Les règles toujours appliquées : jamais deux endroits à la fois (autres sessions et oraux compris), jamais pendant une
+indisponibilité, jamais une épreuve de sa propre discipline, accompagnateur retenu pendant les épreuves de son élève.
+
+### Planning des salles
+
+Une grille par épreuve : une ligne par salle occupée (et par salle spéciale), une colonne par tranche horaire ; les salles
+de tiers-temps couvrent les colonnes supplémentaires. Choisissez l'enseignant de chaque poste dans la liste : elle ne
+propose que les enseignants sans conflit. Une case rouge signale un conflit (survolez-la pour en lire le motif). Le cadenas
+verrouille une affectation. En bas de chaque grille : les volants, les accompagnateurs (professeurs répétiteurs) et les
+enseignants disponibles, du moins chargé au plus chargé.
+
+Filtres : catégorie, un jour ou toute la session, date, nom de l'enseignant. Boutons : Auto-Planning, Équilibrer, Tout
+effacer (les affectations verrouillées restent), PDF du jour visible, de toute la session, matriciel A3, synthèse horaire
+des professeurs, planning par salle.
+
+### Vue par enseignant
+
+« Synthèse » : temps total de chaque personnel et son statut HSE. « Planning » : vue matricielle des affectations par
+créneau (premier jour ou toute la session) et impression du planning global A3. « Service d'un enseignant » : toutes ses
+surveillances, volants et accompagnements.
+
+Les convocations des surveillants et le texte des consignes arrivent avec les documents (lot 5).
 
 ## Importer des listes
 
