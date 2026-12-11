@@ -3,7 +3,7 @@
 Application Windows native (C# / .NET 10, WPF) qui remplacera le site examenvh.vercel.app sur un poste unique.
 Un seul utilisateur, sans écran de connexion ; Internet ne sert qu'aux mises à jour.
 
-## Contenu (lots 1 à 5 : socle, données, épreuves et répartition, surveillances, documents)
+## Contenu (lots 1 à 6 : socle, données, épreuves et répartition, surveillances, documents, oraux)
 
 | Dossier | Rôle |
 |---|---|
@@ -18,12 +18,15 @@ Un seul utilisateur, sans écran de connexion ; Internet ne sert qu'aux mises à
 | `src/ExamenVH.Core/Rapports` | Documents PDF (PDFsharp-MigraDoc 6.2.4, MIT) et Excel des surveillances : tableau de service, émargement, récapitulatif des heures, plannings matriciels A4/A3, planning par salle, planning global A3 |
 | `src/ExamenVH.Core/Domain/Convocations.cs`, `Services/DocumentsSession.cs` | Lignes de convocation et empreintes (`versions.ts`) : convocations à régénérer quand les données changent, date de dernière génération |
 | `src/ExamenVH.Core/Rapports/DocumentsOfficiels.cs`, `DocumentsSalles.cs`, `DocumentsSecretariat.cs`, `TexteRiche.cs` | Documents officiels (`officialDocs.ts`, ConvocStudents, ConvocTeachers, SecretariatAffichages) : convocations élèves et surveillants, PV de présence, listes d'affichage, PV de salle A3, pochettes, oraux, émargement par spécialité, étiquettes, synthèse des effectifs, récapitulatif des surveillants par salle, plans de salle, lots de copies ; consignes en texte enrichi |
+| `src/ExamenVH.Core/Domain/OrauxModeles.cs`, `OrauxExamen.cs`, `OrauxAnciens.cs` | Oraux (`oralsExam.ts`, `oralDuties.ts`, `orals.ts`, OralExams.tsx) : oral de stage (séries consécutives, 2 jurés, emplois du temps), oral de français (jurys de professeurs de français, répartition équilibrée, journée type), oral du DNB (groupes par langue, 2 jurés), ancien module (créneaux, ordre, déplacement contrôlé, modèles) |
+| `src/ExamenVH.Core/Domain/Pronote.cs`, `Services/LecturePdf.cs` | Lecture des emplois du temps Pronote en PDF (`pronote.ts`) : texte et cases colorées extraits avec PdfPig (Apache 2.0), grille ou liste, enseignant deviné |
+| `src/ExamenVH.Core/Services/Oraux.cs`, `Rapports/DocumentsOraux.cs` | Enregistrement des oraux de la session active et documents : plannings Excel et PDF, listes de passage, convocations et planning global de l'ancien module |
 | `src/ExamenVH.Core/Import` | Assistant d'import (reprise de `src/domain/imports.ts`), lecture CSV / Excel / OpenDocument, écriture Excel |
-| `src/ExamenVH.App` | Application WPF : Accueil, Établissement, Sessions, Élèves, Enseignants, Salles, Aménagements, Spécialités Tle, Épreuves et horaires, Répartition dans les salles, Moteur de surveillance, Planning des salles, Vue par enseignant, Convocations élèves, Convocations enseignants, Secrétariat / affichages, Import de données, Reprise du site, Sauvegardes, Versions, Journal, Mises à jour |
+| `src/ExamenVH.App` | Application WPF : Accueil, Établissement, Sessions, Élèves, Enseignants, Salles, Aménagements, Spécialités Tle, Épreuves et horaires, Répartition dans les salles, Moteur de surveillance, Planning des salles, Vue par enseignant, Oraux, Oraux : planification auto, Ancien module d'oraux, Convocations élèves, Convocations enseignants, Secrétariat / affichages, Import de données, Reprise du site, Sauvegardes, Versions, Journal, Mises à jour |
 | `tests/ExamenVH.Core.Tests` | Tests automatiques (xUnit) |
 | `build/essai-windows.ps1` | Essai réel sous Windows : installation, raccourcis, écrans, sauvegardes, réouverture |
 
-Tous les composants sont gratuits (licences MIT, Apache 2.0, domaine public). PDFsharp-MigraDoc est figé en 6.2.4 :
+Tous les composants sont gratuits (licences MIT, Apache 2.0, domaine public ; PdfPig 0.1.16 : Apache 2.0). PDFsharp-MigraDoc est figé en 6.2.4 :
 c'est la dernière version sous licence MIT (la 6.5 est passée en AGPL avec contrôle de licence).
 
 ## Données
@@ -61,6 +64,16 @@ Règles du site reprises telles quelles dans le planning saisi à la main (à re
 discipline passe avant celle de la dictée du DNB (un professeur de Lettres sur le français du DNB reçoit le message
 « conflit de matière ») ; en philosophie au BAC, seules les surveillances de MM. ADDAD et HAJ YEDDER entrent dans le
 temps total de la grille des salles.
+
+`Donnees/oraux-site.json` (script `tests/outils/scenarios-oraux.ts`) contient trois scénarios calculés par les moteurs
+d'oraux du site (occupations des examinateurs, oral de stage, EAF, DNB, ancien module avec déplacements) ;
+`PariteOrauxTests` vérifie le même résultat. `Donnees/pronote-site.json` fait de même pour la lecture des emplois du
+temps Pronote, et `PronoteTests` lit en plus un vrai PDF produit pendant le test.
+
+Particularités du site conservées dans l'ancien module d'oraux : la date du 15/06/2026 reste masquée, les lignes de
+pause du planning (09:55 – 10:20 et 12:05 – 13:30) sont fixes, accueil 35 min et préparation 30 min avant le passage.
+L'écran « Oraux : planification auto » n'avait pas d'entrée dans le menu du site (accès par un bouton) ; il est listé
+dans le menu de l'application.
 
 Écart volontaire : sur le site, un élève glissé dans « Attente répartition » est rangé dans une salle fictive
 « Zone Tampon » et disparaît de l'écran ; l'application le remet réellement en attente.

@@ -1,4 +1,4 @@
-# EXAMENVH – Guide d'utilisation (lots 1 à 5)
+# EXAMENVH – Guide d'utilisation (lots 1 à 6)
 
 ## Installer
 
@@ -125,6 +125,55 @@ créneau (premier jour ou toute la session) et impression du planning global A3.
 surveillances, volants et accompagnements.
 
 Bouton « Convocations Profs (1/page) » dans le Planning des salles : une convocation par enseignant.
+
+## Oraux
+
+Écran **Oraux** : un onglet par oral, avec le nombre de passages planifiés sur le nombre de candidats. Chaque calcul
+donne une proposition (rien n'est enregistré) : « Appliquer » l'enregistre, « Annuler » l'abandonne. Tout reste
+modifiable à la main ensuite, et les conflits (indisponibilité, surveillance, écrit, autre jury) sont signalés en rouge
+sous le nom de l'enseignant.
+
+### Oral de stage
+
+1. Élèves de 3e et intitulés : « Reprendre les 3e de la session », « Importer la liste (Excel/CSV) » (écran Import,
+   cible « Oral de stage ») ou « Ajouter un élève » ; nom, prénom, classe et intitulé se modifient dans le tableau.
+2. Dates, horaires (début, fin, durée du passage, battement), pauses, salles (un jury de 2 enseignants par salle) et
+   enseignants pouvant être jurés (aucun coché = tous). La capacité est calculée.
+3. Emplois du temps : « Lire des PDF d'emploi du temps… » (PDF exportés de Pronote, une page par professeur). Vérifiez
+   l'enseignant reconnu et les créneaux, retirez ce qui est faux, puis « Enregistrer les emplois du temps ». Les cours
+   d'un enseignant se voient et se corrigent aussi un par un.
+4. « Calculer le planning » (option : conserver les passages déjà planifiés), puis le tableau des passages (date, heure,
+   salle, jurés) et la charge de chaque juré. Exports Excel et PDF, convocations des élèves et des jurés.
+
+### Oral de français (EAF)
+
+Horaires (accueil du premier candidat, intervalle, accueil → préparation, préparation, passage, fin de journée) et
+pauses (« reprise avec accueil » pour la pause méridienne) ; la journée type d'un examinateur s'affiche à côté.
+Jurys : « Proposer » N jurys (professeurs de français disponibles, salles libres) ou « Ajouter un jury », puis salle,
+examinateur et dates de chaque jury. « Répartir les candidats » place les élèves de Première par séries équilibrées,
+sans leur propre professeur ni écrit simultané. Chaque jury a ensuite son planning par date : choisir un élève sur un
+créneau échange sa place avec celui qui l'occupait. Exports Excel et PDF (lignes « Pause » grisées).
+
+### Oral du DNB
+
+Langue de présentation de chaque élève de 3e (filtres par langue). Dates, créneaux d'une heure (ajout, suppression),
+salles, taille des groupes, enseignants pouvant être jurés. « Calculer le planning » forme les groupes (élèves d'une
+même langue ensemble) et choisit 2 jurés par groupe (option : conserver les jurés déjà saisis). Les jurés se changent
+groupe par groupe ; un badge signale l'absence de professeur de la langue. Chaque élève peut être déplacé vers un autre
+groupe (le nombre d'élèves de chaque groupe est indiqué) ou retiré ; les élèves sans passage se placent en bas.
+
+### Ancien module d'oraux et planification automatique
+
+**Ancien module d'oraux** (comme sur le site) : type d'épreuve (DNB, Français, Grand Oral), dates, horaires, modèles
+« Oral Français » et « Grand Oral », « Vider le planning ». Onglet Jurys : nom, salle, spécialité (Grand Oral) et
+examinateurs (1 pour le français, 2 sinon ; saisie libre ou liste des enseignants). Onglet Planning : vue par jury
+(ordre ▲▼, candidat, heure, suppression, ajout de créneau) ou vue globale ; planning global, convocations des
+examinateurs et des candidats en PDF.
+
+**Oraux : planification auto** : règles (pause méridienne, pause du jury tous les N passages, ordre, remplissage,
+recalcul des créneaux, pas d'examinateur de la classe, conserver les placés), calcul puis « Appliquer ». Le changement de
+créneau d'un candidat est refusé s'il crée un conflit ; un échange vérifie les deux candidats. Listes de passage en
+Excel et PDF. Si la session est publiée, une confirmation est demandée avant d'enregistrer.
 
 ## Documents
 

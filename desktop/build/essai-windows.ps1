@@ -211,7 +211,7 @@ if (Get-ChildItem "$racineExamen\Sauvegardes" -Filter '*Ouverture.db') { Ok "Sau
 # 3. Parcours des écrans
 $menuList = Trouver $fenetre 'Menu'
 $items = $menuList.FindAll($TS::Children, [System.Windows.Automation.Condition]::TrueCondition)
-$noms = @('accueil','etablissement','sessions','eleves','enseignants','salles','amenagements','specialites','epreuves','repartition','surveillances','grilles','profs','convocations-eleves','convocations-enseignants','secretariat','import','reprise','sauvegardes','versions','journal','mises-a-jour')
+$noms = @('accueil','etablissement','sessions','eleves','enseignants','salles','amenagements','specialites','epreuves','repartition','surveillances','grilles','profs','oraux','moteur-oraux','ancien-oraux','convocations-eleves','convocations-enseignants','secretariat','import','reprise','sauvegardes','versions','journal','mises-a-jour')
 function Ecran($nom) {
     $i = [array]::IndexOf($noms, $nom)
     $items[$i].GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
@@ -442,6 +442,96 @@ try {
     $j = Get-Content $export -Raw -Encoding utf8 | ConvertFrom-Json
     if ($j.config.schoolName -eq 'LFI Victor Hugo' -and $j.schemaVersion -eq 5 -and $j.teachers.Count -eq 2 -and $j.rooms.Count -eq 5 -and $j.exams.Count -eq 3 -and $j.distribution.B12.Count -eq 3) { Ok "Export au format du site relisible (épreuves et répartition comprises)" } else { Ko "Export incomplet" }
 } catch { Ko "Export : $_" }
+
+# 5 sexies. Lot 6 : oraux (DNB, stage, EAF), ancien module et planification automatique
+function Onglet($racine, $nom) {
+    $t = Trouver $racine $nom 20 ([System.Windows.Automation.ControlType]::TabItem)
+    $t.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    Start-Sleep -Milliseconds 700
+}
+function Cocher($racine, $nom) {
+    $c = Trouver $racine $nom 20 ([System.Windows.Automation.ControlType]::CheckBox)
+    $tg = $c.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
+    if ($tg.Current.ToggleState -ne 'On') { $tg.Toggle() }
+    Start-Sleep -Milliseconds 500
+}
+# Date saisie dans un sélecteur de date : texte ISO puis Entrée (validation du sélecteur), puis bouton d'ajout
+function SaisirDate($racine, $nomSelecteur, $iso, $bouton) {
+    $dp = Trouver $racine $nomSelecteur 20
+    $cond = New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, [System.Windows.Automation.ControlType]::Edit)
+    $ed = $dp.FindFirst($TS::Descendants, $cond)
+    if (-not $ed) { throw "Champ de saisie du sélecteur « $nomSelecteur » introuvable" }
+    $ed.SetFocus()
+    $ed.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($iso)
+    Start-Sleep -Milliseconds 300
+    [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+    Start-Sleep -Milliseconds 500
+    Cliquer $racine $bouton
+    Start-Sleep -Milliseconds 800
+}
+try {
+    Ecran 'oraux'
+    Contient $fenetre '2 élève(s) de 3e, dont 0*' | Out-Null
+    Capture $fenetre '28m-oraux-dnb'
+    SaisirDate $fenetre 'Nouvelle date' '2027-06-15' 'Ajouter la date'
+    Cocher $fenetre 'B12'
+    Contient $fenetre 'Capacité : 6 groupe(s)*' | Out-Null
+    Cliquer $fenetre 'Calculer le planning du DNB'
+    Contient $fenetre 'Proposition : 2 passage(s)*' | Out-Null
+    Capture $fenetre '28n-oraux-dnb-proposition'
+    Cliquer $fenetre 'Appliquer le planning du DNB'
+    Contient $fenetre "Planning de l'oral du DNB enregistré*" | Out-Null
+    Ok "Oral du DNB : date, salle, planning calculé puis appliqué"
+    $d1 = Join-Path $Sortie 'oral-dnb-essai.xlsx'
+    Cliquer $fenetre "Excel de l'oral du DNB"
+    DialogueFichier $d1
+    $d2 = Join-Path $Sortie 'oral-dnb-essai.pdf'
+    Cliquer $fenetre "Imprimer l'oral du DNB"
+    DialogueFichier $d2
+    if ((Test-Path $d1) -and (EstPdf $d2)) { Ok "Oral du DNB : exports Excel et PDF" } else { Ko "Exports de l'oral du DNB absents" }
+} catch { Ko "Oral du DNB : $_" }
+
+try {
+    Onglet $fenetre 'Oral de stage'
+    Cliquer $fenetre 'Reprendre les 3e de la session'
+    Contient $fenetre "2 élève(s). L'oral de stage*" | Out-Null
+    Capture $fenetre '28o-oraux-stage'
+    Ok "Oral de stage : élèves de 3e repris"
+    Onglet $fenetre 'Oral de français (EAF)'
+    Contient $fenetre 'Journée type d''un examinateur*' | Out-Null
+    Capture $fenetre '28p-oraux-eaf'
+    Ok "Oral de français : horaires et journée type affichés"
+} catch { Ko "Oraux stage / EAF : $_" }
+
+try {
+    Ecran 'moteur-oraux'
+    Contient $fenetre "Définissez d'abord*" | Out-Null
+    Ecran 'ancien-oraux'
+    SaisirDate $fenetre "Nouvelle date d'oral" '2027-06-16' "Ajouter la date d'oral"
+    Onglet $fenetre 'Jurys'
+    Cliquer $fenetre 'Ajouter un jury'
+    Contient $fenetre '1 jury(s) configuré(s)' | Out-Null
+    Capture $fenetre '28q-ancien-oraux-jurys'
+    Ok "Ancien module d'oraux : date et jury ajoutés"
+    Ecran 'moteur-oraux'
+    Cliquer $fenetre 'Calculer le planning des oraux'
+    Contient $fenetre 'Proposition : 2 candidat(s) placé(s)*' | Out-Null
+    Cliquer $fenetre 'Appliquer le planning des oraux'
+    Contient $fenetre 'Planning des oraux enregistré*' | Out-Null
+    Capture $fenetre '28r-moteur-oraux'
+    $l1 = Join-Path $Sortie 'listes-passage-essai.pdf'
+    Cliquer $fenetre 'Listes de passage (PDF)'
+    DialogueFichier $l1
+    if (EstPdf $l1) { Ok "Planification automatique des oraux appliquée, listes de passage produites" } else { Ko "Listes de passage absentes" }
+    Ecran 'ancien-oraux'
+    Onglet $fenetre 'Planning'
+    Contient $fenetre 'Planning de passage' | Out-Null
+    Capture $fenetre '28s-ancien-oraux-planning'
+    $l2 = Join-Path $Sortie 'convocations-oraux-essai.pdf'
+    Cliquer $fenetre 'Convocations élèves'
+    DialogueFichier $l2
+    if (EstPdf $l2) { Ok "Ancien module : convocations des candidats produites" } else { Ko "Convocations de l'ancien module absentes" }
+} catch { Ko "Ancien module / planification des oraux : $_" }
 
 # Boîte restée ouverte après un échec : on la ferme pour poursuivre l'essai
 foreach ($h in [Fenetres]::Dialogues()) { Ko "Boîte restée ouverte : $([Fenetres]::Titre($h))"; [Fenetres]::Commande($h, 2) }
