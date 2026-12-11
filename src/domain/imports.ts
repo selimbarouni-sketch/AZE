@@ -414,7 +414,7 @@ export function templateFor(entity: Entity, niveau?: Niveau): string[][] {
   if (entity === 'eleves') {
     const tle = niveau === 'Tle';
     const head = ['Nom', 'Prénom', 'Né(e) le', 'Classe', 'PAP', ...(tle ? ['Spécialité 1', 'Spécialité 2'] : [])];
-    const classe = niveau === '3e' ? '3A' : niveau === '1re' ? '1G1' : 'TG1';
+    const classe = niveau === '3e' ? '3A' : niveau === '1re' ? '1G1' : niveau === 'Tle' ? 'TG1' : '2A';
     return [head, ['DUPONT', 'Marie', '14/05/2009', classe, 'non', ...(tle ? ['MATHS', 'PC'] : [])]];
   }
   if (entity === 'enseignants') {

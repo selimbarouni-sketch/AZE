@@ -1,19 +1,92 @@
-import React, { useState } from 'react';
-import { CalendarClock, Plus, Trash2, Wand2, AlertTriangle } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { CalendarClock, Plus, Trash2, Wand2, AlertTriangle, Copy, Users, ChevronDown, ClipboardList } from 'lucide-react';
 import { PageProps, Page, Card, Badge, Button, Field, inputCls, frDate } from './ui';
 import { CATEGORY_LABELS, ExamCategory, examTemplate, saturdayOf } from '../../domain/examTemplates';
 import { can, isReadOnly, newExamId, withAudit } from '../../domain/store';
 import { DB, Exam } from '../../types';
-import { timeToMinSafe } from '../../domain/enrollment';
+import { classesOf, normClasse, takesExam, timeToMinSafe } from '../../domain/enrollment';
 
-const TABS: { id: ExamCategory | 'Autre'; label: string; niveau: string }[] = [
+type Tab = ExamCategory | 'BLANC' | 'Autre';
+const TABS: { id: Tab; label: string; niveau: string }[] = [
   { id: 'BAC', label: 'Terminale – bac', niveau: 'Terminale' },
   { id: 'DNB', label: '3e – DNB', niveau: '3e' },
   { id: 'EAF', label: 'Première – EAF', niveau: 'Première' },
+  { id: 'BLANC', label: 'Examens blancs', niveau: '' },
   { id: 'Autre', label: 'Autres épreuves', niveau: '' },
 ];
 
-const catOf = (e: Exam): ExamCategory | 'Autre' => (e.category === 'BAC' || e.category === 'DNB' || e.category === 'EAF' ? e.category : 'Autre');
+const catOf = (e: Exam): Tab => (e.category === 'BAC' || e.category === 'DNB' || e.category === 'EAF' || e.category === 'BLANC' ? e.category : 'Autre');
+
+/**
+ * Choix des classes d'une épreuve : liste à cocher (classes importées) et ajout libre d'une classe.
+ * Le menu est positionné en `fixed` pour ne pas être coupé par le défilement du tableau.
+ */
+function ClassPicker({ value, options, onChange, disabled, emptyLabel }: { value: string[]; options: string[]; onChange: (v: string[]) => void; disabled?: boolean; emptyLabel: string }) {
+  const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState({ top: 0, left: 0 });
+  const [extra, setExtra] = useState('');
+  const btn = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const selected = new Set(value.map(normClasse));
+  const all = [...options, ...value.filter(v => !options.some(o => normClasse(o) === normClasse(v)))];
+
+  /** Menu placé sous le bouton (recalculé au défilement, sans le fermer). */
+  const place = () => {
+    if (!btn.current) return;
+    const r = btn.current.getBoundingClientRect();
+    setPos({ top: Math.max(8, Math.min(r.bottom + 4, window.innerHeight - 340)), left: Math.max(8, Math.min(r.left, window.innerWidth - 272)) });
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => { if (!menu.current?.contains(e.target as Node) && !btn.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', esc);
+    window.addEventListener('scroll', place, true);
+    window.addEventListener('resize', place);
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc); window.removeEventListener('scroll', place, true); window.removeEventListener('resize', place); };
+  }, [open]);
+
+  const toggleOpen = () => { if (!open) place(); setOpen(!open); };
+  const toggle = (c: string) => onChange(selected.has(normClasse(c)) ? value.filter(v => normClasse(v) !== normClasse(c)) : [...value, c]);
+  const addExtra = () => {
+    const c = extra.trim();
+    if (c && !selected.has(normClasse(c))) onChange([...value, c]);
+    setExtra('');
+  };
+
+  return (
+    <>
+      <button ref={btn} type="button" disabled={disabled} onClick={toggleOpen} aria-haspopup="listbox" aria-expanded={open}
+        className="inline-flex items-center justify-between gap-2 min-w-[11rem] max-w-[16rem] px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm text-left hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed">
+        <span className={value.length ? 'font-semibold text-slate-800 truncate' : 'text-slate-500 truncate'}>{value.length ? value.join(', ') : emptyLabel}</span>
+        <ChevronDown size={14} className="shrink-0 text-slate-400" />
+      </button>
+      {open && (
+        <div ref={menu} role="listbox" aria-multiselectable="true" style={{ position: 'fixed', top: pos.top, left: pos.left }}
+          className="z-50 w-64 rounded-xl border border-slate-200 bg-white shadow-xl p-3 space-y-2">
+          <div className="max-h-52 overflow-y-auto grid grid-cols-2 gap-1">
+            {all.length === 0 && <p className="col-span-2 text-xs text-slate-500">Aucune classe importée. Ajoutez-en une ci-dessous.</p>}
+            {all.map(c => (
+              <label key={c} className="flex items-center gap-2 text-sm px-1 py-0.5 rounded hover:bg-slate-50 cursor-pointer">
+                <input type="checkbox" checked={selected.has(normClasse(c))} onChange={() => toggle(c)} />{c}
+              </label>
+            ))}
+          </div>
+          <div className="flex gap-2">
+            <input className={inputCls + ' flex-1'} placeholder="Autre classe (ex. 2C)" value={extra} onChange={e => setExtra(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addExtra(); } }} aria-label="Ajouter une classe" />
+            <Button variant="secondary" onClick={addExtra} disabled={!extra.trim()} title="Ajouter la classe"><Plus size={14} /></Button>
+          </div>
+          <div className="flex justify-between text-xs">
+            <button type="button" className="text-indigo-700 font-semibold hover:underline" onClick={() => onChange(options)}>Tout cocher</button>
+            <button type="button" className="text-slate-600 hover:underline" onClick={() => onChange([])}>Tout décocher</button>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
 
 /**
  * Remplace la liste des épreuves en conservant les surveillances : les clés du planning
@@ -37,7 +110,7 @@ export function replaceExams(db: DB, next: Exam[]): DB {
 }
 
 export function ExamsByLevel({ db, updateDb }: PageProps) {
-  const [tab, setTab] = useState<ExamCategory | 'Autre'>('BAC');
+  const [tab, setTab] = useState<Tab>('BAC');
   const [firstDay, setFirstDay] = useState<Record<string, string>>({});
   const readOnly = isReadOnly(db.session) || !can(db.uiState.currentRole, 'modifier');
   const list = db.exams.map((e, i) => ({ e, i })).filter(x => catOf(x.e) === tab)
@@ -45,8 +118,11 @@ export function ExamsByLevel({ db, updateDb }: PageProps) {
 
   const patch = (i: number, p: Partial<Exam>) => updateDb(prev => ({ ...prev, exams: prev.exams.map((e, k) => (k === i ? { ...e, ...p } : e)) }));
 
+  const classOptions = classesOf(db.students);
+  const nbStudents = (e: Exam) => db.students.filter(s => takesExam(s, e)).length;
+
   const loadTemplate = () => {
-    if (tab === 'Autre') return;
+    if (tab === 'Autre' || tab === 'BLANC') return;
     const day = firstDay[tab];
     if (!day) return alert('Choisissez la date du premier jour d\'épreuves.');
     const existing = db.exams.filter(e => catOf(e) === tab);
@@ -59,9 +135,19 @@ export function ExamsByLevel({ db, updateDb }: PageProps) {
   };
 
   const add = () => updateDb(prev => replaceExams(prev, [...prev.exams, {
-    id: newExamId(), name: 'Nouvelle épreuve', date: list[list.length - 1]?.e.date || new Date().toISOString().slice(0, 10),
+    id: newExamId(), name: tab === 'BLANC' ? 'Examen blanc' : 'Nouvelle épreuve', date: list[list.length - 1]?.e.date || new Date().toISOString().slice(0, 10),
     time: '08:00', timeTT: '08:00', durStd: 120, durTT: 160, slots: { std: [], tt: [] }, category: tab,
+    ...(tab === 'BLANC' ? { classes: [] } : {}),
   }]));
+
+  /** Copie de l'épreuve (même nom, mêmes réglages) pour lui donner un autre horaire ou d'autres classes. */
+  const duplicate = (i: number) => updateDb(prev => {
+    const src = prev.exams[i];
+    const copy: Exam = { ...src, id: newExamId(), slots: { std: [], tt: [] }, classes: src.classes ? [] : undefined };
+    const next = [...prev.exams];
+    next.splice(i + 1, 0, copy);
+    return withAudit(replaceExams(prev, next), 'Épreuve dupliquée', src.name);
+  });
 
   const remove = (i: number) => {
     const e = db.exams[i];
@@ -75,11 +161,17 @@ export function ExamsByLevel({ db, updateDb }: PageProps) {
   list.forEach(({ e }) => {
     if (!e.date || !e.time) warnings.push(`${e.name} : date ou heure manquante.`);
     if (e.durTT < e.durStd) warnings.push(`${e.name} : durée tiers-temps inférieure à la durée standard.`);
+    if (catOf(e) === 'BLANC' && !(e.classes || []).length) warnings.push(`${e.name} (${frDate(e.date)} ${e.time}) : aucune classe choisie, personne ne compose.`);
     if (/philo/i.test(e.name) && e.date && saturdayOf(e.date) !== e.date) warnings.push(`${e.name} : prévue le ${frDate(e.date)}, et non un samedi.`);
   });
   list.forEach((a, k) => list.slice(k + 1).forEach(b => {
     if (a.e.date !== b.e.date) return;
     if (a.e.specialtySlot && b.e.specialtySlot) return;
+    // Classes choisies sans classe commune : épreuves simultanées possibles (ex. 2A le matin, 2B en même temps ailleurs)
+    const ca = (a.e.classes || []).map(normClasse), cb = (b.e.classes || []).map(normClasse);
+    if (ca.length && cb.length && !ca.some(c => cb.includes(c))) return;
+    // Examen blanc sans classe : personne ne compose, pas de chevauchement à signaler
+    if ((catOf(a.e) === 'BLANC' && !ca.length) || (catOf(b.e) === 'BLANC' && !cb.length)) return;
     const span = (x: Exam, tt: boolean) => { const s0 = timeToMinSafe(tt ? x.timeTT || x.time : x.time); return [s0, s0 + Number(tt ? x.durTT || x.durStd : x.durStd)]; };
     const clash = (tt: boolean) => { const [s1, e1] = span(a.e, tt), [s2, e2] = span(b.e, tt); return s1 < e2 && s2 < e1; };
     if (clash(false)) warnings.push(`${a.e.name} et ${b.e.name} se chevauchent le ${frDate(a.e.date)}.`);
@@ -88,7 +180,7 @@ export function ExamsByLevel({ db, updateDb }: PageProps) {
 
   const cell = 'px-2 py-2 align-top';
   return (
-    <Page title="Épreuves et horaires" subtitle="Un écran par examen. Les modèles sont pré-remplis et restent entièrement modifiables (dates, heures, durées, salle imposée)." icon={CalendarClock}>
+    <Page title="Épreuves et horaires" subtitle="Un écran par examen. Les modèles sont pré-remplis et restent entièrement modifiables (dates, heures, durées, classes, salle imposée). Les examens blancs ont leur propre onglet." icon={CalendarClock}>
       <div className="flex flex-wrap gap-2">
         {TABS.filter(t => t.id !== 'Autre' || db.exams.some(e => catOf(e) === 'Autre')).map(t => (
           <Button key={t.id} variant={tab === t.id ? 'primary' : 'secondary'} onClick={() => setTab(t.id)}>
@@ -97,7 +189,17 @@ export function ExamsByLevel({ db, updateDb }: PageProps) {
         ))}
       </div>
 
-      {tab !== 'Autre' && (
+      {tab === 'BLANC' && (
+        <Card title={<span className="flex items-center gap-2"><ClipboardList size={18} />Examens blancs</span>}>
+          <div className="text-sm text-slate-700 space-y-1">
+            <p>Ajoutez une ligne par épreuve et par horaire, puis choisissez dans la colonne <strong>Classes</strong> les classes qui composent (toutes les classes importées sont proposées, Seconde comprise ; vous pouvez aussi saisir une classe).</p>
+            <p>Pour donner <strong>un autre horaire à d'autres classes</strong>, utilisez <Copy size={14} className="inline" /> « Dupliquer » puis modifiez l'heure et les classes de la copie.</p>
+            <p className="text-xs text-slate-500">Les classes absentes de la liste s'importent dans « Import élèves & professeurs › Autres classes (examens blancs) ».</p>
+          </div>
+        </Card>
+      )}
+
+      {tab !== 'Autre' && tab !== 'BLANC' && (
         <Card title={<span className="flex items-center gap-2"><Wand2 size={18} />Modèle {CATEGORY_LABELS[tab]}</span>}>
           <div className="text-sm text-slate-700 space-y-1 mb-4">
             {tab === 'BAC' && <>
@@ -123,6 +225,7 @@ export function ExamsByLevel({ db, updateDb }: PageProps) {
                   <th className={cell}>Épreuve</th><th className={cell}>Date</th><th className={cell}>Heure</th><th className={cell}>Heure TT</th>
                   <th className={cell}>Durée (min)</th><th className={cell}>Durée TT</th>
                   {tab === 'BAC' && <th className={cell}>Spécialité</th>}
+                  <th className={cell}>Classes</th>
                   <th className={cell}>Discipline (règle de surveillance)</th><th className={cell}>Salle imposée</th><th className={cell}>Surveillance auto</th><th className={cell}></th>
                 </tr>
               </thead>
@@ -142,6 +245,12 @@ export function ExamsByLevel({ db, updateDb }: PageProps) {
                         </select>
                       </td>
                     )}
+                    <td className={cell}>
+                      <ClassPicker value={e.classes || []} options={classOptions} disabled={readOnly}
+                        emptyLabel={tab === 'BLANC' ? 'Choisir les classes…' : 'Tout le niveau (auto)'}
+                        onChange={v => patch(i, { classes: v.length || tab === 'BLANC' ? v : undefined })} />
+                      <div className={'text-[11px] mt-1 flex items-center gap-1 ' + (nbStudents(e) ? 'text-slate-500' : 'text-amber-700')}><Users size={11} />{nbStudents(e)} élève(s)</div>
+                    </td>
                     <td className={cell}><input aria-label="Discipline" disabled={readOnly || !!e.specialtySlot} className={inputCls + ' min-w-[11rem]'} placeholder={e.specialtySlot ? 'selon les élèves de la salle' : 'ex. Mathématiques'} value={e.specialtySlot ? '' : e.discipline || ''} onChange={ev => patch(i, { discipline: ev.target.value })} /></td>
                     <td className={cell}>
                       <select aria-label="Salle imposée" disabled={readOnly} className={inputCls + ' min-w-[9rem]'} value={e.forcedRoom || ''} onChange={ev => patch(i, { forcedRoom: ev.target.value || undefined })}>
@@ -150,7 +259,10 @@ export function ExamsByLevel({ db, updateDb }: PageProps) {
                       </select>
                     </td>
                     <td className={cell + ' text-center'}><input aria-label="Surveillance automatique" type="checkbox" disabled={readOnly} checked={!e.excludeFromAutoPlanning} onChange={ev => patch(i, { excludeFromAutoPlanning: !ev.target.checked })} /></td>
-                    <td className={cell}><Button variant="ghost" disabled={readOnly} title="Supprimer l'épreuve" onClick={() => remove(i)}><Trash2 size={16} /></Button></td>
+                    <td className={cell + ' whitespace-nowrap'}>
+                      <Button variant="ghost" disabled={readOnly} title="Dupliquer (autre horaire ou autres classes)" onClick={() => duplicate(i)}><Copy size={16} /></Button>
+                      <Button variant="ghost" disabled={readOnly} title="Supprimer l'épreuve" onClick={() => remove(i)}><Trash2 size={16} /></Button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -160,7 +272,7 @@ export function ExamsByLevel({ db, updateDb }: PageProps) {
         {warnings.length > 0 && (
           <ul className="mt-4 text-sm text-amber-800 space-y-1">{warnings.map((w, k) => <li key={k} className="flex gap-2"><AlertTriangle size={16} className="shrink-0" />{w}</li>)}</ul>
         )}
-        <p className="text-xs text-slate-500 mt-3">La discipline sert à la règle « un professeur ne surveille jamais une épreuve de sa propre discipline » (elle est déduite du nom si elle est vide). Pour les épreuves de spécialité, ce sont les spécialités des élèves de chaque salle qui comptent.</p>
+        <p className="text-xs text-slate-500 mt-3"><strong>Classes</strong> : laissez vide pour la règle automatique (tout le niveau de l'examen) ; cochez des classes pour limiter l'épreuve à ces classes ou l'ouvrir à d'autres. La discipline sert à la règle « un professeur ne surveille jamais une épreuve de sa propre discipline » (elle est déduite du nom si elle est vide). Pour les épreuves de spécialité, ce sont les spécialités des élèves de chaque salle qui comptent.</p>
       </Card>
     </Page>
   );

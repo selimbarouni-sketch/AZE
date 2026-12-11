@@ -89,7 +89,7 @@ export interface Exam {
     tt: Slot[];
   };
   specialty?: string;
-  category?: 'DNB' | 'BAC' | 'EAF' | 'Autre';
+  category?: 'DNB' | 'BAC' | 'EAF' | 'BLANC' | 'Autre';
   forcedRoom?: string;
   excludeFromAutoPlanning?: boolean;
   /** Identifiant stable (attribué par la migration). */
@@ -101,6 +101,11 @@ export interface Exam {
    * spécialité n° 1 ou n° 2 (la discipline réelle dépend donc de l'élève).
    */
   specialtySlot?: 1 | 2;
+  /**
+   * Classes qui passent l'épreuve (ex. ["2A", "2B"]). Si renseigné, remplace la règle
+   * automatique par niveau : seules ces classes composent. Indispensable pour les examens blancs.
+   */
+  classes?: string[];
 }
 
 export interface Student {
