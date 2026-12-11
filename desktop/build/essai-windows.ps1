@@ -211,7 +211,7 @@ if (Get-ChildItem "$racineExamen\Sauvegardes" -Filter '*Ouverture.db') { Ok "Sau
 # 3. Parcours des écrans
 $menuList = Trouver $fenetre 'Menu'
 $items = $menuList.FindAll($TS::Children, [System.Windows.Automation.Condition]::TrueCondition)
-$noms = @('accueil','etablissement','sessions','eleves','enseignants','salles','amenagements','specialites','epreuves','repartition','surveillances','grilles','profs','convocations-eleves','convocations-enseignants','import','reprise','sauvegardes','versions','journal','mises-a-jour')
+$noms = @('accueil','etablissement','sessions','eleves','enseignants','salles','amenagements','specialites','epreuves','repartition','surveillances','grilles','profs','convocations-eleves','convocations-enseignants','secretariat','import','reprise','sauvegardes','versions','journal','mises-a-jour')
 function Ecran($nom) {
     $i = [array]::IndexOf($noms, $nom)
     $items[$i].GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
@@ -413,6 +413,25 @@ try {
     DialogueFichier $c4
     if (EstPdf $c4) { Ok "Convocations des surveillants produites" } else { Ko "Convocations des surveillants absentes" }
 } catch { Ko "Convocations enseignants : $_" }
+
+try {
+    Ecran 'secretariat'
+    Trouver $fenetre 'Pochette orga' 20 | Out-Null
+    Capture $fenetre '28l-secretariat'
+    $s1 = Join-Path $Sortie 'synthese-salles-essai.pdf'
+    Cliquer $fenetre 'Imprimer Synthèse'
+    DialogueFichier $s1
+    $s2 = Join-Path $Sortie 'etiquettes-essai.pdf'
+    Cliquer $fenetre 'Étiquettes toutes'
+    DialogueFichier $s2
+    $s3 = Join-Path $Sortie 'pv-a3-couverture-essai.pdf'
+    Cliquer $fenetre 'PV Salles A3'
+    DialogueFichier $s3
+    $s4 = Join-Path $Sortie 'recap-surveillants-essai.pdf'
+    Cliquer $fenetre 'Récap Surveillants'
+    DialogueFichier $s4
+    if ((EstPdf $s1) -and (EstPdf $s2) -and (EstPdf $s3) -and (EstPdf $s4)) { Ok "Secrétariat : synthèse, étiquettes, PV A3 et récap surveillants produits" } else { Ko "Documents du secrétariat absents ou illisibles" }
+} catch { Ko "Secrétariat : $_" }
 
 try {
     $export = Join-Path $Sortie 'export-essai.json'

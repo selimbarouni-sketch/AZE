@@ -3,7 +3,7 @@
 Application Windows native (C# / .NET 10, WPF) qui remplacera le site examenvh.vercel.app sur un poste unique.
 Un seul utilisateur, sans écran de connexion ; Internet ne sert qu'aux mises à jour.
 
-## Contenu (lots 1 à 4 : socle, données, épreuves et répartition, surveillances)
+## Contenu (lots 1 à 5 : socle, données, épreuves et répartition, surveillances, documents)
 
 | Dossier | Rôle |
 |---|---|
@@ -16,8 +16,10 @@ Un seul utilisateur, sans écran de connexion ; Internet ne sert qu'aux mises à
 | `src/ExamenVH.Core/Domain/GrilleSurveillance.cs` | Planning saisi salle par salle (écrans PlanningRooms et PlanningProfs du site) : grilles, conflits d'une affectation manuelle, enseignants proposés, accompagnateurs, disponibles, charges |
 | `src/ExamenVH.Core/Services/Surveillances.cs` | Surveillances de la session active : contexte, application d'une proposition, affectations, verrous, paramètres, indisponibilités |
 | `src/ExamenVH.Core/Rapports` | Documents PDF (PDFsharp-MigraDoc 6.2.4, MIT) et Excel des surveillances : tableau de service, émargement, récapitulatif des heures, plannings matriciels A4/A3, planning par salle, planning global A3 |
+| `src/ExamenVH.Core/Domain/Convocations.cs`, `Services/DocumentsSession.cs` | Lignes de convocation et empreintes (`versions.ts`) : convocations à régénérer quand les données changent, date de dernière génération |
+| `src/ExamenVH.Core/Rapports/DocumentsOfficiels.cs`, `DocumentsSalles.cs`, `DocumentsSecretariat.cs`, `TexteRiche.cs` | Documents officiels (`officialDocs.ts`, ConvocStudents, ConvocTeachers, SecretariatAffichages) : convocations élèves et surveillants, PV de présence, listes d'affichage, PV de salle A3, pochettes, oraux, émargement par spécialité, étiquettes, synthèse des effectifs, récapitulatif des surveillants par salle, plans de salle, lots de copies ; consignes en texte enrichi |
 | `src/ExamenVH.Core/Import` | Assistant d'import (reprise de `src/domain/imports.ts`), lecture CSV / Excel / OpenDocument, écriture Excel |
-| `src/ExamenVH.App` | Application WPF : Accueil, Établissement, Sessions, Élèves, Enseignants, Salles, Aménagements, Spécialités Tle, Épreuves et horaires, Répartition dans les salles, Moteur de surveillance, Planning des salles, Vue par enseignant, Import de données, Reprise du site, Sauvegardes, Versions, Journal, Mises à jour |
+| `src/ExamenVH.App` | Application WPF : Accueil, Établissement, Sessions, Élèves, Enseignants, Salles, Aménagements, Spécialités Tle, Épreuves et horaires, Répartition dans les salles, Moteur de surveillance, Planning des salles, Vue par enseignant, Convocations élèves, Convocations enseignants, Secrétariat / affichages, Import de données, Reprise du site, Sauvegardes, Versions, Journal, Mises à jour |
 | `tests/ExamenVH.Core.Tests` | Tests automatiques (xUnit) |
 | `build/essai-windows.ps1` | Essai réel sous Windows : installation, raccourcis, écrans, sauvegardes, réouverture |
 

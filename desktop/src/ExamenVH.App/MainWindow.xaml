@@ -32,6 +32,7 @@
         <DataTemplate DataType="{x:Type vm:PlanningProfsViewModel}"><v:PlanningProfsView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:ConvocationsElevesViewModel}"><v:ConvocationsElevesView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:ConvocationsEnseignantsViewModel}"><v:ConvocationsEnseignantsView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:SecretariatViewModel}"><v:SecretariatView /></DataTemplate>
     </Window.Resources>
 
     <DockPanel>

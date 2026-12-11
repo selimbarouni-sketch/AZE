@@ -38,6 +38,7 @@ public partial class MainViewModel : ObservableObject
             new PlanningProfsViewModel(),
             new ConvocationsElevesViewModel(),
             new ConvocationsEnseignantsViewModel(),
+            new SecretariatViewModel(),
             new ImportViewModel(),
             new RepriseViewModel(this),
             new SauvegardesViewModel(),

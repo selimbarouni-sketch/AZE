@@ -1,4 +1,4 @@
-# EXAMENVH – Guide d'utilisation (lots 1 à 4)
+# EXAMENVH – Guide d'utilisation (lots 1 à 5)
 
 ## Installer
 
@@ -124,7 +124,36 @@ des professeurs, planning par salle.
 créneau (premier jour ou toute la session) et impression du planning global A3. « Service d'un enseignant » : toutes ses
 surveillances, volants et accompagnements.
 
-Les convocations des surveillants et le texte des consignes arrivent avec les documents (lot 5).
+Bouton « Convocations Profs (1/page) » dans le Planning des salles : une convocation par enseignant.
+
+## Documents
+
+Chaque bouton demande où enregistrer le PDF (dossier proposé : `C:\examen\Documents`), puis « Ouvrir le document »
+l'affiche. Si une donnée manque (pas de répartition, planning vide…), un message l'indique avant toute production.
+Quand l'option « Signer tous les documents » est active, la signature du chef d'établissement est apposée en bas de la
+dernière page des documents qui n'ont pas déjà leur propre visa (sauf étiquettes, plans de salle et lots de copies).
+
+### Convocations élèves
+
+Consignes et mentions légales en texte enrichi (gras, italique, souligné, couleurs, puces, « Par défaut ») avec police,
+taille, couleur et alignement. Groupe : tous, 3e, 1re, Terminale, autres. Choix des épreuves de spécialité des Terminales.
+Boutons : convocations individuelles, pochettes de salle, pochette d'organisation (texte modifiable), PV de salle A3
+recto-verso, convocations des oraux, convocations de l'oral de stage. La ligne d'état indique la date de dernière
+génération et les élèves dont la convocation est à régénérer parce que leurs épreuves ou leur salle ont changé.
+
+### Convocations enseignants
+
+Instructions spécifiques des surveillants et pied de page (texte enrichi et mise en forme). Boutons : convocations de
+surveillance (une page par enseignant), convocations des jurys d'oral, convocations des jurés de l'oral de stage.
+
+### Secrétariat / affichages
+
+Filtres classe, matière et salle (émargements, étiquettes, PV de salle A3). Documents : pochette d'organisation
+(indicateurs), PV de salle A3 recto-verso (consignes, plan de salle, émargement ; dictées exclues), récapitulatif
+journalier des surveillants et assistants par salle, plans de salle, pochettes sujets / copies (A3), bordereau des lots de
+copies, émargement par spécialité (Terminales), synthèse des effectifs, étiquettes de table par matière ou de session
+(DNB, BAC, EAF, tout), listes d'affichage (filtres jour, épreuve, salle) et PV de présence et d'émargement.
+L'ordre des élèves sur les PV, plans et émargements est mélangé, mais toujours le même pour une épreuve et une salle.
 
 ## Importer des listes
 

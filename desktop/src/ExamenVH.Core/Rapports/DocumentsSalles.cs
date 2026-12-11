@@ -73,11 +73,11 @@ public static class DocumentsSalles
     };
 
     /// <summary>Spécialité d'un Terminale pour une épreuve (getResSpec du site).</summary>
-    public static string SpecialitePv(Eleve s, Epreuve e)
+    public static string SpecialitePv(Eleve s, Epreuve e, bool exclurePhilo = true)
     {
         if (Niveaux.Rang(s.Classe) != 30) return "";
         var nom = (e.Nom ?? "").ToLowerInvariant();
-        if (nom.Contains("philo")) return "";
+        if (exclurePhilo && nom.Contains("philo")) return "";
         SpecialitesTerminale.TryGetValue($"{s.Nom.Trim().ToUpperInvariant()} {s.Prenom.Trim().ToUpperInvariant()}", out var m);
         string Def1() => m is not null ? m[0] : !string.IsNullOrEmpty(s.Specialite1) ? s.Specialite1 : !string.IsNullOrEmpty(s.Specialite) ? s.Specialite : "-";
         if (nom.Contains("spécialité 1") || nom.Contains("spé 1")) return Def1();
@@ -93,7 +93,7 @@ public static class DocumentsSalles
 
     /* ------------------------------------------------------------------ outils de mise en page */
 
-    private static TextFrame Cadre(Section s, double x, double y, double w, double h)
+    internal static TextFrame Cadre(Section s, double x, double y, double w, double h)
     {
         var f = s.AddTextFrame();
         f.RelativeHorizontal = RelativeHorizontal.Page;
@@ -107,7 +107,7 @@ public static class DocumentsSalles
         return f;
     }
 
-    private static Paragraph P(TextFrame f, string texte, double taille, bool gras = false, ParagraphAlignment align = ParagraphAlignment.Left, Color? couleur = null, double avant = 0, bool italique = false)
+    internal static Paragraph P(TextFrame f, string texte, double taille, bool gras = false, ParagraphAlignment align = ParagraphAlignment.Left, Color? couleur = null, double avant = 0, bool italique = false)
     {
         var p = f.AddParagraph(texte);
         p.Format.Font.Size = taille;
@@ -119,14 +119,14 @@ public static class DocumentsSalles
         return p;
     }
 
-    private static Section PageVide(Document doc, bool paysage, bool a3)
+    internal static Section PageVide(Document doc, bool paysage, bool a3)
     {
         var s = Pdf.Section(doc, paysage, a3, 5, 5, 5);
         s.AddParagraph().Format.Font.Size = 1;
         return s;
     }
 
-    private static void Pointilles(Section s, double x, double h)
+    internal static void Pointilles(Section s, double x, double h)
     {
         var f = Cadre(s, x, 0, 0.3, h);
         f.LineFormat.Visible = false;
@@ -139,7 +139,7 @@ public static class DocumentsSalles
     }
 
     /// <summary>Tableau quadrillé (thème « grid » d'autotable).</summary>
-    private static Table Grille(TextFrame f, IReadOnlyList<string> entetes, IEnumerable<IReadOnlyList<string>> lignes, double?[] largeurs, double largeurTotale,
+    internal static Table Grille(TextFrame f, IReadOnlyList<string> entetes, IEnumerable<IReadOnlyList<string>> lignes, double?[] largeurs, double largeurTotale,
         double taille, double marge, Color fondEntete, Color texteEntete, double tailleEntete, Action<Table>? style = null)
     {
         var t = f.AddTable();
@@ -186,19 +186,19 @@ public static class DocumentsSalles
         "5. Aucune sortie anticipée n’est autorisée : les candidats doivent rester en salle, dans le calme, jusqu’à 10 minutes avant la fin de l’épreuve pour les élèves de 3è, et 30 minutes pour les élèves de 1re et de terminale.",
     ];
 
-    private static readonly Color Bleu = new(41, 128, 185), Orange = new(211, 84, 0), Nuit = new(31, 41, 55), Ardoise = new(51, 65, 85);
+    internal static readonly Color Bleu = new(41, 128, 185), Orange = new(211, 84, 0), Nuit = new(31, 41, 55), Ardoise = new(51, 65, 85);
 
-    private static string DateCourte(string iso) =>
+    internal static string DateCourte(string iso) =>
         DateTime.TryParseExact(iso, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d.ToString("dd/MM/yyyy", FrC) : iso;
 
-    private static Eleve[] ElevesSalle(ContexteDocuments d, string salle)
+    internal static Eleve[] ElevesSalle(ContexteDocuments d, string salle)
     {
         var parId = d.Vue.Eleves.ToDictionary(x => x.Id);
         return d.Vue.Distribution.GetValueOrDefault(salle, []).Select(id => parId.GetValueOrDefault(id)).OfType<Eleve>().ToArray();
     }
 
-    private static string TypeExamen(ContexteDocuments d) => d.Etablissement.TypeEvaluation;
-    private static string Annee(ContexteDocuments d) => string.IsNullOrEmpty(d.Etablissement.AnneeScolaire) ? d.Session.Annee : d.Etablissement.AnneeScolaire;
+    internal static string TypeExamen(ContexteDocuments d) => d.Etablissement.TypeEvaluation;
+    internal static string Annee(ContexteDocuments d) => string.IsNullOrEmpty(d.Etablissement.AnneeScolaire) ? d.Session.Annee : d.Etablissement.AnneeScolaire;
 
     /* ------------------------------------------------------------------ PV de salle A3 recto-verso */
 

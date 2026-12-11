@@ -100,11 +100,13 @@ public abstract partial class DocumentsViewModelBase : PageViewModel
         AppServices.DocumentsSession.FixerParametre(cle, valeur is null ? null : JsonValue.Create(valeur), $"{libelle} modifié");
 
     /// <summary>Produit un document : choix du fichier, génération, message. <paramref name="produire"/> rend faux s'il n'y a rien à imprimer.</summary>
-    protected void Produire(string titre, string nom, Func<ContexteDocuments, string, bool> produire, string siVide, Action? apres = null)
+    protected void Produire(string titre, string nom, Func<ContexteDocuments, string, bool> produire, string siVide, Action? apres = null, Func<ContexteDocuments, string?>? verifier = null)
     {
         Refresh();
         if (Ctx is null) return;
         var ctx = Ctx;
+        // Vérifications préalables avant de demander où enregistrer (alertes du site)
+        if (verifier?.Invoke(ctx) is { } refus) { Erreur(refus); return; }
         try
         {
             var vide = false;
