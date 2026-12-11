@@ -8,7 +8,7 @@ namespace ExamenVH.Core.Rapports;
 
 /// <summary>Identité imprimée sur les documents : établissement, session, logo, chef d'établissement, signature.</summary>
 public sealed record EntetePdf(string Etablissement, string Session, string Annee, string TypeExamen, bool Publie,
-    byte[]? Logo = null, string NomChef = "", string CiviliteChef = "", byte[]? Signature = null);
+    byte[]? Logo = null, string NomChef = "", string CiviliteChef = "", byte[]? Signature = null, string TitreChef = "", bool SignerTout = false);
 
 /// <summary>Section d'un tableau PDF (groupe du site : un titre, des lignes, une nouvelle page).</summary>
 public sealed record SectionPdf(string Titre, IReadOnlyList<IReadOnlyList<string>> Lignes);
@@ -37,18 +37,37 @@ internal sealed class Polices : IFontResolver
         "/usr/share/fonts/truetype/dejavu", "/usr/share/fonts/TTF", "/Library/Fonts", "/System/Library/Fonts/Supplemental",
     ];
 
-    // Par style : normal, gras, italique, gras italique (fichiers candidats, dans l'ordre)
-    private static readonly string[][] Candidats =
+    // Par famille (0 sans empattement, 1 à empattement, 2 à chasse fixe) et par style : normal, gras, italique, gras italique
+    private static readonly string[][][] Candidats =
     [
-        ["arial.ttf", "LiberationSans-Regular.ttf", "FreeSans.ttf", "DejaVuSans.ttf", "Arial.ttf"],
-        ["arialbd.ttf", "LiberationSans-Bold.ttf", "FreeSansBold.ttf", "DejaVuSans-Bold.ttf", "Arial Bold.ttf"],
-        ["ariali.ttf", "LiberationSans-Italic.ttf", "FreeSansOblique.ttf", "DejaVuSans-Oblique.ttf", "Arial Italic.ttf"],
-        ["arialbi.ttf", "LiberationSans-BoldItalic.ttf", "FreeSansBoldOblique.ttf", "DejaVuSans-BoldOblique.ttf", "Arial Bold Italic.ttf"],
+        [
+            ["arial.ttf", "LiberationSans-Regular.ttf", "FreeSans.ttf", "DejaVuSans.ttf", "Arial.ttf"],
+            ["arialbd.ttf", "LiberationSans-Bold.ttf", "FreeSansBold.ttf", "DejaVuSans-Bold.ttf", "Arial Bold.ttf"],
+            ["ariali.ttf", "LiberationSans-Italic.ttf", "FreeSansOblique.ttf", "DejaVuSans-Oblique.ttf", "Arial Italic.ttf"],
+            ["arialbi.ttf", "LiberationSans-BoldItalic.ttf", "FreeSansBoldOblique.ttf", "DejaVuSans-BoldOblique.ttf", "Arial Bold Italic.ttf"],
+        ],
+        [
+            ["times.ttf", "LiberationSerif-Regular.ttf", "FreeSerif.ttf", "DejaVuSerif.ttf", "Times New Roman.ttf"],
+            ["timesbd.ttf", "LiberationSerif-Bold.ttf", "FreeSerifBold.ttf", "DejaVuSerif-Bold.ttf", "Times New Roman Bold.ttf"],
+            ["timesi.ttf", "LiberationSerif-Italic.ttf", "FreeSerifItalic.ttf", "DejaVuSerif-Italic.ttf", "Times New Roman Italic.ttf"],
+            ["timesbi.ttf", "LiberationSerif-BoldItalic.ttf", "FreeSerifBoldItalic.ttf", "DejaVuSerif-BoldItalic.ttf", "Times New Roman Bold Italic.ttf"],
+        ],
+        [
+            ["cour.ttf", "LiberationMono-Regular.ttf", "FreeMono.ttf", "DejaVuSansMono.ttf", "Courier New.ttf"],
+            ["courbd.ttf", "LiberationMono-Bold.ttf", "FreeMonoBold.ttf", "DejaVuSansMono-Bold.ttf", "Courier New Bold.ttf"],
+            ["couri.ttf", "LiberationMono-Italic.ttf", "FreeMonoOblique.ttf", "DejaVuSansMono-Oblique.ttf", "Courier New Italic.ttf"],
+            ["courbi.ttf", "LiberationMono-BoldItalic.ttf", "FreeMonoBoldOblique.ttf", "DejaVuSansMono-BoldOblique.ttf", "Courier New Bold Italic.ttf"],
+        ],
     ];
 
-    private static string? Trouver(int style)
+    /// <summary>Familles reconnues : « Times New Roman » (à empattement), « Courier New » (chasse fixe), sinon Arial.</summary>
+    public const string Serif = "Times New Roman", Mono = "Courier New";
+
+    private static int FamilleDe(string nom) => nom switch { Serif => 1, Mono => 2, _ => 0 };
+
+    private static string? Trouver(int famille, int style)
     {
-        foreach (var f in Candidats[style])
+        foreach (var f in Candidats[famille][style])
             foreach (var d in Dossiers)
             {
                 var p = Path.Combine(d, f);
@@ -60,17 +79,19 @@ internal sealed class Polices : IFontResolver
     public FontResolverInfo? ResolveTypeface(string familyName, bool bold, bool italic)
     {
         var style = (bold ? 1 : 0) + (italic ? 2 : 0);
-        // Style absent : on retombe sur le gras ou le normal (la simulation d'italique est faite par PDFsharp)
-        foreach (var s in new[] { style, style & 1, 0 }.Distinct())
-            if (Trouver(s) is not null)
-                return new FontResolverInfo($"evh#{s}", bold && (s & 1) == 0, italic && (s & 2) == 0);
+        // Famille absente : sans empattement. Style absent : gras ou normal (l'italique est simulé par PDFsharp)
+        foreach (var f in new[] { FamilleDe(familyName), 0 }.Distinct())
+            foreach (var s in new[] { style, style & 1, 0 }.Distinct())
+                if (Trouver(f, s) is not null)
+                    return new FontResolverInfo($"evh{f}#{s}", bold && (s & 1) == 0, italic && (s & 2) == 0);
         return null;
     }
 
     public byte[]? GetFont(string faceName)
     {
+        var f = faceName[3] - '0';
         var s = int.Parse(faceName.AsSpan(faceName.IndexOf('#') + 1), CultureInfo.InvariantCulture);
-        return Trouver(s) is { } p ? File.ReadAllBytes(p) : null;
+        return Trouver(f, s) is { } p ? File.ReadAllBytes(p) : null;
     }
 }
 
@@ -255,12 +276,13 @@ public static class Pdf
                 else if (i % 2 == 1) r.Shading.Color = FondAlterne;
             });
         }
-        Enregistrer(doc, chemin);
+        Enregistrer(doc, chemin, e);
     }
 
     /// <summary>Bloc de signature (image et nom du chef d'établissement), aligné à droite.</summary>
     public static void Signature(Section s, EntetePdf e, bool avecCivilite = true)
     {
+        if (e.Signature is { Length: > 0 }) MarquerSigne(s.Document);
         var p = s.AddParagraph();
         p.Format.Alignment = ParagraphAlignment.Right;
         p.Format.SpaceBefore = Unit.FromMillimeter(8);
@@ -269,6 +291,41 @@ public static class Pdf
         if (e.Signature is { Length: > 0 }) p.AddLineBreak();
         p.AddFormattedText(e.NomChef, new Font { Bold = true, Size = 10 });
         if (avecCivilite && !string.IsNullOrEmpty(e.CiviliteChef)) { p.AddLineBreak(); p.AddFormattedText(e.CiviliteChef, new Font { Size = 10 }); }
+    }
+
+    /// <summary>Le document dessine lui-même le bloc de signature : il ne sera pas signé une seconde fois.</summary>
+    public static void MarquerSigne(Document doc) => doc.Tag = "signe";
+
+    /// <summary>Documents où un bloc ajouté gênerait la mise en page (planches d'étiquettes, plans de salle, lots de copies).</summary>
+    private static readonly System.Text.RegularExpressions.Regex SansTampon = new("etiquette|plans?_de_salle|lots_copies", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+    /// <summary>
+    /// Signature apposée sur chaque document (stampSignature du site) : bloc « titre / nom / signature »
+    /// en bas à droite de la dernière page, si l'option est active et que le document n'a pas déjà le sien.
+    /// </summary>
+    public static bool Tamponner(Document doc, EntetePdf e, string chemin)
+    {
+        if (!e.SignerTout || e.Signature is not { Length: > 0 } || Equals(doc.Tag, "signe") || doc.Sections.Count == 0) return false;
+        if (SansTampon.IsMatch(Domain.Texte.SansAccents(Path.GetFileName(chemin)))) return false;
+        var s = doc.LastSection;
+        var p = s.AddParagraph();
+        p.Format.LeftIndent = Largeur(s) - Unit.FromMillimeter(62);
+        p.Format.SpaceBefore = Unit.FromMillimeter(6);
+        p.Format.KeepTogether = true;
+        p.Format.Font.Size = 8.5;
+        p.Format.Font.Color = new Color(30, 41, 59);
+        p.AddFormattedText(string.IsNullOrEmpty(e.TitreChef) ? (string.IsNullOrEmpty(e.CiviliteChef) ? "Le chef d'établissement" : e.CiviliteChef) : e.TitreChef, TextFormat.Bold);
+        if (!string.IsNullOrEmpty(e.NomChef)) { p.AddLineBreak(); p.AddText(e.NomChef); }
+        p.AddLineBreak();
+        Image(p, e.Signature, 44, 19);
+        doc.Tag = "signe";
+        return true;
+    }
+
+    public static void Enregistrer(Document doc, string chemin, EntetePdf e)
+    {
+        Tamponner(doc, e, chemin);
+        Enregistrer(doc, chemin);
     }
 
     public static void Enregistrer(Document doc, string chemin)

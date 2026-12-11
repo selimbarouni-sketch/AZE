@@ -164,6 +164,6 @@ public sealed class Surveillances(Database database, Referentiel referentiel, Jo
         var e = db.Etablissements.AsNoTracking().FirstOrDefault() ?? new Etablissement();
         var s = db.Sessions.AsNoTracking().FirstOrDefault(x => x.Id == referentiel.SessionActiveId);
         return new Rapports.EntetePdf(e.Nom, s?.Libelle ?? s?.Id ?? "", string.IsNullOrEmpty(s?.Annee) ? e.AnneeScolaire : s!.Annee, s?.TypeExamen ?? "",
-            s?.Statut == StatutsSession.Publie, e.Logo, e.NomChef, e.CiviliteChef, e.Signature);
+            s?.Statut == StatutsSession.Publie, e.Logo, e.NomChef, e.CiviliteChef, e.Signature, e.TitreChef, e.SignerTousLesDocuments);
     }
 }

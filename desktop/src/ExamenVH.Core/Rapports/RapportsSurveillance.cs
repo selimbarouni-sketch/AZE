@@ -211,7 +211,7 @@ public static class RapportsSurveillance
             t.Rows[0].Format.Alignment = ParagraphAlignment.Center;
         }
         Bilan(doc, e, c, a3);
-        Pdf.Enregistrer(doc, chemin);
+        Pdf.Enregistrer(doc, chemin, e);
         return true;
     }
 
@@ -250,7 +250,7 @@ public static class RapportsSurveillance
             stats.Select(x => (IReadOnlyList<string>)[x.Nom.ToUpperInvariant(), H(x.Total), x.Total > 0 ? "Assigné" : "Non assigné"]).ToList(), Pdf.Nuit, null, 10, 4,
             (row, _, _) => { row.Cells[1].Format.Alignment = ParagraphAlignment.Center; row.Cells[1].Format.Font.Bold = true; row.Cells[2].Format.Alignment = ParagraphAlignment.Center; });
         Pdf.Signature(s, e);
-        Pdf.Enregistrer(doc, chemin);
+        Pdf.Enregistrer(doc, chemin, e);
     }
 
     /// <summary>Planning de surveillance par salle, une page par salle occupée (« Planning / Salle (Vertical) »).</summary>
@@ -285,7 +285,7 @@ public static class RapportsSurveillance
                 (row, _, _) => { row.Cells[1].Format.Alignment = ParagraphAlignment.Center; row.Cells[1].Format.Font.Bold = true; row.Cells[3].Format.Font.Bold = true; });
             Pdf.Signature(s, e);
         }
-        Pdf.Enregistrer(doc, chemin);
+        Pdf.Enregistrer(doc, chemin, e);
     }
 
     /// <summary>Planning global des surveillances, A3 paysage, une page par jour (« IMPRIMER MATRICIEL A3 » de la vue par enseignant).</summary>
@@ -308,6 +308,7 @@ public static class RapportsSurveillance
             var sig = pied.AddParagraph();
             sig.Format.Alignment = ParagraphAlignment.Right;
             Pdf.Image(sig, e.Signature, 50, 20);
+            if (e.Signature is { Length: > 0 }) Pdf.MarquerSigne(doc);
             if (e.Signature is { Length: > 0 }) sig.AddLineBreak();
             sig.AddFormattedText(e.NomChef, new Font { Bold = true, Size = 11 });
             var pp = pied.AddParagraph($"Document généré par EXAMENVH - Imprimé le {DateTime.Now.ToString("dd/MM/yyyy", FrC)} - Page {page}");
@@ -372,7 +373,7 @@ public static class RapportsSurveillance
                 foreach (var n in dispo) { p0.AddLineBreak(); p0.AddText($"- {n} ({charges.GetValueOrDefault(n)}m)"); }
             }
         }
-        Pdf.Enregistrer(doc, chemin);
+        Pdf.Enregistrer(doc, chemin, e);
         return true;
     }
 }
