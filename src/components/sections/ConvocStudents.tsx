@@ -19,7 +19,7 @@ interface SectionProps {
 }
 
 export function ConvocStudents({ db, updateDb, go }: SectionProps) {
-  const [levelFilter, setLevelFilter] = useState<'all' | '3' | '1' | 't'>('all');
+  const [levelFilter, setLevelFilter] = useState<'all' | '3' | '1' | 't' | 'autres'>('all');
 
   const handleInfoChange = (val: string) => {
     updateDb(prev => ({ ...prev, config: { ...prev.config, txtConvocInfo: val } }));
@@ -108,6 +108,7 @@ export function ConvocStudents({ db, updateDb, go }: SectionProps) {
         if (levelFilter === '3') return rank === 10;
         if (levelFilter === '1') return rank === 20;
         if (levelFilter === 't') return rank === 30;
+        if (levelFilter === 'autres') return rank !== 10 && rank !== 20 && rank !== 30;
         return true;
     }).sort((a,b) => (a.classe || "").localeCompare(b.classe || "") || (a.nom || "").localeCompare(b.nom || ""));
 
@@ -117,7 +118,7 @@ export function ConvocStudents({ db, updateDb, go }: SectionProps) {
     }
 
     // Convocations officielles (src/lib/officialDocs.ts) : en-tête de l'établissement, salle et horaires réels
-    if (convocationsEleves(db, students, `Convocations_candidats_${db.session?.label || db.config.examType}.pdf`)) {
+    if (convocationsEleves(db, students, `Convocations_candidats_${db.session?.label || db.config.examType}${({ all: '', '3': '_3e', '1': '_1re', t: '_Terminale', autres: '_autres_classes' } as Record<string, string>)[levelFilter]}.pdf`)) {
       updateDb(markGenerated('convocations-eleves', students.map(s => s.id)));
     }
   };
@@ -142,6 +143,7 @@ export function ConvocStudents({ db, updateDb, go }: SectionProps) {
       if (levelFilter === '3' && rank !== 10) return;
       if (levelFilter === '1' && rank !== 20) return;
       if (levelFilter === 't' && rank !== 30) return;
+      if (levelFilter === 'autres' && (rank === 10 || rank === 20 || rank === 30)) return;
 
       if (pageAdded) doc.addPage();
       pageAdded = true;
@@ -798,7 +800,8 @@ export function ConvocStudents({ db, updateDb, go }: SectionProps) {
                 { id: 'all', label: 'Tous' },
                 { id: '3', label: '3ème (DNB)' },
                 { id: '1', label: '1ère (EAF)' },
-                { id: 't', label: 'Term (BAC)' }
+                { id: 't', label: 'Term (BAC)' },
+                { id: 'autres', label: 'Examens blancs (autres classes)' }
             ].map(l => (
                 <button
                     key={l.id}

@@ -67,7 +67,12 @@ export function getLevelRank(classe: string): number {
   // Le niveau est d'abord lu en tête du nom de classe (« 1G3 » est une 1ère, pas une 3e)
   if (/^(t\b|t[a-z]?\d|tle|term)/.test(c) || c.includes('terminale')) return 30;
   if (c.includes('premi')) return 20;
-  if (c.includes('seconde')) return 15;
+  if (c.includes('seconde') || c.includes('2nde')) return 15;
+  // Niveaux écrits en toutes lettres (« Troisième A » ne doit pas être lu comme une Terminale)
+  if (/troisi|^3[eè]me|^3i[eè]me/.test(c)) return 10;
+  if (/quatri/.test(c)) return 8;
+  if (/cinqui/.test(c)) return 6;
+  if (/sixi/.test(c)) return 4;
   const lead = c.match(/^(\d)/);
   if (lead) {
     const ranks: Record<string, number> = { '3': 10, '1': 20, '2': 15, '4': 8, '5': 6, '6': 4 };

@@ -64,3 +64,27 @@ describe('Indisponibilités saisies dans l\'application', () => {
     expect(formatSlots({})).toBe('');
   });
 });
+
+import { getLevelRank } from '../src/lib/utils';
+import { levelOf } from '../src/domain/enrollment';
+
+describe('Noms de classe libres (Seconde, 5ième…)', () => {
+  it.each([
+    ['Seconde A', 15, null], ['2nde B', 15, null], ['2A', 15, null],
+    ['5ième', 6, null], ['5ème B', 6, null], ['Cinquième 2', 6, null], ['Quatrième', 8, null], ['Sixième A', 4, null],
+    ['Troisième A', 10, '3e'], ['3ème B', 10, '3e'], ['3A', 10, '3e'],
+    ['Première G1', 20, '1re'], ['1G3', 20, '1re'],
+    ['Terminale 1', 30, 'Tle'], ['TG2', 30, 'Tle'], ['Tle A', 30, 'Tle'],
+  ])('%s', (classe, rank, niveau) => {
+    expect(getLevelRank(classe)).toBe(rank);
+    expect(levelOf(classe)).toBe(niveau);
+  });
+
+  it('un examen blanc ouvert à « Seconde A » et « 5ième » ne concerne que ces classes', () => {
+    const blanc = exam('Français blanc', '2027-01-12', '08:00', 120, 'BLANC', { classes: ['Seconde A', '5ième'] });
+    expect(takesExam(student('Seconde A'), blanc)).toBe(true);
+    expect(takesExam(student('seconde a'), blanc)).toBe(true);
+    expect(takesExam(student('5ième'), blanc)).toBe(true);
+    expect(takesExam(student('Seconde B'), blanc)).toBe(false);
+  });
+});
