@@ -1,0 +1,103 @@
+<UserControl x:Class="ExamenVH.App.Views.ConvocationsElevesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:ExamenVH.App.Controls"
+             xmlns:vm="clr-namespace:ExamenVH.App.ViewModels"
+             xmlns:local="clr-namespace:ExamenVH.App">
+    <UserControl.Resources>
+        <local:NullToVisibilityConverter x:Key="Vis" />
+        <BooleanToVisibilityConverter x:Key="BoolVis" />
+    </UserControl.Resources>
+    <StackPanel>
+        <TextBlock Text="Convocations élèves" Style="{StaticResource TitrePage}" />
+        <TextBlock Text="Personnalisation et impression : convocations individuelles, pochettes de salle, pochette d'organisation, PV de salle A3, convocations aux oraux."
+                   Style="{StaticResource SousTitre}" TextWrapping="Wrap" />
+        <c:BandeauMessage />
+        <TextBlock Text="{Binding Etat}" Foreground="{StaticResource TexteDiscret}" Margin="0,0,0,8" TextWrapping="Wrap" />
+
+        <Border Style="{StaticResource Carte}" Padding="14" Visibility="{Binding AStage, Converter={StaticResource BoolVis}}">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="Convocations élèves (oral de stage)" Style="{StaticResource Bouton}" Command="{Binding ConvocationsStageCommand}" />
+                <TextBlock VerticalAlignment="Center" FontWeight="SemiBold">
+                    <Run Text="Oral de stage (3e) : " /><Run Text="{Binding PassagesStage, Mode=OneWay}" /><Run Text=" passage(s) planifié(s)" />
+                </TextBlock>
+            </DockPanel>
+        </Border>
+
+        <Border Style="{StaticResource Carte}" Padding="14">
+            <StackPanel>
+                <DockPanel Margin="0,0,0,8">
+                    <TextBlock Text="Consignes et mentions légales" Style="{StaticResource TitreCarte}" VerticalAlignment="Center" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" DataContext="{Binding Format}">
+                        <ComboBox ItemsSource="{x:Static vm:FormatConsignes.Polices}" SelectedItem="{Binding Police}" Width="110" Margin="0,0,6,0" AutomationProperties.Name="Police des consignes" />
+                        <TextBox Text="{Binding Taille, UpdateSourceTrigger=LostFocus}" Width="44" Margin="0,0,6,0" AutomationProperties.Name="Taille des consignes" ToolTip="Taille (6 à 30)" />
+                        <ComboBox ItemsSource="{x:Static vm:FormatConsignes.Couleurs}" SelectedValuePath="Valeur" SelectedValue="{Binding Couleur}" Width="110" Margin="0,0,6,0" AutomationProperties.Name="Couleur des consignes" />
+                        <ComboBox ItemsSource="{x:Static vm:FormatConsignes.Alignements}" SelectedItem="{Binding Alignement}" Width="90" AutomationProperties.Name="Alignement des consignes" />
+                    </StackPanel>
+                </DockPanel>
+                <c:EditeurTexteRiche Html="{Binding Consignes}" HtmlParDefaut="{Binding ConsignesParDefaut}" NomAccessible="Consignes des convocations élèves" />
+                <TextBlock Text="La mise en forme (police, taille, couleur, alignement) s'applique aux consignes des convocations aux oraux, comme sur le site."
+                           FontSize="11" Foreground="{StaticResource TexteDiscret}" Margin="0,6,0,0" TextWrapping="Wrap" />
+            </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource Carte}" Padding="14">
+            <StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                    <TextBlock Text="Groupe :" VerticalAlignment="Center" Margin="0,0,8,0" FontWeight="SemiBold" />
+                    <ComboBox ItemsSource="{x:Static vm:ConvocationsElevesViewModel.Groupes}" SelectedItem="{Binding Groupe}" Width="260" AutomationProperties.Name="Groupe d'élèves" />
+                </StackPanel>
+
+                <Border Background="#FFF8E6" BorderBrush="#F3D9A4" BorderThickness="1" CornerRadius="6" Padding="10" Margin="0,0,0,10"
+                        Visibility="{Binding EstTerminales, Converter={StaticResource BoolVis}}">
+                    <StackPanel>
+                        <TextBlock Text="Paramétrage des spécialités (Terminales)" FontWeight="Bold" Margin="0,0,0,8" />
+                        <ItemsControl ItemsSource="{Binding ChoixTerminales}">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="White" BorderBrush="#F3D9A4" BorderThickness="1" CornerRadius="6" Padding="8" Margin="0,0,8,8" Width="260">
+                                        <StackPanel>
+                                            <TextBlock FontWeight="SemiBold" TextTrimming="CharacterEllipsis">
+                                                <Run Text="{Binding Nom, Mode=OneWay}" /><Run Text=" (" Foreground="Gray" /><Run Text="{Binding Classe, Mode=OneWay}" Foreground="Gray" /><Run Text=")" Foreground="Gray" />
+                                            </TextBlock>
+                                            <ItemsControl ItemsSource="{Binding Epreuves}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <StackPanel Margin="0,4,0,0">
+                                                            <TextBlock Text="{Binding Libelle}" FontSize="10" Foreground="{StaticResource TexteDiscret}" />
+                                                            <ComboBox ItemsSource="{Binding Options}" SelectedItem="{Binding Valeur}" AutomationProperties.Name="{Binding Libelle}" />
+                                                        </StackPanel>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <WrapPanel>
+                    <Button Content="Convocations (individuelles par élève)" Style="{StaticResource BoutonPrincipal}" Command="{Binding ConvocationsCommand}" Margin="0,0,8,8" />
+                    <Button Content="Pochettes salles (A4 par salle)" Style="{StaticResource Bouton}" Command="{Binding PochettesCommand}" Margin="0,0,8,8" />
+                    <Button Content="Pochette orga (A4 global)" Style="{StaticResource Bouton}" Command="{Binding PochetteOrgaCommand}" Margin="0,0,8,8" />
+                    <Button Content="PV salles (A3 recto-verso, consignes)" Style="{StaticResource Bouton}" Command="{Binding PvSallesCommand}" Margin="0,0,8,8" />
+                    <Button Content="Convocations orales (DNB / EAF / BAC)" Style="{StaticResource Bouton}" Command="{Binding ConvocationsOralesCommand}" Margin="0,0,8,8" />
+                    <Button Content="Ouvrir le document" Style="{StaticResource Bouton}" Command="{Binding OuvrirDocumentCommand}" Margin="0,0,8,8"
+                            Visibility="{Binding DernierDocument, Converter={StaticResource Vis}}" />
+                </WrapPanel>
+                <TextBlock Text="Impression recto-verso (bords longs) recommandée pour les PV A3." Foreground="#B45309" FontWeight="SemiBold" Margin="0,4,0,0" />
+            </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource Carte}" Padding="14">
+            <StackPanel>
+                <TextBlock Text="Contenu de la pochette d'organisation" Style="{StaticResource TitreCarte}" />
+                <TextBox Text="{Binding TextePochetteOrga, UpdateSourceTrigger=LostFocus}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="90"
+                         VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Contenu de la pochette d'organisation" />
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

@@ -1,0 +1,35 @@
+<UserControl x:Class="ExamenVH.App.Controls.EditeurTexteRiche"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Border BorderBrush="{StaticResource Acier}" BorderThickness="1" CornerRadius="6" Background="White">
+        <DockPanel>
+            <ToolBar DockPanel.Dock="Top" ToolBarTray.IsLocked="True" Background="#F5F6F8">
+                <Button Command="EditingCommands.ToggleBold" CommandTarget="{Binding ElementName=Zone}" ToolTip="Gras (Ctrl+B)" AutomationProperties.Name="Gras">
+                    <TextBlock Text="G" FontWeight="Bold" Width="16" TextAlignment="Center" />
+                </Button>
+                <Button Command="EditingCommands.ToggleItalic" CommandTarget="{Binding ElementName=Zone}" ToolTip="Italique (Ctrl+I)" AutomationProperties.Name="Italique">
+                    <TextBlock Text="I" FontStyle="Italic" Width="16" TextAlignment="Center" />
+                </Button>
+                <Button Command="EditingCommands.ToggleUnderline" CommandTarget="{Binding ElementName=Zone}" ToolTip="Souligné (Ctrl+U)" AutomationProperties.Name="Souligné">
+                    <TextBlock Text="S" TextDecorations="Underline" Width="16" TextAlignment="Center" />
+                </Button>
+                <Separator />
+                <Button Click="Couleur" Tag="#000000" ToolTip="Texte noir" AutomationProperties.Name="Couleur noire"><Rectangle Width="14" Height="14" Fill="#000000" /></Button>
+                <Button Click="Couleur" Tag="#E60000" ToolTip="Texte rouge" AutomationProperties.Name="Couleur rouge"><Rectangle Width="14" Height="14" Fill="#E60000" /></Button>
+                <Button Click="Couleur" Tag="#0066CC" ToolTip="Texte bleu" AutomationProperties.Name="Couleur bleue"><Rectangle Width="14" Height="14" Fill="#0066CC" /></Button>
+                <Button Click="Couleur" Tag="#008A00" ToolTip="Texte vert" AutomationProperties.Name="Couleur verte"><Rectangle Width="14" Height="14" Fill="#008A00" /></Button>
+                <Button Click="Couleur" Tag="#FF9900" ToolTip="Texte orange" AutomationProperties.Name="Couleur orange"><Rectangle Width="14" Height="14" Fill="#FF9900" /></Button>
+                <Separator />
+                <Button Command="EditingCommands.ToggleBullets" CommandTarget="{Binding ElementName=Zone}" ToolTip="Liste à puces" AutomationProperties.Name="Liste à puces">
+                    <TextBlock Text="&#xE8FD;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" />
+                </Button>
+                <Button Click="Effacer" ToolTip="Effacer la mise en forme de la sélection" AutomationProperties.Name="Effacer la mise en forme">
+                    <TextBlock Text="&#xE894;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" />
+                </Button>
+                <Button Click="Defaut" ToolTip="Revenir au texte par défaut" AutomationProperties.Name="Texte par défaut" Content="Par défaut" Margin="6,0,0,0" />
+            </ToolBar>
+            <RichTextBox x:Name="Zone" MinHeight="160" MaxHeight="360" BorderThickness="0" Padding="6" AcceptsTab="False"
+                         VerticalScrollBarVisibility="Auto" LostKeyboardFocus="Zone_LostKeyboardFocus" SpellCheck.IsEnabled="True" Language="fr-FR" />
+        </DockPanel>
+    </Border>
+</UserControl>

@@ -381,6 +381,26 @@ public partial class GrillesViewModel : PageViewModel
     private void PlanningVertical() => Exporter("Planning par salle", $"Planning_Vertical_Salles_{Type}.pdf",
         f => { RapportsSurveillance.PlanningVertical(f, AppServices.Surveillances.Entete(), _ctx!); return true; });
 
+    /// <summary>Même document que « Convocations enseignants » (un seul modèle officiel), marqué comme généré.</summary>
+    [RelayCommand]
+    private void ConvocationsProfs()
+    {
+        if (_ctx is null) return;
+        try
+        {
+            var d = AppServices.DocumentsSession.Charger();
+            var ok = true;
+            var f = Documents.Enregistrer("Convocations des surveillants", DocumentsOfficiels.NomFichier($"Convocations_surveillants_{(string.IsNullOrEmpty(d.Session.Libelle) ? d.Etablissement.TypeEvaluation : d.Session.Libelle)}.pdf"),
+                Documents.FiltrePdf, x => ok = DocumentsOfficiels.ConvocationsSurveillants(d, x));
+            if (f is null) return;
+            if (!ok) { Erreur("Aucun enseignant n'a de mission dans cette session."); return; }
+            AppServices.DocumentsSession.MarquerGenere(Core.Services.DocumentsSession.ConvocationsSurveillants);
+            DernierDocument = f;
+            Info($"Document enregistré : {f}");
+        }
+        catch (Exception ex) { Erreur($"Le document n'a pas pu être produit : {ex.Message}"); }
+    }
+
     [RelayCommand]
     private void OuvrirDocument() => Documents.Ouvrir(DernierDocument);
 }

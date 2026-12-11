@@ -166,3 +166,55 @@ public class DocumentsOfficielsTests
         Assert.Equal("le 3 mai", DocumentsOfficiels.DateSignature(new Etablissement { DateImpression = "le 3 mai" }));
     }
 }
+
+public class DocumentsSessionTests
+{
+    [Fact]
+    public void Generation_marquee_puis_convocations_obsoletes_apres_modification()
+    {
+        using var env = new TestEnv();
+        var sc = (JsonObject)(JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Donnees", "convocations-site.json")))!["scenarios"] as JsonArray)![0]!;
+        var chemin = Path.Combine(env.Root, "projet.json");
+        File.WriteAllText(chemin, sc["projet"]!.ToJsonString());
+        var journal = new Journal(env.Db);
+        var refe = new Referentiel(env.Db, env.Backups, journal);
+        refe.Reprendre(chemin);
+        var svc = new DocumentsSession(env.Db, refe, journal);
+        var d = svc.Charger();
+        Assert.Empty(svc.Obsoletes(d).Eleves);
+        Assert.Null(svc.DateGeneration(DocumentsSession.ConvocationsEleves));
+
+        svc.MarquerGenere(DocumentsSession.ConvocationsEleves);
+        svc.MarquerGenere(DocumentsSession.ConvocationsSurveillants);
+        Assert.NotNull(svc.DateGeneration(DocumentsSession.ConvocationsEleves));
+        d = svc.Charger();
+        var (oe, ot) = svc.Obsoletes(d);
+        Assert.Empty(oe);
+        Assert.Empty(ot);
+
+        // Une épreuve change d'heure : les convocations de ses candidats deviennent obsolètes
+        var e0 = d.Vue.Epreuves[0];
+        using (var db = env.Db.CreateContext())
+        {
+            var e = db.Epreuves.First(x => x.SessionId == d.Session.Id && x.Id == e0.Id);
+            e.Heure = "07:00";
+            db.SaveChanges();
+        }
+        d = svc.Charger();
+        (oe, _) = svc.Obsoletes(d);
+        Assert.NotEmpty(oe);
+        // Génération d'une partie seulement : celles-ci redeviennent à jour, les autres restent obsolètes
+        svc.MarquerGenere(DocumentsSession.ConvocationsEleves, [oe[0]]);
+        var (oe2, _) = svc.Obsoletes(svc.Charger());
+        Assert.DoesNotContain(oe[0], oe2);
+        Assert.Equal(oe.Count - 1, oe2.Count);
+
+        // Paramètres : texte enregistré puis remis par défaut
+        svc.FixerParametre("txtConvocInfo", JsonValue.Create("<p>Bonjour</p>"), "Consignes modifiées");
+        Assert.Equal("<p>Bonjour</p>", svc.Parametre("txtConvocInfo")!.GetValue<string>());
+        svc.FixerParametre("txtConvocInfo", null);
+        Assert.Null(svc.Parametre("txtConvocInfo"));
+        using (var db = env.Db.CreateContext())
+            Assert.Contains(db.Journal, j => j.Action == "Génération de documents");
+    }
+}

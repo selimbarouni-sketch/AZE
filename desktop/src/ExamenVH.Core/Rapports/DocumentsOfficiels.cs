@@ -329,7 +329,7 @@ public static partial class DocumentsOfficiels
         {
             p.AddLineBreak();
             Pdf.Image(p, e.Signature, 34, 17);
-            Pdf.MarquerSigne(s.Document);
+            Pdf.MarquerSigne(s.Document!);
         }
     }
 
@@ -601,7 +601,7 @@ public static partial class DocumentsOfficiels
                 r.Borders.Visible = false;
                 r.Cells[0].Borders.Left.Visible = true;
                 r.Cells[2].Borders.Right.Visible = true;
-                foreach (Cell ce in r.Cells) { ce.Borders.Top.Visible = true; ce.Borders.Bottom.Visible = true; }
+                foreach (Cell? ce in r.Cells) { if (ce is null) continue; ce.Borders.Top.Visible = true; ce.Borders.Bottom.Visible = true; }
                 Etiquette(r.Cells[0].AddParagraph(), "Salle");
                 r.Cells[0].AddParagraph().AddFormattedText(salle, new Font { Name = Polices.Serif, Bold = true, Size = 26, Color = Marine });
                 Etiquette(r.Cells[1].AddParagraph(), "Épreuve");

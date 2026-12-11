@@ -82,7 +82,7 @@ public static class DocumentsSalles
         string Def1() => m is not null ? m[0] : !string.IsNullOrEmpty(s.Specialite1) ? s.Specialite1 : !string.IsNullOrEmpty(s.Specialite) ? s.Specialite : "-";
         if (nom.Contains("spécialité 1") || nom.Contains("spé 1")) return Def1();
         if (nom.Contains("spécialité 2") || nom.Contains("spé 2")) return m is not null ? m[1] : !string.IsNullOrEmpty(s.Specialite2) ? s.Specialite2 : "-";
-        if (s.ChoixSpecialite?.GetValueOrDefault(e.Nom) is { Length: > 0 } ch) return ch;
+        if (s.ChoixSpecialite is { } chs && chs.TryGetValue(e.Nom ?? "", out var ch) && !string.IsNullOrEmpty(ch)) return ch;
         if (m is not null)
         {
             if (nom.Contains(m[0].ToLowerInvariant())) return m[0];
@@ -269,7 +269,7 @@ public static class DocumentsSalles
                 var marge = melange.Count > 35 ? 0.6 : melange.Count > 25 ? 1.2 : 2;
                 var tl = Grille(g, ["Nom / Prénom du candidat", "Spécialité", "Classe", "Obs."], corps, [null, 25, 15, 20], W / 2 - 30, taille, marge,
                     new Color(45, 212, 191), Colors.Black, melange.Count > 25 ? 6 : 7);
-                foreach (Row r in tl.Rows) if (!r.HeadingFormat) r.Cells[1].Format.Font.Bold = true;
+                foreach (Row? r in tl.Rows) if (r is not null && !r.HeadingFormat) r.Cells[1].Format.Font.Bold = true;
                 tl.Rows[0].Cells[0].Format.Alignment = ParagraphAlignment.Center;
                 P(g, "Noms et Signatures des Examinateurs / Surveillants :", 9, true, avant: 6);
                 var sig = g.AddTable();

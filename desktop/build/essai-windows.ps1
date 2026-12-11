@@ -211,7 +211,7 @@ if (Get-ChildItem "$racineExamen\Sauvegardes" -Filter '*Ouverture.db') { Ok "Sau
 # 3. Parcours des écrans
 $menuList = Trouver $fenetre 'Menu'
 $items = $menuList.FindAll($TS::Children, [System.Windows.Automation.Condition]::TrueCondition)
-$noms = @('accueil','etablissement','sessions','eleves','enseignants','salles','amenagements','specialites','epreuves','repartition','surveillances','grilles','profs','import','reprise','sauvegardes','versions','journal','mises-a-jour')
+$noms = @('accueil','etablissement','sessions','eleves','enseignants','salles','amenagements','specialites','epreuves','repartition','surveillances','grilles','profs','convocations-eleves','convocations-enseignants','import','reprise','sauvegardes','versions','journal','mises-a-jour')
 function Ecran($nom) {
     $i = [array]::IndexOf($noms, $nom)
     $items[$i].GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
@@ -383,6 +383,36 @@ try {
     Capture $fenetre '28i-vue-enseignant'
     Ok "Vue par enseignant ouverte (synthèse des charges)"
 } catch { Ko "Vue par enseignant : $_" }
+
+# 5 quinquies. Lot 5 : documents (convocations, PV, pochettes)
+function EstPdf($f) { (Test-Path $f) -and ([System.Text.Encoding]::ASCII.GetString([System.IO.File]::ReadAllBytes($f), 0, 4)) -eq '%PDF' }
+try {
+    Ecran 'convocations-eleves'
+    Trouver $fenetre 'Consignes et mentions légales' 20 | Out-Null
+    Capture $fenetre '28j-convocations-eleves'
+    $c1 = Join-Path $Sortie 'convocations-eleves-essai.pdf'
+    Cliquer $fenetre 'Convocations (individuelles par élève)'
+    DialogueFichier $c1
+    Contient $fenetre 'Document enregistré*' | Out-Null
+    $c2 = Join-Path $Sortie 'pv-a3-essai.pdf'
+    Cliquer $fenetre 'PV salles (A3 recto-verso, consignes)'
+    DialogueFichier $c2
+    $c3 = Join-Path $Sortie 'pochettes-essai.pdf'
+    Cliquer $fenetre 'Pochettes salles (A4 par salle)'
+    DialogueFichier $c3
+    Contient $fenetre 'Dernière génération le *' | Out-Null
+    if ((EstPdf $c1) -and (EstPdf $c2) -and (EstPdf $c3)) { Ok "Convocations élèves, PV de salle A3 et pochettes produits" } else { Ko "Documents élèves absents ou illisibles" }
+} catch { Ko "Convocations élèves : $_" }
+
+try {
+    Ecran 'convocations-enseignants'
+    Trouver $fenetre 'Instructions spécifiques surveillants' 20 | Out-Null
+    Capture $fenetre '28k-convocations-enseignants'
+    $c4 = Join-Path $Sortie 'convocations-surveillants-essai.pdf'
+    Cliquer $fenetre 'Convocations surveillance'
+    DialogueFichier $c4
+    if (EstPdf $c4) { Ok "Convocations des surveillants produites" } else { Ko "Convocations des surveillants absentes" }
+} catch { Ko "Convocations enseignants : $_" }
 
 try {
     $export = Join-Path $Sortie 'export-essai.json'

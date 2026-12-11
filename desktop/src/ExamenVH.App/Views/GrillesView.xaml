@@ -19,6 +19,7 @@
                     <Button Content="Planning matriciel A3" Style="{StaticResource Bouton}" Command="{Binding PdfA3Command}" />
                     <Button Content="Récap heures profs" Style="{StaticResource Bouton}" Command="{Binding RecapHeuresCommand}" />
                     <Button Content="Planning / salle (vertical)" Style="{StaticResource Bouton}" Command="{Binding PlanningVerticalCommand}" />
+                    <Button Content="Convocations Profs (1/page)" Style="{StaticResource Bouton}" Command="{Binding ConvocationsProfsCommand}" />
                     <Button Content="Ouvrir le document" Style="{StaticResource Bouton}" Command="{Binding OuvrirDocumentCommand}"
                             Visibility="{Binding DernierDocument, Converter={StaticResource Vis}}" />
                 </WrapPanel>

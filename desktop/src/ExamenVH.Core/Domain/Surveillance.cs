@@ -301,7 +301,7 @@ public static class Surveillance
         return c;
     }
 
-    internal static string Txt(JsonNode? n) => n switch
+    public static string Txt(JsonNode? n) => n switch
     {
         null => "",
         JsonValue v when v.GetValueKind() == JsonValueKind.String => v.GetValue<string>(),

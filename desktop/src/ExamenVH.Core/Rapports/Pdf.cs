@@ -282,7 +282,7 @@ public static class Pdf
     /// <summary>Bloc de signature (image et nom du chef d'établissement), aligné à droite.</summary>
     public static void Signature(Section s, EntetePdf e, bool avecCivilite = true)
     {
-        if (e.Signature is { Length: > 0 }) MarquerSigne(s.Document);
+        if (e.Signature is { Length: > 0 }) MarquerSigne(s.Document!);
         var p = s.AddParagraph();
         p.Format.Alignment = ParagraphAlignment.Right;
         p.Format.SpaceBefore = Unit.FromMillimeter(8);

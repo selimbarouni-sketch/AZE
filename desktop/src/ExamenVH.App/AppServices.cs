@@ -18,6 +18,7 @@ public static class AppServices
     public static Referentiel Referentiel { get; private set; } = null!;
     public static Organisation Organisation { get; private set; } = null!;
     public static Surveillances Surveillances { get; private set; } = null!;
+    public static DocumentsSession DocumentsSession { get; private set; } = null!;
     public static Services.UpdateService Updates { get; private set; } = null!;
 
     public static readonly AutoBackupPolicy AutoBackup = new();
@@ -42,6 +43,7 @@ public static class AppServices
         Referentiel = new Referentiel(Database, Backups, Journal);
         Organisation = new Organisation(Database, Referentiel, Journal);
         Surveillances = new Surveillances(Database, Referentiel, Journal);
+        DocumentsSession = new DocumentsSession(Database, Referentiel, Journal);
 
         var r = Database.Open(Backups);
         if (r.Creee) Journal.Add("Installation", "Base de données", $"Base créée dans {Database.Path}");

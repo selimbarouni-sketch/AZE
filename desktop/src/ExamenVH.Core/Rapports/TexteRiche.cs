@@ -42,7 +42,7 @@ public static partial class TexteRiche
         .Replace("&deg;", "°", StringComparison.OrdinalIgnoreCase).Replace("&amp;", "&", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Segment de texte avec son style.</summary>
-    public sealed record Segment(string Texte, bool Gras, bool Italique, string? Couleur);
+    public sealed record Segment(string Texte, bool Gras, bool Italique, string? Couleur, bool Souligne = false);
 
     /// <summary>Ligne du texte : puce éventuelle et segments.</summary>
     public sealed record Ligne(bool Puce, bool Vide, List<Segment> Segments);
@@ -72,17 +72,18 @@ public static partial class TexteRiche
             }
             line = Entites(line);
             var segs = new List<Segment>();
-            bool gras = false, ital = false;
+            bool gras = false, ital = false, soul = false;
             string? couleur = null;
             var last = 0;
             foreach (Match m in Balise().Matches(line))
             {
-                if (m.Index > last) segs.Add(new(Entites(line[last..m.Index]), gras, ital, couleur));
+                if (m.Index > last) segs.Add(new(Entites(line[last..m.Index]), gras, ital, couleur, soul));
                 var nom = m.Groups[1].Value.ToLowerInvariant();
                 var ferme = nom.StartsWith('/');
                 var n = ferme ? nom[1..] : nom;
                 if (n is "b" or "strong") gras = !ferme;
                 else if (n is "i" or "em") ital = !ferme;
+                else if (n == "u") soul = !ferme;
                 else if (n == "span")
                 {
                     if (!ferme)
@@ -94,7 +95,7 @@ public static partial class TexteRiche
                 }
                 last = m.Index + m.Length;
             }
-            if (last < line.Length) segs.Add(new(line[last..], gras, ital, couleur));
+            if (last < line.Length) segs.Add(new(line[last..], gras, ital, couleur, soul));
             segs = segs.Where(s => s.Texte.Length > 0).ToList();
             // Ligne faite seulement de balises (ex. <ul>) : rien à imprimer
             if (segs.Count == 0 || segs.All(s => string.IsNullOrWhiteSpace(s.Texte)))

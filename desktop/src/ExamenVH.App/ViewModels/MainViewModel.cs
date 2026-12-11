@@ -36,6 +36,8 @@ public partial class MainViewModel : ObservableObject
             new SurveillancesViewModel(),
             new GrillesViewModel(),
             new PlanningProfsViewModel(),
+            new ConvocationsElevesViewModel(),
+            new ConvocationsEnseignantsViewModel(),
             new ImportViewModel(),
             new RepriseViewModel(this),
             new SauvegardesViewModel(),
