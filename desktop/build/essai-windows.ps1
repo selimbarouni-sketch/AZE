@@ -1,4 +1,4 @@
-# Essai réel sur Windows : installe EXAMENVH, vérifie les raccourcis, parcourt les écrans
+﻿# Essai réel sur Windows : installe EXAMENVH, vérifie les raccourcis, parcourt les écrans
 # (captures d'écran), modifie l'établissement, sauvegarde, puis ferme et contrôle les fichiers.
 param(
     [Parameter(Mandatory)] [string] $Installeur,
@@ -49,18 +49,49 @@ function Contient($racine, $motif, $timeout = 20) {
     throw "Texte introuvable : $motif"
 }
 # Bouton d'une boîte de dialogue (OK, Valider…) dans n'importe quelle fenêtre ouverte
+Add-Type @"
+using System; using System.Collections.Generic; using System.Runtime.InteropServices; using System.Text;
+public static class Fenetres {
+    delegate bool EnumProc(IntPtr h, IntPtr l);
+    [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc f, IntPtr l);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+    public static List<IntPtr> Dialogues() {
+        var l = new List<IntPtr>();
+        EnumWindows((h, _) => { var sb = new StringBuilder(64); GetClassName(h, sb, 64); if (IsWindowVisible(h) && sb.ToString() == "#32770") l.Add(h); return true; }, IntPtr.Zero);
+        return l;
+    }
+}
+"@
+# Identifiants Win32 des boutons de MessageBox (IDOK, IDCANCEL, IDYES, IDNO)
+$idsBoutons = @{ 'OK' = '1'; 'Annuler' = '2'; 'Oui' = '6'; 'Non' = '7' }
 function Repondre($nom) {
     $cb = New-Object System.Windows.Automation.AndCondition(
         (New-Object System.Windows.Automation.PropertyCondition($AE::NameProperty, $nom)),
         (New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)))
-    for ($i = 0; $i -lt 40; $i++) {
+    for ($i = 0; $i -lt 60; $i++) {
+        # Boîtes de message Windows (#32770) : bouton par identifiant, indépendant de la langue de Windows
+        foreach ($h in [Fenetres]::Dialogues()) {
+            try {
+                $d = $AE::FromHandle($h)
+                $b = $null
+                if ($idsBoutons.ContainsKey($nom)) {
+                    $b = $d.FindFirst($TS::Descendants, (New-Object System.Windows.Automation.PropertyCondition($AE::AutomationIdProperty, $idsBoutons[$nom])))
+                }
+                if (-not $b) { $b = $d.FindFirst($TS::Descendants, $cb) }
+                if ($b) { $b.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep -Milliseconds 500; return }
+            } catch { }
+        }
+        # Fenêtres WPF (saisie de confirmation…)
         foreach ($w in $AE::RootElement.FindAll($TS::Children, [System.Windows.Automation.Condition]::TrueCondition)) {
             $b = $w.FindFirst($TS::Descendants, $cb)
-            if ($b) { $b.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); return }
+            if ($b) { $b.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep -Milliseconds 500; return }
         }
         Start-Sleep -Milliseconds 250
     }
-    throw "Bouton de dialogue introuvable : $nom"
+    $vues = ($AE::RootElement.FindAll($TS::Children, [System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object { "« $($_.Current.Name) » ($($_.Current.ClassName))" }) -join ', '
+    throw "Bouton de dialogue introuvable : $nom (fenêtres : $vues ; boîtes Windows : $([Fenetres]::Dialogues().Count))"
 }
 # Boîte « Ouvrir » / « Enregistrer sous » de Windows : saisir le chemin puis Entrée
 function DialogueFichier($chemin) {
