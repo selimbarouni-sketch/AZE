@@ -1,7 +1,7 @@
 import { drawImageFit } from '../../lib/pdfImage';
 import React from 'react';
 import { DB } from '../../types';
-import { proceVerbaux } from '../../lib/officialDocs';
+import { listesAffichage, longDate, proceVerbaux } from '../../lib/officialDocs';
 import { LayoutGrid, Printer, Users, ClipboardCheck, BarChart3, FileText, Calendar, BookOpen } from 'lucide-react';
 import { getLevelRank, getComputedSlots, toMin, addMinutes, shuffleArray, cn } from '../../lib/utils';
 import { jsPDF } from 'jspdf';
@@ -16,10 +16,14 @@ export function SecretariatAffichages({ db }: SectionProps) {
   const [classFilter, setClassFilter] = React.useState<string>('ALL');
   const [examFilter, setExamFilter] = React.useState<string>('ALL');
   const [roomFilter, setRoomFilter] = React.useState<string>('ALL');
+  const [dayFilter, setDayFilter] = React.useState<string>('ALL');
+  const [listExam, setListExam] = React.useState<string>('ALL');
+  const [listRoom, setListRoom] = React.useState<string>('ALL');
 
   const classes = Array.from(new Set(db.students.map(s => s.classe).filter(Boolean))).sort();
   const examNames = Array.from(new Set(db.exams.map(e => e.name).filter(Boolean))).sort();
   const rooms = Array.from(new Set(db.rooms.map(r => r.nom).filter(Boolean))).sort();
+  const days = Array.from(new Set(db.exams.map(e => e.date).filter(Boolean))).sort();
   
   const generateListesEmargement = () => {
     // Procès-verbaux officiels (src/lib/officialDocs.ts) : une page par salle et par épreuve,
@@ -369,130 +373,19 @@ export function SecretariatAffichages({ db }: SectionProps) {
     }
   };
 
+  /** Listes de portes : une page par jour, par épreuve et par salle (src/lib/officialDocs.ts). */
   const generateCorridorLists = () => {
     const hasDistribution = Object.values(db.distribution).some(list => list.length > 0);
     if (!hasDistribution) {
       alert("Erreur : Aucune répartition d'élèves par salle. Vous devez répartir les élèves avant d'imprimer les listes d'affichage.");
       return;
     }
-
-    const doc = new jsPDF({ orientation: 'portrait', format: 'a4' });
-    const pageWidth = doc.internal.pageSize.getWidth();
-    
-    db.rooms.filter(r => db.distribution[r.nom]?.length > 0).forEach((room) => {
-        doc.addPage();
-        
-        // Logo - Format 604x91 respecté
-        if (db.config.logo) {
-            const logoWidth = 100;
-            const logoHeight = 15;
-            try { 
-                drawImageFit(doc, db.config.logo, { x: (pageWidth - logoWidth) / 2, y: 10, w: logoWidth, h: logoHeight }, 'center', 'top'); 
-            } catch(e){
-                try { drawImageFit(doc, db.config.logo, { x: (pageWidth - logoWidth) / 2, y: 10, w: logoWidth, h: logoHeight }, 'center', 'top'); } catch(e2){}
-            }
-        }
-        
-        doc.setFontSize(14);
-        doc.setFont("helvetica", "bold");
-        doc.text(db.config.schoolName, pageWidth / 2, 42, { align: 'center' });
-        doc.setFontSize(9);
-        doc.setFont("helvetica", "normal");
-        doc.text(`${db.config.examType} - Session ${db.config.year}`, pageWidth / 2, 48, { align: 'center' }); // Centered subtitle
-
-        doc.setFontSize(18);
-        doc.setFont("helvetica", "bold");
-        doc.text(`Liste d'affichage - Salle ${room.nom}`, 20, 75);
-        
-        doc.setFontSize(12);
-        doc.text(room.isTT ? "Tiers-Temps" : "Standard", 20, 85);
-        doc.text(`Effectif : ${db.distribution[room.nom]?.length} élèves`, pageWidth - 20, 85, { align: 'right' });
-
-        const activeExamSeed = db.exams.find(e => e.name === examFilter) || db.exams[0];
-        // If no filter, we might need a more generic way to vary, 
-        // but typically corridor lists are printed for a specific slot.
-        const sessionSeed = activeExamSeed ? `${activeExamSeed.date}_${activeExamSeed.name}_${room.nom}` : room.nom; 
-        const students = shuffleArray([...(db.distribution[room.nom] || [])], sessionSeed);
-
-        const getSpecialtyForCorridor = (s: any) => {
-            if (getLevelRank(s.classe) !== 30) return "";
-            
-            // Search all exams on this specific day to see what specialty this student is taking in this room
-            // Since corridor lists are usually per "Exam", but the generator here maps rooms
-            // Let's use the active exam filter if possible, or try to detect it
-            const activeExam = db.exams.find(e => e.name === examFilter) || db.exams[0];
-            const dates = Array.from(new Set(db.exams.map(e => e.date))).sort();
-            const dayIdx = activeExam ? dates.indexOf(activeExam.date) : 0;
-
-            const choice = activeExam ? s.specialtyChoice?.[activeExam.name] : null;
-            if (choice) return choice;
-            if (activeExam?.specialty) return activeExam.specialty;
-            if (dayIdx === 0) return s.specialty1 || s.specialty || "";
-            if (dayIdx === 1) return s.specialty2 || "";
-            return s.specialty || "";
-        };
-
-        const hasTerminaleRoom = students.some(s => getLevelRank(s.classe) === 30);
-        const corridorHead = hasTerminaleRoom 
-            ? [['Nom', 'Prénom', 'Classe', 'Affectation des Spécialités', 'Anonymat', 'TT']]
-            : [['Nom', 'Prénom', 'Classe', 'Anonymat', 'TT']];
-
-        // Adjust body indices if column removed
-        const corridorBody = students.map(s => {
-            const row = [
-                s.nom.toUpperCase(), 
-                s.prenom, 
-                s.classe
-            ];
-            if (hasTerminaleRoom) {
-                row.push(getSpecialtyForCorridor(s).toUpperCase());
-            }
-            row.push(s.anonymat || '');
-            row.push(s.tt ? 'OUI' : '');
-            return row;
-        });
-
-        autoTable(doc, {
-            startY: 90,
-            head: corridorHead,
-            body: corridorBody,
-            theme: 'grid',
-            headStyles: { fillColor: [31, 41, 55], textColor: 255 },
-            styles: { fontSize: 9, cellPadding: 2.5, fontStyle: 'bold' },
-            columnStyles: hasTerminaleRoom ? {
-                0: { cellWidth: 40 },
-                1: { cellWidth: 35 },
-                2: { cellWidth: 20 },
-                3: { cellWidth: 40 },
-                4: { cellWidth: 25 },
-                5: { cellWidth: 15 }
-            } : {
-                0: { cellWidth: 45 },
-                1: { cellWidth: 40 },
-                2: { cellWidth: 25 },
-                3: { cellWidth: 35 },
-                4: { cellWidth: 20 }
-            }
-        });
-
-        // Chef Signature
-        const finalY = (doc as any).lastAutoTable.finalY + 15;
-        const pageHeight = doc.internal.pageSize.getHeight();
-        if (!db.config.hideVisa && finalY < pageHeight - 40) {
-            const visaLabel = db.config.visaLabel || db.config.director.civ;
-            const visaX = pageWidth - 60;
-            doc.setFontSize(10);
-            doc.setFont("helvetica", "bold");
-            doc.text(visaLabel, visaX, finalY);
-            if (db.config.signatureImage) {
-                try { drawImageFit(doc, db.config.signatureImage, { x: visaX - 10, y: finalY + 2, w: 35, h: 18 }, 'left', 'top'); } catch(e){}
-            }
-            doc.text(db.config.director.name, visaX + 10, finalY + 25, { align: 'center' });
-        }
-    });
-
-    doc.deletePage(1);
-    doc.save(`Listes_Affichage_Salles_${db.config.examType}.pdf`);
+    const suffix = [dayFilter !== 'ALL' && dayFilter, listExam !== 'ALL' && listExam, listRoom !== 'ALL' && `salle ${listRoom}`].filter(Boolean).join('_');
+    listesAffichage(db, {
+      date: dayFilter !== 'ALL' ? dayFilter : undefined,
+      examName: listExam !== 'ALL' ? listExam : undefined,
+      room: listRoom !== 'ALL' ? listRoom : undefined,
+    }, `Listes_Affichage_Salles_${db.session?.label || db.config.examType}${suffix ? `_${suffix}` : ''}.pdf`);
   };
 
   const generateStatsSalles = () => {
@@ -1559,9 +1452,26 @@ export function SecretariatAffichages({ db }: SectionProps) {
                     <Users size={32} />
                 </div>
                 <h4 className="font-black text-slate-800 uppercase tracking-tighter text-lg mb-2">Listes Affichage</h4>
-                <p className="text-sm text-slate-500 mb-8 max-w-xs">
-                    Listes par salle pour affichage sur les portes avec Anonymat et TT.
+                <p className="text-sm text-slate-500 mb-4 max-w-xs">
+                    Une page par jour, par épreuve et par salle : seuls les candidats de l'épreuve, avec leur horaire (tiers-temps compris).
                 </p>
+                <div className="w-full mb-6 text-left space-y-2">
+                    <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest">Jour</label>
+                    <select aria-label="Jour des listes d'affichage" value={dayFilter} onChange={e => setDayFilter(e.target.value)} className="w-full bg-white border border-slate-200 rounded-xl py-2 px-3 text-xs font-bold focus:ring-2 focus:ring-indigo-500 outline-none">
+                        <option value="ALL">TOUS LES JOURS</option>
+                        {days.map(d => <option key={d} value={d}>{longDate(d)}</option>)}
+                    </select>
+                    <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest">Épreuve</label>
+                    <select aria-label="Épreuve des listes d'affichage" value={listExam} onChange={e => setListExam(e.target.value)} className="w-full bg-white border border-slate-200 rounded-xl py-2 px-3 text-xs font-bold focus:ring-2 focus:ring-indigo-500 outline-none">
+                        <option value="ALL">TOUTES LES ÉPREUVES</option>
+                        {Array.from(new Set(db.exams.filter(e => dayFilter === 'ALL' || e.date === dayFilter).map(e => e.name))).sort().map(n => <option key={n} value={n}>{n}</option>)}
+                    </select>
+                    <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest">Salle</label>
+                    <select aria-label="Salle des listes d'affichage" value={listRoom} onChange={e => setListRoom(e.target.value)} className="w-full bg-white border border-slate-200 rounded-xl py-2 px-3 text-xs font-bold focus:ring-2 focus:ring-indigo-500 outline-none">
+                        <option value="ALL">TOUTES LES SALLES</option>
+                        {rooms.map(r => <option key={r} value={r}>{r}</option>)}
+                    </select>
+                </div>
                 <button 
                   onClick={generateCorridorLists}
                   className="w-full flex items-center justify-center gap-3 py-4 bg-indigo-600 text-white rounded-2xl font-black uppercase tracking-widest text-[10px] hover:bg-indigo-700 transition-all shadow-lg shadow-indigo-100 active:scale-95"
