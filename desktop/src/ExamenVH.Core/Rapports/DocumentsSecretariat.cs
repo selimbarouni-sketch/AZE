@@ -35,7 +35,7 @@ public static class DocumentsSecretariat
     public static string? Prealable(ContexteDocuments d, DocSecretariat doc)
     {
         var v = d.Vue;
-        var reparti = v.Distribution.Values.Any(l => l.Count > 0);
+        var reparti = v.Distribution.Values.Any(l => l.Count > 0) || v.ParEpreuve.Values.Any(x => x.Values.Any(l => l.Count > 0));
         switch (doc)
         {
             case DocSecretariat.EmargementSpecialites:
@@ -68,8 +68,16 @@ public static class DocumentsSecretariat
     /* ------------------------------------------------------------------ outils */
 
     private static List<string> DatesTriees(VueSurveillance v) => v.Epreuves.Select(e => e.Date).Distinct().Order(StringComparer.Ordinal).ToList();
-    private static IEnumerable<string> SallesReparties(VueSurveillance v) => v.Distribution.Where(kv => kv.Value.Count > 0).Select(kv => kv.Key);
-    private static IEnumerable<Salle> SallesOccupees(ContexteDocuments d) => d.Contexte.Salles.Where(r => d.Vue.Distribution.GetValueOrDefault(r.Nom)?.Count > 0);
+    private static IEnumerable<string> SallesReparties(VueSurveillance v, Epreuve? e = null) =>
+        (e is null ? v.Distribution : v.DistributionPour(e)).Where(kv => kv.Value.Count > 0).Select(kv => kv.Key);
+    private static IEnumerable<Salle> SallesOccupees(ContexteDocuments d, Epreuve? e = null)
+    {
+        var dist = e is null ? d.Vue.Distribution : d.Vue.DistributionPour(e);
+        return d.Contexte.Salles.Where(r => dist.GetValueOrDefault(r.Nom)?.Count > 0);
+    }
+    /// <summary>Salles occupées pour la session ou pour au moins une épreuve répartie à part.</summary>
+    private static IEnumerable<Salle> SallesUtilisees(ContexteDocuments d) =>
+        d.Contexte.Salles.Where(r => d.Vue.Distribution.GetValueOrDefault(r.Nom)?.Count > 0 || d.Vue.ParEpreuve.Values.Any(x => x.GetValueOrDefault(r.Nom)?.Count > 0));
     private static string DateImpr(Etablissement e) => string.IsNullOrEmpty(e.DateImpression) ? DateTime.Now.ToString("dd/MM/yyyy", FrC) : e.DateImpression;
     private static string Ville(Etablissement e) => string.IsNullOrEmpty(e.Ville) ? "Djerba" : e.Ville;
     private static string Maj(string? s) => (s ?? "").ToUpper(FrC);
@@ -135,10 +143,10 @@ public static class DocumentsSecretariat
         {
             if (f.Epreuve is not null && exam.Nom != f.Epreuve) continue;
             var jour = dates.IndexOf(exam.Date);
-            foreach (var nomSalle in SallesReparties(v))
+            foreach (var nomSalle in SallesReparties(v, exam))
             {
                 var room = d.Contexte.Salles.FirstOrDefault(r => r.Nom == nomSalle) ?? new Salle { Nom = nomSalle };
-                var eleves = ElevesSalle(d, nomSalle).Where(s => Niveaux.Rang(s.Classe) == 30);
+                var eleves = ElevesSalle(d, nomSalle, exam).Where(s => Niveaux.Rang(s.Classe) == 30);
                 if (f.Classe is not null) eleves = eleves.Where(s => s.Classe == f.Classe);
                 var retenus = eleves.Where(s =>
                 {
@@ -253,10 +261,10 @@ public static class DocumentsSecretariat
         {
             if (f.Epreuve is not null && exam.Nom != f.Epreuve) continue;
             var jour = dates.IndexOf(exam.Date);
-            foreach (var nomSalle in SallesReparties(v))
+            foreach (var nomSalle in SallesReparties(v, exam))
             {
                 if (f.Salle is not null && nomSalle != f.Salle) continue;
-                IEnumerable<Eleve> eleves = ElevesSalle(d, nomSalle).OrderBy(s => s.Nom, Fr);
+                IEnumerable<Eleve> eleves = ElevesSalle(d, nomSalle, exam).OrderBy(s => s.Nom, Fr);
                 if (f.Classe is not null) eleves = eleves.Where(s => s.Classe == f.Classe);
                 if (f.Epreuve is not null)
                     eleves = eleves.Where(s =>
@@ -408,7 +416,7 @@ public static class DocumentsSecretariat
             res.Add($"[SURV] {Maj(nom)}");
         }
         var cat = Maj(exam.Categorie);
-        foreach (var st in ElevesSalle(d, room.Nom))
+        foreach (var st in ElevesSalle(d, room.Nom, exam))
         {
             if (string.IsNullOrEmpty(st.ProfRepetiteur)) continue;
             var rang = Niveaux.Rang(st.Classe);
@@ -438,7 +446,7 @@ public static class DocumentsSecretariat
             s.LastParagraph!.Format.SpaceBefore = Unit.FromMillimeter(e0.Logo is { Length: > 0 } ? 10 : 25);
             Pdf.Titre(s, Maj(DocumentsOfficiels.DateLongue(date)), 14, apresMm: 6);
             var lignes = new List<IReadOnlyList<string>>();
-            foreach (var room in SallesOccupees(d))
+            foreach (var room in SallesUtilisees(d))
             {
                 var type = room.IsTT ? TypeCreneau.Tt : TypeCreneau.Std;
                 var premiere = true;
@@ -512,9 +520,9 @@ public static class DocumentsSecretariat
         var n = 0;
         const double Cw = (210 - 40) / 3.0, Ch = 25;
         foreach (var exam in v.Epreuves)
-            foreach (var nomSalle in v.Distribution.Keys)
+            foreach (var nomSalle in v.DistributionPour(exam).Keys)
             {
-                var bruts = ElevesSalle(d, nomSalle).Where(s => CategorieCompatible(s, exam)).ToList();
+                var bruts = ElevesSalle(d, nomSalle, exam).Where(s => CategorieCompatible(s, exam)).ToList();
                 if (bruts.Count == 0) continue;
                 n++;
                 var eleves = Melanger(bruts, $"{exam.Date}_{exam.Nom}_{nomSalle}");
@@ -570,9 +578,9 @@ public static class DocumentsSecretariat
         const double W = 420, H = 297;
         var n = 0;
         foreach (var exam in v.Epreuves)
-            foreach (var room in SallesOccupees(d))
+            foreach (var room in SallesOccupees(d, exam))
             {
-                var eleves = ElevesSalle(d, room.Nom).Where(s => CategorieCompatible(s, exam)).ToList();
+                var eleves = ElevesSalle(d, room.Nom, exam).Where(s => CategorieCompatible(s, exam)).ToList();
                 if (eleves.Count == 0) continue;
                 n++;
                 var s = PageVide(doc, true, true);
@@ -657,10 +665,10 @@ public static class DocumentsSecretariat
         {
             if (f.Epreuve is not null && exam.Nom != f.Epreuve) continue;
             if (exam.Nom.ToLowerInvariant().Contains("dictée")) continue;
-            foreach (var room in SallesOccupees(d))
+            foreach (var room in SallesOccupees(d, exam))
             {
                 if (f.Salle is not null && room.Nom != f.Salle) continue;
-                var eleves = ElevesSalle(d, room.Nom).Where(s =>
+                var eleves = ElevesSalle(d, room.Nom, exam).Where(s =>
                 {
                     var r = Niveaux.Rang(s.Classe);
                     if (exam.Categorie == "BAC" && r != 30 || exam.Categorie == "EAF" && r != 20 || exam.Categorie == "DNB" && r != 10) return false;

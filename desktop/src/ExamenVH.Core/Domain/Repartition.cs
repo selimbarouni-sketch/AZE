@@ -54,7 +54,8 @@ public sealed class ResultatRepartition
 }
 
 /// <summary>Vue d'une autre session (ses candidats occupent des salles au même moment).</summary>
-public sealed record VueSession(string Nom, List<Eleve> Eleves, List<Epreuve> Epreuves, Dictionary<string, List<string>> Distribution);
+public sealed record VueSession(string Nom, List<Eleve> Eleves, List<Epreuve> Epreuves, Dictionary<string, List<string>> Distribution,
+    Dictionary<string, Dictionary<string, List<string>>>? ParEpreuve = null);
 
 /// <summary>
 /// Moteur de répartition des candidats dans les salles (src/domain/distribution.ts).
@@ -93,11 +94,11 @@ public static class Repartition
     public static Dictionary<string, List<Occupation>> OccupationSession(VueSession v)
     {
         var occ = new Dictionary<string, List<Occupation>>();
-        var idx = Inscriptions.IndexSalles(v.Distribution);
+        var idx = Inscriptions.IndexSalles(v.Distribution, v.ParEpreuve);
         foreach (var e in v.Epreuves)
             foreach (var s in v.Eleves)
             {
-                var salle = !string.IsNullOrEmpty(e.SalleImposee) ? e.SalleImposee : idx.GetValueOrDefault(s.Id);
+                var salle = Inscriptions.SalleDe(s.Id, e, idx);
                 if (salle is null) continue;
                 Ajouter(occ, salle, Inscriptions.FenetresCandidat(s, e).Select(w => new Occupation(w.Date, w.Debut, w.Fin, NiveauDe(s.Classe), v.Nom)));
             }
@@ -113,8 +114,13 @@ public static class Repartition
         return o;
     }
 
-    private static List<Fenetre> FenetresHabituelles(Eleve s, IEnumerable<Epreuve> epreuves) =>
-        epreuves.Where(e => string.IsNullOrEmpty(e.SalleImposee)).SelectMany(e => Inscriptions.FenetresCandidat(s, e)).ToList();
+    private static List<Fenetre> FenetresHabituelles(Eleve s, IEnumerable<Epreuve> epreuves, IReadOnlySet<string> propres) =>
+        epreuves.Where(e => string.IsNullOrEmpty(e.SalleImposee) && !propres.Contains(e.Id)).SelectMany(e => Inscriptions.FenetresCandidat(s, e)).ToList();
+
+    /// <summary>Répartition à utiliser pour une épreuve : la sienne si elle en a une, sinon celle de la session.</summary>
+    public static Dictionary<string, List<string>> Pour(Dictionary<string, List<string>> distribution,
+        IReadOnlyDictionary<string, Dictionary<string, List<string>>>? parEpreuve, Epreuve e) =>
+        e.Id.Length > 0 && parEpreuve is not null && parEpreuve.TryGetValue(e.Id, out var d) ? d : distribution;
 
     private sealed record Echec(string Pourquoi, string Date, int A, string? Autre, string Salle);
 
@@ -141,8 +147,10 @@ public static class Repartition
     public static ResultatRepartition Repartir(
         IReadOnlyList<Eleve> eleves, IReadOnlyList<Salle> salles, IReadOnlyList<Epreuve> epreuves,
         IReadOnlyDictionary<string, List<string>> actuelle, IReadOnlyDictionary<string, bool>? verrous = null,
-        OptionsRepartition? options = null, Dictionary<string, List<Occupation>>? externe = null)
+        OptionsRepartition? options = null, Dictionary<string, List<Occupation>>? externe = null,
+        IReadOnlyDictionary<string, Dictionary<string, List<string>>>? parEpreuve = null)
     {
+        var propres = (parEpreuve?.Keys ?? []).ToHashSet();
         var opts = options ?? new OptionsRepartition();
         verrous ??= new Dictionary<string, bool>();
         var idxActuel = Inscriptions.IndexSalles(actuelle);
@@ -150,10 +158,12 @@ public static class Repartition
         var dist = res.Distribution;
         var occupation = new Dictionary<string, List<Occupation>>();
         foreach (var (k, v) in externe ?? []) Ajouter(occupation, k, v);
-        // Salles imposées
-        foreach (var e in epreuves.Where(e => !string.IsNullOrEmpty(e.SalleImposee)))
+        // Salles imposées et épreuves réparties à part : elles occupent leurs salles, pas la salle habituelle
+        var idxPropres = Inscriptions.IndexSalles(new Dictionary<string, List<string>>(), parEpreuve);
+        foreach (var e in epreuves.Where(e => !string.IsNullOrEmpty(e.SalleImposee) || propres.Contains(e.Id)))
             foreach (var s in eleves)
-                Ajouter(occupation, e.SalleImposee!, Inscriptions.FenetresCandidat(s, e).Select(w => new Occupation(w.Date, w.Debut, w.Fin, NiveauDe(s.Classe))));
+                if (Inscriptions.SalleDe(s.Id, e, idxPropres) is { } salleE)
+                    Ajouter(occupation, salleE, Inscriptions.FenetresCandidat(s, e).Select(w => new Occupation(w.Date, w.Debut, w.Fin, NiveauDe(s.Classe))));
 
         var classesDans = new Dictionary<string, HashSet<string>>();
         var spe1Dans = new Dictionary<string, Dictionary<string, int>>();
@@ -165,7 +175,7 @@ public static class Repartition
         }
         var nature = new Dictionary<string, string>(); // "pap" | "std"
 
-        var candidats = eleves.Where(s => FenetresHabituelles(s, epreuves).Count > 0).ToList();
+        var candidats = eleves.Where(s => FenetresHabituelles(s, epreuves, propres).Count > 0).ToList();
         string? Niv(Eleve s) => NiveauDe(s.Classe);
         var nbAmen = new Dictionary<string, int>();
         string K(string? n) => n ?? "";
@@ -177,7 +187,7 @@ public static class Repartition
         {
             if (!dist.TryGetValue(salle, out var l)) dist[salle] = l = [];
             l.Add(s);
-            Ajouter(occupation, salle, FenetresHabituelles(s, epreuves).Select(w => new Occupation(w.Date, w.Debut, w.Fin, Niv(s))));
+            Ajouter(occupation, salle, FenetresHabituelles(s, epreuves, propres).Select(w => new Occupation(w.Date, w.Debut, w.Fin, Niv(s))));
             if (!classesDans.TryGetValue(salle, out var c)) classesDans[salle] = c = [];
             c.Add(s.Classe);
             if (Niv(s) == Domain.Niveaux.Terminale)
@@ -220,7 +230,7 @@ public static class Repartition
 
         (Salle? Meilleure, Echec? Dernier) Essayer(Eleve s, List<Salle> pool, string k, bool preferAmen)
         {
-            var fen = FenetresHabituelles(s, epreuves);
+            var fen = FenetresHabituelles(s, epreuves, propres);
             Salle? best = null; double bestScore = 0; Echec? dernier = null;
             for (var ordre = 0; ordre < pool.Count; ordre++)
             {

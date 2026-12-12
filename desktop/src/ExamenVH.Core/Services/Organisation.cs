@@ -10,6 +10,9 @@ public sealed record ContexteRepartition(
     Dictionary<string, List<string>> Distribution, Dictionary<string, bool> Verrous,
     int Seuil, int SurveillantsParDefaut, List<VueSession> Autres)
 {
+    /// <summary>Répartitions propres à certaines épreuves (épreuve → salle → élèves).</summary>
+    public Dictionary<string, Dictionary<string, List<string>>> ParEpreuve { get; init; } = [];
+    public VueSession Vue => new(Session.Libelle, Eleves, Epreuves, Distribution, ParEpreuve);
     public Dictionary<string, Eleve> ParId { get; } = Eleves.GroupBy(e => e.Id).ToDictionary(g => g.Key, g => g.First());
 }
 
@@ -25,18 +28,19 @@ public sealed class Organisation(Database database, Referentiel referentiel, Jou
         List<Eleve> Eleves(string sid) => db.Eleves.AsNoTracking().Where(e => e.SessionId == sid).OrderBy(e => e.Ordre).ToList();
         List<Epreuve> Epreuves(string sid) => db.Epreuves.AsNoTracking().Where(e => e.SessionId == sid).OrderBy(e => e.Ordre).ToList();
         var autres = db.Sessions.AsNoTracking().Where(s => s.Id != id).OrderBy(s => s.Ordre).ToList()
-            .Select(s => new VueSession(string.IsNullOrEmpty(s.Libelle) ? s.Id : s.Libelle, Eleves(s.Id), Epreuves(s.Id), DonneesSession.Distribution(s.Donnees)))
+            .Select(s => new VueSession(string.IsNullOrEmpty(s.Libelle) ? s.Id : s.Libelle, Eleves(s.Id), Epreuves(s.Id), DonneesSession.Distribution(s.Donnees), DonneesSession.ParEpreuve(s.Donnees)))
             .ToList();
         return new ContexteRepartition(session, Eleves(id), Epreuves(id), db.Salles.AsNoTracking().OrderBy(s => s.Ordre).ToList(),
             DonneesSession.Distribution(session.Donnees), DonneesSession.VerrousRepartition(session.Donnees),
-            DonneesSession.SeuilSalleSeparee(etab), DonneesSession.SurveillantsParDefaut(etab), autres);
+            DonneesSession.SeuilSalleSeparee(etab), DonneesSession.SurveillantsParDefaut(etab), autres)
+        { ParEpreuve = DonneesSession.ParEpreuve(session.Donnees) };
     }
 
     /// <summary>Calcule une répartition automatique (sans l'appliquer).</summary>
     public static ResultatRepartition Calculer(ContexteRepartition c) =>
         Repartition.Repartir(c.Eleves, c.Salles, c.Epreuves, c.Distribution, c.Verrous,
             new OptionsRepartition { Mode = ModeRepartition.Reconstruire, SeuilSalleSeparee = c.Seuil },
-            Repartition.OccupationAutres(c.Autres));
+            Repartition.OccupationAutres(c.Autres), c.ParEpreuve);
 
     /// <summary>Enregistre une répartition dans la session active.</summary>
     public void Enregistrer(Dictionary<string, List<string>> distribution, string? action = null, string details = "")
@@ -50,6 +54,35 @@ public sealed class Organisation(Database database, Referentiel referentiel, Jou
         db.SaveChanges();
         if (action is not null) journal.Add(action, s.Libelle, details);
     }
+
+    // ------------------------------------------------------------------ répartition propre à une épreuve
+
+    /// <summary>Calcule la répartition d'une épreuve dans les salles choisies (sans l'appliquer).</summary>
+    public static ResultatRepartition CalculerEpreuve(ContexteRepartition c, Epreuve e, IReadOnlyList<string> salles, bool regrouperParSpecialite)
+    {
+        var autour = RepartitionEpreuve.OccupationAutour(c.Vue, e, Repartition.OccupationAutres(c.Autres));
+        var avant = Inscriptions.IndexSalles(c.Distribution, c.ParEpreuve);
+        var idxAvant = c.Eleves.Where(s => Inscriptions.SalleDe(s.Id, e, avant) is not null).ToDictionary(s => s.Id, s => Inscriptions.SalleDe(s.Id, e, avant)!);
+        return RepartitionEpreuve.Repartir(c.Eleves, c.Salles, e,
+            new OptionsEpreuve { Salles = salles, RegrouperParSpecialite = regrouperParSpecialite, SeuilSalleSeparee = c.Seuil }, autour, idxAvant);
+    }
+
+    /// <summary>Enregistre la répartition propre d'une épreuve ; null la retire (retour à la salle habituelle de chaque élève).</summary>
+    public void EnregistrerEpreuve(Epreuve e, Dictionary<string, List<string>>? distribution, string? action = null, string details = "")
+    {
+        if (string.IsNullOrEmpty(e.Id)) throw new InvalidOperationException("Épreuve sans identifiant : enregistrez d'abord les épreuves.");
+        using var db = database.CreateContext();
+        var id = referentiel.SessionActiveId;
+        var s = db.Sessions.First(x => x.Id == id);
+        if (StatutsSession.LectureSeule(s.Statut)) throw new InvalidOperationException("La session est archivée : elle est en lecture seule.");
+        s.Donnees = DonneesSession.AvecRepartitionEpreuve(s.Donnees, e.Id, distribution);
+        db.SaveChanges();
+        journal.Add(action ?? (distribution is null ? "Répartition de l'épreuve retirée" : "Répartition de l'épreuve"), s.Libelle, string.IsNullOrEmpty(details) ? e.Nom : $"{e.Nom} : {details}");
+    }
+
+    public void AppliquerEpreuve(Epreuve e, ResultatRepartition r) =>
+        EnregistrerEpreuve(e, r.Distribution.ToDictionary(kv => kv.Key, kv => kv.Value.Select(x => x.Id).ToList()),
+            "Répartition de l'épreuve", $"{r.Places} placé(s), {r.NonPlaces.Count} non placé(s)");
 
     public void Appliquer(ResultatRepartition r) =>
         Enregistrer(r.Distribution.ToDictionary(kv => kv.Key, kv => kv.Value.Select(e => e.Id).ToList()),

@@ -84,7 +84,14 @@ public static class WebProject
         p.Verrous = (ui?["locked"] as JsonObject)?.ToJsonString() ?? "{}";
 
         var datasets = (JsonObject)db["datasets"]!;
-        if (active.Length > 0) datasets[active] = PickDataset(db);
+        if (active.Length > 0)
+        {
+            // Les champs du site sont relus au premier niveau ; les autres clés de la session active (ex. répartition par épreuve) sont gardées
+            var actif = PickDataset(db);
+            if (datasets[active] is JsonObject ancien)
+                foreach (var (k, v) in ancien) if (!actif.ContainsKey(k) && !DatasetFields.Contains(k)) actif[k] = v?.DeepClone();
+            datasets[active] = actif;
+        }
         var ordre = 0;
         foreach (var (key, node) in datasets)
         {

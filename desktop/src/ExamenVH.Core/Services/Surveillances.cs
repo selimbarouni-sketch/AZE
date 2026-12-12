@@ -17,6 +17,7 @@ public sealed class Surveillances(Database database, Referentiel referentiel, Jo
         Eleves = eleves.Where(e => e.SessionId == s.Id).OrderBy(e => e.Ordre).ToList(),
         Epreuves = epreuves.Where(e => e.SessionId == s.Id).OrderBy(e => e.Ordre).ToList(),
         Distribution = DonneesSession.Distribution(s.Donnees),
+        ParEpreuve = DonneesSession.ParEpreuve(s.Donnees),
         Planning = DonneesSession.Planning(s.Donnees),
         Verrous = DonneesSession.VerrousPlanning(s.Donnees),
         Oraux = DonneesSession.Sous(s.Donnees, "orals"),

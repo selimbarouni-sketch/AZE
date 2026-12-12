@@ -56,6 +56,42 @@ public static partial class DonneesSession
         return o.ToJsonString(WebProject.Camel);
     }
 
+    public const string CleParEpreuve = "distributionParEpreuve";
+
+    /// <summary>Répartitions propres à certaines épreuves (salle différente selon l'épreuve) : épreuve → salle → élèves.
+    /// Propre à l'application : le site ne connaît qu'une salle par élève pour toute la session.</summary>
+    public static Dictionary<string, Dictionary<string, List<string>>> ParEpreuve(string? donnees)
+    {
+        var r = new Dictionary<string, Dictionary<string, List<string>>>();
+        if (Objet(donnees)[CleParEpreuve] is not JsonObject o) return r;
+        foreach (var (exam, salles) in o)
+        {
+            if (salles is not JsonObject so) continue;
+            var d = new Dictionary<string, List<string>>();
+            foreach (var (salle, ids) in so)
+                if (ids is JsonArray a) d[salle] = a.Select(Id).Where(x => x.Length > 0).ToList();
+            r[exam] = d;
+        }
+        return r;
+    }
+
+    /// <summary>Enregistre (ou retire, si null) la répartition propre d'une épreuve.</summary>
+    public static string AvecRepartitionEpreuve(string? donnees, string idEpreuve, IReadOnlyDictionary<string, List<string>>? distribution)
+    {
+        var o = Objet(donnees);
+        var tout = o[CleParEpreuve] as JsonObject ?? new JsonObject();
+        if (distribution is null) tout.Remove(idEpreuve);
+        else
+        {
+            var d = new JsonObject();
+            foreach (var (salle, ids) in distribution.Where(kv => kv.Key != Repartition.ZoneTampon && kv.Value.Count > 0))
+                d[salle] = new JsonArray(ids.Select(i => (JsonNode)JsonValue.Create(i)!).ToArray());
+            tout[idEpreuve] = d;
+        }
+        if (tout.Count == 0) o.Remove(CleParEpreuve); else o[CleParEpreuve] = tout;
+        return o.ToJsonString(WebProject.Camel);
+    }
+
     public static Dictionary<string, bool> VerrousRepartition(string? donnees)
     {
         var d = new Dictionary<string, bool>();

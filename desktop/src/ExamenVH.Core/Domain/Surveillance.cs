@@ -59,6 +59,11 @@ public sealed class VueSurveillance
     public List<Eleve> Eleves { get; init; } = [];
     public List<Epreuve> Epreuves { get; init; } = [];
     public Dictionary<string, List<string>> Distribution { get; init; } = [];
+    /// <summary>Répartitions propres à certaines épreuves : identifiant de l'épreuve → salle → élèves.
+    /// Une épreuve absente garde la salle habituelle de chaque élève.</summary>
+    public Dictionary<string, Dictionary<string, List<string>>> ParEpreuve { get; init; } = [];
+    /// <summary>Répartition à utiliser pour une épreuve : la sienne si elle en a une, sinon celle de la session.</summary>
+    public Dictionary<string, List<string>> DistributionPour(Epreuve e) => Repartition.Pour(Distribution, ParEpreuve, e);
     /// <summary>Planning : clé → nom de l'enseignant (valeur du site convertie en texte).</summary>
     public Dictionary<string, string> Planning { get; init; } = [];
     public Dictionary<string, bool> Verrous { get; init; } = [];
@@ -125,7 +130,7 @@ public static class Surveillance
     /// <summary>Besoins de surveillance d'une session (buildNeeds).</summary>
     public static List<Poste> Besoins(VueSurveillance v, IReadOnlyList<Salle> salles, int? nbSurvConfig, int? nbVolantsConfig)
     {
-        var rooms = Inscriptions.IndexSalles(v.Distribution);
+        var rooms = Inscriptions.IndexSalles(v.Distribution, v.ParEpreuve);
         var parNom = new Dictionary<string, Salle>();
         foreach (var r in salles) parNom[r.Nom] = r;
         var defaut = nbSurvConfig is > 0 ? nbSurvConfig.Value : 1;
@@ -352,7 +357,7 @@ public static class Surveillance
     /// <summary>Disciplines évaluées pendant un poste (needDisciplines).</summary>
     public static HashSet<string> DisciplinesPoste(VueSurveillance v, Poste n, IReadOnlyDictionary<string, string>? rooms = null)
     {
-        rooms ??= Inscriptions.IndexSalles(v.Distribution);
+        rooms ??= Inscriptions.IndexSalles(v.Distribution, v.ParEpreuve);
         var keys = new HashSet<string>();
         foreach (var i in n.ExamIdxs.Count > 0 ? n.ExamIdxs : [n.ExamIdx])
         {
@@ -426,7 +431,7 @@ public static class Surveillance
         foreach (var n in needs) parCle[n.Cle] = n;
         var externe = OccupationsExternes(c);
         var pauseMin = c.PauseMin ?? 0;
-        var places = Inscriptions.IndexSalles(v.Distribution);
+        var places = Inscriptions.IndexSalles(v.Distribution, v.ParEpreuve);
         var cacheDisc = new Dictionary<string, HashSet<string>>();
         HashSet<string> DisciplinesDe(Poste n)
         {

@@ -51,6 +51,9 @@ c'est la dernière version sous licence MIT (la 6.5 est passée en AGPL avec con
   épreuves sont ajoutées, dupliquées ou supprimées, les clés du planning et de ses verrous sont renumérotées à
   l'enregistrement, comme `replaceExams` sur le site.
 - La répartition reste au format du site (salle → copies complètes des élèves) ; la « Zone Tampon » signifie « non placé ».
+- Ajout propre à l'application : une répartition par épreuve (`distributionParEpreuve` : épreuve → salle → identifiants,
+  `Domain/RepartitionEpreuve.cs`), avec regroupement optionnel des Terminales par spécialité passée.
+  `Inscriptions.SalleDe` la consulte en premier ; le site l'ignore.
 
 ## Comparaison avec le site
 

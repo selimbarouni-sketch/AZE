@@ -47,6 +47,15 @@ l'artefact `essai-windows`.
 - Le réglage « HG et EMC notées séparément » (`splitHGEMC`) n'avait pas d'écran sur le site : il est dans l'onglet
   Import des notes.
 
+### Ajouté à votre demande (n'existe pas sur le site)
+
+- **Salle différente selon l'épreuve**, avec en option le **regroupement des Terminales selon la spécialité passée**
+  (écran Répartition, choix « Répartir : »). Cette répartition est enregistrée dans la session sous la clé
+  `distributionParEpreuve` : elle est conservée par l'export et la reprise de l'application, mais **le site l'ignore**
+  (sur le site, chaque élève garde sa salle de session pour toutes les épreuves).
+- Correction associée : à la reprise d'un fichier du site, les clés inconnues du site dans la session active ne sont
+  plus perdues.
+
 ### Retiré ou regroupé (avec votre accord sur le principe « un seul utilisateur »)
 
 - Écran **Comptes** et bouton **Mode Admin / Consultation** : sans objet sur un poste unique sans connexion. La lecture

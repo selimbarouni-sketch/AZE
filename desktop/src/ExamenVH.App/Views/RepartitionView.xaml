@@ -83,13 +83,41 @@
                     <TextBlock Text="Répartition interactive" Style="{StaticResource TitreCarte}" />
                     <Button Content="{Binding LibelleVerrou}" Command="{Binding BasculerVerrouCommand}" Style="{StaticResource Bouton}" HorizontalAlignment="Right" AutomationProperties.Name="Verrou de la répartition" />
                 </DockPanel>
+                <WrapPanel Margin="0,0,0,8">
+                    <TextBlock Text="Répartir :" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,8,0" />
+                    <ComboBox ItemsSource="{Binding Portees}" DisplayMemberPath="Libelle" SelectedValuePath="Valeur" SelectedValue="{Binding Portee}" MinWidth="420"
+                              AutomationProperties.Name="Répartition de" ToolTip="La session entière (une salle par élève), ou une épreuve précise (salle différente selon l'épreuve)" />
+                </WrapPanel>
+                <Border Visibility="{Binding ModeEpreuve, Converter={StaticResource Vis}}" Background="#F0F7FF" BorderBrush="#BFDBFE" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,0,0,8">
+                    <StackPanel>
+                        <TextBlock Text="{Binding InfoEpreuve}" TextWrapping="Wrap" Margin="0,0,0,6" />
+                        <TextBlock Text="Salles de l'épreuve (dans l'ordre de remplissage) :" FontWeight="SemiBold" Margin="0,0,0,4" />
+                        <ItemsControl ItemsSource="{Binding SallesEpreuve}" IsEnabled="{Binding Modifiable}">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <CheckBox Content="{Binding Libelle}" IsChecked="{Binding Cochee}" Margin="0,2,14,2"
+                                              AutomationProperties.Name="{Binding Nom, StringFormat=Salle pour l’épreuve {0}}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <CheckBox Content="Terminale : regrouper les élèves selon la spécialité qu'ils passent (une spécialité par salle, si les salles suffisent)"
+                                  IsChecked="{Binding RegrouperSpecialite}" Margin="0,6,0,0" IsEnabled="{Binding Modifiable}"
+                                  Visibility="{Binding OptionSpecialite, Converter={StaticResource Vis}}" AutomationProperties.Name="Regrouper par spécialité passée" />
+                        <WrapPanel Margin="0,8,0,0">
+                            <Button Content="Répartir cette épreuve" Command="{Binding RepartitionAutomatiqueCommand}" Style="{StaticResource BoutonPrincipal}" IsEnabled="{Binding Modifiable}" />
+                            <Button Content="Revenir à la salle habituelle" Command="{Binding SalleHabituelleCommand}" Style="{StaticResource Bouton}" IsEnabled="{Binding Modifiable}" />
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
                 <ListBox ItemsSource="{Binding NiveauxOnglets}" SelectedItem="{Binding Niveau}" AutomationProperties.Name="Niveau" BorderThickness="0" Background="Transparent" Margin="0,0,0,6">
                     <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ListBox.ItemsPanel>
                     <ListBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Libelle}" Margin="10,4" FontWeight="SemiBold" /></DataTemplate></ListBox.ItemTemplate>
                 </ListBox>
-                <TextBlock TextWrapping="Wrap" Margin="0,0,0,8" Text="La répartition automatique traite chaque niveau dans ses propres salles. Les élèves à aménagements (PAP, tiers-temps…) d'un niveau sont regroupés dans le moins de salles possible dès qu'ils atteignent le seuil ; en Terminale, les élèves ayant les mêmes spécialités sont placés ensemble." />
+                <TextBlock TextWrapping="Wrap" Margin="0,0,0,8" Visibility="{Binding ModeSession, Converter={StaticResource Vis}}" Text="La répartition automatique traite chaque niveau dans ses propres salles. Les élèves à aménagements (PAP, tiers-temps…) d'un niveau sont regroupés dans le moins de salles possible dès qu'ils atteignent le seuil ; en Terminale, les élèves ayant les mêmes spécialités sont placés ensemble." />
                 <WrapPanel>
-                    <Button Content="Répartition automatique" Command="{Binding RepartitionAutomatiqueCommand}" Style="{StaticResource BoutonPrincipal}" IsEnabled="{Binding Modifiable}" />
+                    <Button Content="Répartition automatique" Command="{Binding RepartitionAutomatiqueCommand}" Style="{StaticResource BoutonPrincipal}" IsEnabled="{Binding Modifiable}"
+                            Visibility="{Binding ModeSession, Converter={StaticResource Vis}}" />
                     <Button Content="Réinitialiser" Command="{Binding ReinitialiserCommand}" Style="{StaticResource Bouton}" IsEnabled="{Binding Modifiable}" AutomationProperties.Name="Réinitialiser la répartition" />
                     <TextBlock Text="Filtrer spécialité" VerticalAlignment="Center" Margin="12,0,6,0" />
                     <ComboBox ItemsSource="{Binding Specialites}" SelectedItem="{Binding FiltreSpe}" Width="170" AutomationProperties.Name="Filtrer spécialité" />

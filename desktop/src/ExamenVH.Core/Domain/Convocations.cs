@@ -132,7 +132,7 @@ public static class Convocations
     /// <summary>Convocation d'un candidat (studentConvocation) : écrits, ancien module d'oraux, oraux par examen.</summary>
     public static List<LigneConvocation> Eleve(VueSurveillance v, Eleve s)
     {
-        var rooms = Inscriptions.IndexSalles(v.Distribution);
+        var rooms = Inscriptions.IndexSalles(v.Distribution, v.ParEpreuve);
         var lignes = new List<LigneConvocation>();
         foreach (var e in v.Epreuves)
             foreach (var w in Inscriptions.FenetresCandidat(s, e))

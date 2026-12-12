@@ -94,6 +94,26 @@ s'il y en a). Le nombre entre parenthèses est le nombre d'épreuves.
 - Onglets par niveau, filtre par spécialité, **Réinitialiser** (tous les élèves en attente) et verrou
   **Répartition figée / Mode édition**.
 
+### Une salle différente selon l'épreuve
+
+Par défaut, chaque élève garde la même salle pendant toute la session. Pour qu'une épreuve se passe ailleurs (par
+exemple la philosophie en salle polyvalente le jour 1, une autre épreuve en 001 le jour 2, en 002 le jour 3) :
+
+1. Dans **Répartir :**, choisissez l'épreuve au lieu de « Toute la session ».
+2. Cochez les salles à utiliser pour cette épreuve (elles se remplissent dans l'ordre de la liste).
+3. Option **Terminale : regrouper les élèves selon la spécialité qu'ils passent** (épreuves de spécialité) : les
+   élèves qui passent la même spécialité sont mis ensemble, une spécialité par salle, la plus nombreuse d'abord. S'il
+   n'y a pas assez de salles, les spécialités sont mêlées et un avertissement le signale.
+4. **Répartir cette épreuve** : un bilan est présenté avant d'appliquer. Les élèves à aménagements composent à part
+   (salles aménagées en priorité), les niveaux ne sont pas mélangés et la capacité tient compte des autres épreuves
+   au même moment, y compris celles des autres sessions.
+5. Vous pouvez ensuite déplacer des élèves à la main pour cette épreuve seulement.
+6. **Revenir à la salle habituelle** supprime la répartition propre : chaque élève retrouve sa salle de session.
+
+Les épreuves réparties à part portent la mention « répartie à part » dans la liste. Les convocations, surveillances,
+planning des salles, plans de salle, listes d'émargement, étiquettes, PV et contrôles avant publication utilisent la
+salle de l'épreuve. La répartition automatique de la session ne tient plus compte de ces épreuves.
+
 ## Surveillances
 
 ### Moteur de surveillance

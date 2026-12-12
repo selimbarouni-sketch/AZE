@@ -26,7 +26,7 @@ public static class Pilotage
         var res = new List<EntreeCalendrier>();
         foreach (var v in c.Toutes)
         {
-            var idx = Inscriptions.IndexSalles(v.Distribution);
+            var idx = Inscriptions.IndexSalles(v.Distribution, v.ParEpreuve);
             for (var examIdx = 0; examIdx < v.Epreuves.Count; examIdx++)
             {
                 var exam = v.Epreuves[examIdx];

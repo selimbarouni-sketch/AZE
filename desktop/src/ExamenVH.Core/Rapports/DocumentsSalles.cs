@@ -191,11 +191,15 @@ public static class DocumentsSalles
     internal static string DateCourte(string iso) =>
         DateTime.TryParseExact(iso, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d.ToString("dd/MM/yyyy", FrC) : iso;
 
-    internal static Eleve[] ElevesSalle(ContexteDocuments d, string salle)
+    internal static Eleve[] ElevesSalle(ContexteDocuments d, string salle, Epreuve? epreuve = null)
     {
         var parId = d.Vue.Eleves.ToDictionary(x => x.Id);
-        return d.Vue.Distribution.GetValueOrDefault(salle, []).Select(id => parId.GetValueOrDefault(id)).OfType<Eleve>().ToArray();
+        var dist = epreuve is null ? d.Vue.Distribution : d.Vue.DistributionPour(epreuve);
+        return dist.GetValueOrDefault(salle, []).Select(id => parId.GetValueOrDefault(id)).OfType<Eleve>().ToArray();
     }
+
+    /// <summary>L'épreuve a sa propre répartition (salle différente selon l'épreuve).</summary>
+    internal static bool RepartieAPart(ContexteDocuments d, Epreuve e) => e.Id.Length > 0 && d.Vue.ParEpreuve.ContainsKey(e.Id);
 
     internal static string TypeExamen(ContexteDocuments d) => d.Etablissement.TypeEvaluation;
     internal static string Annee(ContexteDocuments d) => string.IsNullOrEmpty(d.Etablissement.AnneeScolaire) ? d.Session.Annee : d.Etablissement.AnneeScolaire;
@@ -218,11 +222,12 @@ public static class DocumentsSalles
         for (var eIdx = 0; eIdx < v.Epreuves.Count; eIdx++)
         {
             var exam = v.Epreuves[eIdx];
-            var salles = !string.IsNullOrEmpty(exam.SalleImposee) ? [exam.SalleImposee] : v.Distribution.Keys.ToList();
+            var aPart = RepartieAPart(d, exam);
+            var salles = aPart ? v.DistributionPour(exam).Keys.ToList() : !string.IsNullOrEmpty(exam.SalleImposee) ? [exam.SalleImposee] : v.Distribution.Keys.ToList();
             foreach (var nomSalle in salles)
             {
                 var room = d.Contexte.Salles.FirstOrDefault(r => r.Nom == nomSalle) ?? new Salle { Nom = nomSalle, NbSurv = d.Contexte.NbSurv };
-                var eleves = (!string.IsNullOrEmpty(exam.SalleImposee) ? v.Eleves.ToArray() : ElevesSalle(d, nomSalle)).Where(s => Inscriptions.Passe(s, exam)).ToList();
+                var eleves = (!aPart && !string.IsNullOrEmpty(exam.SalleImposee) ? v.Eleves.ToArray() : ElevesSalle(d, nomSalle, exam)).Where(s => Inscriptions.Passe(s, exam)).ToList();
                 if (eleves.Count == 0) continue;
                 n++;
                 var melange = Melanger(eleves, $"{exam.Date}_{exam.Nom}_{nomSalle}");

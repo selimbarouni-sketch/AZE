@@ -7,7 +7,7 @@ using ExamenVH.Core.Services;
 
 namespace ExamenVH.App.ViewModels;
 
-public sealed class EleveVue(Eleve e)
+public sealed class EleveVue(Eleve e, string? specialitePassee = null)
 {
     public Eleve Eleve { get; } = e;
     public string Id => Eleve.Id;
@@ -16,7 +16,8 @@ public sealed class EleveVue(Eleve e)
     public string Classe => Eleve.Classe;
     public bool TiersTemps => Inscriptions.EstTT(Eleve);
     public bool Pap => Inscriptions.EstPap(Eleve);
-    public string Specialites => Niveaux.De(Eleve.Classe) == Niveaux.Terminale && !string.IsNullOrEmpty(Eleve.Specialite1)
+    public string Specialites => !string.IsNullOrEmpty(specialitePassee) ? specialitePassee
+        : Niveaux.De(Eleve.Classe) == Niveaux.Terminale && !string.IsNullOrEmpty(Eleve.Specialite1)
         ? Eleve.Specialite1 + (string.IsNullOrEmpty(Eleve.Specialite2) ? "" : "/" + Eleve.Specialite2) : "";
     public string Marques => string.Join(" ", new[] { TiersTemps ? "TT" : "", Pap ? "PAP" : "", Specialites }.Where(x => x.Length > 0));
     public override string ToString() => $"{Nom} {Prenom} ({Classe})";
@@ -48,6 +49,15 @@ public sealed class StatVue(Repartition.StatNiveau s)
     public string Amenages { get; } = $"{s.Amenages} élève(s) à aménagements : {(s.Separe ? "salle séparée" : "avec leur classe")}";
     public bool Insuffisant { get; } = s.Insuffisant;
     public bool SansSalleAmenagee { get; } = s.SansSalleAmenagee;
+}
+
+/// <summary>Salle cochée (ou non) pour la répartition d'une épreuve.</summary>
+public sealed partial class SalleEpreuve(string nom, int capacite, bool amenagee, bool cochee, Action changement) : ObservableObject
+{
+    partial void OnCocheeChanged(bool value) => changement();
+    public string Nom { get; } = nom;
+    public string Libelle { get; } = $"{nom} ({capacite}{(amenagee ? ", aménagée" : "")})";
+    [ObservableProperty] private bool _cochee = cochee;
 }
 
 /// <summary>Ligne du tableau « Salles par niveau » : enregistrée à chaque modification, comme sur le site.</summary>
@@ -119,6 +129,27 @@ public partial class RepartitionViewModel : PageViewModel
     [ObservableProperty] private string? _destination;
     [ObservableProperty] private string _resume = "";
 
+    // ---- Répartition propre à une épreuve (salle différente selon l'épreuve)
+    public const string PorteeSession = "";
+    public ObservableCollection<Choix> Portees { get; } = [];
+    [ObservableProperty] private string _portee = PorteeSession;
+    public ObservableCollection<SalleEpreuve> SallesEpreuve { get; } = [];
+    [ObservableProperty] private bool _regrouperSpecialite;
+    [ObservableProperty] private bool _optionSpecialite;
+    [ObservableProperty] private string _infoEpreuve = "";
+    private bool _propre;
+    public bool ModeEpreuve => Portee != PorteeSession;
+    public bool ModeSession => !ModeEpreuve;
+    public Epreuve? EpreuveChoisie => ModeEpreuve ? _ctx?.Epreuves.FirstOrDefault(e => e.Id == Portee) : null;
+    partial void OnPorteeChanged(string value)
+    {
+        OnPropertyChanged(nameof(ModeEpreuve)); OnPropertyChanged(nameof(ModeSession));
+        if (!_chargement) Recharger();
+    }
+
+    private static string Horaire(Epreuve e) =>
+        $"{(DateTime.TryParse(e.Date, out var d) ? d.ToString("ddd dd/MM", System.Globalization.CultureInfo.GetCultureInfo("fr-FR")) : e.Date)} {e.Heure}";
+
     partial void OnNiveauChanged(NiveauVue? value) { if (!_chargement) Afficher(); }
     partial void OnFiltreSpeChanged(string value) { if (!_chargement) Afficher(); }
     partial void OnSeuilChanged(int value)
@@ -144,7 +175,13 @@ public partial class RepartitionViewModel : PageViewModel
         try
         {
             _ctx = AppServices.Organisation.Charger();
-            _dist = _ctx.Distribution;
+            var pAvant = Portee;
+            Portees.Clear();
+            Portees.Add(new Choix(PorteeSession, "Toute la session (salle habituelle de chaque élève)"));
+            foreach (var e in _ctx.Epreuves.Where(e => e.Id.Length > 0 && RepartitionEpreuve.Candidats(_ctx.Eleves, e).Count > 0))
+                Portees.Add(new Choix(e.Id, $"{e.Nom} – {Horaire(e)}{(_ctx.ParEpreuve.ContainsKey(e.Id) ? " · répartie à part" : "")}"));
+            Portee = Portees.Any(x => x.Valeur == pAvant) ? pAvant : PorteeSession;
+            ChargerPortee();
             Seuil = _ctx.Seuil;
             Stats.Clear();
             foreach (var st in Repartition.Statistiques(_ctx.Eleves, _ctx.Salles, _ctx.Epreuves, _ctx.Seuil)) Stats.Add(new StatVue(st));
@@ -178,6 +215,40 @@ public partial class RepartitionViewModel : PageViewModel
         Afficher();
     }
 
+    /// <summary>Répartition affichée : celle de la session, ou celle de l'épreuve choisie (sa propre répartition,
+    /// sinon la salle où chaque candidat compose aujourd'hui : salle imposée ou salle habituelle).</summary>
+    private void ChargerPortee()
+    {
+        if (_ctx is null) return;
+        SallesEpreuve.Clear();
+        if (EpreuveChoisie is not { } e) { _dist = _ctx.Distribution; _propre = false; InfoEpreuve = ""; OptionSpecialite = false; return; }
+        var candidats = RepartitionEpreuve.Candidats(_ctx.Eleves, e);
+        _propre = _ctx.ParEpreuve.TryGetValue(e.Id, out var propre);
+        if (_propre) _dist = propre!.ToDictionary(kv => kv.Key, kv => kv.Value.ToList());
+        else
+        {
+            var idx = Inscriptions.IndexSalles(_ctx.Distribution, _ctx.ParEpreuve);
+            _dist = candidats.Select(s => (s.Id, Salle: Inscriptions.SalleDe(s.Id, e, idx))).Where(x => x.Salle is not null)
+                .GroupBy(x => x.Salle!).ToDictionary(g => g.Key, g => g.Select(x => x.Id).ToList());
+        }
+        var utilisees = _dist.Where(kv => kv.Value.Count > 0).Select(kv => kv.Key).ToHashSet();
+        var niveaux = candidats.Select(s => Niveaux.De(s.Classe)).Distinct().ToList();
+        var parDefaut = utilisees.Count > 0 ? utilisees
+            : niveaux.SelectMany(l => Repartition.SallesDuNiveau(_ctx.Salles, l)).Select(r => r.Nom).ToHashSet();
+        foreach (var r in Repartition.Triees(_ctx.Salles))
+            SallesEpreuve.Add(new SalleEpreuve(r.Nom, r.Capacite, Repartition.SalleAmenagee(r), parDefaut.Contains(r.Nom), () => { if (!_chargement) Afficher(); }));
+        OptionSpecialite = RepartitionEpreuve.AvecSpecialites(e, candidats);
+        InfoEpreuve = (_propre
+            ? $"« {e.Nom} » a sa propre répartition : ses candidats composent dans les salles ci-dessous, quelle que soit leur salle habituelle."
+            : !string.IsNullOrEmpty(e.SalleImposee)
+                ? $"« {e.Nom} » suit sa salle imposée ({e.SalleImposee}). Répartissez-la ou déplacez un élève pour lui donner sa propre répartition."
+                : $"« {e.Nom} » suit la salle habituelle de chaque élève. Répartissez-la ou déplacez un élève pour lui donner sa propre répartition.")
+            + $" {candidats.Count} candidat(s).";
+    }
+
+    private List<Eleve> Univers() => _ctx is null ? [] : EpreuveChoisie is { } e ? RepartitionEpreuve.Candidats(_ctx.Eleves, e) : _ctx.Eleves;
+    private string? Passee(Eleve s) => EpreuveChoisie is { } e && Niveaux.De(s.Classe) == Niveaux.Terminale ? RepartitionEpreuve.SpecialitePassee(s, e) is { Length: > 0 } x ? x : null : null;
+
     private void ModifierSalle(Salle s, Action<Salle> modif)
     {
         if (!Modifiable) { Erreur(SessionLectureSeule ? "La session est archivée : elle est en lecture seule." : "La répartition est figée : cliquez sur le verrou pour la modifier."); Recharger(); return; }
@@ -198,19 +269,24 @@ public partial class RepartitionViewModel : PageViewModel
         if (_ctx is null) return;
         var places = _dist.Values.SelectMany(x => x).ToHashSet();
         Attente.Clear();
-        foreach (var e in _ctx.Eleves.Where(e => !places.Contains(e.Id) && DansNiveau(e) && Filtre(e))) Attente.Add(new EleveVue(e));
+        var univers = Univers();
+        foreach (var e in univers.Where(e => !places.Contains(e.Id) && DansNiveau(e) && Filtre(e))) Attente.Add(new EleveVue(e, Passee(e)));
         TitreAttente = $"Attente répartition : {Attente.Count} élève(s)";
         AttenteVide = Attente.Count == 0;
         Salles.Clear();
-        var duNiveau = Niveau?.Id is { } lv ? Repartition.SallesDuNiveau(_ctx.Salles, lv).Select(r => r.Nom).ToHashSet() : null;
+        var duNiveau = ModeEpreuve ? SallesEpreuve.Where(x => x.Cochee).Select(x => x.Nom).ToHashSet()
+            : Niveau?.Id is { } lv ? Repartition.SallesDuNiveau(_ctx.Salles, lv).Select(r => r.Nom).ToHashSet() : null;
         foreach (var r in _ctx.Salles)
         {
             var tous = (_dist.GetValueOrDefault(r.Nom) ?? []).Select(id => _ctx.ParId.GetValueOrDefault(id)).OfType<Eleve>().Where(DansNiveau).ToList();
             if (duNiveau is not null && !duNiveau.Contains(r.Nom) && tous.Count == 0) continue;
-            Salles.Add(new SalleVue(r.Nom, r.Capacite, r.IsTT, r.IsAmen, tous.Where(Filtre).Select(e => new EleveVue(e)).ToList(), tous.Count));
+            Salles.Add(new SalleVue(r.Nom, r.Capacite, r.IsTT, r.IsAmen, tous.Where(Filtre).Select(e => new EleveVue(e, Passee(e))).ToList(), tous.Count));
         }
-        var n = _dist.Values.Sum(l => l.Count(id => _ctx.ParId.ContainsKey(id)));
-        Resume = $"{n} élève(s) placé(s) sur {_ctx.Eleves.Count} · {_ctx.Epreuves.Count} épreuve(s) · session « {_ctx.Session.Libelle} »";
+        var ids = univers.Select(x => x.Id).ToHashSet();
+        var n = _dist.Values.Sum(l => l.Count(ids.Contains));
+        Resume = EpreuveChoisie is { } ep
+            ? $"{n} candidat(s) placé(s) sur {univers.Count} pour « {ep.Nom} » · session « {_ctx.Session.Libelle} »"
+            : $"{n} élève(s) placé(s) sur {_ctx.Eleves.Count} · {_ctx.Epreuves.Count} épreuve(s) · session « {_ctx.Session.Libelle} »";
     }
 
     private bool Controle()
@@ -231,6 +307,7 @@ public partial class RepartitionViewModel : PageViewModel
     private void RepartitionAutomatique()
     {
         if (!Controle() || _ctx is null) return;
+        if (EpreuveChoisie is { } ep) { RepartirEpreuve(ep); return; }
         var r = Organisation.Calculer(_ctx);
         if (!Dialogues.Confirmer(r.Resume() + "\n\nAppliquer cette répartition ?", "Répartition automatique")) return;
         AppServices.Organisation.Appliquer(r);
@@ -243,6 +320,14 @@ public partial class RepartitionViewModel : PageViewModel
     private void Reinitialiser()
     {
         if (!Controle()) return;
+        if (EpreuveChoisie is { } ep)
+        {
+            if (!Dialogues.Confirmer($"Remettre tous les candidats de « {ep.Nom} » en attente de répartition pour cette épreuve ?")) return;
+            AppServices.Organisation.EnregistrerEpreuve(ep, [], "Réinitialisation de la répartition de l'épreuve");
+            Recharger();
+            Info($"Tous les candidats de « {ep.Nom} » sont en attente de répartition pour cette épreuve.");
+            return;
+        }
         if (!Dialogues.Confirmer("Voulez-vous réinitialiser la répartition ? Tous les élèves seront remis en zone tampon.")) return;
         AppServices.Organisation.Enregistrer([], "Réinitialisation de la répartition");
         Recharger();
@@ -258,8 +343,12 @@ public partial class RepartitionViewModel : PageViewModel
         var autres = Organisation.AutresNiveaux(_ctx, _dist, idEleve, vers);
         if (autres.Count > 0 && !Dialogues.Confirmer($"La salle {vers} accueille déjà des élèves de {string.Join(", ", autres)}.\nLes niveaux ne doivent jamais être mélangés au même moment (le contrôle avant publication le vérifie). Déplacer quand même ?")) return;
         var e = _ctx.ParId.GetValueOrDefault(idEleve);
-        AppServices.Organisation.Enregistrer(Organisation.Deplacer(_dist, idEleve, vers), "Déplacement d'élève",
-            $"{e?.Nom} {e?.Prenom} ({e?.Classe}) : {de} → {vers}");
+        if (EpreuveChoisie is { } ep)
+            AppServices.Organisation.EnregistrerEpreuve(ep, Organisation.Deplacer(_dist, idEleve, vers), "Déplacement d'élève (épreuve)",
+                $"{e?.Nom} {e?.Prenom} ({e?.Classe}) : {de} → {vers}");
+        else
+            AppServices.Organisation.Enregistrer(Organisation.Deplacer(_dist, idEleve, vers), "Déplacement d'élève",
+                $"{e?.Nom} {e?.Prenom} ({e?.Classe}) : {de} → {vers}");
         Recharger();
         Info($"{e?.Nom} {e?.Prenom} : {(vers == Repartition.ZoneTampon ? "remis en attente de répartition" : $"placé(e) en {vers}")}.");
     }
@@ -270,5 +359,35 @@ public partial class RepartitionViewModel : PageViewModel
         if (EleveChoisi is not { } e) { Erreur("Choisissez d'abord un élève dans une salle ou dans l'attente."); return; }
         if (string.IsNullOrEmpty(Destination)) { Erreur("Choisissez la salle de destination."); return; }
         Deplacer(e.Id, Destination);
+    }
+
+    // ------------------------------------------------------------------ épreuve
+
+    private void RepartirEpreuve(Epreuve ep)
+    {
+        var salles = SallesEpreuve.Where(x => x.Cochee).Select(x => x.Nom).ToList();
+        if (salles.Count == 0) { Erreur("Cochez au moins une salle pour cette épreuve."); return; }
+        var r = Organisation.CalculerEpreuve(_ctx!, ep, salles, OptionSpecialite && RegrouperSpecialite);
+        var texte = $"{r.Places} candidat(s) placé(s) dans {r.Distribution.Count} salle(s) : "
+            + string.Join(", ", r.Distribution.OrderBy(kv => kv.Key, OrdreNaturel.Instance).Select(kv => $"{kv.Key} ({kv.Value.Count})")) + "."
+            + (r.NonPlaces.Count > 0 ? $"\n\n{r.NonPlaces.Count} candidat(s) NON placé(s) : {r.NonPlaces[0].Raison}" : "")
+            + (r.Avertissements.Count > 0 ? "\n\nÀ vérifier :\n" + string.Join("\n", r.Avertissements.Take(5)) : "");
+        if (!Dialogues.Confirmer(texte + $"\n\nAppliquer cette répartition à « {ep.Nom} » ?", "Répartition de l'épreuve")) return;
+        AppServices.Organisation.AppliquerEpreuve(ep, r);
+        Recharger();
+        if (r.NonPlaces.Count > 0) Erreur($"{r.Places} candidat(s) placé(s), {r.NonPlaces.Count} non placé(s) : {r.NonPlaces[0].Raison}");
+        else Info($"« {ep.Nom} » répartie : {r.Places} candidat(s) dans {r.Distribution.Count} salle(s).");
+    }
+
+    /// <summary>Retire la répartition propre de l'épreuve : chaque candidat retrouve sa salle habituelle (ou la salle imposée).</summary>
+    [RelayCommand]
+    private void SalleHabituelle()
+    {
+        if (!Controle() || EpreuveChoisie is not { } ep) return;
+        if (!_propre) { Info($"« {ep.Nom} » suit déjà la salle habituelle de chaque élève."); return; }
+        if (!Dialogues.Confirmer($"Supprimer la répartition propre de « {ep.Nom} » ? Chaque candidat retrouvera sa salle habituelle pour cette épreuve.")) return;
+        AppServices.Organisation.EnregistrerEpreuve(ep, null);
+        Recharger();
+        Info($"« {ep.Nom} » suit de nouveau la salle habituelle de chaque élève.");
     }
 }

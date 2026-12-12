@@ -53,6 +53,22 @@ public static class GrilleSurveillance
     }
 
     /// <summary>Salles de la grille : salles spéciales et salles occupées ; TT et aménagées d'abord, puis ordre alphabétique, spéciales à la fin.</summary>
+    /// <summary>Salles occupées pour la session ou pour au moins une épreuve répartie à part (et salles spéciales).</summary>
+    public static List<Salle> SallesActives(IEnumerable<Salle> salles, VueSurveillance v)
+    {
+        var d = v.Distribution.ToDictionary(kv => kv.Key, kv => kv.Value.ToList());
+        foreach (var x in v.ParEpreuve.Values)
+            foreach (var (k, l) in x) { if (!d.TryGetValue(k, out var t)) d[k] = t = []; t.AddRange(l); }
+        return SallesActives(salles, d);
+    }
+
+    /// <summary>La salle sert-elle pendant l'épreuve ? Répartition propre à l'épreuve, sinon salle imposée, sinon toutes.</summary>
+    public static bool ActivePour(Epreuve e, Salle r, VueSurveillance? v)
+    {
+        if (v is not null && e.Id.Length > 0 && v.ParEpreuve.TryGetValue(e.Id, out var d)) return d.GetValueOrDefault(r.Nom)?.Count > 0 || r.IsSpecial == true;
+        return string.IsNullOrEmpty(e.SalleImposee) || r.Nom == e.SalleImposee;
+    }
+
     public static List<Salle> SallesActives(IEnumerable<Salle> salles, IReadOnlyDictionary<string, List<string>> distribution) =>
         salles.Where(r => r.IsSpecial == true || (distribution.TryGetValue(r.Nom, out var l) && l.Count > 0)).ToList()
             .OrderBy(r => r, Comparer<Salle>.Create((a, b) =>
@@ -83,14 +99,14 @@ public static class GrilleSurveillance
         creneaux.FirstOrDefault(rs => Min(rs.Start) <= Min(col.Debut) && Min(rs.End) >= Min(col.Fin));
 
     /// <summary>Cases d'une salle sur la ligne de l'épreuve (fusion des colonnes couvertes par un même créneau).</summary>
-    public static List<CaseGrille> Cases(Epreuve e, Salle r, List<Colonne> cols)
+    public static List<CaseGrille> Cases(Epreuve e, Salle r, List<Colonne> cols, VueSurveillance? v = null)
     {
         var creneaux = Inscriptions.Creneaux(e, r.IsTT ? TypeCreneau.Tt : TypeCreneau.Std);
         var res = new List<CaseGrille>();
         for (var i = 0; i < cols.Count; i++)
         {
             var actif = Couvrant(creneaux, cols[i]);
-            if (!string.IsNullOrEmpty(e.SalleImposee) && r.Nom != e.SalleImposee) actif = null;
+            if (!ActivePour(e, r, v)) actif = null;
             if (actif is null) { res.Add(new CaseGrille(null, 1, i)); continue; }
             var span = 1;
             var fin = Min(actif.End);

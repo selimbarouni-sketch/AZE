@@ -125,8 +125,24 @@ public static partial class Inscriptions
         return idx;
     }
 
-    public static string? SalleDe(string idEleve, Epreuve e, IReadOnlyDictionary<string, string> index) =>
-        !string.IsNullOrEmpty(e.SalleImposee) ? e.SalleImposee : index.GetValueOrDefault(idEleve);
+    /// <summary>Index élève → salle, complété des répartitions propres à certaines épreuves.</summary>
+    public static Dictionary<string, string> IndexSalles(IReadOnlyDictionary<string, List<string>> distribution,
+        IReadOnlyDictionary<string, Dictionary<string, List<string>>>? parEpreuve)
+    {
+        var idx = IndexSalles(distribution);
+        if (parEpreuve is not { Count: > 0 }) return idx;
+        var x = new IndexSallesEpreuves();
+        foreach (var (k, v) in idx) x[k] = v;
+        foreach (var (id, d) in parEpreuve) x.ParEpreuve[id] = IndexSalles(d);
+        return x;
+    }
+
+    /// <summary>Salle d'un élève pour une épreuve : répartition propre à l'épreuve, sinon salle imposée, sinon salle habituelle.</summary>
+    public static string? SalleDe(string idEleve, Epreuve e, IReadOnlyDictionary<string, string> index)
+    {
+        if (index is IndexSallesEpreuves x && e.Id.Length > 0 && x.ParEpreuve.TryGetValue(e.Id, out var propre)) return propre.GetValueOrDefault(idEleve);
+        return !string.IsNullOrEmpty(e.SalleImposee) ? e.SalleImposee : index.GetValueOrDefault(idEleve);
+    }
 
     /// <summary>Pic d'occupation simultanée (intervalles semi-ouverts).</summary>
     public static (int Pic, int A) PicOccupation(IEnumerable<(int Debut, int Fin)> intervalles)
@@ -144,6 +160,12 @@ public static partial class Inscriptions
 }
 
 /// <summary>Comparaison « naturelle » à la française (localeCompare(…, 'fr', { numeric: true })) : 2A &lt; 10A.</summary>
+/// <summary>Index élève → salle habituelle, avec les index des épreuves qui ont leur propre répartition.</summary>
+public sealed class IndexSallesEpreuves : Dictionary<string, string>
+{
+    public Dictionary<string, Dictionary<string, string>> ParEpreuve { get; } = [];
+}
+
 public sealed partial class OrdreNaturel : IComparer<string?>
 {
     public static readonly OrdreNaturel Instance = new();

@@ -62,7 +62,7 @@ public static class Controles
             var d = e.Derogations.FirstOrDefault(x => x.CheckId == id);
             groups.Add(new GroupeControle { Id = id, Libelle = label, Gravite = severity, Problemes = issues, Derogation = d is not null && issues.Count > 0 ? d : null });
         }
-        var rooms = Inscriptions.IndexSalles(v.Distribution);
+        var rooms = Inscriptions.IndexSalles(v.Distribution, v.ParEpreuve);
         var roomByName = new Dictionary<string, Salle>();
         foreach (var r in c.Salles) roomByName.TryAdd(r.Nom, r);
         var studentsById = new Dictionary<string, Eleve>();
@@ -86,12 +86,12 @@ public static class Controles
         Push("affectation", "Tous les candidats inscrits sont affectés à une salle", Bloquant, unassigned);
 
         // 3. Capacité et niveaux des salles, au créneau près, toutes sessions confondues
-        var occ = Repartition.OccupationSession(new VueSession(v.Nom, v.Eleves, v.Epreuves, v.Distribution));
+        var occ = Repartition.OccupationSession(new VueSession(v.Nom, v.Eleves, v.Epreuves, v.Distribution, v.ParEpreuve));
         var others = new Dictionary<string, List<Occupation>>();
         foreach (var o in c.Autres)
         {
             var label = e.Libelles.TryGetValue(o.Nom, out var lb) && !string.IsNullOrEmpty(lb) ? lb : o.Nom;
-            foreach (var (room, list) in Repartition.OccupationSession(new VueSession(label, o.Eleves, o.Epreuves, o.Distribution)))
+            foreach (var (room, list) in Repartition.OccupationSession(new VueSession(label, o.Eleves, o.Epreuves, o.Distribution, o.ParEpreuve)))
             {
                 if (!others.TryGetValue(room, out var l)) others[room] = l = [];
                 l.AddRange(list);
@@ -359,7 +359,7 @@ public static class Controles
         {
             Session = new VueSurveillance
             {
-                Nom = v.Nom, Eleves = v.Eleves, Epreuves = v.Epreuves, Distribution = v.Distribution, Planning = v.Planning,
+                Nom = v.Nom, Eleves = v.Eleves, Epreuves = v.Epreuves, Distribution = v.Distribution, ParEpreuve = v.ParEpreuve, Planning = v.Planning,
                 Verrous = v.Verrous, Oraux = null, OralConfig = v.OralConfig,
             },
             Salles = c.Salles, Enseignants = c.Enseignants, NbSurv = c.NbSurv, NbVolants = c.NbVolants, PauseMin = c.PauseMin,
@@ -382,7 +382,7 @@ public static class Controles
         output.Add(new("oraux-examinateurs", "Examinateurs d'oral : connus, disponibles, jamais à deux endroits", Bloquant, [.. unknown, .. avail, .. dbl.Distinct()]));
 
         // Salles d'oral occupées par un écrit au même moment
-        var written = Repartition.OccupationSession(new VueSession(v.Nom, v.Eleves, v.Epreuves, v.Distribution));
+        var written = Repartition.OccupationSession(new VueSession(v.Nom, v.Eleves, v.Epreuves, v.Distribution, v.ParEpreuve));
         var roomClash = new List<string>();
         foreach (var d in duties)
             if ((written.GetValueOrDefault(d.Salle) ?? []).Any(w => Chevauche(w.Date, w.Debut, w.Fin, d.Date, d.Debut, d.Fin)))

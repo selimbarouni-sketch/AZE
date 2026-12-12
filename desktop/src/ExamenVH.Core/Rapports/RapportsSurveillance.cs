@@ -150,7 +150,7 @@ public static class RapportsSurveillance
         if (idx.Count == 0) return false;
         var premier = GrilleSurveillance.Dates(c).FirstOrDefault() ?? "";
         var doc = Pdf.Nouveau("Planning matriciel des surveillances");
-        var salles = GrilleSurveillance.SallesActives(c.Salles, c.Session.Distribution);
+        var salles = GrilleSurveillance.SallesActives(c.Salles, c.Session);
         var nbVol = GrilleSurveillance.Volants(c);
         var plan = c.Session.Planning;
         foreach (var ei in idx)
@@ -172,7 +172,7 @@ public static class RapportsSurveillance
             var std = Inscriptions.Creneaux(exam, TypeCreneau.Std);
             var tt = Inscriptions.Creneaux(exam, TypeCreneau.Tt);
             var lignes = new List<IReadOnlyList<string>>();
-            foreach (var r in salles.Where(r => string.IsNullOrEmpty(exam.SalleImposee) || r.Nom == exam.SalleImposee))
+            foreach (var r in salles.Where(r => GrilleSurveillance.ActivePour(exam, r, c.Session)))
             {
                 var type = r.IsTT ? TypeCreneau.Tt : TypeCreneau.Std;
                 var l = new List<string> { r.Nom + (r.IsTT ? " (TT)" : "") };
@@ -258,7 +258,7 @@ public static class RapportsSurveillance
     {
         var doc = Pdf.Nouveau("Planning de surveillance par salle");
         var exams = c.Session.Epreuves;
-        var salles = c.Salles.Where(r => r.IsSpecial == true || (c.Session.Distribution.TryGetValue(r.Nom, out var l) && l.Count > 0)).ToList();
+        var salles = GrilleSurveillance.SallesActives(c.Salles, c.Session).OrderBy(r => c.Salles.IndexOf(r)).ToList();
         if (salles.Count == 0) Pdf.Section(doc, false).AddParagraph("Aucune salle occupée.");
         foreach (var r in salles)
         {
@@ -274,7 +274,7 @@ public static class RapportsSurveillance
             for (var ei = 0; ei < exams.Count; ei++)
             {
                 var exam = exams[ei];
-                if (!string.IsNullOrEmpty(exam.SalleImposee) && r.Nom != exam.SalleImposee) continue;
+                if (!GrilleSurveillance.ActivePour(exam, r, c.Session)) continue;
                 foreach (var slot in Inscriptions.Creneaux(exam, type))
                 {
                     var noms = GrilleSurveillance.Affectes(c, r, ei, type, slot.OriginalIdx ?? 0).Select(n => n.ToUpperInvariant()).ToList();

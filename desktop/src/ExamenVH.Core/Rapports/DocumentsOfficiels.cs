@@ -443,7 +443,7 @@ public static partial class DocumentsOfficiels
     /// <summary>Candidats d'une épreuve par salle (seatFor), salles en ordre naturel.</summary>
     public static List<(string Salle, List<Eleve> Eleves)> ParSalle(VueSurveillance v, Epreuve e, Func<Eleve, bool>? garder = null, string? seuleSalle = null)
     {
-        var idx = Inscriptions.IndexSalles(v.Distribution);
+        var idx = Inscriptions.IndexSalles(v.Distribution, v.ParEpreuve);
         var o = new List<(string, List<Eleve>)>();
         foreach (var s in v.Eleves)
         {
@@ -462,7 +462,7 @@ public static partial class DocumentsOfficiels
     {
         var c = d.Contexte;
         var doc = Pdf.Nouveau("Procès-verbaux de présence");
-        var autres = Repartition.OccupationAutres(c.Autres.Select(v => new VueSession(d.Libelles.GetValueOrDefault(v.Nom, v.Nom), v.Eleves, v.Epreuves, v.Distribution)));
+        var autres = Repartition.OccupationAutres(c.Autres.Select(v => new VueSession(d.Libelles.GetValueOrDefault(v.Nom, v.Nom), v.Eleves, v.Epreuves, v.Distribution, v.ParEpreuve)));
         var n = 0;
         const string titre = "Procès-verbal de présence";
         foreach (var e in c.Session.Epreuves)

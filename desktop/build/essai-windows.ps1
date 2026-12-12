@@ -171,6 +171,16 @@ function Choisir($racine, $nomCombo, $element) {
     $it.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
     $cb.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Collapse()
 }
+function ChoisirRang($racine, $nomCombo, $rang) {
+    $cb = Trouver $racine $nomCombo 20 ([System.Windows.Automation.ControlType]::ComboBox)
+    $cb.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    Start-Sleep -Milliseconds 500
+    $items = $cb.FindAll($TS::Descendants, (New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, [System.Windows.Automation.ControlType]::ListItem)))
+    if ($items.Count -le $rang) { throw "Liste « $nomCombo » : $($items.Count) élément(s)" }
+    $items[$rang].GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    $cb.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Collapse()
+    Start-Sleep 1
+}
 function Saisir($racine, $nom, $texte) {
     $t = Trouver $racine $nom 20 ([System.Windows.Automation.ControlType]::Edit)
     $t.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($texte)
@@ -336,6 +346,22 @@ try {
     Capture $fenetre '28d-repartition-apres'
     Ok "Répartition automatique (3 candidats placés)"
 } catch { Ko "Répartition : $_" }
+
+try {
+    # Salle propre à une épreuve : répartir la première épreuve à part, puis revenir à la salle habituelle
+    ChoisirRang $fenetre 'Répartition de' 1
+    Cliquer $fenetre 'Répartir cette épreuve'
+    Repondre 'OK'
+    Contient $fenetre '«*» répartie : * candidat(s) dans * salle(s)*' | Out-Null
+    Capture $fenetre '28d2-repartition-epreuve'
+    Ok "Répartition propre à une épreuve appliquée"
+    Cliquer $fenetre 'Revenir à la salle habituelle'
+    Repondre 'OK'
+    Contient $fenetre '*suit de nouveau la salle habituelle*' | Out-Null
+    ChoisirRang $fenetre 'Répartition de' 0
+    Contient $fenetre '3 élève(s) placé(s) sur 3*' | Out-Null
+    Ok "Retour à la salle habituelle pour l'épreuve"
+} catch { Ko "Répartition par épreuve : $_" }
 
 # 5 quater. Lot 4 : surveillances (moteur, grilles par salle, vue par enseignant, exports)
 try {

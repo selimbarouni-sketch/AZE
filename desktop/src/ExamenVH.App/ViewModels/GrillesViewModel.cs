@@ -168,7 +168,7 @@ public partial class GrillesViewModel : PageViewModel
     {
         Epreuves.Clear();
         if (_ctx is null) { GrillesChangees?.Invoke(); return; }
-        var salles = GrilleSurveillance.SallesActives(_ctx.Salles, _ctx.Session.Distribution);
+        var salles = GrilleSurveillance.SallesActives(_ctx.Salles, _ctx.Session);
         foreach (var ei in Visibles())
         {
             var exam = _ctx.Session.Epreuves[ei];
@@ -178,7 +178,7 @@ public partial class GrillesViewModel : PageViewModel
             {
                 var type = r.IsTT ? TypeCreneau.Tt : TypeCreneau.Std;
                 var l = new LigneGrilleVue(r.Nom, "", GenreLigne.Salle) { TT = r.IsTT, Amen = r.IsAmen };
-                foreach (var cs in GrilleSurveillance.Cases(exam, r, cols))
+                foreach (var cs in GrilleSurveillance.Cases(exam, r, cols, _ctx.Session))
                 {
                     if (cs.Creneau is null) { l.Cases.Add(new CaseGrilleVue(cs.Colonne, 1) { Vide = true, TexteVide = "/" }); continue; }
                     var cv = new CaseGrilleVue(cs.Colonne, cs.Etendue);
