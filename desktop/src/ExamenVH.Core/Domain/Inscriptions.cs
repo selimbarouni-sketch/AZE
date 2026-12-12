@@ -81,6 +81,27 @@ public static partial class Inscriptions
         return true;
     }
 
+    /// <summary>Pourquoi aucun élève ne compose dans cette épreuve (null si au moins un candidat).</summary>
+    public static string? PourquoiPersonne(Epreuve e, IReadOnlyCollection<Eleve> eleves)
+    {
+        if (eleves.Any(s => FenetresCandidat(s, e).Count > 0)) return null;
+        var nom = $"« {e.Nom} »";
+        if (eleves.Count == 0) return $"{nom} : la session ne contient aucun élève.";
+        if (string.IsNullOrEmpty(e.Date) || string.IsNullOrEmpty(e.Heure)) return $"{nom} : date ou heure de début non renseignée.";
+        var classes = (e.Classes ?? []).Select(NormClasse).Where(c => c.Length > 0).ToList();
+        var cat = (e.Categorie ?? "").ToUpperInvariant();
+        if (classes.Count > 0)
+            return eleves.Any(s => classes.Contains(NormClasse(s.Classe)))
+                ? $"{nom} : les élèves des classes choisies ({string.Join(", ", e.Classes!)}) en sont dispensés ou ont une liste d'épreuves qui ne la contient pas."
+                : $"{nom} : aucune classe choisie ({string.Join(", ", e.Classes!)}) ne correspond aux classes des élèves de la session ({string.Join(", ", ClassesDe(eleves).Take(8))}{(ClassesDe(eleves).Count > 8 ? "…" : "")}).";
+        if (cat == "BLANC") return $"{nom} : examen blanc sans classe choisie, personne ne compose. Cochez les classes concernées dans « Épreuves et horaires ».";
+        var niveau = cat switch { "DNB" => 10, "EAF" => 20, "BAC" => 30, _ => 0 };
+        if (niveau == 0) return $"{nom} : catégorie « {e.Categorie} » sans classe choisie, personne ne compose. Cochez les classes concernées dans « Épreuves et horaires ».";
+        if (!eleves.Any(s => Niveaux.Rang(s.Classe) == niveau))
+            return $"{nom} : épreuve {cat} sans classe choisie, et aucun élève de la session n'est de ce niveau ({(niveau == 10 ? "3e" : niveau == 20 ? "Première" : "Terminale")}). Cochez les classes concernées ou corrigez la catégorie.";
+        return $"{nom} : aucun candidat (dispenses, listes d'épreuves des élèves ou spécialité ne correspondant à aucun élève).";
+    }
+
     /// <summary>Durée propre à la spécialité choisie (règle historique des convocations).</summary>
     public static int? DureeSpecialite(Eleve s, Epreuve e)
     {

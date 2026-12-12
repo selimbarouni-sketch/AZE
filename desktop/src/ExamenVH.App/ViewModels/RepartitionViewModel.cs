@@ -309,6 +309,17 @@ public partial class RepartitionViewModel : PageViewModel
         if (!Controle() || _ctx is null) return;
         if (EpreuveChoisie is { } ep) { RepartirEpreuve(ep); return; }
         var r = Organisation.Calculer(_ctx);
+        var sans = _ctx.Epreuves.Select(x => Inscriptions.PourquoiPersonne(x, _ctx.Eleves)).OfType<string>().ToList();
+        if (r.Places == 0 && r.NonPlaces.Count == 0)
+        {
+            var msg = sans.Count > 0
+                ? "Aucun élève ne compose dans les épreuves de cette session, il n'y a donc personne à placer :\n\n" + string.Join("\n", sans.Take(10))
+                : "Aucun élève n'est candidat dans cette session : vérifiez les épreuves (classes, date, heure).";
+            Dialogues.Information(msg, "Répartition automatique");
+            Erreur(sans.FirstOrDefault() ?? "Aucun candidat à placer.");
+            return;
+        }
+        if (sans.Count > 0) r.Avertissements.InsertRange(0, sans.Select(x => "Personne ne compose : " + x));
         if (!Dialogues.Confirmer(r.Resume() + "\n\nAppliquer cette répartition ?", "Répartition automatique")) return;
         AppServices.Organisation.Appliquer(r);
         Recharger();

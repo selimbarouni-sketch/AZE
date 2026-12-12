@@ -183,4 +183,22 @@ public class RepartitionEpreuveTests
         Assert.Empty(org.Charger().ParEpreuve);
         Assert.NotNull(salle);
     }
+
+    [Fact]
+    public void Explication_quand_personne_ne_compose()
+    {
+        var troisiemes = Enumerable.Range(0, 3).Select(i => new Eleve { Id = $"d{i}", Nom = $"N{i}", Prenom = "P", Classe = "3A" }).ToList();
+        Epreuve Blanc(params string[] classes) => new() { Id = "b", Nom = "Maths blanc", Categorie = "BLANC", Date = "2027-01-10", Heure = "08:00", DureeStd = 120, DureeTT = 160, Classes = [.. classes] };
+        Assert.Contains("sans classe choisie", Inscriptions.PourquoiPersonne(Blanc(), troisiemes));
+        Assert.Contains("ne correspond", Inscriptions.PourquoiPersonne(Blanc("3B"), troisiemes));
+        Assert.Null(Inscriptions.PourquoiPersonne(Blanc("3A"), troisiemes));
+        var sansDate = Blanc("3A"); sansDate.Date = "";
+        Assert.Contains("date ou heure", Inscriptions.PourquoiPersonne(sansDate, troisiemes));
+        var bac = Blanc(); bac.Categorie = "BAC";
+        Assert.Contains("aucun élève de la session n'est de ce niveau", Inscriptions.PourquoiPersonne(bac, troisiemes));
+        // Rien à placer : le moteur ne place personne et ne signale aucun non placé
+        var r = Repartition.Repartir(troisiemes, Salles, [Blanc()], new Dictionary<string, List<string>>());
+        Assert.Equal(0, r.Places);
+        Assert.Empty(r.NonPlaces);
+    }
 }
