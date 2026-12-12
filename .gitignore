@@ -6,3 +6,7 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# Sorties de compilation et livraison locale de l application Windows
+/artefacts/
+/livraison/
