@@ -178,6 +178,14 @@ public class RepartitionEpreuveTests
         refe.Reprendre(export);
         Assert.Equal(r.Places, org.Charger().ParEpreuve[e.Id].Values.Sum(l => l.Count));
 
+        // Garder les salles de l'épreuve pour toute la session : elles deviennent les salles habituelles
+        var propre = org.Charger().ParEpreuve[e.Id];
+        Assert.Equal(r.Places, org.GarderPourLaSession(e));
+        c = org.Charger();
+        Assert.False(c.ParEpreuve.ContainsKey(e.Id));
+        foreach (var (sal, ids) in propre) Assert.All(ids, id => Assert.Contains(id, c.Distribution[sal]));
+        org.AppliquerEpreuve(e, r);
+
         // Retour à la salle habituelle
         org.EnregistrerEpreuve(e, null);
         Assert.Empty(org.Charger().ParEpreuve);
@@ -200,5 +208,19 @@ public class RepartitionEpreuveTests
         var r = Repartition.Repartir(troisiemes, Salles, [Blanc()], new Dictionary<string, List<string>>());
         Assert.Equal(0, r.Places);
         Assert.Empty(r.NonPlaces);
+    }
+
+    [Fact]
+    public void Salles_de_l_epreuve_gardees_pour_toute_la_session()
+    {
+        var session = new Dictionary<string, List<string>> { ["001"] = ["a", "b", "c"], ["002"] = ["d"] };
+        var propre = new Dictionary<string, List<string>> { ["101"] = ["a", "e"], ["002"] = ["b"] };
+        var d = Organisation.FusionnerDansSession(session, propre);
+        Assert.Equal(["c"], d["001"]);
+        Assert.Equal(["d", "b"], d["002"]);
+        Assert.Equal(["a", "e"], d["101"]);
+        // Une seule salle par élève
+        Assert.Equal(5, d.Values.SelectMany(x => x).Distinct().Count());
+        Assert.Equal(5, d.Values.Sum(x => x.Count));
     }
 }

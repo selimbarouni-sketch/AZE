@@ -80,6 +80,33 @@ public sealed class Organisation(Database database, Referentiel referentiel, Jou
         journal.Add(action ?? (distribution is null ? "Répartition de l'épreuve retirée" : "Répartition de l'épreuve"), s.Libelle, string.IsNullOrEmpty(details) ? e.Nom : $"{e.Nom} : {details}");
     }
 
+    /// <summary>Les salles de l'épreuve deviennent la salle habituelle de ses candidats (toute la session) ;
+    /// sa répartition propre est retirée.</summary>
+    public static Dictionary<string, List<string>> FusionnerDansSession(Dictionary<string, List<string>> session, IReadOnlyDictionary<string, List<string>> propre)
+    {
+        var d = session.ToDictionary(kv => kv.Key, kv => kv.Value.ToList());
+        foreach (var (salle, ids) in propre)
+            foreach (var id in ids) d = Deplacer(d, id, salle);
+        return d.Where(kv => kv.Value.Count > 0).ToDictionary(kv => kv.Key, kv => kv.Value);
+    }
+
+    /// <summary>Enregistre en une fois : salles de l'épreuve → salles habituelles, puis retrait de sa répartition propre.</summary>
+    public int GarderPourLaSession(Epreuve e)
+    {
+        using var db = database.CreateContext();
+        var id = referentiel.SessionActiveId;
+        var s = db.Sessions.First(x => x.Id == id);
+        if (StatutsSession.LectureSeule(s.Statut)) throw new InvalidOperationException("La session est archivée : elle est en lecture seule.");
+        if (!DonneesSession.ParEpreuve(s.Donnees).TryGetValue(e.Id, out var propre)) return 0;
+        var eleves = db.Eleves.AsNoTracking().Where(x => x.SessionId == id).ToList();
+        var d = FusionnerDansSession(DonneesSession.Distribution(s.Donnees), propre);
+        s.Donnees = DonneesSession.AvecRepartitionEpreuve(DonneesSession.AvecDistribution(s.Donnees, d, eleves), e.Id, null);
+        db.SaveChanges();
+        var n = propre.Values.Sum(l => l.Count);
+        journal.Add("Répartition de l'épreuve gardée pour la session", s.Libelle, $"{e.Nom} : {n} élève(s)");
+        return n;
+    }
+
     public void AppliquerEpreuve(Epreuve e, ResultatRepartition r) =>
         EnregistrerEpreuve(e, r.Distribution.ToDictionary(kv => kv.Key, kv => kv.Value.Select(x => x.Id).ToList()),
             "Répartition de l'épreuve", $"{r.Places} placé(s), {r.NonPlaces.Count} non placé(s)");

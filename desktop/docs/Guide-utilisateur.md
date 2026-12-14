@@ -108,7 +108,14 @@ exemple la philosophie en salle polyvalente le jour 1, une autre épreuve en 001
    (salles aménagées en priorité), les niveaux ne sont pas mélangés et la capacité tient compte des autres épreuves
    au même moment, y compris celles des autres sessions.
 5. Vous pouvez ensuite déplacer des élèves à la main pour cette épreuve seulement.
-6. **Revenir à la salle habituelle** supprime la répartition propre : chaque élève retrouve sa salle de session.
+6. **Garder ces salles pour toute la session** : les salles de l'épreuve deviennent la salle habituelle de ses
+   candidats, pour toutes les épreuves de la session (par exemple : répartir le français des Secondes en 001, 002…, puis
+   les garder pour tout l'examen blanc). Les autres élèves ne changent pas de salle.
+7. **Revenir à la salle habituelle** supprime la répartition propre : chaque élève retrouve sa salle de session.
+
+Rappel : avec « Toute la session » (choix par défaut), chaque élève garde la même salle pour toutes les épreuves.
+Les élèves de classes hors 3e, Première et Terminale (Seconde, 4e… pour les examens blancs) s'importent dans
+**Import › Autres classes** et apparaissent dans l'onglet **Autres classes** de la répartition.
 
 Les épreuves réparties à part portent la mention « répartie à part » dans la liste. Les convocations, surveillances,
 planning des salles, plans de salle, listes d'émargement, étiquettes, PV et contrôles avant publication utilisent la

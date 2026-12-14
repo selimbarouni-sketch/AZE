@@ -106,6 +106,8 @@
                                   Visibility="{Binding OptionSpecialite, Converter={StaticResource Vis}}" AutomationProperties.Name="Regrouper par spécialité passée" />
                         <WrapPanel Margin="0,8,0,0">
                             <Button Content="Répartir cette épreuve" Command="{Binding RepartitionAutomatiqueCommand}" Style="{StaticResource BoutonPrincipal}" IsEnabled="{Binding Modifiable}" />
+                            <Button Content="Garder ces salles pour toute la session" Command="{Binding GarderPourSessionCommand}" Style="{StaticResource Bouton}" IsEnabled="{Binding Modifiable}" Margin="0,0,8,0"
+                                    ToolTip="Chaque candidat de l'épreuve garde cette salle pour toutes les épreuves de la session" />
                             <Button Content="Revenir à la salle habituelle" Command="{Binding SalleHabituelleCommand}" Style="{StaticResource Bouton}" IsEnabled="{Binding Modifiable}" />
                         </WrapPanel>
                     </StackPanel>

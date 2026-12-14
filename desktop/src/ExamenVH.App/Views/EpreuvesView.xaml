@@ -90,7 +90,7 @@
                                 <Button Content="{Binding ClassesTexte}" HorizontalContentAlignment="Left" AutomationProperties.Name="Classes de l'épreuve"
                                         Command="{Binding DataContext.ChoisirClassesCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}"
                                         IsEnabled="{Binding DataContext.Modifiable, RelativeSource={RelativeSource AncestorType=DataGrid}}" />
-                                <TextBlock Text="{Binding NbEleves, StringFormat={}{0} élève(s)}" FontSize="11" Foreground="{StaticResource TexteDiscret}" />
+                                <TextBlock Text="{Binding TexteEleves}" FontSize="11" Foreground="{StaticResource TexteDiscret}" TextWrapping="Wrap" MaxWidth="220" />
                             </StackPanel>
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>

@@ -1,4 +1,4 @@
-﻿# Essai réel sur Windows : installe EXAMENVH, vérifie les raccourcis, parcourt les écrans
+# Essai réel sur Windows : installe EXAMENVH, vérifie les raccourcis, parcourt les écrans
 # (captures d'écran), modifie l'établissement, sauvegarde, puis ferme et contrôle les fichiers.
 param(
     [Parameter(Mandatory)] [string] $Installeur,
@@ -358,9 +358,15 @@ try {
     Cliquer $fenetre 'Revenir à la salle habituelle'
     Repondre 'OK'
     Contient $fenetre '*suit de nouveau la salle habituelle*' | Out-Null
+    Cliquer $fenetre 'Répartir cette épreuve'
+    Repondre 'OK'
+    Contient $fenetre '«*» répartie : *' | Out-Null
+    Cliquer $fenetre 'Garder ces salles pour toute la session'
+    Repondre 'OK'
+    Contient $fenetre 'Salles de «*» gardées pour toute la session*' | Out-Null
     ChoisirRang $fenetre 'Répartition de' 0
     Contient $fenetre '3 élève(s) placé(s) sur 3*' | Out-Null
-    Ok "Retour à la salle habituelle pour l'épreuve"
+    Ok "Retour à la salle habituelle, puis salles de l'épreuve gardées pour toute la session"
 } catch { Ko "Répartition par épreuve : $_" }
 
 # 5 quater. Lot 4 : surveillances (moteur, grilles par salle, vue par enseignant, exports)

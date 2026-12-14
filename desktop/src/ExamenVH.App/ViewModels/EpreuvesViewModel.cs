@@ -29,6 +29,7 @@ public partial class LigneEpreuve(Epreuve e, Action change, Func<Epreuve, int> n
     {
         foreach (var p in props) OnPropertyChanged(p);
         OnPropertyChanged(nameof(NbEleves));
+        OnPropertyChanged(nameof(TexteEleves));
         change();
     }
 
@@ -104,7 +105,11 @@ public partial class LigneEpreuve(Epreuve e, Action change, Func<Epreuve, int> n
     }
 
     public int NbEleves => nbEleves(Epreuve);
-    public void RafraichirNombre() => OnPropertyChanged(nameof(NbEleves));
+    /// <summary>Nombre de candidats ; si les classes choisies n'ont aucun élève dans la session, indique où les importer.</summary>
+    public string TexteEleves => NbEleves == 0 && Epreuve.Classes is { Count: > 0 }
+        ? "0 élève : ces classes n'ont aucun élève dans la session (Import › Autres classes)"
+        : $"{NbEleves} élève(s)";
+    public void RafraichirNombre() { OnPropertyChanged(nameof(NbEleves)); OnPropertyChanged(nameof(TexteEleves)); }
 
     public bool DisciplineModifiable => Epreuve.NumeroSpecialite is not > 0;
     public string Discipline

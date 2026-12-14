@@ -196,6 +196,8 @@ public partial class RepartitionViewModel : PageViewModel
             NiveauxOnglets.Clear();
             foreach (var l in Niveaux.Tous.Where(l => _ctx.Eleves.Any(e => Niveaux.De(e.Classe) == l)))
                 NiveauxOnglets.Add(new NiveauVue(l, $"{Repartition.Libelle(l)} ({_ctx.Eleves.Count(e => Niveaux.De(e.Classe) == l)})"));
+            var autres = _ctx.Eleves.Count(e => Niveaux.De(e.Classe) is null);
+            if (autres > 0) NiveauxOnglets.Add(new NiveauVue(AutresClasses, $"Autres classes ({autres})"));
             NiveauxOnglets.Add(new NiveauVue(null, "Tous les niveaux"));
             Niveau = tousAvant ? NiveauxOnglets[^1] : NiveauxOnglets.FirstOrDefault(n => n.Id == ancien && ancien is not null) ?? NiveauxOnglets[0];
 
@@ -256,7 +258,9 @@ public partial class RepartitionViewModel : PageViewModel
         Recharger();
     }
 
-    private bool DansNiveau(Eleve e) => Niveau?.Id is not { } l || Niveaux.De(e.Classe) == l;
+    /// <summary>Onglet des classes hors 3e, Première et Terminale (Seconde, 4e… pour les examens blancs).</summary>
+    private const string AutresClasses = "__autres";
+    private bool DansNiveau(Eleve e) => Niveau?.Id is not { } l || (l == AutresClasses ? Niveaux.De(e.Classe) is null : Niveaux.De(e.Classe) == l);
     private bool Filtre(Eleve e) => FiltreSpe switch
     {
         Toutes => true,
@@ -275,7 +279,7 @@ public partial class RepartitionViewModel : PageViewModel
         AttenteVide = Attente.Count == 0;
         Salles.Clear();
         var duNiveau = ModeEpreuve ? SallesEpreuve.Where(x => x.Cochee).Select(x => x.Nom).ToHashSet()
-            : Niveau?.Id is { } lv ? Repartition.SallesDuNiveau(_ctx.Salles, lv).Select(r => r.Nom).ToHashSet() : null;
+            : Niveau?.Id is { } lv && lv != AutresClasses ? Repartition.SallesDuNiveau(_ctx.Salles, lv).Select(r => r.Nom).ToHashSet() : null;
         foreach (var r in _ctx.Salles)
         {
             var tous = (_dist.GetValueOrDefault(r.Nom) ?? []).Select(id => _ctx.ParId.GetValueOrDefault(id)).OfType<Eleve>().Where(DansNiveau).ToList();
@@ -391,6 +395,18 @@ public partial class RepartitionViewModel : PageViewModel
     }
 
     /// <summary>Retire la répartition propre de l'épreuve : chaque candidat retrouve sa salle habituelle (ou la salle imposée).</summary>
+    [RelayCommand]
+    private void GarderPourSession()
+    {
+        if (!Controle() || _ctx is null || EpreuveChoisie is not { } ep) return;
+        if (!_propre) { Info($"« {ep.Nom} » n'a pas de répartition propre : ses candidats sont déjà dans leur salle habituelle."); return; }
+        if (!Dialogues.Confirmer($"Garder ces salles pour toute la session ?\n\nChaque candidat de « {ep.Nom} » aura cette salle pour toutes les épreuves de la session "
+            + "(répartition « Toute la session »). Les autres élèves ne changent pas de salle.\n\nVérifiez ensuite le contrôle avant publication (capacité, niveaux).", "Répartition de l'épreuve")) return;
+        var n = AppServices.Organisation.GarderPourLaSession(ep);
+        Recharger();
+        Info($"Salles de « {ep.Nom} » gardées pour toute la session : {n} élève(s).");
+    }
+
     [RelayCommand]
     private void SalleHabituelle()
     {
