@@ -291,6 +291,20 @@ public partial class RepartitionViewModel : PageViewModel
         Resume = EpreuveChoisie is { } ep
             ? $"{n} candidat(s) placé(s) sur {univers.Count} pour « {ep.Nom} » · session « {_ctx.Session.Libelle} »"
             : $"{n} élève(s) placé(s) sur {_ctx.Eleves.Count} · {_ctx.Epreuves.Count} épreuve(s) · session « {_ctx.Session.Libelle} »";
+        // Élèves de l'onglet absents de la vue : ils ne passent pas l'épreuve choisie, ou aucune épreuve de la session
+        var onglet = _ctx.Eleves.Where(DansNiveau).ToList();
+        if (EpreuveChoisie is { } ch)
+        {
+            var hors = onglet.Count(x => !ids.Contains(x.Id));
+            if (hors > 0) Resume += $"\n{hors} élève(s) de l'onglet « {Niveau?.Libelle.Split(" (")[0]} » ne passent pas « {ch.Nom} » : choisissez « Toute la session » ou leur épreuve dans « Répartir : ».";
+        }
+        else
+        {
+            var sansEpreuve = onglet.Where(x => !_ctx.Epreuves.Any(e => Inscriptions.FenetresCandidat(x, e).Count > 0)).ToList();
+            if (sansEpreuve.Count > 0)
+                Resume += $"\n{sansEpreuve.Count} élève(s) ne passent aucune épreuve de la session (classes {string.Join(", ", Inscriptions.ClassesDe(sansEpreuve).Take(6))}) : "
+                    + "la répartition automatique ne les place pas. Cochez ces classes dans « Épreuves et horaires » (colonne Classes).";
+        }
     }
 
     private bool Controle()

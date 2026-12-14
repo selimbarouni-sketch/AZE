@@ -131,7 +131,7 @@
                     <ComboBox ItemsSource="{Binding Destinations}" SelectedItem="{Binding Destination}" Width="160" AutomationProperties.Name="Salle de destination" Margin="0,0,8,0" />
                     <Button Content="Déplacer" Command="{Binding DeplacerVersCommand}" Style="{StaticResource Bouton}" AutomationProperties.Name="Déplacer l'élève" />
                 </WrapPanel>
-                <TextBlock Text="{Binding Resume}" Foreground="{StaticResource TexteDiscret}" Margin="0,6,0,0" />
+                <TextBlock Text="{Binding Resume}" Foreground="{StaticResource TexteDiscret}" Margin="0,6,0,0" TextWrapping="Wrap" />
             </StackPanel>
         </Border>
 

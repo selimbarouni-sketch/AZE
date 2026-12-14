@@ -223,4 +223,17 @@ public class RepartitionEpreuveTests
         Assert.Equal(5, d.Values.SelectMany(x => x).Distinct().Count());
         Assert.Equal(5, d.Values.Sum(x => x.Count));
     }
+
+    [Fact]
+    public void Les_secondes_d_un_examen_blanc_sont_reparties()
+    {
+        var secondes = Enumerable.Range(0, 30).Select(i => new Eleve { Id = $"s{i}", Nom = $"S{i}", Prenom = "P", Classe = i < 15 ? "2ndA" : "2nd B" }).ToList();
+        var francais = new Epreuve { Id = "fr", Nom = "Français", Categorie = "BLANC", Date = "2027-01-12", Heure = "08:00", HeureTT = "08:00", DureeStd = 120, DureeTT = 160, Classes = ["2ndA", "2ndB"] };
+        Assert.Null(Inscriptions.PourquoiPersonne(francais, secondes));
+        // Salles désignées pour d'autres niveaux : les classes hors 3e / 1re / Tle peuvent utiliser toutes les salles
+        var r = Repartition.Repartir(secondes, Salles, [francais], new Dictionary<string, List<string>>());
+        Assert.Empty(r.NonPlaces);
+        Assert.Equal(30, r.Places);
+        Assert.Equal(30, RepartitionEpreuve.Repartir(secondes, Salles, francais, new OptionsEpreuve { Salles = ["001", "002"] }, []).Places);
+    }
 }
