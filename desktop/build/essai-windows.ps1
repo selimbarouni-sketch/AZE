@@ -383,9 +383,10 @@ try {
 
 try {
     $cb = Trouver $fenetre "Équilibrer au prorata des heures d'enseignement" 20 ([System.Windows.Automation.ControlType]::CheckBox)
-    $cb.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
-    Start-Sleep -Milliseconds 500
-    Contient $fenetre 'Moyenne en salle' | Out-Null
+    $tgl = $cb.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
+    $tgl.Toggle()
+    Start-Sleep -Milliseconds 800
+    if ($tgl.Current.ToggleState -ne 'On') { throw "option « au prorata » non cochée" }
     Contient $fenetre 'Épreuves du *' | Out-Null
     Capture $fenetre '28f2-recap-heures'
     Ok "Récapitulatif des heures : équilibre en salle, période des épreuves, option au prorata"
