@@ -234,7 +234,7 @@ function roomSupervisors(ctx: PlanningContext, exam: Exam, room: string): string
 
 export function proceVerbaux(db: DB, filter: PvFilter, filename: string) {
   const ctx = contextFromDb(db);
-  const idx = roomIndex(db.distribution);
+  const idx = roomIndex(db.distribution, db.distributionParEpreuve);
   const c = newDoc(db);
   const roomByName = new Map(db.rooms.map(r => [r.nom, r]));
   // Candidats d'autres sessions composant dans les mêmes salles (une occurrence par candidat et par épreuve)
@@ -362,7 +362,7 @@ export interface DisplayFilter { date?: string; examName?: string; room?: string
  * tiers-temps). Les jours sont regroupés dans l'ordre, puis les épreuves par heure de début.
  */
 export function listesAffichage(db: DB, filter: DisplayFilter, filename: string) {
-  const idx = roomIndex(db.distribution);
+  const idx = roomIndex(db.distribution, db.distributionParEpreuve);
   const c = newDoc(db);
   let count = 0;
   const exams = [...db.exams]

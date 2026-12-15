@@ -4,7 +4,9 @@ import { Puzzle, Lock, Unlock, Zap, Save, Trash2, FileText, CheckCircle } from '
 import { cn, getLevelRank } from '../../lib/utils';
 import { distributeCandidates, othersOccupancy, roomsForLevel } from '../../domain/distribution';
 import { contextFromDb } from '../../domain/context';
-import { NIVEAUX, NIVEAU_LABELS, Niveau, isPap, levelOf } from '../../domain/enrollment';
+import { NIVEAUX, NIVEAU_LABELS, Niveau, candidateWindows, classesOf, isPap, levelOf, noCandidateReason, roomIndex, seatFor } from '../../domain/enrollment';
+import { distributeExam, examCandidates, hasSeveralSpecialties, mergeIntoSession, occupancyAround, seatsBefore, specialtyTaken, withExamDistribution } from '../../domain/examDistribution';
+import { DistributionResult } from '../../domain/distribution';
 import { RoomLevels } from './RoomLevels';
 import { withAudit } from '../../domain/store';
 import { jsPDF } from 'jspdf';
@@ -22,8 +24,100 @@ export function Organization({ db, updateDb, go }: SectionProps) {
   const [filterSpec, setFilterSpec] = useState<string>('ALL');
   // Répartition présentée par niveau : 3e, Première, Terminale (jamais mélangés)
   const presentLevels = NIVEAUX.filter(l => db.students.some(s => levelOf(s.classe) === l));
-  const [level, setLevel] = useState<Niveau | 'ALL'>(presentLevels[0] || 'ALL');
-  const inLevel = (s: Student) => level === 'ALL' || levelOf(s.classe) === level;
+  // Classes hors 3e, Première et Terminale (Seconde, 4e… des examens blancs)
+  const otherCount = db.students.filter(s => !levelOf(s.classe)).length;
+  const [level, setLevel] = useState<Niveau | 'ALL' | 'AUTRES'>(presentLevels[0] || (otherCount ? 'AUTRES' : 'ALL'));
+  const inLevel = (s: Student) => level === 'ALL' || (level === 'AUTRES' ? !levelOf(s.classe) : levelOf(s.classe) === level);
+  const levelLabel = level === 'ALL' ? 'Tous les niveaux' : level === 'AUTRES' ? 'Autres classes' : NIVEAU_LABELS[level];
+
+  // ------------------------------------------------------------ portée : toute la session ou une épreuve
+  const byExam = db.distributionParEpreuve || {};
+  const examsWithCandidates = db.exams.filter(e => e.id && examCandidates(db.students, e).length > 0);
+  const [scope, setScope] = useState<string>('');
+  const exam = scope ? db.exams.find(e => e.id === scope) : undefined;
+  const examMode = !!exam;
+  const ownDist = exam ? byExam[exam.id!] : undefined;
+  const candidates = exam ? examCandidates(db.students, exam) : db.students;
+  /** Répartition affichée : celle de la session, ou (épreuve) la sienne, sinon la salle où chaque candidat compose aujourd'hui. */
+  const shown: Record<string, Student[]> = (() => {
+    if (!exam) return db.distribution;
+    const byId = new Map(db.students.map(s => [s.id, s]));
+    if (ownDist) return Object.fromEntries(Object.entries(ownDist).map(([r, ids]) => [r, ids.map(id => byId.get(id)).filter((x): x is Student => !!x)]));
+    const idx = roomIndex(db.distribution, byExam);
+    const out: Record<string, Student[]> = {};
+    candidates.forEach(s => { const r = seatFor(s.id, exam, idx); if (r) (out[r] ||= []).push(s); });
+    return out;
+  })();
+  const examLabel = (e: typeof db.exams[number]) => {
+    const d = e.date ? new Date(e.date + 'T00:00:00') : null;
+    const when = d && !isNaN(d.getTime()) ? d.toLocaleDateString('fr-FR', { weekday: 'short', day: '2-digit', month: '2-digit' }) : e.date;
+    return `${e.name} – ${when} ${e.time || ''}${byExam[e.id!] ? ' · répartie à part' : ''}`;
+  };
+  // Salles cochées pour l'épreuve : salles déjà utilisées, sinon salles des niveaux de ses candidats
+  const defaultRooms = (e: typeof exam) => {
+    if (!e) return [] as string[];
+    const used = Object.entries(shown).filter(([, l]) => l.length > 0).map(([r]) => r);
+    if (used.length) return used;
+    const lv = [...new Set(examCandidates(db.students, e).map(s => levelOf(s.classe)))];
+    return [...new Set(lv.flatMap(l => roomsForLevel(db.rooms, l).map(r => r.nom)))];
+  };
+  const [examRooms, setExamRooms] = useState<Record<string, string[]>>({});
+  const checkedRooms = exam ? (examRooms[exam.id!] ?? defaultRooms(exam)) : [];
+  const toggleExamRoom = (nom: string) => exam && setExamRooms(prev => {
+    const cur = prev[exam.id!] ?? defaultRooms(exam);
+    return { ...prev, [exam.id!]: cur.includes(nom) ? cur.filter(x => x !== nom) : [...cur, nom] };
+  });
+  const [groupSpe, setGroupSpe] = useState(false);
+  const speOption = !!exam && hasSeveralSpecialties(exam, candidates);
+  const sortedAllRooms = [...db.rooms].sort((a, b) => String(a.nom).localeCompare(String(b.nom), 'fr', { numeric: true }));
+
+  const summaryLines = (res: DistributionResult) => [
+    ...res.levels.map(l => `${l.niveau ? NIVEAU_LABELS[l.niveau] : 'Autres'} : ${l.candidats} candidat(s), ${l.amenages} à aménagements${l.salleSeparee ? ' (salle séparée)' : ''}.`),
+    '',
+    `${res.placedCount} candidat(s) placé(s), ${res.moved.length} changement(s) de salle.`,
+    res.unplaced.length ? `\n${res.unplaced.length} candidat(s) NON placé(s) :` : '',
+    ...res.unplaced.slice(0, 10).map(u => `- ${u.student.nom} ${u.student.prenom} : ${u.reason}`),
+    res.unplaced.length > 10 ? `… et ${res.unplaced.length - 10} autre(s).` : '',
+    res.unplaced.length ? `\nSolutions : ${[...new Set(res.unplaced.flatMap(u => u.suggestions))].join(' / ')}` : '',
+    res.warnings.length ? `\nÀ vérifier :\n${res.warnings.slice(0, 5).join('\n')}` : '',
+  ];
+
+  const distributeThisExam = () => {
+    if (!exam) return;
+    if (!checkedRooms.length) return alert("Cochez au moins une salle pour cette épreuve.");
+    const ctx = contextFromDb(db);
+    const around = occupancyAround(ctx, exam, othersOccupancy(ctx.others));
+    const res = distributeExam(db.students, db.rooms, exam, { rooms: sortedAllRooms.map(r => r.nom).filter(n => checkedRooms.includes(n)), groupBySpecialty: speOption && groupSpe, papThreshold: db.config.papSeuilSalle ?? 4 },
+      around, seatsBefore(db.students, exam, db.distribution, byExam));
+    const salles = Object.entries(res.distribution).sort(([a], [b]) => a.localeCompare(b, 'fr', { numeric: true })).map(([r, l]) => `${r} (${l.length})`).join(', ');
+    const text = [`${res.placedCount} candidat(s) placé(s) dans ${Object.keys(res.distribution).length} salle(s) : ${salles}.`,
+      res.unplaced.length ? `\n${res.unplaced.length} candidat(s) NON placé(s) : ${res.unplaced[0].reason}` : '',
+      res.warnings.length ? `\nÀ vérifier :\n${res.warnings.slice(0, 5).join('\n')}` : '',
+      `\nAppliquer cette répartition à « ${exam.name} » ?`].filter(Boolean).join('\n');
+    if (!confirm(text)) return;
+    updateDb(prev => withAudit({ ...prev, distributionParEpreuve: withExamDistribution(prev.distributionParEpreuve, exam.id!, res.distribution) },
+      "Répartition de l'épreuve", `${exam.name} : ${res.placedCount} placé(s), ${res.unplaced.length} non placé(s)`));
+  };
+
+  const keepForSession = () => {
+    if (!exam) return;
+    if (!ownDist) return alert(`« ${exam.name} » n'a pas de répartition propre : ses candidats sont déjà dans leur salle habituelle.`);
+    if (!confirm(`Garder ces salles pour toute la session ?\n\nChaque candidat de « ${exam.name} » aura cette salle pour toutes les épreuves de la session (répartition « Toute la session »). Les autres élèves ne changent pas de salle.\n\nVérifiez ensuite le contrôle avant publication (capacité, niveaux).`)) return;
+    const n = Object.values(ownDist).reduce((a, l) => a + l.length, 0);
+    updateDb(prev => withAudit({
+      ...prev,
+      distribution: mergeIntoSession(prev.distribution, (prev.distributionParEpreuve || {})[exam.id!] || {}, prev.students),
+      distributionParEpreuve: withExamDistribution(prev.distributionParEpreuve, exam.id!, null),
+    }, "Répartition de l'épreuve gardée pour la session", `${exam.name} : ${n} élève(s)`));
+    setScope('');
+  };
+
+  const backToHomeRoom = () => {
+    if (!exam) return;
+    if (!ownDist) return alert(`« ${exam.name} » suit déjà la salle habituelle de chaque élève.`);
+    if (!confirm(`Supprimer la répartition propre de « ${exam.name} » ? Chaque candidat retrouvera sa salle habituelle pour cette épreuve.`)) return;
+    updateDb(prev => withAudit({ ...prev, distributionParEpreuve: withExamDistribution(prev.distributionParEpreuve, exam.id!, null) }, "Répartition de l'épreuve retirée", exam.name));
+  };
 
   const isLocked = db.uiState.locked.distrib;
 
@@ -53,8 +147,20 @@ export function Organization({ db, updateDb, go }: SectionProps) {
       return;
     }
     const lv = levelOf(draggedStudent.classe);
-    const others = [...new Set((db.distribution[targetRoomName] || []).map(s => levelOf(s.classe)).filter(l => l !== lv))];
+    const others = [...new Set((shown[targetRoomName] || []).map(s => levelOf(s.classe)).filter(l => l !== lv))];
     if (targetRoomName !== 'Zone Tampon' && others.length && !confirm(`La salle ${targetRoomName} accueille déjà des élèves de ${others.map(l => (l ? NIVEAU_LABELS[l] : 'autre niveau')).join(', ')}.\nLes niveaux ne doivent jamais être mélangés au même moment (le contrôle avant publication le vérifie). Déplacer quand même ?`)) {
+      setDraggedStudent(null);
+      setSourceRoom(null);
+      return;
+    }
+
+    if (exam) {
+      // Épreuve : le déplacement ne vaut que pour cette épreuve (elle prend sa propre répartition)
+      const moved = draggedStudent;
+      const next: Record<string, string[]> = Object.fromEntries(Object.entries(shown).map(([r, l]) => [r, l.map(x => x.id).filter(id => id !== moved.id)]));
+      if (targetRoomName !== 'Zone Tampon') (next[targetRoomName] ||= []).push(moved.id);
+      updateDb(prev => withAudit({ ...prev, distributionParEpreuve: withExamDistribution(prev.distributionParEpreuve, exam.id!, next) }, "Répartition de l'épreuve",
+        `${exam.name} : ${moved.nom} ${moved.prenom} ${targetRoomName === 'Zone Tampon' ? 'remis(e) en attente' : `placé(e) en ${targetRoomName}`}`));
       setDraggedStudent(null);
       setSourceRoom(null);
       return;
@@ -82,6 +188,11 @@ export function Organization({ db, updateDb, go }: SectionProps) {
   };
 
   const resetDistribution = () => {
+    if (exam) {
+      if (!confirm(`Remettre tous les candidats de « ${exam.name} » en attente de répartition pour cette épreuve ?`)) return;
+      updateDb(prev => withAudit({ ...prev, distributionParEpreuve: withExamDistribution(prev.distributionParEpreuve, exam.id!, {}) }, "Répartition de l'épreuve", `${exam.name} : réinitialisée`));
+      return;
+    }
     if (!confirm("Voulez-vous réinitialiser la répartition ? Tous les élèves seront remis en zone tampon.")) return;
     updateDb(prev => ({ ...prev, distribution: {} }));
   };
@@ -89,19 +200,19 @@ export function Organization({ db, updateDb, go }: SectionProps) {
   const autoDistribute = () => {
     // Moteur src/domain/distribution.ts : capacité au créneau près, salles TT, niveaux séparés
     // Les salles occupées au même moment par les autres sessions (DNB, bac, EAF) sont prises en compte
+    if (exam) return distributeThisExam();
     const res = distributeCandidates(db.students, db.rooms, db.exams, db.distribution, db.distributionLocks || {},
-      { mode: 'reconstruire', papThreshold: db.config.papSeuilSalle ?? 4 }, othersOccupancy(contextFromDb(db).others));
-    const lines = [
-      ...res.levels.map(l => `${l.niveau ? NIVEAU_LABELS[l.niveau] : 'Autres'} : ${l.candidats} candidat(s), ${l.amenages} à aménagements${l.salleSeparee ? ' (salle séparée)' : ''}.`),
-      '',
-      `${res.placedCount} candidat(s) placé(s), ${res.moved.length} changement(s) de salle.`,
-      res.unplaced.length ? `\n${res.unplaced.length} candidat(s) NON placé(s) :` : '',
-      ...res.unplaced.slice(0, 10).map(u => `- ${u.student.nom} ${u.student.prenom} : ${u.reason}`),
-      res.unplaced.length > 10 ? `… et ${res.unplaced.length - 10} autre(s).` : '',
-      res.unplaced.length ? `\nSolutions : ${[...new Set(res.unplaced.flatMap(u => u.suggestions))].join(' / ')}` : '',
-      res.warnings.length ? `\nÀ vérifier :\n${res.warnings.slice(0, 5).join('\n')}` : '',
-      '\nAppliquer cette répartition ?',
-    ].filter(Boolean).join('\n');
+      { mode: 'reconstruire', papThreshold: db.config.papSeuilSalle ?? 4 }, othersOccupancy(contextFromDb(db).others), byExam);
+    // Épreuves où personne ne compose : on l'explique au lieu de proposer « 0 candidat placé »
+    const sans = db.exams.map(e => noCandidateReason(e, db.students)).filter((x): x is string => !!x);
+    if (res.placedCount === 0 && res.unplaced.length === 0) {
+      alert(sans.length
+        ? `Aucun élève ne compose dans les épreuves de cette session, il n'y a donc personne à placer :\n\n${sans.slice(0, 10).join('\n')}`
+        : "Aucun élève n'est candidat dans cette session : vérifiez les épreuves (classes, date, heure).");
+      return;
+    }
+    res.warnings.unshift(...sans.map(x => `Personne ne compose : ${x}`));
+    const lines = [...summaryLines(res), '\nAppliquer cette répartition ?'].filter(Boolean).join('\n');
     if (!confirm(lines)) return;
     updateDb(prev => withAudit({ ...prev, distribution: res.distribution }, 'Répartition automatique', `${res.placedCount} placé(s), ${res.unplaced.length} non placé(s)`));
   };
@@ -109,8 +220,8 @@ export function Organization({ db, updateDb, go }: SectionProps) {
   // Helper to find students not in any room
   const getUnassignedStudents = () => {
     const assignedIds = new Set();
-    Object.values(db.distribution).forEach(list => list.forEach(s => assignedIds.add(s.id)));
-    let students = db.students.filter(s => !assignedIds.has(s.id) && inLevel(s));
+    Object.values(shown).forEach(list => list.forEach(s => assignedIds.add(s.id)));
+    let students = candidates.filter(s => !assignedIds.has(s.id) && inLevel(s));
     if (filterSpec !== 'ALL') {
       students = students.filter(s => 
         s.specialty === filterSpec || 
@@ -122,6 +233,22 @@ export function Organization({ db, updateDb, go }: SectionProps) {
   };
 
   const unassigned = getUnassignedStudents();
+
+  // Ligne de bilan, et explication quand des élèves de l'onglet n'apparaissent pas
+  const shownIds = new Set(candidates.map(s => s.id));
+  const placedN = Object.values(shown).reduce((a, l) => a + l.filter(s => shownIds.has(s.id)).length, 0);
+  const tabStudents = db.students.filter(inLevel);
+  let hint = '';
+  if (exam) {
+    const hors = tabStudents.filter(s => !shownIds.has(s.id)).length;
+    if (hors) hint = `${hors} élève(s) de l'onglet « ${levelLabel} » ne passent pas « ${exam.name} » : choisissez « Toute la session » ou leur épreuve dans « Répartir : ».`;
+  } else {
+    const none = tabStudents.filter(s => !db.exams.some(e => candidateWindows(s, e).length > 0));
+    if (none.length) hint = `${none.length} élève(s) ne passent aucune épreuve de la session (classes ${classesOf(none).slice(0, 6).join(', ')}) : la répartition automatique ne les place pas. Cochez ces classes dans « Épreuves et horaires » (colonne Classes).`;
+  }
+  const summary = exam
+    ? `${placedN} candidat(s) placé(s) sur ${candidates.length} pour « ${exam.name} »`
+    : `${placedN} élève(s) placé(s) sur ${db.students.length} · ${db.exams.length} épreuve(s)`;
 
   return (
     <div className="space-y-8">
@@ -148,6 +275,59 @@ export function Organization({ db, updateDb, go }: SectionProps) {
           </button>
         </div>
 
+        <div className="flex flex-wrap items-center gap-3 mb-4">
+          <label htmlFor="portee-repartition" className="text-sm font-bold text-slate-700">Répartir :</label>
+          <select id="portee-repartition" aria-label="Répartition de" value={scope} onChange={e => {
+              const id = e.target.value;
+              setScope(id);
+              // Onglet sans candidat de l'épreuve : on affiche tous les niveaux
+              const ex = db.exams.find(x => x.id === id);
+              if (ex && !examCandidates(db.students, ex).some(inLevel)) setLevel('ALL');
+            }}
+            title="La session entière (une salle par élève), ou une épreuve précise (salle différente selon l'épreuve)"
+            className="border border-slate-200 rounded-xl px-3 py-2 text-sm font-semibold text-slate-700 bg-white min-w-[22rem]">
+            <option value="">Toute la session (salle habituelle de chaque élève)</option>
+            {examsWithCandidates.map(e => <option key={e.id} value={e.id}>{examLabel(e)}</option>)}
+          </select>
+        </div>
+
+        {exam && (
+          <div className="mb-4 p-4 rounded-2xl border border-indigo-100 bg-indigo-50/50 space-y-3">
+            <p className="text-sm text-slate-700">
+              {ownDist
+                ? `« ${exam.name} » a sa propre répartition : ses candidats composent dans les salles ci-dessous, quelle que soit leur salle habituelle.`
+                : exam.forcedRoom
+                  ? `« ${exam.name} » suit sa salle imposée (${exam.forcedRoom}). Répartissez-la ou déplacez un élève pour lui donner sa propre répartition.`
+                  : `« ${exam.name} » suit la salle habituelle de chaque élève. Répartissez-la ou déplacez un élève pour lui donner sa propre répartition.`}
+              {` ${candidates.length} candidat(s).`}
+            </p>
+            <div>
+              <div className="text-xs font-black uppercase tracking-widest text-slate-500 mb-2">Salles de l'épreuve (dans l'ordre de remplissage)</div>
+              <div className="flex flex-wrap gap-x-4 gap-y-2">
+                {sortedAllRooms.map(r => (
+                  <label key={r.id} className="flex items-center gap-1.5 text-sm text-slate-700">
+                    <input type="checkbox" aria-label={`Salle pour l'épreuve ${r.nom}`} disabled={isLocked} checked={checkedRooms.includes(r.nom)} onChange={() => toggleExamRoom(r.nom)} />
+                    {r.nom} ({r.capacite}{r.isTT || r.isAmen ? ', aménagée' : ''})
+                  </label>
+                ))}
+              </div>
+            </div>
+            {speOption && (
+              <label className="flex items-center gap-2 text-sm text-slate-700">
+                <input type="checkbox" aria-label="Regrouper par spécialité passée" disabled={isLocked} checked={groupSpe} onChange={e => setGroupSpe(e.target.checked)} />
+                Terminale : regrouper les élèves selon la spécialité qu'ils passent (une spécialité par salle quand c'est possible)
+              </label>
+            )}
+            {!isLocked && (
+              <div className="flex flex-wrap gap-2">
+                <button onClick={distributeThisExam} className="flex items-center gap-2 bg-indigo-600 text-white px-4 py-2 rounded-xl font-bold hover:bg-indigo-700"><Zap size={16} />Répartir cette épreuve</button>
+                <button onClick={keepForSession} title="Chaque candidat de l'épreuve garde cette salle pour toutes les épreuves de la session" className="px-4 py-2 rounded-xl font-bold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50">Garder ces salles pour toute la session</button>
+                <button onClick={backToHomeRoom} className="px-4 py-2 rounded-xl font-bold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50">Revenir à la salle habituelle</button>
+              </div>
+            )}
+          </div>
+        )}
+
         <div className="flex flex-wrap gap-2 mb-4" role="tablist" aria-label="Niveau">
           {presentLevels.map(l => (
             <button key={l} role="tab" aria-selected={level === l} onClick={() => setLevel(l)}
@@ -155,19 +335,25 @@ export function Organization({ db, updateDb, go }: SectionProps) {
               {NIVEAU_LABELS[l]} ({db.students.filter(s => levelOf(s.classe) === l).length})
             </button>
           ))}
+          {otherCount > 0 && (
+            <button role="tab" aria-selected={level === 'AUTRES'} onClick={() => setLevel('AUTRES')} title="Classes hors 3e, Première et Terminale (Seconde, 4e… des examens blancs)"
+              className={cn('px-4 py-2 rounded-xl text-sm font-bold border', level === 'AUTRES' ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50')}>
+              Autres classes ({otherCount})
+            </button>
+          )}
           <button role="tab" aria-selected={level === 'ALL'} onClick={() => setLevel('ALL')} className={cn('px-4 py-2 rounded-xl text-sm font-bold border', level === 'ALL' ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50')}>Tous les niveaux</button>
         </div>
-        <p className="text-sm text-slate-600 mb-4">La répartition automatique traite chaque niveau dans ses propres salles. Les élèves à aménagements (PAP, tiers-temps…) d'un niveau sont regroupés dans le moins de salles possible dès qu'ils atteignent le seuil ; en Terminale, les élèves ayant les mêmes spécialités sont placés ensemble.</p>
+        {!exam && <p className="text-sm text-slate-600 mb-4">La répartition automatique traite chaque niveau dans ses propres salles. Les élèves à aménagements (PAP, tiers-temps…) d'un niveau sont regroupés dans le moins de salles possible dès qu'ils atteignent le seuil ; en Terminale, les élèves ayant les mêmes spécialités sont placés ensemble.</p>}
         <div className="flex flex-wrap gap-3">
           {!isLocked && (
             <>
-              <button 
+              {!exam && <button 
                 onClick={autoDistribute}
                 className="flex items-center gap-2 bg-indigo-600 text-white px-5 py-2.5 rounded-xl font-bold hover:bg-indigo-700 transition-all shadow-md shadow-indigo-100 active:scale-95"
               >
                 <Zap size={18} />
                 Répartition Automatique
-              </button>
+              </button>}
               <button 
                 onClick={resetDistribution}
                 className="flex items-center gap-2 text-slate-400 px-5 py-2.5 rounded-xl font-bold hover:text-rose-600 hover:bg-rose-50 transition-all"
@@ -198,6 +384,8 @@ export function Organization({ db, updateDb, go }: SectionProps) {
             Listes d'affichage
           </button>
         </div>
+        <p className="text-sm text-slate-500 mt-4" aria-live="polite">{summary}</p>
+        {hint && <p className="text-sm text-amber-700 mt-1">{hint}</p>}
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 items-start">
@@ -238,7 +426,9 @@ export function Organization({ db, updateDb, go }: SectionProps) {
                       <span className="h-1.5 w-1.5 rounded-full bg-indigo-500 shadow-sm" title="Tiers-temps"></span>
                     )}
                     {isPap(student) && <span className="text-[9px] font-black text-white bg-slate-500 px-1.5 rounded" title="PAP">PAP</span>}
-                    {levelOf(student.classe) === 'Tle' && student.specialty1 && <span className="text-[9px] font-bold text-indigo-600" title="Spécialités">{student.specialty1}{student.specialty2 ? `/${student.specialty2}` : ''}</span>}
+                    {levelOf(student.classe) === 'Tle' && (exam && specialtyTaken(student, exam)
+                      ? <span className="text-[9px] font-bold text-indigo-600" title="Spécialité passée pendant l'épreuve">{specialtyTaken(student, exam)}</span>
+                      : student.specialty1 && <span className="text-[9px] font-bold text-indigo-600" title="Spécialités">{student.specialty1}{student.specialty2 ? `/${student.specialty2}` : ''}</span>)}
                   </div>
                 </div>
               </div>
@@ -253,8 +443,10 @@ export function Organization({ db, updateDb, go }: SectionProps) {
         </div>
 
         {/* Room Containers */}
-        {db.rooms.filter(room => level === 'ALL' || roomsForLevel(db.rooms, level).includes(room) || (db.distribution[room.nom] || []).some(inLevel)).map(room => {
-          const allRoomStudents = (db.distribution[room.nom] || []).filter(inLevel);
+        {db.rooms.filter(room => exam
+          ? checkedRooms.includes(room.nom) || (shown[room.nom] || []).some(inLevel)
+          : level === 'ALL' || level === 'AUTRES' || roomsForLevel(db.rooms, level).includes(room) || (shown[room.nom] || []).some(inLevel)).map(room => {
+          const allRoomStudents = (shown[room.nom] || []).filter(inLevel);
           const roomStudents = filterSpec === 'ALL' 
             ? allRoomStudents 
             : allRoomStudents.filter(s => s.specialty === filterSpec || s.specialty1 === filterSpec || s.specialty2 === filterSpec);
@@ -313,7 +505,9 @@ export function Organization({ db, updateDb, go }: SectionProps) {
                           <span className="h-1.5 w-1.5 rounded-full bg-indigo-500 shadow-sm" title="Tiers-temps"></span>
                         )}
                         {isPap(student) && <span className="text-[9px] font-black text-white bg-slate-500 px-1.5 rounded" title="PAP">PAP</span>}
-                        {levelOf(student.classe) === 'Tle' && student.specialty1 && <span className="text-[9px] font-bold text-indigo-600" title="Spécialités">{student.specialty1}{student.specialty2 ? `/${student.specialty2}` : ''}</span>}
+                        {levelOf(student.classe) === 'Tle' && (exam && specialtyTaken(student, exam)
+                      ? <span className="text-[9px] font-bold text-indigo-600" title="Spécialité passée pendant l'épreuve">{specialtyTaken(student, exam)}</span>
+                      : student.specialty1 && <span className="text-[9px] font-bold text-indigo-600" title="Spécialités">{student.specialty1}{student.specialty2 ? `/${student.specialty2}` : ''}</span>)}
                       </div>
                     </div>
                   </div>

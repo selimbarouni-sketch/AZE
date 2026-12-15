@@ -17,7 +17,7 @@ function calendar(db: DB): CalEntry[] {
   const out: CalEntry[] = [];
   all.forEach(([name, d]) => {
     const view = datasetView(name, d);
-    const idx = roomIndex(view.distribution);
+    const idx = roomIndex(view.distribution, view.distributionParEpreuve);
     view.exams.forEach((exam, examIdx) => {
       let start = Infinity, end = -Infinity;
       const rooms = new Set<string>(), classes = new Set<string>();

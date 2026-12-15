@@ -237,6 +237,11 @@ export interface ExamDataset {
   planningLocks?: Record<string, boolean>;
   /** Candidats dont la salle est verrouillée. */
   distributionLocks?: Record<string, boolean>;
+  /**
+   * Salle différente selon l'épreuve : identifiant d'épreuve → salle → identifiants des élèves.
+   * Une épreuve présente ici a sa propre répartition (prioritaire sur la salle habituelle et la salle imposée).
+   */
+  distributionParEpreuve?: Record<string, Record<string, string[]>>;
   session?: SessionMeta;
   incidents?: Incident[];
   /** Oraux organisés par examen : stage, EAF (français), DNB. */

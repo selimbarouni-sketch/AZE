@@ -1,6 +1,8 @@
 import { drawImageFit } from '../../lib/pdfImage';
 import React from 'react';
 import { DB } from '../../types';
+import { distributionFor } from '../../domain/enrollment';
+import { roomActiveFor, roomsInUse } from '../../domain/examDistribution';
 import { listesAffichage, longDate, proceVerbaux } from '../../lib/officialDocs';
 import { LayoutGrid, Printer, Users, ClipboardCheck, BarChart3, FileText, Calendar, BookOpen } from 'lucide-react';
 import { getLevelRank, getComputedSlots, toMin, addMinutes, shuffleArray, cn } from '../../lib/utils';
@@ -36,7 +38,7 @@ export function SecretariatAffichages({ db }: SectionProps) {
       alert("Erreur : Aucune épreuve configurée.");
       return;
     }
-    const hasDistribution = Object.values(db.distribution).some(list => list.length > 0);
+    const hasDistribution = roomsInUse(db.distribution, db.distributionParEpreuve).size > 0;
     if (!hasDistribution) {
       alert("Erreur : La répartition des élèves par salle n'a pas été effectuée.");
       return;
@@ -54,15 +56,17 @@ export function SecretariatAffichages({ db }: SectionProps) {
     const dates = Array.from(new Set(db.exams.map(e => e.date))).sort();
 
     db.exams.forEach((exam, eIdx) => {
+        // Répartition propre à l'épreuve si elle en a une, sinon salles habituelles
+        const dist = distributionFor(db.students, db.distribution, db.distributionParEpreuve, exam);
       if (examFilter !== 'ALL' && exam.name !== examFilter) return;
 
       const dayIdx = dates.indexOf(exam.date);
-      const activeRooms = Object.keys(db.distribution).filter(rName => db.distribution[rName]?.length > 0);
+      const activeRooms = Object.keys(dist).filter(rName => dist[rName]?.length > 0);
       
       activeRooms.forEach((roomName) => {
         const room = db.rooms.find(r => r.nom === roomName) || { nom: roomName, isTT: false } as any;
         
-        let studentsInRoom = [...(db.distribution[roomName] || [])].filter(s => getLevelRank(s.classe) === 30);
+        let studentsInRoom = [...(dist[roomName] || [])].filter(s => getLevelRank(s.classe) === 30);
         if (classFilter !== 'ALL') {
           studentsInRoom = studentsInRoom.filter(s => s.classe === classFilter);
         }
@@ -235,7 +239,7 @@ export function SecretariatAffichages({ db }: SectionProps) {
   };
 
   const generateEtiquettesSalles = () => {
-    const hasDistribution = Object.values(db.distribution).some(list => list.length > 0);
+    const hasDistribution = roomsInUse(db.distribution, db.distributionParEpreuve).size > 0;
     if (!hasDistribution) {
       alert("Erreur : Aucune répartition d'élèves trouvée. Veuillez d'abord effectuer la répartition dans l'onglet 'Répartition'.");
       return;
@@ -252,14 +256,16 @@ export function SecretariatAffichages({ db }: SectionProps) {
     const labelHeight = pageHeight / rows;
 
     db.exams.forEach((exam) => {
+        // Répartition propre à l'épreuve si elle en a une, sinon salles habituelles
+        const dist = distributionFor(db.students, db.distribution, db.distributionParEpreuve, exam);
         if (examFilter !== 'ALL' && exam.name !== examFilter) return;
 
-        const activeRooms = Object.keys(db.distribution).filter(rName => db.distribution[rName]?.length > 0);
+        const activeRooms = Object.keys(dist).filter(rName => dist[rName]?.length > 0);
         
         activeRooms.forEach((roomName) => {
             if (roomFilter !== 'ALL' && roomName !== roomFilter) return;
             
-            let students = [...(db.distribution[roomName] || [])].sort((a, b) => a.nom.localeCompare(b.nom));
+            let students = [...(dist[roomName] || [])].sort((a, b) => a.nom.localeCompare(b.nom));
             
             if (classFilter !== 'ALL') {
                 students = students.filter(s => s.classe === classFilter);
@@ -375,7 +381,7 @@ export function SecretariatAffichages({ db }: SectionProps) {
 
   /** Listes de portes : une page par jour, par épreuve et par salle (src/lib/officialDocs.ts). */
   const generateCorridorLists = () => {
-    const hasDistribution = Object.values(db.distribution).some(list => list.length > 0);
+    const hasDistribution = roomsInUse(db.distribution, db.distributionParEpreuve).size > 0;
     if (!hasDistribution) {
       alert("Erreur : Aucune répartition d'élèves par salle. Vous devez répartir les élèves avant d'imprimer les listes d'affichage.");
       return;
@@ -389,7 +395,7 @@ export function SecretariatAffichages({ db }: SectionProps) {
   };
 
   const generateStatsSalles = () => {
-      const hasDistribution = Object.values(db.distribution).some(list => list.length > 0);
+      const hasDistribution = roomsInUse(db.distribution, db.distributionParEpreuve).size > 0;
       if (!hasDistribution) {
           alert("Erreur : Aucune donnée de répartition disponible pour générer la synthèse des effectifs.");
           return;
@@ -491,12 +497,14 @@ export function SecretariatAffichages({ db }: SectionProps) {
           const tableData: any[] = [];
 
           // Group by Room
-          db.rooms.filter(r => db.distribution[r.nom]?.length > 0).forEach(room => {
-              const studentsInRoom = db.distribution[room.nom] || [];
+          const inUse = roomsInUse(db.distribution, db.distributionParEpreuve);
+          db.rooms.filter(r => inUse.has(r.nom)).forEach(room => {
               const roomRows: any[] = [];
 
               dailyExamsIdx.forEach(eIdx => {
                   const exam = db.exams[eIdx];
+                  if (!roomActiveFor(exam, room, db.distributionParEpreuve)) return;
+                  const studentsInRoom = distributionFor(db.students, db.distribution, db.distributionParEpreuve, exam)[room.nom] || [];
                   const slots = getComputedSlots(exam, room.isTT ? 'tt' : 'std');
 
                   slots.forEach(slot => {
@@ -612,7 +620,7 @@ export function SecretariatAffichages({ db }: SectionProps) {
   };
 
   const generateSeatingPlans = () => {
-    const hasDistribution = Object.values(db.distribution).some(list => list.length > 0);
+    const hasDistribution = roomsInUse(db.distribution, db.distributionParEpreuve).size > 0;
     if (!hasDistribution) {
         alert("Erreur : Aucune répartition d'élèves. Impossible de générer les plans de salle.");
         return;
@@ -623,8 +631,10 @@ export function SecretariatAffichages({ db }: SectionProps) {
     const pageHeight = doc.internal.pageSize.getHeight();
 
     db.exams.forEach((exam) => {
-        Object.keys(db.distribution).forEach((roomName) => {
-            const rawStudents = (db.distribution[roomName] || []).filter(s => {
+        // Répartition propre à l'épreuve si elle en a une, sinon salles habituelles
+        const dist = distributionFor(db.students, db.distribution, db.distributionParEpreuve, exam);
+        Object.keys(dist).forEach((roomName) => {
+            const rawStudents = (dist[roomName] || []).filter(s => {
                 const rank = getLevelRank(s.classe);
                 if (rank === 10 && exam.category !== 'DNB') return false;
                 if (rank === 20 && exam.category !== 'EAF') return false;
@@ -679,7 +689,7 @@ export function SecretariatAffichages({ db }: SectionProps) {
   };
 
   const generatePochettesMatieres = () => {
-    const hasDistribution = Object.values(db.distribution).some(list => list.length > 0);
+    const hasDistribution = roomsInUse(db.distribution, db.distributionParEpreuve).size > 0;
     if (!hasDistribution) {
         alert("Erreur : Aucune répartition d'élèves. Impossible de générer les pochettes matières.");
         return;
@@ -690,8 +700,10 @@ export function SecretariatAffichages({ db }: SectionProps) {
     const pageHeight = doc.internal.pageSize.getHeight();
 
     db.exams.forEach((exam) => {
-        db.rooms.filter(r => db.distribution[r.nom]?.length > 0).forEach((room) => {
-            const rawStudents = (db.distribution[room.nom] || []).filter(s => {
+        // Répartition propre à l'épreuve si elle en a une, sinon salles habituelles
+        const dist = distributionFor(db.students, db.distribution, db.distributionParEpreuve, exam);
+        db.rooms.filter(r => dist[r.nom]?.length > 0).forEach((room) => {
+            const rawStudents = (dist[room.nom] || []).filter(s => {
                 const rank = getLevelRank(s.classe);
                 if (rank === 10 && exam.category !== 'DNB') return false;
                 if (rank === 20 && exam.category !== 'EAF') return false;
@@ -750,7 +762,7 @@ export function SecretariatAffichages({ db }: SectionProps) {
             return;
         }
         
-        const hasDistribution = Object.values(db.distribution).some(list => list.length > 0);
+        const hasDistribution = roomsInUse(db.distribution, db.distributionParEpreuve).size > 0;
         if (!hasDistribution) {
             alert("Erreur : Aucune répartition d'élèves n'a été trouvée. Veuillez effectuer la répartition des élèves par salle avant de générer les Procès-Verbaux.");
             return;
@@ -822,14 +834,16 @@ export function SecretariatAffichages({ db }: SectionProps) {
         };
 
         db.exams.forEach((exam) => {
+            // Répartition propre à l'épreuve si elle en a une, sinon salles habituelles
+            const dist = distributionFor(db.students, db.distribution, db.distributionParEpreuve, exam);
             if (examFilter !== 'ALL' && exam.name !== examFilter) return;
             if (exam.name.toLowerCase().includes('dictée')) return; 
             const dayIdx = dates.indexOf(exam.date);
 
-            db.rooms.filter(r => db.distribution[r.nom]?.length > 0).forEach((room) => {
+            db.rooms.filter(r => dist[r.nom]?.length > 0).forEach((room) => {
                 if (roomFilter !== 'ALL' && room.nom !== roomFilter) return;
 
-                let students = [...(db.distribution[room.nom] || [])].filter(s => {
+                let students = [...(dist[room.nom] || [])].filter(s => {
                     const rank = getLevelRank(s.classe);
                     if (exam.category === 'BAC' && rank !== 30) return false;
                     if (exam.category === 'EAF' && rank !== 20) return false;
@@ -1117,7 +1131,7 @@ export function SecretariatAffichages({ db }: SectionProps) {
     };
 
   const generateEtiquettesSession = (cat: 'DNB' | 'BAC' | 'EAF' | 'ALL' = 'ALL') => {
-    const hasDistribution = Object.values(db.distribution).some(list => list.length > 0);
+    const hasDistribution = roomsInUse(db.distribution, db.distributionParEpreuve).size > 0;
     if (!hasDistribution) {
       alert("Erreur : Aucune répartition d'élèves. Veuillez d'abord effectuer la répartition.");
       return;

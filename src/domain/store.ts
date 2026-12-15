@@ -10,7 +10,7 @@ export const SCHEMA_VERSION = 5;
 /** Champs propres à une session (le reste de la base est partagé : salles, enseignants, paramètres). */
 export const DATASET_FIELDS = [
   'students', 'distribution', 'planning', 'oralPlanning', 'oralConfig', 'exams', 'corrections', 'locked',
-  'specialtyTLE', 'planningLocks', 'distributionLocks', 'session', 'incidents', 'orals',
+  'specialtyTLE', 'planningLocks', 'distributionLocks', 'session', 'incidents', 'orals', 'distributionParEpreuve',
 ] as const;
 
 export function pickDataset(db: DB | ExamDataset): ExamDataset {

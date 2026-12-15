@@ -9,6 +9,8 @@ export interface DatasetView {
   students: Student[];
   exams: Exam[];
   distribution: Record<string, Student[]>;
+  /** Répartitions propres à certaines épreuves (épreuve → salle → identifiants). */
+  distributionParEpreuve?: Record<string, Record<string, string[]>>;
   planning: Record<string, string>;
   planningLocks: Record<string, boolean>;
   oralConfig?: OralConfig;
@@ -32,6 +34,7 @@ export function datasetView(name: string, d: Partial<ExamDataset>): DatasetView 
     students: d.students || [],
     exams: d.exams || [],
     distribution: d.distribution || {},
+    distributionParEpreuve: d.distributionParEpreuve || {},
     planning: d.planning || {},
     planningLocks: d.planningLocks || {},
     oralConfig: d.oralConfig,

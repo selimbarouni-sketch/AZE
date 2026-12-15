@@ -9,6 +9,7 @@ import ReactQuill from 'react-quill-new';
 import { generateSurveillance } from '../../domain/surveillance';
 import { contextFromDb } from '../../domain/context';
 import { isFrozen, withAudit } from '../../domain/store';
+import { roomActiveFor, roomsInUse } from '../../domain/examDistribution';
 import { markGenerated } from '../../lib/reports';
 import { convocationsSurveillants } from '../../lib/officialDocs';
 
@@ -263,7 +264,7 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
       currentY += 12;
 
       const tableHead = [['Salle / Poste', ...gridCols.map(c => `${c.start}\n${c.end}`)]];
-      const tableBody = sortedRooms.filter(r => !exam.forcedRoom || r.nom === exam.forcedRoom).map(room => {
+      const tableBody = sortedRooms.filter(r => roomActiveFor(exam, r, db.distributionParEpreuve)).map(room => {
         const isRoomTT = room.isTT;
         const roomSlots = isRoomTT ? slotsTT : slotsStd;
         const roomType = isRoomTT ? 'tt' : 'std';
@@ -577,7 +578,7 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
       const pageWidth = doc.internal.pageSize.getWidth();
       const pageHeight = doc.internal.pageSize.getHeight();
 
-      db.rooms.filter(r => r.isSpecial || (db.distribution[r.nom] && db.distribution[r.nom].length > 0)).forEach((room, rIdx) => {
+      db.rooms.filter(r => r.isSpecial || roomsInUse(db.distribution, db.distributionParEpreuve).has(r.nom)).forEach((room, rIdx) => {
           doc.addPage();
           
           if (db.config.logo) {
@@ -598,8 +599,8 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
           const tableData: any[] = [];
 
           db.exams.forEach((exam, eIdx) => {
-              // Respect forcedRoom
-              if (exam.forcedRoom && room.nom !== exam.forcedRoom) return;
+              // Salle imposée ou répartition propre à l'épreuve
+              if (!roomActiveFor(exam, room, db.distributionParEpreuve)) return;
 
               const slots = getComputedSlots(exam, type);
               slots.forEach(slot => {
@@ -916,7 +917,8 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
     return null;
   };
 
-  const activeRooms = db.rooms.filter(r => r.isSpecial || (db.distribution[r.nom] && db.distribution[r.nom].length > 0));
+  const inUse = roomsInUse(db.distribution, db.distributionParEpreuve);
+  const activeRooms = db.rooms.filter(r => r.isSpecial || inUse.has(r.nom));
   
   // Sort: Specialists (TT/Amen) first, then Alpha, then Specials (Corridors etc) last
   const sortedRooms = [...activeRooms].sort((a,b) => {
@@ -1368,7 +1370,7 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
                           let activeSlot = roomSlots.find(rs => (toMin(rs.start) <= toMin(col.start) && toMin(rs.end) >= toMin(col.end)));
                           
                           // If forcedRoom is set, only show in that specific room
-                          if (exam.forcedRoom && room.nom !== exam.forcedRoom) {
+                          if (!roomActiveFor(exam, room, db.distributionParEpreuve)) {
                             activeSlot = undefined;
                           }
 

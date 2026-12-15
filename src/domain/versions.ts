@@ -26,7 +26,7 @@ export function hash(str: string): string {
 export interface ConvocationLine { epreuve: string; date: string; debut: string; fin: string; salle: string }
 
 export function studentConvocation(ctx: PlanningContext, student: Student): ConvocationLine[] {
-  const rooms = roomIndex(ctx.distribution);
+  const rooms = roomIndex(ctx.distribution, ctx.distributionParEpreuve);
   const lines: ConvocationLine[] = [];
   ctx.exams.forEach(exam => {
     candidateWindows(student, exam).forEach(w => lines.push({
@@ -124,7 +124,7 @@ export function diffDatasets(a: ExamDataset, b: ExamDataset): Change[] {
   bSt.forEach((s, id) => { if (!aSt.has(id)) changes.push({ kind: 'candidat', major: true, label: `Candidat ajouté : ${s.nom} ${s.prenom} (${s.classe})` }); });
   aSt.forEach((s, id) => { if (!bSt.has(id)) changes.push({ kind: 'candidat', major: true, label: `Candidat retiré : ${s.nom} ${s.prenom}` }); });
 
-  const ra = roomIndex(a.distribution), rb = roomIndex(b.distribution);
+  const ra = roomIndex(a.distribution, a.distributionParEpreuve), rb = roomIndex(b.distribution, b.distributionParEpreuve);
   bSt.forEach((s, id) => {
     if (ra.get(id) !== rb.get(id)) changes.push({ kind: 'salle', major: true, label: `${s.nom} ${s.prenom} : salle ${ra.get(id) || '∅'} → ${rb.get(id) || '∅'}` });
   });

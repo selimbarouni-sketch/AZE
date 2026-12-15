@@ -42,7 +42,7 @@ const norm = (s: string) => (s || '').toUpperCase().normalize('NFD').replace(/[�
 
 /** Besoins de surveillance d'une session : un poste par surveillant requis, par salle et créneau. */
 export function buildNeeds(view: DatasetView, ctx: Pick<PlanningContext, 'rooms' | 'config'>): Need[] {
-  const rooms = roomIndex(view.distribution);
+  const rooms = roomIndex(view.distribution, view.distributionParEpreuve);
   const roomByName = new Map(ctx.rooms.map(r => [r.nom, r]));
   const defaultSurv = ctx.config.nbSurv || 1;
   const nbVolants = ctx.config.nbVolants ?? 2;
@@ -229,7 +229,7 @@ export const DISCIPLINE_NAMES: Record<DisciplineKey, string> = {
  * avec, pour les épreuves de spécialité, les spécialités des candidats de la salle.
  * Un volant circule dans toutes les salles : disciplines des épreuves (hors spécialités individuelles).
  */
-export function needDisciplines(view: DatasetView, need: Need, rooms = roomIndex(view.distribution)): Set<DisciplineKey> {
+export function needDisciplines(view: DatasetView, need: Need, rooms = roomIndex(view.distribution, view.distributionParEpreuve)): Set<DisciplineKey> {
   const keys = new Set<DisciplineKey>();
   (need.examIdxs || [need.examIdx]).forEach(i => {
     const exam = view.exams[i];
@@ -321,7 +321,7 @@ export function generateSurveillance(ctx: PlanningContext, options: Partial<Surv
   const needsByKey = new Map(needs.map(n => [n.key, n]));
   const external = externalBusy(ctx);
   const minBreak = ctx.config.minBreakBetweenSurv ?? 0;
-  const seats = roomIndex(ctx.distribution);
+  const seats = roomIndex(ctx.distribution, ctx.distributionParEpreuve);
   const discCache = new Map<string, Set<DisciplineKey>>();
   const disciplinesOf = (n: Need) => {
     if (!discCache.has(n.key)) discCache.set(n.key, needDisciplines(ctx, n, seats));

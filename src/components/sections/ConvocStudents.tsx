@@ -5,7 +5,7 @@ import React, { useState } from 'react';
 import { DB } from '../../types';
 import { markGenerated } from '../../lib/reports';
 import { convocationsEleves } from '../../lib/officialDocs';
-import { takesExam } from '../../domain/enrollment';
+import { distributionFor, hasOwnDistribution, takesExam } from '../../domain/enrollment';
 import { Mail, FileText, Printer, AlertTriangle, ClipboardCheck } from 'lucide-react';
 import { cn, getComputedSlots, getLevelRank, shuffleArray, DEFAULT_STUDENT_INFO, renderRichText } from '../../lib/utils';
 import { jsPDF } from 'jspdf';
@@ -222,13 +222,17 @@ export function ConvocStudents({ db, updateDb, go }: SectionProps) {
     const pageHeight = doc.internal.pageSize.getHeight();
 
     db.exams.forEach((exam, eIdx) => {
-        const finalRooms = exam.forcedRoom ? [exam.forcedRoom] : Object.keys(db.distribution);
+        // Salle propre à l'épreuve si elle est répartie à part, sinon salle imposée, sinon salles habituelles
+        const ownDist = hasOwnDistribution(exam, db.distributionParEpreuve) ? distributionFor(db.students, db.distribution, db.distributionParEpreuve, exam) : null;
+        const finalRooms = ownDist ? Object.keys(ownDist) : exam.forcedRoom ? [exam.forcedRoom] : Object.keys(db.distribution);
 
         finalRooms.forEach((roomName) => {
             const room = db.rooms.find(r => r.nom === roomName) || { nom: roomName, isTT: false, nbSurv: db.config.nbSurv, isAmen: false };
             
             // Mêmes règles d'inscription que partout ailleurs (niveau, classes choisies, spécialités, dispenses)
-            const examStudents = exam.forcedRoom
+            const examStudents = ownDist
+                ? (ownDist[roomName] || []).filter(s => takesExam(s, exam))
+                : exam.forcedRoom
                 ? db.students.filter(s => takesExam(s, exam))
                 : (db.distribution[roomName] || []).filter(s => takesExam(s, exam));
 

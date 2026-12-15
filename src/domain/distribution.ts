@@ -15,7 +15,10 @@
  * ces élèves composent dans une salle séparée (salle aménagée en priorité).
  */
 import { Exam, Room, Student } from '../types';
-import { TimeWindow, candidateWindows, isAmenage, isTT, levelOf, peakOccupancy, roomIndex, fmtMin, Niveau, NIVEAU_LABELS } from './enrollment';
+import { TimeWindow, candidateWindows, isAmenage, isTT, levelOf, peakOccupancy, roomIndex, seatFor, fmtMin, Niveau, NIVEAU_LABELS, hasOwnDistribution } from './enrollment';
+
+/** Répartitions propres à certaines épreuves (épreuve → salle → identifiants). */
+export type ByExam = Record<string, Record<string, string[]>>;
 
 export interface DistributionOptions {
   /** 'completer' garde les affectations existantes ; 'reconstruire' repart de zéro (hors verrouillés). */
@@ -81,15 +84,19 @@ export function roomsForLevel(rooms: Room[], level: Niveau | null): Room[] {
   return rooms.filter(r => !r.isSpecial && (!designated || !level || (r.niveaux || []).includes(level)));
 }
 
-/** Occupation induite par les salles forcées des épreuves. */
-function forcedOccupancy(students: Student[], exams: Exam[]): Map<string, Occ[]> {
+/** Occupation induite par les salles forcées des épreuves et par les épreuves réparties à part. */
+function forcedOccupancy(students: Student[], exams: Exam[], byExam: ByExam = {}): Map<string, Occ[]> {
   const occ = new Map<string, Occ[]>();
+  const idx = roomIndex({}, byExam);
   exams.forEach(exam => {
-    if (!exam.forcedRoom) return;
+    const own = hasOwnDistribution(exam, byExam);
+    if (!exam.forcedRoom && !own) return;
     students.forEach(s => {
+      const room = own ? seatFor(s.id, exam, idx) : exam.forcedRoom!;
+      if (!room) return;
       candidateWindows(s, exam).forEach(w => {
-        if (!occ.has(exam.forcedRoom!)) occ.set(exam.forcedRoom!, []);
-        occ.get(exam.forcedRoom!)!.push({ ...w, level: levelOf(s.classe) });
+        if (!occ.has(room)) occ.set(room, []);
+        occ.get(room)!.push({ ...w, level: levelOf(s.classe) });
       });
     });
   });
@@ -97,21 +104,21 @@ function forcedOccupancy(students: Student[], exams: Exam[]): Map<string, Occ[]>
 }
 
 /** Occupation des salles par d'autres sessions (pour gérer DNB, bac et EAF en même période). */
-export function sessionOccupancy(students: Student[], exams: Exam[], distribution: Record<string, Student[]>, session?: string): Map<string, Occ[]> {
+export function sessionOccupancy(students: Student[], exams: Exam[], distribution: Record<string, Student[]>, session?: string, byExam?: ByExam): Map<string, Occ[]> {
   const occ = new Map<string, Occ[]>();
-  const idx = roomIndex(distribution);
+  const idx = roomIndex(distribution, byExam);
   const add = (room: string, o: Occ) => { if (!occ.has(room)) occ.set(room, []); occ.get(room)!.push(o); };
   exams.forEach(exam => students.forEach(s => {
-    const room = exam.forcedRoom || idx.get(s.id);
+    const room = seatFor(s.id, exam, idx);
     if (!room) return;
     candidateWindows(s, exam).forEach(w => add(room, { date: w.date, start: w.start, end: w.end, level: levelOf(s.classe), session }));
   }));
   return occ;
 }
 
-/** Créneaux pendant lesquels le candidat occupe sa salle « habituelle ». */
-function homeWindows(student: Student, exams: Exam[]): TimeWindow[] {
-  return exams.filter(e => !e.forcedRoom).flatMap(e => candidateWindows(student, e));
+/** Créneaux pendant lesquels le candidat occupe sa salle « habituelle » (hors salle imposée et épreuves réparties à part). */
+function homeWindows(student: Student, exams: Exam[], byExam: ByExam = {}): TimeWindow[] {
+  return exams.filter(e => !e.forcedRoom && !hasOwnDistribution(e, byExam)).flatMap(e => candidateWindows(student, e));
 }
 
 type Fail = { ok: false; why: 'capacite' | 'niveau'; date: string; at: number; peak?: number; other?: string };
@@ -138,6 +145,7 @@ export function distributeCandidates(
   locks: Record<string, boolean> = {},
   options: Partial<DistributionOptions> = {},
   external: Map<string, Occ[]> = new Map(),
+  byExam: ByExam = {},
 ): DistributionResult {
   const opts = { ...DEFAULT_DISTRIBUTION_OPTIONS, ...options };
   const currentIdx = roomIndex(current);
@@ -148,7 +156,7 @@ export function distributeCandidates(
   const occupancy = new Map<string, Occ[]>();
   const pushOcc = (room: string, o: Occ[]) => { if (!occupancy.has(room)) occupancy.set(room, []); occupancy.get(room)!.push(...o); };
   external.forEach((v, k) => pushOcc(k, v));
-  forcedOccupancy(students, exams).forEach((v, k) => pushOcc(k, v));
+  forcedOccupancy(students, exams, byExam).forEach((v, k) => pushOcc(k, v));
   const classesIn = new Map<string, Set<string>>();
   const spe1In = new Map<string, Map<string, number>>();
   const pairIn = new Map<string, Map<string, number>>();
@@ -160,7 +168,7 @@ export function distributeCandidates(
   const kind = new Map<string, 'pap' | 'std'>();
 
   // Candidats concernés par niveau et décision « salle séparée »
-  const candidats = students.filter(s => homeWindows(s, exams).length > 0);
+  const candidats = students.filter(s => homeWindows(s, exams, byExam).length > 0);
   const level = (s: Student) => levelOf(s.classe);
   const amenCount = new Map<Niveau | null, number>();
   candidats.forEach(s => { if (isAmenage(s)) amenCount.set(level(s), (amenCount.get(level(s)) || 0) + 1); });
@@ -170,7 +178,7 @@ export function distributeCandidates(
   const place = (s: Student, roomName: string, k: 'pap' | 'std') => {
     if (!distribution[roomName]) distribution[roomName] = [];
     distribution[roomName].push(s);
-    pushOcc(roomName, homeWindows(s, exams).map(w => ({ ...w, level: level(s) })));
+    pushOcc(roomName, homeWindows(s, exams, byExam).map(w => ({ ...w, level: level(s) })));
     if (!classesIn.has(roomName)) classesIn.set(roomName, new Set());
     classesIn.get(roomName)!.add(s.classe);
     if (level(s) === 'Tle') {
@@ -211,7 +219,7 @@ export function distributeCandidates(
   const blocked = new Map<string, string>();
 
   const tryPlace = (s: Student, pool: Room[], k: 'pap' | 'std', preferAmen: boolean) => {
-    const windows = homeWindows(s, exams);
+    const windows = homeWindows(s, exams, byExam);
     let best: { room: Room; score: number } | null = null;
     let lastFail: (Fail & { room: string }) | null = null;
     pool.forEach((room, order) => {
@@ -307,9 +315,9 @@ export function distributeCandidates(
 }
 
 /** Occupation des salles par toutes les autres sessions (à passer à `distributeCandidates`). */
-export function othersOccupancy(others: { name: string; students: Student[]; exams: Exam[]; distribution: Record<string, Student[]>; session?: { label: string } }[]): Map<string, Occ[]> {
+export function othersOccupancy(others: { name: string; students: Student[]; exams: Exam[]; distribution: Record<string, Student[]>; distributionParEpreuve?: ByExam; session?: { label: string } }[]): Map<string, Occ[]> {
   const out = new Map<string, Occ[]>();
-  others.forEach(v => sessionOccupancy(v.students, v.exams, v.distribution, v.session?.label || v.name).forEach((list, room) => {
+  others.forEach(v => sessionOccupancy(v.students, v.exams, v.distribution, v.session?.label || v.name, v.distributionParEpreuve).forEach((list, room) => {
     if (!out.has(room)) out.set(room, []);
     out.get(room)!.push(...list);
   }));

@@ -32,7 +32,7 @@ export function runChecks(ctx: PlanningContext, session?: SessionMeta): CheckGro
     const d = session?.derogations?.find(x => x.checkId === id);
     groups.push({ id, label, severity, issues, derogation: d && issues.length ? d : undefined });
   };
-  const rooms = roomIndex(ctx.distribution);
+  const rooms = roomIndex(ctx.distribution, ctx.distributionParEpreuve);
   const roomByName = new Map(ctx.rooms.map(r => [r.nom, r]));
 
   // 1. Horaires des épreuves
@@ -53,9 +53,9 @@ export function runChecks(ctx: PlanningContext, session?: SessionMeta): CheckGro
   push('affectation', 'Tous les candidats inscrits sont affectés à une salle', 'bloquant', unassigned);
 
   // 3. Capacité et niveaux des salles, au créneau près, toutes sessions confondues
-  const occ = sessionOccupancy(ctx.students, ctx.exams, ctx.distribution, ctx.name);
+  const occ = sessionOccupancy(ctx.students, ctx.exams, ctx.distribution, ctx.name, ctx.distributionParEpreuve);
   const others = new Map<string, Occ[]>();
-  ctx.others.forEach(v => sessionOccupancy(v.students, v.exams, v.distribution, v.session?.label || v.name).forEach((list, room) => {
+  ctx.others.forEach(v => sessionOccupancy(v.students, v.exams, v.distribution, v.session?.label || v.name, v.distributionParEpreuve).forEach((list, room) => {
     if (!others.has(room)) others.set(room, []);
     others.get(room)!.push(...list);
   }));
@@ -290,7 +290,7 @@ function oralChecks(ctx: PlanningContext): { id: string; label: string; severity
   out.push({ id: 'oraux-examinateurs', label: 'Examinateurs d\'oral : connus, disponibles, jamais à deux endroits', severity: 'bloquant', issues: [...unknown, ...avail, ...[...new Set(double)]] });
 
   // Salles d'oral occupées par un écrit au même moment
-  const written = sessionOccupancy(ctx.students, ctx.exams, ctx.distribution, ctx.name);
+  const written = sessionOccupancy(ctx.students, ctx.exams, ctx.distribution, ctx.name, ctx.distributionParEpreuve);
   const roomClash = new Set<string>();
   duties.forEach(d => (written.get(d.room) || []).filter(w => overlaps(w, d)).slice(0, 1).forEach(() => roomClash.add(`Salle ${d.room} : ${d.label} le ${d.date} à ${hm(d.start)} alors qu'un écrit s'y déroule`)));
   if (roomClash.size) out.push({ id: 'oraux-salles', label: 'Les salles d\'oral ne sont pas occupées par un écrit', severity: 'bloquant', issues: [...roomClash] });

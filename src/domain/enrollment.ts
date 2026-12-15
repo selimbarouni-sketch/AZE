@@ -127,20 +127,76 @@ export function candidateWindows(student: Student, exam: Exam): TimeWindow[] {
   return examWindows(exam, studentType(student), specialtyDuration(student, exam));
 }
 
-/** Index élève → salle à partir de la répartition historique (salle unique par session). */
-export function roomIndex(distribution: Record<string, Student[]>): Map<string, string> {
-  const idx = new Map<string, string>();
+/** Index élève → salle habituelle, avec en plus (le cas échéant) la salle de chaque épreuve répartie à part. */
+export type RoomIndex = Map<string, string> & { byExam?: Map<string, Map<string, string>> };
+
+/**
+ * Index élève → salle à partir de la répartition de la session (salle habituelle, unique pour la session),
+ * complété par les répartitions propres à certaines épreuves (salle différente selon l'épreuve).
+ */
+export function roomIndex(distribution: Record<string, Student[]>, byExam?: Record<string, Record<string, string[]>>): RoomIndex {
+  const idx: RoomIndex = new Map<string, string>();
   Object.entries(distribution || {}).forEach(([room, list]) => {
     (list || []).forEach(s => {
       if (!idx.has(s.id)) idx.set(s.id, room);
     });
   });
+  const entries = Object.entries(byExam || {});
+  if (entries.length) {
+    idx.byExam = new Map();
+    entries.forEach(([examId, rooms]) => {
+      const m = new Map<string, string>();
+      Object.entries(rooms || {}).forEach(([room, ids]) => (ids || []).forEach(id => { if (!m.has(id)) m.set(id, room); }));
+      idx.byExam!.set(examId, m);
+    });
+  }
   return idx;
 }
 
-/** Salle où le candidat compose une épreuve (salle forcée prioritaire). */
-export function seatFor(studentId: string, exam: Exam, rooms: Map<string, string>): string | undefined {
+/**
+ * Salle où le candidat compose une épreuve : répartition propre à l'épreuve si elle en a une
+ * (undefined si l'élève n'y est pas placé), sinon salle imposée, sinon salle habituelle.
+ */
+export function seatFor(studentId: string, exam: Exam, rooms: RoomIndex): string | undefined {
+  const own = exam.id ? rooms.byExam?.get(exam.id) : undefined;
+  if (own) return own.get(studentId);
   return exam.forcedRoom || rooms.get(studentId);
+}
+
+/** L'épreuve a-t-elle sa propre répartition ? */
+export const hasOwnDistribution = (exam: Exam, byExam?: Record<string, Record<string, string[]>>) =>
+  !!exam.id && !!byExam && Object.prototype.hasOwnProperty.call(byExam, exam.id);
+
+/**
+ * Répartition (salle → élèves) à utiliser pour une épreuve : la sienne si elle est répartie à part,
+ * sinon celle de la session (filtrée sur la salle imposée le cas échéant par l'appelant).
+ */
+export function distributionFor(students: Student[], distribution: Record<string, Student[]>, byExam: Record<string, Record<string, string[]>> | undefined, exam: Exam): Record<string, Student[]> {
+  if (!hasOwnDistribution(exam, byExam)) return distribution;
+  const byId = new Map(students.map(s => [s.id, s]));
+  return Object.fromEntries(Object.entries(byExam![exam.id!] || {}).map(([room, ids]) => [room, (ids || []).map(id => byId.get(id)).filter((s): s is Student => !!s)]));
+}
+
+/** Pourquoi aucun élève ne compose dans cette épreuve (undefined si au moins un candidat). */
+export function noCandidateReason(exam: Exam, students: Student[]): string | undefined {
+  if (students.some(s => candidateWindows(s, exam).length > 0)) return undefined;
+  const nom = `« ${exam.name} »`;
+  if (students.length === 0) return `${nom} : la session ne contient aucun élève.`;
+  if (!exam.date || !exam.time) return `${nom} : date ou heure de début non renseignée.`;
+  const classes = (exam.classes || []).map(normClasse).filter(Boolean);
+  const cat = (exam.category || '').toUpperCase();
+  if (classes.length) {
+    const all = classesOf(students);
+    return students.some(s => classes.includes(normClasse(s.classe)))
+      ? `${nom} : les élèves des classes choisies (${(exam.classes || []).join(', ')}) en sont dispensés ou ont une liste d'épreuves qui ne la contient pas.`
+      : `${nom} : aucune classe choisie (${(exam.classes || []).join(', ')}) ne correspond aux classes des élèves de la session (${all.slice(0, 8).join(', ')}${all.length > 8 ? '…' : ''}).`;
+  }
+  if (cat === 'BLANC') return `${nom} : examen blanc sans classe choisie, personne ne compose. Cochez les classes concernées dans « Épreuves et horaires ».`;
+  const rank = cat === 'DNB' ? 10 : cat === 'EAF' ? 20 : cat === 'BAC' ? 30 : 0;
+  if (!rank) return `${nom} : catégorie « ${exam.category || ''} » sans classe choisie, personne ne compose. Cochez les classes concernées dans « Épreuves et horaires ».`;
+  if (!students.some(s => getLevelRank(s.classe) === rank))
+    return `${nom} : épreuve ${cat} sans classe choisie, et aucun élève de la session n'est de ce niveau (${rank === 10 ? '3e' : rank === 20 ? 'Première' : 'Terminale'}). Cochez les classes concernées ou corrigez la catégorie.`;
+  return `${nom} : aucun candidat (dispenses, listes d'épreuves des élèves ou spécialité ne correspondant à aucun élève).`;
 }
 
 /** Pic d'occupation simultanée d'une liste d'intervalles d'une même journée. */
