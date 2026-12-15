@@ -38,6 +38,7 @@ public sealed class Surveillances(Database database, Referentiel referentiel, Jo
             NbSurv = Entier(etab.AutresParametres, "nbSurv"),
             NbVolants = Entier(etab.AutresParametres, "nbVolants"),
             PauseMin = Entier(etab.AutresParametres, "minBreakBetweenSurv"),
+            ProrataHeures = DonneesSession.Objet(etab.AutresParametres)["balanceByTeachingHours"] is JsonValue p && p.TryGetValue<bool>(out var b) && b,
             Autres = liste.Where(s => s.Id != sessionActive).Select(s => Vue(s, eleves, epreuves)).ToList(),
             RangSession = liste.IndexOf(active),
         };
@@ -104,7 +105,7 @@ public sealed class Surveillances(Database database, Referentiel referentiel, Jo
     }
 
     /// <summary>Paramètres du moteur (config du site) : surveillants par salle, volants par créneau, pause minimale.</summary>
-    public void FixerParametres(int? nbSurv = null, int? nbVolants = null, int? pauseMin = null)
+    public void FixerParametres(int? nbSurv = null, int? nbVolants = null, int? pauseMin = null, bool? prorataHeures = null)
     {
         using var db = database.CreateContext();
         var e = db.Etablissements.First();
@@ -112,6 +113,7 @@ public sealed class Surveillances(Database database, Referentiel referentiel, Jo
         if (nbSurv is { } a) o["nbSurv"] = Math.Max(1, a);
         if (nbVolants is { } b) o["nbVolants"] = Math.Max(0, b);
         if (pauseMin is { } c) o["minBreakBetweenSurv"] = Math.Max(0, c);
+        if (prorataHeures is { } d) o["balanceByTeachingHours"] = d;
         e.AutresParametres = o.ToJsonString(WebProject.Camel);
         db.SaveChanges();
     }

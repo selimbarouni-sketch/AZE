@@ -7,8 +7,18 @@ using MigraDoc.DocumentObjectModel.Tables;
 
 namespace ExamenVH.Core.Rapports;
 
-/// <summary>Récapitulatif des heures (moteur de surveillance) : moyenne et écart-type des enseignants mobilisables.</summary>
-public sealed record RecapHeures(List<RapportEnseignant> Lignes, double Moyenne, double EcartType, int Mobilisables);
+/// <summary>Ligne du récapitulatif : heures d'enseignement, cible d'heures en salle, écart à la cible, et remarque
+/// (pour un enseignant sans surveillance : la raison).</summary>
+public sealed record LigneRecapHeures(RapportEnseignant R, string Discipline, bool Mobilisable, double? HeuresEnseignement, double Cible, double Ecart, string Remarque);
+
+/// <summary>Récapitulatif des heures (moteur de surveillance). L'équilibre porte sur les heures en salle seulement :
+/// les volants sont affichés à part et ne comptent ni dans la moyenne, ni dans l'écart-type. Avec l'option « au prorata
+/// des heures d'enseignement », la cible de chacun est proportionnelle à ses heures de cours.</summary>
+public sealed record RecapHeures(List<LigneRecapHeures> Lignes, double Moyenne, double EcartType, int Mobilisables, bool Prorata, string Periode)
+{
+    public int MinMinutes => Lignes.Where(l => l.Mobilisable).Select(l => l.R.Minutes).DefaultIfEmpty(0).Min();
+    public int MaxMinutes => Lignes.Where(l => l.Mobilisable).Select(l => l.R.Minutes).DefaultIfEmpty(0).Max();
+}
 
 /// <summary>
 /// Exports des surveillances, repris des écrans du site : Excel (affectations, service, postes vacants), tableau de service,
@@ -27,37 +37,75 @@ public static class RapportsSurveillance
     public static string DateLongue(string iso, bool annee = false) => Jour(iso) is { } d ? d.ToString(annee ? "dddd d MMMM yyyy" : "dddd d MMMM", FrC) : iso;
     public static string DateCourte(string iso) => Jour(iso) is { } d ? d.ToString("dd/MM/yyyy", FrC) : iso;
 
+    /// <summary>Période des épreuves de la session (« du samedi 12 au mardi 15 décembre 2026 ») : le récapitulatif
+    /// se rapporte aux jours d'examen, pas au jour où il est imprimé.</summary>
+    public static string Periode(VueSurveillance v)
+    {
+        var jours = v.Epreuves.Select(e => Jour(e.Date)).OfType<DateTime>().Distinct().Order().ToList();
+        if (jours.Count == 0) return "";
+        if (jours.Count == 1) return $"Épreuves du {jours[0].ToString("dddd d MMMM yyyy", FrC)}";
+        var (a, b) = (jours[0], jours[^1]);
+        var debut = a.Year != b.Year ? a.ToString("dddd d MMMM yyyy", FrC) : a.Month != b.Month ? a.ToString("dddd d MMMM", FrC) : a.ToString("dddd d", FrC);
+        return $"Épreuves du {debut} au {b.ToString("dddd d MMMM yyyy", FrC)} ({jours.Count} jours)";
+    }
+
     public static RecapHeures Recap(ContexteSurveillance c, RapportSurveillance r)
     {
-        var exclus = c.Enseignants.Where(t => t.ExcluAutoPlanning != true).Select(Surveillance.NomEnseignant).ToHashSet();
-        var eligibles = r.ParEnseignant.Where(x => exclus.Contains(x.Nom)).ToList();
-        var totaux = eligibles.Select(x => (double)(x.Minutes + x.MinutesVolant)).ToList();
-        var moy = totaux.Count > 0 ? totaux.Sum() / totaux.Count : 0;
-        var et = totaux.Count > 0 ? Math.Sqrt(totaux.Sum(x => (x - moy) * (x - moy)) / totaux.Count) : 0;
-        var lignes = r.ParEnseignant.OrderBy(x => x, Comparer<RapportEnseignant>.Create((a, b) =>
+        var parNom = c.Enseignants.GroupBy(Surveillance.NomEnseignant).ToDictionary(g => g.Key, g => g.First());
+        var mobilisables = r.ParEnseignant.Where(x => parNom.TryGetValue(x.Nom, out var t) && t.ExcluAutoPlanning != true).ToList();
+        var total = mobilisables.Sum(x => (double)x.Minutes);
+        var moy = mobilisables.Count > 0 ? total / mobilisables.Count : 0;
+        var f = Surveillance.Facteurs(c);
+        var prorata = f.Moyenne > 0;
+        // Cible : part des heures en salle proportionnelle à 1 / facteur (= heures d'enseignement / moyenne)
+        var parts = mobilisables.ToDictionary(x => x.Nom, x => 1 / f.De(Surveillance.Norm(x.Nom)));
+        var somme = parts.Values.Sum();
+        double Cible(RapportEnseignant x) => !prorata ? moy : somme > 0 && parts.TryGetValue(x.Nom, out var p) ? total * p / somme : 0;
+        var et = mobilisables.Count > 0 ? Math.Sqrt(mobilisables.Sum(x => Math.Pow(x.Minutes - Cible(x), 2)) / mobilisables.Count) : 0;
+        var besoins = Surveillance.Besoins(c);
+        var lignes = r.ParEnseignant.Select(x =>
         {
-            var d = (b.Minutes + b.MinutesVolant) - (a.Minutes + a.MinutesVolant);
-            return d != 0 ? d : Cmp(a.Nom, b.Nom);
+            parNom.TryGetValue(x.Nom, out var t);
+            var mob = t is not null && t.ExcluAutoPlanning != true;
+            var cible = mob ? Cible(x) : 0;
+            var remarque = t is null ? "Absent de la liste des enseignants"
+                : !mob ? "Exclu de la planification automatique"
+                : x.Nombre == 0 ? Surveillance.MotifSansSurveillance(c, t, besoins) : "";
+            return new LigneRecapHeures(x, t?.Matiere ?? "", mob, t is null ? null : Surveillance.HeuresEnseignement(t), cible, mob ? x.Minutes - cible : 0, remarque);
+        }).OrderBy(x => x, Comparer<LigneRecapHeures>.Create((a, b) =>
+        {
+            if (a.Mobilisable != b.Mobilisable) return a.Mobilisable ? -1 : 1;
+            var d = b.R.Minutes - a.R.Minutes;
+            return d != 0 ? d : Cmp(a.R.Nom, b.R.Nom);
         })).ToList();
-        return new RecapHeures(lignes, moy, et, eligibles.Count);
+        return new RecapHeures(lignes, moy, et, mobilisables.Count, prorata, Periode(c.Session));
     }
 
     public static string Ecart(double ecart) => $"{(ecart >= 0 ? "+" : "−")}{H(Math.Abs(ecart))}";
 
-    private static Enseignant? Prof(ContexteSurveillance c, string nom) => c.Enseignants.FirstOrDefault(t => Surveillance.NomEnseignant(t) == nom);
+    private static string Nb(double h) => h.ToString("0.#", FrC);
 
     public static void RecapPdf(string chemin, EntetePdf e, ContexteSurveillance c, RapportSurveillance r)
     {
         var rc = Recap(c, r);
-        Pdf.TableauSimple(chemin, e, "Récapitulatif des heures de surveillance",
-            ["Enseignant", "Discipline", "Surveillances", "Heures en salle", "Volants", "Total", "Écart à la moyenne"],
+        List<string> cols = ["Enseignant", "Discipline", "Surveillances", "Heures en salle"];
+        if (rc.Prorata) cols.AddRange(["H. d'enseignement", "Cible"]);
+        cols.AddRange([rc.Prorata ? "Écart à la cible" : "Écart à la moyenne", "Volants (hors équilibre)", "Remarque"]);
+        var sous = string.Join("\n", new[]
+        {
+            rc.Periode,
+            $"Équilibre sur les heures en salle (volants non comptés){(rc.Prorata ? ", au prorata des heures d'enseignement" : "")} – {rc.Mobilisables} enseignant(s) mobilisable(s)",
+            $"Moyenne {H(rc.Moyenne)} – écart-type {(rc.Prorata ? "à la cible " : "")}{H(rc.EcartType)} – min {H(rc.MinMinutes)} / max {H(rc.MaxMinutes)}",
+        }.Where(x => x.Length > 0));
+        Pdf.TableauSimple(chemin, e, "Récapitulatif des heures de surveillance", cols,
             [new SectionPdf("", rc.Lignes.Select(x =>
             {
-                var tot = x.Minutes + x.MinutesVolant;
-                return (IReadOnlyList<string>)[x.Nom, Prof(c, x.Nom)?.Matiere ?? "", x.Nombre.ToString(CultureInfo.InvariantCulture), H(x.Minutes),
-                    x.Volants > 0 ? $"{x.Volants} ({H(x.MinutesVolant)})" : "–", H(tot), Ecart(tot - rc.Moyenne)];
+                List<string> l = [x.R.Nom, x.Discipline, x.R.Nombre.ToString(CultureInfo.InvariantCulture), H(x.R.Minutes)];
+                if (rc.Prorata) l.AddRange([x.HeuresEnseignement is { } h ? $"{Nb(h)} h" : "–", x.Mobilisable ? H(x.Cible) : "–"]);
+                l.AddRange([x.Mobilisable ? Ecart(x.Ecart) : "–", x.R.Volants > 0 ? $"{x.R.Volants} ({H(x.R.MinutesVolant)})" : "–", x.Remarque]);
+                return (IReadOnlyList<string>)l;
             }).ToList())],
-            sousTitre: $"Moyenne {H(rc.Moyenne)} – écart-type {H(rc.EcartType)} – min {H(r.MinMinutes)} / max {H(r.MaxMinutes)}");
+            sousTitre: sous, paysage: true);
     }
 
     /// <summary>Affectations triées (rowsFor) : date, début, salle.</summary>
@@ -244,7 +292,8 @@ public static class RapportsSurveillance
         var s = Pdf.Section(doc, false, false, 10, 30, 14);
         Pdf.Logo(s, e, 100);
         Pdf.Titre(s, "SYNTHÈSE HORAIRE DES SURVEILLANCES", 20);
-        Pdf.Titre(s, $"{e.TypeExamen} - Session {e.Annee}", 12, false, apresMm: 6);
+        Pdf.Titre(s, $"{e.TypeExamen} - Session {e.Annee}", 12, false, apresMm: Periode(c.Session).Length > 0 ? 1 : 6);
+        if (Periode(c.Session) is { Length: > 0 } periode) Pdf.Titre(s, periode, 10, false, apresMm: 6);
         var stats = c.Enseignants.Select(t => (Nom: GrilleSurveillance.Nom(t), Total: GrilleSurveillance.Taches(c, t).Total)).OrderByDescending(x => x.Total).ToList();
         Pdf.Tableau(s, ["NOM ET PRÉNOM", "TEMPS TOTAL", "ÉTAT"],
             stats.Select(x => (IReadOnlyList<string>)[x.Nom.ToUpperInvariant(), H(x.Total), x.Total > 0 ? "Assigné" : "Non assigné"]).ToList(), Pdf.Nuit, null, 10, 4,

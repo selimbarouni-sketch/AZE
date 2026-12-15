@@ -132,11 +132,19 @@ salle de l'épreuve. La répartition automatique de la session ne tient plus com
    pas cliqué sur « Appliquer » : vérifiez d'abord la couverture, les postes impossibles (avec la raison) et le détail
    des modifications proposées.
 3. « Tout verrouiller » protège toutes les affectations actuelles des optimisations.
-4. Le récapitulatif des heures donne la moyenne, l'écart-type et l'écart de chacun ; « Charge par enseignant » permet de
+4. L'équilibre porte sur les heures **en salle** : les heures de volant ne comptent pas (elles sont affichées à part,
+   colonne « Volants (hors équilibre) »). Option « Au prorata des heures d'enseignement » (Paramètres, et case
+   « Équilibre » du Planning des salles) : saisissez les heures de cours par semaine dans Enseignants (colonne
+   « H. enseignement », ou colonne « Heures d'enseignement » à l'import Excel) ; un enseignant à 18 h reçoit deux fois
+   plus d'heures en salle qu'un enseignant à 9 h, une fiche sans heures compte pour la moyenne.
+5. Le récapitulatif des heures indique la période des épreuves, la moyenne et l'écart-type des heures en salle, la
+   cible de chacun (moyenne, ou part au prorata), l'écart à la cible, et une remarque pour chaque enseignant sans
+   surveillance (exclu de la planification automatique, indisponible, ou disponible : relancez « Équilibrer », car
+   « Auto-Planning » / « Générer » ne déplace jamais les affectations déjà faites). « Charge par enseignant » permet de
    fixer un maximum de surveillances ou d'exclure quelqu'un de la planification automatique.
-5. Indisponibilités : saisissez-les comme à l'import (« lundi matin ; mardi 14:00-17:00 ; 19/05/2026 14:00-17:00 ») ou
+6. Indisponibilités : saisissez-les comme à l'import (« lundi matin ; mardi 14:00-17:00 ; 19/05/2026 14:00-17:00 ») ou
    ajoutez-en une avec un motif (date précise ou jour de la semaine).
-6. Exports : Excel (affectations, service des enseignants, postes vacants), tableau de service (une page par
+7. Exports : Excel (affectations, service des enseignants, postes vacants), tableau de service (une page par
    enseignant), émargement des surveillants (par jour), récapitulatif des heures.
 
 Les règles toujours appliquées : jamais deux endroits à la fois (autres sessions et oraux compris), jamais pendant une

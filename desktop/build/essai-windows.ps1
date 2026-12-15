@@ -1,4 +1,4 @@
-# Essai réel sur Windows : installe EXAMENVH, vérifie les raccourcis, parcourt les écrans
+﻿# Essai réel sur Windows : installe EXAMENVH, vérifie les raccourcis, parcourt les écrans
 # (captures d'écran), modifie l'établissement, sauvegarde, puis ferme et contrôle les fichiers.
 param(
     [Parameter(Mandatory)] [string] $Installeur,
@@ -380,6 +380,14 @@ try {
     Contient $fenetre 'Proposition appliquée : * modification(s)*' | Out-Null
     Ok "Moteur de surveillance : proposition générée puis appliquée"
 } catch { Ko "Moteur de surveillance : $_" }
+
+try {
+    Cocher $fenetre "Équilibrer au prorata des heures d'enseignement"
+    Contient $fenetre 'Moyenne en salle' | Out-Null
+    Contient $fenetre 'Épreuves du *' | Out-Null
+    Capture $fenetre '28f2-recap-heures'
+    Ok "Récapitulatif des heures : équilibre en salle, période des épreuves, option au prorata"
+} catch { Ko "Récapitulatif des heures : $_" }
 
 try {
     $xl = Join-Path $Sortie 'surveillances-essai.xlsx'

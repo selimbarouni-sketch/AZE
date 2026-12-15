@@ -40,7 +40,7 @@ public class PariteSurveillanceTests
         var (c, sc) = Charger(i);
         var o = sc["options"]!;
         var mode = o["mode"]?.GetValue<string>() == "reequilibrer" ? ModeSurveillance.Reequilibrer : ModeSurveillance.Completer;
-        var r = Surveillance.Generer(c, mode, o["volantWeight"]?.GetValue<double>() ?? 1, o["passes"]?.GetValue<int>() ?? 40);
+        var r = Surveillance.Generer(c, mode, o["volantWeight"]?.GetValue<double>() ?? Surveillance.PoidsVolantParDefaut, o["passes"]?.GetValue<int>() ?? 40);
         var att = sc["attendu"]!;
         Assert.Equal(L(att["planning"]), r.Planning.Select(kv => $"{kv.Key}={kv.Value}").ToList());
         Assert.Equal(att["changements"]!.GetValue<int>(), r.Changements.Count);

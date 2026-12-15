@@ -245,7 +245,7 @@ public partial class EpreuvesViewModel : ListeViewModel
         var e = new Epreuve
         {
             Id = WebProject.NewExamId(), Nom = blanc ? "Examen blanc" : "Nouvelle épreuve",
-            Date = Lignes.LastOrDefault()?.Epreuve.Date is { Length: > 0 } d ? d : DateTime.Today.ToString("yyyy-MM-dd"),
+            Date = OngletsEpreuves.DateNouvelleEpreuve(Lignes.Select(l => l.Epreuve), _epreuves, _session?.DateDebut, DateTime.Today),
             Heure = "08:00", HeureTT = "08:00", DureeStd = 120, DureeTT = 160, Categorie = Onglet.Id, Classes = blanc ? [] : null,
         };
         Ajouter(e);

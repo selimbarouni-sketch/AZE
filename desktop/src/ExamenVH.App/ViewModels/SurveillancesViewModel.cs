@@ -9,7 +9,8 @@ namespace ExamenVH.App.ViewModels;
 
 public sealed record StatTuile(string Libelle, string Valeur, string Aide, string Ton);
 public sealed record LigneNonCouvert(string Date, string Epreuve, string Poste, string Raisons, string Tri);
-public sealed record LigneRecap(string Nom, string Discipline, string Total, string Ecart, bool EcartFort, double Part, int Minutes);
+public sealed record LigneRecap(string Nom, string Discipline, string Total, string Ecart, bool EcartFort, double Part, int Minutes,
+    string HeuresEnseignement, string Cible, string Volants, string Remarque);
 public sealed record LigneChangement(string Creneau, string Avant, string Apres, string Tri);
 public sealed record LigneIndispo(string Enseignant, string Plage, string Motif, string IdEnseignant, int Index, bool Hebdo);
 public sealed record JourChoix(string Libelle, int? Jour)
@@ -94,6 +95,10 @@ public partial class SurveillancesViewModel : PageViewModel
     partial void OnNbSurvChanged(int value) => Parametre(() => AppServices.Surveillances.FixerParametres(nbSurv: value));
     partial void OnNbVolantsChanged(int value) => Parametre(() => AppServices.Surveillances.FixerParametres(nbVolants: value));
     partial void OnPauseMinChanged(int value) => Parametre(() => AppServices.Surveillances.FixerParametres(pauseMin: value));
+    /// <summary>Option : équilibrer les heures en salle au prorata des heures d'enseignement (fiche enseignant).</summary>
+    [ObservableProperty] private bool _prorataHeures;
+    partial void OnProrataHeuresChanged(bool value) => Parametre(() => AppServices.Surveillances.FixerParametres(prorataHeures: value));
+    [ObservableProperty] private string _periode = "";
 
     [ObservableProperty] private ResultatSurveillance? _proposition;
     [ObservableProperty] private string _texteProposition = "";
@@ -159,6 +164,7 @@ public partial class SurveillancesViewModel : PageViewModel
             NbSurv = _ctx.NbSurv is >= 1 ? _ctx.NbSurv.Value : 2;
             NbVolants = _ctx.NbVolants ?? 2;
             PauseMin = _ctx.PauseMin ?? 0;
+            ProrataHeures = _ctx.ProrataHeures;
             _besoins = Surveillance.Besoins(_ctx);
             _courant = Surveillance.Rapport(_ctx, _ctx.Session.Planning, _besoins);
             EnseignantsTries.Clear();
@@ -183,7 +189,7 @@ public partial class SurveillancesViewModel : PageViewModel
             $"{r.Couverts}/{r.Besoins} postes (volants compris)", r.Couverture >= 1 ? "bon" : "attention"));
         Stats.Add(new("Postes impossibles", r.NonCouverts.Count.ToString(), "", r.NonCouverts.Count > 0 ? "mauvais" : "bon"));
         Stats.Add(new("Enseignants non affectés", r.SansSurveillance.Count.ToString(), "", ""));
-        Stats.Add(new("Charge min / max", $"{Pdf.Heures(r.MinMinutes)} / {Pdf.Heures(r.MaxMinutes)}", "volants compris, hors exclus", ""));
+        Stats.Add(new("Heures en salle min / max", $"{Pdf.Heures(r.MinMinutes)} / {Pdf.Heures(r.MaxMinutes)}", "hors volants, hors exclus", ""));
         Stats.Add(new("Total heures", Pdf.Heures(r.ParEnseignant.Sum(t => t.Minutes + t.MinutesVolant)), "", ""));
         Stats.Add(new("Verrouillées", _ctx.Session.Verrous.Count.ToString(), "", ""));
 
@@ -220,18 +226,21 @@ public partial class SurveillancesViewModel : PageViewModel
         var r = Proposition?.Rapport ?? _courant;
         var rc = RapportsSurveillance.Recap(_ctx, r);
         StatsRecap.Clear();
-        StatsRecap.Add(new("Moyenne", Pdf.Heures(rc.Moyenne), $"{rc.Mobilisables} enseignant(s) mobilisables", ""));
-        StatsRecap.Add(new("Écart-type", Pdf.Heures(rc.EcartType), "plus il est faible, plus la charge est équilibrée", rc.EcartType <= 60 ? "bon" : rc.EcartType <= 120 ? "attention" : "mauvais"));
-        StatsRecap.Add(new("Minimum", Pdf.Heures(r.MinMinutes), "", ""));
-        StatsRecap.Add(new("Maximum", Pdf.Heures(r.MaxMinutes), "", ""));
+        Periode = rc.Periode;
+        StatsRecap.Add(new("Moyenne en salle", Pdf.Heures(rc.Moyenne), $"{rc.Mobilisables} enseignant(s) mobilisables, volants non comptés", ""));
+        StatsRecap.Add(new(rc.Prorata ? "Écart-type à la cible" : "Écart-type", Pdf.Heures(rc.EcartType),
+            rc.Prorata ? "cible au prorata des heures d'enseignement" : "plus il est faible, plus la charge est équilibrée", rc.EcartType <= 60 ? "bon" : rc.EcartType <= 120 ? "attention" : "mauvais"));
+        StatsRecap.Add(new("Minimum", Pdf.Heures(rc.MinMinutes), "heures en salle", ""));
+        StatsRecap.Add(new("Maximum", Pdf.Heures(rc.MaxMinutes), "heures en salle", ""));
         Recap.Clear();
-        var max = Math.Max(1, r.MaxMinutes);
-        foreach (var x in rc.Lignes.Where(x => Contient(x.Nom, RechercheRecap)))
+        var max = Math.Max(1, rc.Lignes.Select(l => l.R.Minutes).DefaultIfEmpty(0).Max());
+        foreach (var x in rc.Lignes.Where(x => Contient(x.R.Nom, RechercheRecap)))
         {
-            var tot = x.Minutes + x.MinutesVolant;
-            var d = tot - rc.Moyenne;
-            Recap.Add(new(x.Nom, _ctx.Enseignants.FirstOrDefault(t => Surveillance.NomEnseignant(t) == x.Nom)?.Matiere ?? "–", Pdf.Heures(tot),
-                RapportsSurveillance.Ecart(d), Math.Abs(d) > 90, Math.Min(1, tot / (double)max) * 160, tot));
+            var m = x.R.Minutes;
+            Recap.Add(new(x.R.Nom, x.Discipline is { Length: > 0 } dsc ? dsc : "–", Pdf.Heures(m),
+                x.Mobilisable ? RapportsSurveillance.Ecart(x.Ecart) : "–", x.Mobilisable && Math.Abs(x.Ecart) > 90, Math.Min(1, m / (double)max) * 160, m,
+                x.HeuresEnseignement is { } h ? $"{h:0.#} h" : "–", x.Mobilisable ? Pdf.Heures(x.Cible) : "–",
+                x.R.Volants > 0 ? $"{x.R.Volants} ({Pdf.Heures(x.R.MinutesVolant)})" : "–", x.Remarque));
         }
     }
 

@@ -112,6 +112,9 @@ public partial class GrillesViewModel : PageViewModel
 
     partial void OnNbSurvChanged(int value) => Parametre(() => AppServices.Surveillances.FixerParametres(nbSurv: value));
     partial void OnNbVolantsChanged(int value) => Parametre(() => AppServices.Surveillances.FixerParametres(nbVolants: value));
+    /// <summary>Option du moteur : équilibrer les heures en salle au prorata des heures d'enseignement.</summary>
+    [ObservableProperty] private bool _prorataHeures;
+    partial void OnProrataHeuresChanged(bool value) => Parametre(() => AppServices.Surveillances.FixerParametres(prorataHeures: value));
     partial void OnCategorieChanged(ChoixFiltre? value) { if (!_chargement) Construire(); }
     partial void OnTousLesJoursChanged(bool value) { OnPropertyChanged(nameof(UnSeulJour)); if (!_chargement) Construire(); }
     partial void OnDateChanged(ChoixFiltre? value) { if (!_chargement) Construire(); }
@@ -139,6 +142,7 @@ public partial class GrillesViewModel : PageViewModel
             _ctx = AppServices.Surveillances.Charger();
             NbSurv = _ctx.NbSurv is >= 1 ? _ctx.NbSurv.Value : 2;
             NbVolants = _ctx.NbVolants ?? 2;
+            ProrataHeures = _ctx.ProrataHeures;
             var avant = Date?.Valeur;
             Dates.Clear();
             foreach (var d in GrilleSurveillance.Dates(_ctx)) Dates.Add(new ChoixFiltre(RapportsSurveillance.DateLongue(d), d));
@@ -322,7 +326,7 @@ public partial class GrillesViewModel : PageViewModel
             $"Modifications proposées : {res.Changements.Count}",
             $"Couverture : {Math.Round(r.Couverture * 100, MidpointRounding.AwayFromZero)} % ({r.Couverts}/{r.Besoins} postes)",
             $"Postes impossibles à couvrir : {r.NonCouverts.Count}",
-            $"Charge par enseignant : {(Math.Round(r.MinMinutes / 60.0 * 10, MidpointRounding.AwayFromZero) / 10).ToString(fr)} h à {(Math.Round(r.MaxMinutes / 60.0 * 10, MidpointRounding.AwayFromZero) / 10).ToString(fr)} h",
+            $"Heures en salle par enseignant (volants non comptés{(_ctx.ProrataHeures ? ", équilibre au prorata des heures d'enseignement" : "")}) : {(Math.Round(r.MinMinutes / 60.0 * 10, MidpointRounding.AwayFromZero) / 10).ToString(fr)} h à {(Math.Round(r.MaxMinutes / 60.0 * 10, MidpointRounding.AwayFromZero) / 10).ToString(fr)} h",
             "",
             "Le détail (conflits, enseignants non affectés) est dans l'écran « Moteur de surveillance ».",
             res.Changements.Count > 0 ? "Appliquer ces modifications ?" : "");

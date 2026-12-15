@@ -95,6 +95,11 @@ const salles = (k: number, f: (i: number) => any = () => ({})) => Array.from({ l
   run('juin compléter', db, { mode: 'completer' });
   run('juin rééquilibrer', JSON.parse(JSON.stringify(db)), { mode: 'reequilibrer' });
   run('juin poids volant 0,5', JSON.parse(JSON.stringify(db)), { mode: 'reequilibrer', volantWeight: 0.5, passes: 3 });
+  // Équilibre au prorata des heures d'enseignement (une fiche sur cinq sans heures : elle compte pour la moyenne)
+  const pro = JSON.parse(JSON.stringify(db));
+  pro.config.balanceByTeachingHours = true;
+  pro.teachers.forEach((t: any, i: number) => { if (i % 5 !== 4) t.teachingHours = [18, 9, 15, 20, 12.5][i % 5]; });
+  run('juin prorata heures', pro, { mode: 'reequilibrer' });
 }
 // 2. Pénurie : peu d'enseignants, autre session déjà planifiée au même moment
 {

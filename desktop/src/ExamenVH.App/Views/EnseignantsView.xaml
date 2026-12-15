@@ -50,6 +50,7 @@
                 <DataGridTextColumn Header="Indisponibilités de surveillance" Binding="{Binding Indisponibilites, ValidatesOnExceptions=True}" Width="260" />
                 <DataGridTextColumn Header="Disponibilités (plages)" Binding="{Binding Disponibilites, ValidatesOnExceptions=True}" Width="200" />
                 <DataGridTextColumn Header="Max surv." Binding="{Binding MaxSurveillances, ValidatesOnExceptions=True}" Width="70" />
+                <DataGridTextColumn Header="H. enseignement" Binding="{Binding HeuresEnseignement, ValidatesOnExceptions=True}" Width="105" />
                 <DataGridCheckBoxColumn Header="Hors auto-planning" Binding="{Binding ExcluAutoPlanning, UpdateSourceTrigger=PropertyChanged}" Width="110" />
                 <DataGridTextColumn Header="Classes" Binding="{Binding Classes}" Width="120" />
                 <DataGridTextColumn Header="Fonctions" Binding="{Binding Fonctions}" Width="110" />

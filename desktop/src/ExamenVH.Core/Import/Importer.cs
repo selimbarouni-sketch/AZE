@@ -90,6 +90,7 @@ public static partial class Importer
             new("id", "Identifiant (facultatif)", ["identifiant", "id", "matricule"]),
             new("classes", "Classes enseignées (facultatif)", ["classes", "classes enseignees", "groupes"], Aide: "Séparées par « ; »"),
             new("maxSurveillances", "Maximum de surveillances (facultatif)", ["max surveillances", "maximum surveillances", "nb max", "maximum"]),
+            new("teachingHours", "Heures d'enseignement / semaine (facultatif)", ["heures d enseignement", "heures enseignement", "heures de cours", "obligation de service"]),
             new("email", "E-mail (facultatif)", ["email", "e mail", "courriel", "mail"]),
         ],
         [TypeImport.Stage] =
@@ -232,6 +233,12 @@ public static partial class Importer
                     errors.Add($"Maximum de surveillances invalide : « {ms} »");
                 else rec["maxSurveillances"] = (int)n;
             }
+            if (rec.GetValueOrDefault("teachingHours") is string th)
+            {
+                if (!double.TryParse(th.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var n) || n < 0 || n > 60)
+                    errors.Add($"Heures d'enseignement invalides : « {th} »");
+                else rec["teachingHours"] = n;
+            }
             if (rec.GetValueOrDefault("indisponibilites") is string ind)
             {
                 var r = Plages.Parse(ind);
@@ -275,7 +282,7 @@ public static partial class Importer
     public static Existant VueEnseignant(Enseignant t) => new(t.Id, t.Nom, t.Prenom, "", null, k => k switch
     {
         "civ" => t.Civ, "nom" => t.Nom, "prenom" => t.Prenom, "matiere" => t.Matiere, "id" => t.Id, "classes" => t.Classes,
-        "maxSurveillances" => t.MaxSurveillances, "email" => t.Email, "unavailabilitySlots" => t.Indisponibilites,
+        "maxSurveillances" => t.MaxSurveillances, "teachingHours" => t.HeuresEnseignement, "email" => t.Email, "unavailabilitySlots" => t.Indisponibilites,
         "weeklyUnavailability" => t.IndisponibilitesHebdo, _ => null,
     });
 
@@ -463,6 +470,7 @@ public static partial class Importer
                     case "matiere": t.Matiere = (string)v!; break;
                     case "classes": t.Classes = (List<string>?)v; break;
                     case "maxSurveillances": t.MaxSurveillances = (int?)v; break;
+                    case "teachingHours": t.HeuresEnseignement = (double?)v; break;
                     case "email": t.Email = (string?)v; break;
                     case "unavailabilitySlots": t.Indisponibilites = (List<PlageDatee>?)v; break;
                     case "weeklyUnavailability": t.IndisponibilitesHebdo = (List<PlageHebdo>?)v; break;

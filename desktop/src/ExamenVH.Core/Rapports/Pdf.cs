@@ -177,7 +177,7 @@ public static class Pdf
         var d = r.Cells[i + 1].AddParagraph();
         d.Format.Alignment = ParagraphAlignment.Right;
         d.AddFormattedText(titre, new Font { Bold = true, Size = 13 });
-        if (!string.IsNullOrEmpty(sousTitre)) { d.AddLineBreak(); d.AddFormattedText(sousTitre, new Font { Size = 9 }); }
+        if (!string.IsNullOrEmpty(sousTitre)) foreach (var ligne in sousTitre.Split('\n')) { d.AddLineBreak(); d.AddFormattedText(ligne, new Font { Size = 9 }); }
     }
 
     /// <summary>Pied du site : « Généré le … – document de travail / officiel publié » et « Page i / n ».</summary>

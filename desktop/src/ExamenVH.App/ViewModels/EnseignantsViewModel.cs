@@ -19,6 +19,20 @@ public partial class LigneEnseignant(Enseignant t, Action change) : ObservableOb
     public string? Email { get => Enseignant.Email; set { Enseignant.Email = string.IsNullOrWhiteSpace(value) ? null : value.Trim(); change(); } }
     public string? Fonctions { get => Enseignant.Fonctions; set { Enseignant.Fonctions = string.IsNullOrWhiteSpace(value) ? null : value.Trim(); change(); } }
 
+    /// <summary>Heures d'enseignement hebdomadaires (option d'équilibre des surveillances au prorata).</summary>
+    public string HeuresEnseignement
+    {
+        get => Enseignant.HeuresEnseignement is { } h ? h.ToString("0.##", System.Globalization.CultureInfo.CurrentCulture) : "";
+        set
+        {
+            var v = (value ?? "").Trim().Replace(',', '.');
+            if (v.Length == 0) Enseignant.HeuresEnseignement = null;
+            else if (double.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var h) && h >= 0 && h <= 60) Enseignant.HeuresEnseignement = h;
+            else throw new FormatException("Heures d'enseignement : un nombre entre 0 et 60 (vide = non renseigné).");
+            change();
+        }
+    }
+
     public string MaxSurveillances
     {
         get => Enseignant.MaxSurveillances?.ToString() ?? "";

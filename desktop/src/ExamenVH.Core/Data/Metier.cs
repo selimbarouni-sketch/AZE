@@ -123,6 +123,21 @@ public class Enseignant : IJournalise, IAvecExtra
     public List<PlageHebdo>? Edt { get; set; }
     public string? Extra { get; set; }
 
+    /// <summary>Heures d'enseignement hebdomadaires (clé « teachingHours » du site), rangées dans Extra pour rester
+    /// identiques au fichier du site sans changer la base.</summary>
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public double? HeuresEnseignement
+    {
+        get => string.IsNullOrEmpty(Extra) || System.Text.Json.Nodes.JsonNode.Parse(Extra) is not System.Text.Json.Nodes.JsonObject o
+               || o["teachingHours"] is not System.Text.Json.Nodes.JsonValue v || !v.TryGetValue<double>(out var h) ? null : h;
+        set
+        {
+            var o = string.IsNullOrEmpty(Extra) ? new System.Text.Json.Nodes.JsonObject() : System.Text.Json.Nodes.JsonNode.Parse(Extra) as System.Text.Json.Nodes.JsonObject ?? new();
+            if (value is { } h && h > 0) o["teachingHours"] = h; else o.Remove("teachingHours");
+            Extra = o.Count == 0 ? null : o.ToJsonString();
+        }
+    }
+
     public string LibelleJournal => $"Enseignant {Civ} {Nom} {Prenom}";
 }
 

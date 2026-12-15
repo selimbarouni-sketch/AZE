@@ -80,6 +80,8 @@ public sealed class ContexteSurveillance
     public int? NbSurv { get; init; }
     public int? NbVolants { get; init; }
     public int? PauseMin { get; init; }
+    /// <summary>config.balanceByTeachingHours du site : équilibrer les heures en salle au prorata des heures d'enseignement.</summary>
+    public bool ProrataHeures { get; init; }
     public List<VueSurveillance> Autres { get; init; } = [];
     /// <summary>Rang de la session active parmi toutes les sessions (ordre des datasets du site).</summary>
     public int RangSession { get; init; }
@@ -88,6 +90,11 @@ public sealed class ContexteSurveillance
 }
 
 public sealed record RapportEnseignant(string Nom, int Nombre, int Minutes, int Volants, int MinutesVolant);
+/// <summary>Coefficient d'équilibrage d'un enseignant : (moyenne des heures d'enseignement) / (ses heures), 1 sans l'option.</summary>
+public sealed record FacteursCharge(Dictionary<string, double> ParNom, double Moyenne)
+{
+    public double De(string nomNormalise) => ParNom.GetValueOrDefault(nomNormalise, 1);
+}
 public sealed record NonCouvert(Poste Poste, Dictionary<string, int> Raisons);
 public sealed record RapportSurveillance(List<RapportEnseignant> ParEnseignant, List<string> SansSurveillance, List<NonCouvert> NonCouverts,
     int Besoins, int Couverts, double Couverture, int MinMinutes, int MaxMinutes);
@@ -423,8 +430,29 @@ public static class Surveillance
         }
     }
 
-    public static ResultatSurveillance Generer(ContexteSurveillance c, ModeSurveillance mode = ModeSurveillance.Completer, double poidsVolant = 1, int passes = 40)
+    /// <summary>Poids d'une minute de volant dans l'équilibre : les volants ne comptent pas, ils ne servent qu'à départager
+    /// deux enseignants à égalité (pour ne pas les donner tous au même).</summary>
+    public const double PoidsVolantParDefaut = 0.01;
+
+    /// <summary>Heures d'enseignement hebdomadaires lues dans la fiche (clé « teachingHours » du site), ou null.</summary>
+    public static double? HeuresEnseignement(Enseignant t) => t.HeuresEnseignement is > 0 ? t.HeuresEnseignement : null;
+
+    /// <summary>Facteurs de l'option « au prorata des heures d'enseignement » : un enseignant qui fait deux fois plus d'heures
+    /// de cours reçoit deux fois plus d'heures de surveillance. Une fiche sans heures compte pour la moyenne.</summary>
+    public static FacteursCharge Facteurs(ContexteSurveillance c)
     {
+        var parNom = new Dictionary<string, double>();
+        var heures = c.Enseignants.Where(t => t.ExcluAutoPlanning != true).Select(HeuresEnseignement).OfType<double>().ToList();
+        if (!c.ProrataHeures || heures.Count == 0) return new(parNom, 0);
+        var moy = heures.Average();
+        foreach (var t in c.Enseignants) parNom[Norm(NomEnseignant(t))] = moy / (HeuresEnseignement(t) ?? moy);
+        return new(parNom, moy);
+    }
+
+    public static ResultatSurveillance Generer(ContexteSurveillance c, ModeSurveillance mode = ModeSurveillance.Completer, double poidsVolant = PoidsVolantParDefaut, int passes = 40)
+    {
+        var facteurs = Facteurs(c);
+        double F(string k) => facteurs.De(k);
         var v = c.Session;
         var needs = Besoins(c);
         var parCle = new Dictionary<string, Poste>();
@@ -477,7 +505,7 @@ public static class Surveillance
         double Cout(Enseignant t, Poste n)
         {
             var k = Norm(NomEnseignant(t));
-            var cst = etat.Charge.GetValueOrDefault(k);
+            var cst = etat.Charge.GetValueOrDefault(k) * F(k);
             foreach (var s in (etat.ParEnseignant.GetValueOrDefault(k) ?? []).Where(s => s.Date == n.Date && Math.Max(s.Debut - n.Fin, n.Debut - s.Fin) <= 15))
                 cst += s.Salle is not null && s.Salle == n.Salle ? 10 : 40;
             if (t.NoHSE == true) cst += 60;
@@ -513,17 +541,18 @@ public static class Surveillance
             if (best is not null) { planning[n.Cle] = NomEnseignant(best); etat.Ajouter(planning[n.Cle], n); }
         }
 
-        // 3. Amélioration locale (Σ charge² décroissante), sans jamais enfreindre une règle obligatoire
+        // 3. Amélioration locale (Σ facteur × charge² décroissante), sans jamais enfreindre une règle obligatoire
         bool Mobile(string key) => !v.Verrous.GetValueOrDefault(key) && parCle.TryGetValue(key, out var p) && !p.Manuel
                                    && (mode == ModeSurveillance.Reequilibrer || string.IsNullOrEmpty(v.Planning.GetValueOrDefault(key)));
         double ChargeDe(string k) => etat.Charge.GetValueOrDefault(k);
+        double Relative(string k) => ChargeDe(k) * F(k);
         var eligibles = profs.Where(t => t.ExcluAutoPlanning != true).ToList();
         for (var pass = 0; pass < passes; pass++)
         {
             var ameliore = false;
             var keys = planning.Keys.Where(Mobile).OrderBy(k => k, Comparer<string>.Create((a, b) =>
             {
-                var x = ChargeDe(Norm(planning[b])).CompareTo(ChargeDe(Norm(planning[a])));
+                var x = Relative(Norm(planning[b])).CompareTo(Relative(Norm(planning[a])));
                 return x != 0 ? x : Cmp(a, b);
             })).ToList();
             foreach (var key in keys)
@@ -539,7 +568,8 @@ public static class Surveillance
                 {
                     var k = Norm(NomEnseignant(t));
                     if (k == fk) continue;
-                    var d = 2 * w * (ChargeDe(k) - lf + w);
+                    // variation de Σ f·charge² : f_t((lt + w)² − lt²) + f_d((ld − w)² − ld²)
+                    var d = F(k) * (2 * w * ChargeDe(k) + w * w) + F(fk) * (w * w - 2 * w * lf);
                     if (d >= bestDelta) continue;
                     if (Ineligible(t, n) is not null) continue;
                     best = t; bestDelta = d;
@@ -555,14 +585,14 @@ public static class Surveillance
                 if (!assigned.TryGetValue(t, out var l)) assigned[t] = l = [];
                 l.Add(k);
             }
-            var ordre = assigned.Keys.OrderByDescending(ChargeDe).ToList();
-            var tous = eligibles.Select(t => Norm(NomEnseignant(t))).OrderBy(ChargeDe).ToList();
+            var ordre = assigned.Keys.OrderByDescending(Relative).ToList();
+            var tous = eligibles.Select(t => Norm(NomEnseignant(t))).OrderBy(Relative).ToList();
             foreach (var a in ordre)
             {
                 var echange = false;
                 foreach (var b in tous)
                 {
-                    var gap = ChargeDe(a) - ChargeDe(b);
+                    var gap = Relative(a) - Relative(b);
                     if (b == a || gap <= 0) break;
                     if (!parNom.TryGetValue(a, out var ta) || !parNom.TryGetValue(b, out var tb)) continue;
                     var ka = (assigned.GetValueOrDefault(a) ?? []).Where(k => planning.TryGetValue(k, out var x) && !string.IsNullOrEmpty(x) && Norm(x) == a).ToList();
@@ -574,7 +604,9 @@ public static class Surveillance
                         {
                             var nq = parCle[q];
                             var d = Poids(np) - Poids(nq);
-                            if (d <= 0 || d >= gap) continue;
+                            if (d <= 0) continue;
+                            var la = ChargeDe(a); var lb = ChargeDe(b);
+                            if (F(a) * (d * d - 2 * d * la) + F(b) * (d * d + 2 * d * lb) >= 0) continue;
                             etat.Retirer(a, np); etat.Retirer(b, nq);
                             var okB = Ineligible(tb, np) is null;
                             if (okB) etat.Ajouter(b, np);
@@ -638,10 +670,35 @@ public static class Surveillance
         }
         var liste = per.Values.Select(r => new RapportEnseignant(r.Nom, r.N, r.M, r.V, r.VM)).OrderBy(r => r.Nom, Comparer<string>.Create(Cmp)).ToList();
         var covered = needs.Count(n => planning.TryGetValue(n.Cle, out var x) && !string.IsNullOrEmpty(x));
-        var actifs = liste.Where(r => c.Enseignants.Any(t => Norm(NomEnseignant(t)) == Norm(r.Nom) && t.ExcluAutoPlanning != true)).Select(r => r.Minutes + r.MinutesVolant).ToList();
+        var actifs = liste.Where(r => c.Enseignants.Any(t => Norm(NomEnseignant(t)) == Norm(r.Nom) && t.ExcluAutoPlanning != true)).Select(r => r.Minutes).ToList();
         return new RapportSurveillance(liste, liste.Where(r => r.Nombre + r.Volants == 0).Select(r => r.Nom).ToList(),
             nonCouverts ?? needs.Where(n => !planning.TryGetValue(n.Cle, out var x) || string.IsNullOrEmpty(x)).Select(n => new NonCouvert(n, [])).ToList(),
             needs.Count, covered, needs.Count > 0 ? (double)covered / needs.Count : 1, actifs.Count > 0 ? actifs.Min() : 0, actifs.Count > 0 ? actifs.Max() : 0);
+    }
+
+    /// <summary>Pourquoi un enseignant n'a aucune surveillance : la règle qui l'écarte de tous les postes, ou, s'il pouvait en
+    /// prendre, le rappel que « Compléter » ne déplace jamais les affectations déjà faites.</summary>
+    public static string MotifSansSurveillance(ContexteSurveillance c, Enseignant t, List<Poste>? needs = null)
+    {
+        if (t.ExcluAutoPlanning == true) return "Exclu de la planification automatique";
+        if (t.MaxSurveillances == 0) return "Maximum fixé à 0 surveillance";
+        needs ??= Besoins(c);
+        var auto = needs.Where(n => !n.Manuel).ToList();
+        if (auto.Count == 0) return "Aucun poste en planification automatique";
+        var externe = OccupationsExternes(c).GetValueOrDefault(Norm(NomEnseignant(t))) ?? [];
+        var places = Inscriptions.IndexSalles(c.Session.Distribution, c.Session.ParEpreuve);
+        var raisons = new Dictionary<string, int>();
+        var possibles = 0;
+        foreach (var n in auto)
+        {
+            var r = RegleDisponibilite(t, n.Date, n.Debut, n.Fin)
+                    ?? externe.Where(b => Chevauche(b.Date, b.Debut, b.Fin, n.Date, n.Debut, n.Fin)).Select(b => $"Déjà occupé : {b.Libelle}").FirstOrDefault()
+                    ?? ConflitDiscipline(t, DisciplinesPoste(c.Session, n, places));
+            if (r is null) possibles++;
+            else raisons[r] = raisons.GetValueOrDefault(r) + 1;
+        }
+        if (possibles > 0) return $"Disponible pour {possibles} poste(s) : lancez « Équilibrer » (« Compléter » ne déplace pas les affectations existantes)";
+        return string.Join(" · ", raisons.OrderByDescending(kv => kv.Value).Take(2).Select(kv => kv.Key));
     }
 
     /// <summary>Surveillances d'un enseignant (teacherDuties), triées par date et heure.</summary>

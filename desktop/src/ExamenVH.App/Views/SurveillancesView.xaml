@@ -57,6 +57,12 @@
                         <TextBlock Text="Pause minimale entre deux surveillances (min)" Style="{StaticResource Etiquette}" />
                         <TextBox Text="{Binding PauseMin, UpdateSourceTrigger=LostFocus}" Width="80" HorizontalAlignment="Left" AutomationProperties.Name="Pause minimale" />
                     </StackPanel>
+                    <StackPanel Margin="0,0,24,8" MaxWidth="300">
+                        <TextBlock Text="Équilibre" Style="{StaticResource Etiquette}" />
+                        <CheckBox Content="Au prorata des heures d'enseignement" IsChecked="{Binding ProrataHeures}" AutomationProperties.Name="Équilibrer au prorata des heures d'enseignement" />
+                        <TextBlock TextWrapping="Wrap" FontSize="10" Foreground="{StaticResource TexteDiscret}"
+                                   Text="L'équilibre porte sur les heures en salle ; les volants ne sont pas comptés. Avec l'option, la cible de chacun suit ses heures de cours (écran Enseignants, colonne « H. enseignement »)." />
+                    </StackPanel>
                     <StackPanel Margin="0,0,0,8" MaxWidth="420">
                         <TextBlock Text="Règles toujours appliquées" Style="{StaticResource Etiquette}" />
                         <TextBlock TextWrapping="Wrap" FontSize="11"
@@ -120,6 +126,7 @@
                     <Button Content="Récapitulatif (PDF)" Style="{StaticResource Bouton}" Command="{Binding RecapPdfCommand}" DockPanel.Dock="Right" />
                     <TextBlock Text="Récapitulatif des heures par professeur" Style="{StaticResource TitreCarte}" />
                 </DockPanel>
+                <TextBlock Text="{Binding Periode}" Foreground="{StaticResource TexteDiscret}" Margin="0,0,0,4" />
                 <ItemsControl ItemsSource="{Binding StatsRecap}" ItemTemplate="{StaticResource Tuile}">
                     <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                 </ItemsControl>
@@ -130,8 +137,10 @@
                     <DataGrid.Columns>
                         <DataGridTextColumn Header="Enseignant" Binding="{Binding Nom}" Width="200" FontWeight="SemiBold" />
                         <DataGridTextColumn Header="Discipline" Binding="{Binding Discipline}" Width="160" />
-                        <DataGridTextColumn Header="Total" Binding="{Binding Total}" Width="80" SortMemberPath="Minutes" FontWeight="Bold" />
-                        <DataGridTemplateColumn Header="Écart à la moyenne" Width="130">
+                        <DataGridTextColumn Header="Heures en salle" Binding="{Binding Total}" Width="100" SortMemberPath="Minutes" FontWeight="Bold" />
+                        <DataGridTextColumn Header="H. enseignement" Binding="{Binding HeuresEnseignement}" Width="105" />
+                        <DataGridTextColumn Header="Cible" Binding="{Binding Cible}" Width="70" />
+                        <DataGridTemplateColumn Header="Écart" Width="90">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <TextBlock Text="{Binding Ecart}">
@@ -145,7 +154,7 @@
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
-                        <DataGridTemplateColumn Header="Répartition" Width="*">
+                        <DataGridTemplateColumn Header="Répartition" Width="175">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <Grid Width="160" Height="8" HorizontalAlignment="Left">
@@ -155,6 +164,8 @@
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
+                        <DataGridTextColumn Header="Volants (hors équilibre)" Binding="{Binding Volants}" Width="140" />
+                        <DataGridTextColumn Header="Remarque" Binding="{Binding Remarque}" Width="320" />
                     </DataGrid.Columns>
                 </DataGrid>
             </StackPanel>

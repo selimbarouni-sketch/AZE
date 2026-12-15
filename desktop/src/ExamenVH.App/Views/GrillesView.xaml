@@ -55,6 +55,12 @@
                         <TextBlock Text="Professeurs volants / séance" Style="{StaticResource Etiquette}" />
                         <ComboBox ItemsSource="{Binding ChoixVolants}" SelectedItem="{Binding NbVolants}" Width="70" AutomationProperties.Name="Volants par séance" />
                     </StackPanel>
+                    <StackPanel Margin="0,0,18,6" IsEnabled="{Binding Modifiable}">
+                        <TextBlock Text="Équilibre" Style="{StaticResource Etiquette}" />
+                        <CheckBox Content="Au prorata des heures d'enseignement" IsChecked="{Binding ProrataHeures}" Margin="0,4,0,0"
+                                  AutomationProperties.Name="Équilibrer au prorata des heures d'enseignement"
+                                  ToolTip="Sans l'option, chacun reçoit autant d'heures en salle. Avec, la part de chacun suit ses heures de cours (écran Enseignants)." />
+                    </StackPanel>
                     <StackPanel Margin="0,0,18,6">
                         <TextBlock Text="Filtrer les professeurs" Style="{StaticResource Etiquette}" />
                         <TextBox Text="{Binding Recherche, UpdateSourceTrigger=PropertyChanged, Delay=300}" Width="200" AutomationProperties.Name="Filtrer les professeurs" />
@@ -62,7 +68,7 @@
                 </WrapPanel>
                 <Border Background="#FFF6E5" BorderBrush="#F2D49B" BorderThickness="1" CornerRadius="6" Padding="10,6" Margin="0,6,0,0">
                     <TextBlock TextWrapping="Wrap" FontSize="11" Foreground="#8A4B00"
-                               Text="Utilisez l'auto-planning pour une répartition équitable basée sur la discipline et le volontariat HSE. Une case rouge signale un conflit (survolez-la pour le motif) ; le cadenas protège une affectation des optimisations." />
+                               Text="« Auto-Planning » complète les postes vides sans toucher aux affectations faites ; « Équilibrer » redistribue tout ce qui n'est pas verrouillé. L'équilibre porte sur les heures en salle (les volants ne sont pas comptés). Une case rouge signale un conflit (survolez-la pour le motif) ; le cadenas protège une affectation des optimisations." />
                 </Border>
                 <TextBlock Text="{Binding Resume}" Margin="0,8,0,0" Foreground="{StaticResource TexteDiscret}" />
             </StackPanel>

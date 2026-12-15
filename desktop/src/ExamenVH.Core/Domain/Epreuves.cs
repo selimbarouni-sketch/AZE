@@ -8,6 +8,18 @@ public static partial class OngletsEpreuves
 {
     public sealed record Onglet(string Id, string Libelle);
 
+    /// <summary>Date proposée pour une nouvelle épreuve : un jour d'examen de la session, jamais la date du jour quand la
+    /// session en a un. Dans l'ordre : dernière épreuve de l'onglet, dernière épreuve de la session, début de la session.</summary>
+    public static string DateNouvelleEpreuve(IEnumerable<Epreuve> onglet, IEnumerable<Epreuve> session, string? debutSession, DateTime aujourdhui)
+    {
+        static bool Valide(string? d) => d is { Length: 10 } && DateTime.TryParseExact(d, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out _);
+        var dansOnglet = onglet.Select(e => e.Date).Where(Valide).ToList();
+        if (dansOnglet.Count > 0) return dansOnglet[^1]!;
+        var toutes = session.Select(e => e.Date).Where(Valide).Order(StringComparer.Ordinal).ToList();
+        if (toutes.Count > 0) return toutes[^1]!;
+        return Valide(debutSession) ? debutSession! : aujourdhui.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+    }
+
     public static readonly Onglet[] Tous =
     [
         new("BAC", "Terminale – bac"), new("DNB", "3e – DNB"), new("EAF", "Première – EAF"),
