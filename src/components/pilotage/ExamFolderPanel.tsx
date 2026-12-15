@@ -23,7 +23,9 @@ export function ExamFolderBanner() {
       </div>
     );
   }
-  if (s.status === 'none' && !dismissed) {
+  // Téléphone ou tablette : pas de dossier C:\examen (les fichiers sont téléchargés)
+  const touch = typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches;
+  if (s.status === 'none' && !dismissed && !touch) {
     return (
       <div className="mb-4 p-3 rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-900 text-sm flex flex-wrap items-center gap-3 no-print">
         <FolderOpen size={18} />

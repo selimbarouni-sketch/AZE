@@ -35,6 +35,7 @@ import { ImportWizard } from './components/pilotage/ImportWizard';
 import { SurveillanceEngine } from './components/pilotage/SurveillanceEngine';
 import { OralEngine } from './components/pilotage/OralEngine';
 import { Incidents } from './components/pilotage/Incidents';
+import { Today } from './components/pilotage/Today';
 import { ExamsByLevel } from './components/pilotage/ExamsByLevel';
 import { OralsHub } from './components/pilotage/OralsHub';
 import { Guide } from './components/pilotage/Guide';
@@ -145,7 +146,8 @@ export default function App() {
   // Synchronisation en ligne (application Windows, site, téléphone) quand un compte en ligne est utilisé
   const sync = useCloudSync(auth, user, db, setDb);
 
-  const [activeSection, setActiveSectionRaw] = useState('dashboard');
+  // Sur téléphone, l'application s'ouvre sur la journée d'examen
+  const [activeSection, setActiveSectionRaw] = useState(() => (typeof window !== 'undefined' && window.matchMedia?.('(max-width: 640px)').matches ? 'aujourdhui' : 'dashboard'));
   const [menuOpen, setMenuOpen] = useState(false);
   const setActiveSection = (id: string) => { setActiveSectionRaw(id); setMenuOpen(false); };
   const [lastUnsavedTime, setLastUnsavedTime] = useState<number | null>(null);
@@ -273,6 +275,7 @@ export default function App() {
   const renderContent = () => {
     switch (activeSection) {
       case 'dashboard': return <Dashboard db={db} updateDb={updateDb} go={setActiveSection} />;
+      case 'aujourdhui': return <Today db={db} updateDb={updateDb} go={setActiveSection} />;
       case 'sessions': return <Sessions db={db} updateDb={updateDb} />;
       case 'publication': return <PublicationControl db={db} updateDb={updateDb} go={setActiveSection} />;
       case 'historique': return <History db={db} updateDb={updateDb} />;

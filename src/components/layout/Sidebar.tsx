@@ -25,7 +25,8 @@ import {
   BookOpen,
   UserCog,
   LogOut,
-  Palette
+  Palette,
+  CalendarDays
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { STATUS_LABELS } from '../../domain/store';
@@ -149,6 +150,7 @@ export function Sidebar({ activeSection, setActiveSection, examType, year, logo,
       {simple ? (
       <nav className="flex-1 px-4 py-2 space-y-0.5 pb-6" aria-label="Navigation principale">
         <MenuItem id="dashboard" label="Tableau de bord" icon={LayoutDashboard} />
+        <MenuItem id="aujourdhui" label="Aujourd'hui" icon={CalendarDays} />
         <Section label="Les étapes" />
         <MenuItem id="sessions" label="1. Session" icon={Layers} />
         {isAdmin && (
@@ -180,6 +182,7 @@ export function Sidebar({ activeSection, setActiveSection, examType, year, logo,
         {/* Une entrée par fonction, rangées dans l'ordre du travail. */}
         <Section label="Pilotage" />
         <MenuItem id="dashboard" label="Tableau de bord" icon={LayoutDashboard} />
+        <MenuItem id="aujourdhui" label="Aujourd'hui" icon={CalendarDays} />
         <MenuItem id="sessions" label="Sessions d'examen" icon={Layers} />
         <MenuItem id="publication" label="Contrôle & publication" icon={ClipboardCheck} />
         <MenuItem id="historique" label="Versions & journal" icon={HistoryIcon} />
