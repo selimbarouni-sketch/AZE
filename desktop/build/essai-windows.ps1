@@ -382,7 +382,9 @@ try {
 } catch { Ko "Moteur de surveillance : $_" }
 
 try {
-    Cocher $fenetre "Équilibrer au prorata des heures d'enseignement"
+    $cb = Trouver $fenetre "Équilibrer au prorata des heures d'enseignement" 20 ([System.Windows.Automation.ControlType]::CheckBox)
+    $cb.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
+    Start-Sleep -Milliseconds 500
     Contient $fenetre 'Moyenne en salle' | Out-Null
     Contient $fenetre 'Épreuves du *' | Out-Null
     Capture $fenetre '28f2-recap-heures'
