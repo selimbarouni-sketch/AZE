@@ -56,6 +56,22 @@ Les données sont enregistrées automatiquement dans le navigateur de l'ordinate
 - **Logo** : il garde ses proportions dans toutes les convocations et documents (ajusté dans une boîte maximale, jamais étiré).
 - **PV de présence** (Documents du secrétariat) : une page par salle et par épreuve, en-tête de l'établissement, signatures des candidats et des surveillants, visa de la direction.
 
+## Une salle différente selon l'épreuve
+
+Par défaut, chaque élève garde la même salle pendant toute la session (**Répartir : Toute la session**). Pour qu'une épreuve se passe ailleurs (par exemple la philosophie en salle polyvalente le jour 1, puis 001 le jour 2 et 002 le jour 3) :
+
+1. Dans « Répartition dans les salles », choisissez l'épreuve dans **Répartir :**.
+2. Cochez les salles de l'épreuve (elles se remplissent dans l'ordre de la liste).
+3. Option **Terminale : regrouper les élèves selon la spécialité qu'ils passent** (épreuves de spécialité) : une spécialité par salle, la plus nombreuse d'abord. S'il n'y a pas assez de salles, les spécialités sont mêlées et un avertissement le signale. Les élèves à aménagements restent regroupés ensemble.
+4. **Répartir cette épreuve** : un bilan est présenté avant d'appliquer. Capacité, niveaux et aménagements sont respectés, en tenant compte des autres épreuves au même moment (y compris des autres sessions).
+5. Vous pouvez ensuite glisser des élèves d'une salle à l'autre pour cette épreuve seulement.
+6. **Garder ces salles pour toute la session** : les salles de l'épreuve deviennent la salle habituelle de ses candidats pour toutes les épreuves (les autres élèves ne changent pas de salle).
+7. **Revenir à la salle habituelle** supprime la répartition propre de l'épreuve.
+
+Les convocations, surveillances, planning des salles, plans de salle, listes d'émargement, étiquettes, PV et contrôles avant publication utilisent la salle de l'épreuve. L'application Windows lit et enregistre la même répartition (clé `distributionParEpreuve` du fichier projet).
+
+Les élèves de classes hors 3e, Première et Terminale (Seconde, 4e… pour les examens blancs) s'importent dans **Import › Autres classes** et apparaissent dans l'onglet **Autres classes** de la répartition. Si une épreuve n'a aucun candidat, la répartition automatique explique pourquoi (examen blanc sans classe cochée, classes qui ne correspondent à aucun élève, date ou heure manquante).
+
 ## DNB, bac et EAF pendant la même période
 
 Le plus simple : une seule session « mixte » qui contient les trois examens. Si vous gardez des sessions séparées, l'application vérifie quand même les salles et les enseignants d'une session à l'autre.
