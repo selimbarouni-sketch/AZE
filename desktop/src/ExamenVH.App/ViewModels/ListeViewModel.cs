@@ -24,9 +24,10 @@ public abstract partial class ListeViewModel : PageViewModel
 
     public bool Modifiable => !Verrouille && !SessionLectureSeule;
     [ObservableProperty] private bool _sessionLectureSeule;
-    public string LibelleVerrou => Verrouille ? "Liste figée (cliquer pour modifier)" : "Mode édition (cliquer pour figer)";
+    public string LibelleVerrou => Verrouille ? "Liste figée" : "Mode édition";
+    public string AideVerrou => Verrouille ? "Cliquer pour modifier la liste" : "Cliquer pour figer la liste";
 
-    partial void OnVerrouilleChanged(bool value) { OnPropertyChanged(nameof(Modifiable)); OnPropertyChanged(nameof(LibelleVerrou)); }
+    partial void OnVerrouilleChanged(bool value) { OnPropertyChanged(nameof(Modifiable)); OnPropertyChanged(nameof(LibelleVerrou)); OnPropertyChanged(nameof(AideVerrou)); }
     partial void OnSessionLectureSeuleChanged(bool value) => OnPropertyChanged(nameof(Modifiable));
     partial void OnRechercheChanged(string value) => Filtrer();
 

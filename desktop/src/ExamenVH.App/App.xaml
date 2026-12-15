@@ -48,15 +48,78 @@
                 <Setter Property="Foreground" Value="{DynamicResource TexteDiscret}" />
                 <Setter Property="Margin" Value="0,10,0,4" />
             </Style>
-            <Style x:Key="BoutonPrincipal" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <!-- Boutons au style du site : coins arrondis, texte en gras, couleur du thème -->
+            <Style x:Key="BoutonBase" TargetType="Button">
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Padding" Value="18,8" />
+                <Setter Property="Margin" Value="0,0,8,0" />
+                <Setter Property="MinHeight" Value="36" />
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="HorizontalContentAlignment" Value="Center" />
+                <Setter Property="VerticalContentAlignment" Value="Center" />
+                <Setter Property="SnapsToDevicePixels" Value="True" />
+                <Setter Property="RenderTransformOrigin" Value="0.5,0.5" />
+                <Setter Property="RenderTransform"><Setter.Value><ScaleTransform /></Setter.Value></Setter>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Grid>
+                                <Border x:Name="Fond" CornerRadius="10" Background="{TemplateBinding Background}"
+                                        BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" />
+                                <Border x:Name="Survol" CornerRadius="10" Background="#000000" Opacity="0" />
+                                <Border x:Name="Focus" CornerRadius="12" Margin="-3" BorderThickness="2" BorderBrush="{DynamicResource Marine}" Opacity="0" />
+                                <ContentPresenter Margin="{TemplateBinding Padding}" RecognizesAccessKey="True"
+                                                  HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                  VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                            </Grid>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Survol" Property="Opacity" Value="0.08" /></Trigger>
+                                <Trigger Property="IsPressed" Value="True">
+                                    <Setter TargetName="Survol" Property="Opacity" Value="0.16" />
+                                    <Setter Property="RenderTransform"><Setter.Value><ScaleTransform ScaleX="0.97" ScaleY="0.97" /></Setter.Value></Setter>
+                                </Trigger>
+                                <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Focus" Property="Opacity" Value="0.6" /></Trigger>
+                                <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45" /></Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <!-- Action principale : fond de la couleur du thème, texte blanc -->
+            <Style x:Key="BoutonPrincipal" TargetType="Button" BasedOn="{StaticResource BoutonBase}">
                 <Setter Property="Background" Value="{DynamicResource Marine}" />
                 <Setter Property="Foreground" Value="{DynamicResource SurAccent}" />
-                <Setter Property="Padding" Value="16,7" />
-                <Setter Property="Margin" Value="0,0,8,0" />
             </Style>
-            <Style x:Key="Bouton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-                <Setter Property="Padding" Value="16,7" />
-                <Setter Property="Margin" Value="0,0,8,0" />
+            <!-- Action secondaire : fond clair, bordure fine -->
+            <Style x:Key="Bouton" TargetType="Button" BasedOn="{StaticResource BoutonBase}">
+                <Setter Property="Background" Value="{DynamicResource FondFenetre}" />
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource Acier}" />
+                <Setter Property="BorderThickness" Value="1" />
+            </Style>
+            <!-- Verrou (« Mode édition » / « … figée ») : cadenas, rouge quand c'est figé, comme sur le site.
+                 Tag = état verrouillé. -->
+            <Style x:Key="BoutonVerrou" TargetType="Button" BasedOn="{StaticResource BoutonPrincipal}">
+                <Setter Property="ContentTemplate">
+                    <Setter.Value>
+                        <DataTemplate>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock x:Name="Cadenas" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE785;" FontSize="15"
+                                           VerticalAlignment="Center" Margin="0,0,8,0" />
+                                <TextBlock Text="{Binding}" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=Button}}" Value="True">
+                                    <Setter TargetName="Cadenas" Property="Text" Value="&#xE72E;" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </Setter.Value>
+                </Setter>
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="True"><Setter Property="Background" Value="#F43F5E" /><Setter Property="Foreground" Value="White" /></DataTrigger>
+                </Style.Triggers>
             </Style>
         </ResourceDictionary>
     </Application.Resources>

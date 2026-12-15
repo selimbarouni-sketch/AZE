@@ -12,7 +12,7 @@
             <TextBlock Text="Équipe commune à toutes les sessions. Indisponibilités : « lundi matin ; mardi 14:00-17:00 ; 18/05/2026 08:00-12:00 ». Disponibilités (facultatif) : plages datées, libre par défaut." Style="{StaticResource SousTitre}" />
             <c:BandeauMessage />
             <WrapPanel Margin="0,0,0,8">
-                <Button Content="{Binding LibelleVerrou}" Command="{Binding BasculerVerrouCommand}" Style="{StaticResource Bouton}" AutomationProperties.Name="Verrou de la liste" />
+                <Button Content="{Binding LibelleVerrou}" Command="{Binding BasculerVerrouCommand}" Style="{StaticResource BoutonVerrou}" Tag="{Binding Verrouille}" ToolTip="{Binding AideVerrou}" AutomationProperties.Name="Verrou de la liste" />
                 <Button Content="Ajouter un enseignant" Command="{Binding AjouterCommand}" Style="{StaticResource Bouton}" IsEnabled="{Binding Modifiable}" />
                 <Button Content="Supprimer l'enseignant" Command="{Binding SupprimerCommand}" Style="{StaticResource Bouton}" IsEnabled="{Binding Modifiable}" />
                 <Button Content="Import Excel rapide…" Command="{Binding ImportRapideCommand}" Style="{StaticResource Bouton}" IsEnabled="{Binding Modifiable}" />

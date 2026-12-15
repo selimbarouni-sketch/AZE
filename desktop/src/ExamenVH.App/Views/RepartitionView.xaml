@@ -81,7 +81,7 @@
             <StackPanel>
                 <DockPanel Margin="0,0,0,8">
                     <TextBlock Text="Répartition interactive" Style="{StaticResource TitreCarte}" />
-                    <Button Content="{Binding LibelleVerrou}" Command="{Binding BasculerVerrouCommand}" Style="{StaticResource Bouton}" HorizontalAlignment="Right" AutomationProperties.Name="Verrou de la répartition" />
+                    <Button Content="{Binding LibelleVerrou}" Command="{Binding BasculerVerrouCommand}" Style="{StaticResource BoutonVerrou}" Tag="{Binding Verrouille}" ToolTip="{Binding AideVerrou}" HorizontalAlignment="Right" AutomationProperties.Name="Verrou de la répartition" />
                 </DockPanel>
                 <WrapPanel Margin="0,0,0,8">
                     <TextBlock Text="Répartir :" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,8,0" />

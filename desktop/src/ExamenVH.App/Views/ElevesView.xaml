@@ -12,7 +12,7 @@
             <TextBlock Text="Élèves de la session active. Modifiez directement dans le tableau, puis « Enregistrer » : chaque changement est inscrit au journal." Style="{StaticResource SousTitre}" />
             <c:BandeauMessage />
             <WrapPanel Margin="0,0,0,8">
-                <Button Content="{Binding LibelleVerrou}" Command="{Binding BasculerVerrouCommand}" Style="{StaticResource Bouton}" AutomationProperties.Name="Verrou de la liste" />
+                <Button Content="{Binding LibelleVerrou}" Command="{Binding BasculerVerrouCommand}" Style="{StaticResource BoutonVerrou}" Tag="{Binding Verrouille}" ToolTip="{Binding AideVerrou}" AutomationProperties.Name="Verrou de la liste" />
                 <Button Content="Ajouter un élève" Command="{Binding AjouterCommand}" Style="{StaticResource Bouton}" IsEnabled="{Binding Modifiable}" />
                 <Button Content="Supprimer l'élève" Command="{Binding SupprimerCommand}" Style="{StaticResource Bouton}" IsEnabled="{Binding Modifiable}" />
                 <Button Content="Import Excel rapide…" Command="{Binding ImportRapideCommand}" Style="{StaticResource Bouton}" IsEnabled="{Binding Modifiable}" />

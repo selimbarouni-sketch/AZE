@@ -101,8 +101,9 @@ public partial class RepartitionViewModel : PageViewModel
     [ObservableProperty] private bool _verrouille;
     [ObservableProperty] private bool _sessionLectureSeule;
     public bool Modifiable => !Verrouille && !SessionLectureSeule;
-    public string LibelleVerrou => Verrouille ? "Répartition figée (cliquer pour modifier)" : "Mode édition (cliquer pour figer)";
-    partial void OnVerrouilleChanged(bool value) { OnPropertyChanged(nameof(Modifiable)); OnPropertyChanged(nameof(LibelleVerrou)); }
+    public string LibelleVerrou => Verrouille ? "Répartition figée" : "Mode édition";
+    public string AideVerrou => Verrouille ? "Cliquer pour modifier la répartition" : "Cliquer pour figer la répartition";
+    partial void OnVerrouilleChanged(bool value) { OnPropertyChanged(nameof(Modifiable)); OnPropertyChanged(nameof(LibelleVerrou)); OnPropertyChanged(nameof(AideVerrou)); }
     partial void OnSessionLectureSeuleChanged(bool value) => OnPropertyChanged(nameof(Modifiable));
 
     [ObservableProperty] private int _seuil = Repartition.SeuilParDefaut;

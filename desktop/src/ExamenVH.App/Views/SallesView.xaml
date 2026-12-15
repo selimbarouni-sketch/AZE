@@ -34,7 +34,7 @@
                 </StackPanel>
             </Border>
             <WrapPanel Margin="0,0,0,8">
-                <Button Content="{Binding LibelleVerrou}" Command="{Binding BasculerVerrouCommand}" Style="{StaticResource Bouton}" AutomationProperties.Name="Verrou de la liste" />
+                <Button Content="{Binding LibelleVerrou}" Command="{Binding BasculerVerrouCommand}" Style="{StaticResource BoutonVerrou}" Tag="{Binding Verrouille}" ToolTip="{Binding AideVerrou}" AutomationProperties.Name="Verrou de la liste" />
                 <Button Content="Supprimer la salle" Command="{Binding SupprimerCommand}" Style="{StaticResource Bouton}" IsEnabled="{Binding Modifiable}" />
                 <Button Content="Réinitialiser (vider)" Command="{Binding ViderCommand}" Style="{StaticResource Bouton}" IsEnabled="{Binding Modifiable}" />
                 <TextBlock Text="Afficher" VerticalAlignment="Center" Margin="16,0,8,0" />
