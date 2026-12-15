@@ -1,0 +1,70 @@
+<UserControl x:Class="ExamenVH.App.Views.ImportView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:ExamenVH.App.Controls"
+             xmlns:local="clr-namespace:ExamenVH.App">
+    <UserControl.Resources>
+        <local:NullToVisibilityConverter x:Key="Vis" />
+    </UserControl.Resources>
+    <StackPanel MaxWidth="1200" HorizontalAlignment="Stretch">
+        <TextBlock Text="Import des élèves et des professeurs" Style="{StaticResource TitrePage}" />
+        <TextBlock Text="Un import par niveau (3e, Première, Terminale, et autres classes pour les examens blancs) : les niveaux ne sont jamais mélangés. CSV ou Excel, avec aperçu, correspondance des colonnes et contrôle des doublons avant toute modification. Les salles se créent à la main (écran Salles)." Style="{StaticResource SousTitre}" />
+        <c:BandeauMessage />
+        <Border Style="{StaticResource Carte}">
+            <StackPanel>
+                <TextBlock Text="1. Que voulez-vous importer ?" Style="{StaticResource TitreCarte}" />
+                <ComboBox ItemsSource="{Binding Cibles}" SelectedItem="{Binding Cible}" DisplayMemberPath="Libelle" Width="320" HorizontalAlignment="Left" AutomationProperties.Name="Type d'import" />
+                <TextBlock Text="{Binding Aide}" TextWrapping="Wrap" Margin="0,8,0,0" />
+                <TextBlock Text="{Binding Existants}" Foreground="{StaticResource TexteDiscret}" Margin="0,4,0,8" />
+                <StackPanel Orientation="Horizontal">
+                    <Button Content="Choisir le fichier…" Command="{Binding ChoisirCommand}" Style="{StaticResource BoutonPrincipal}" />
+                    <Button Content="Modèle Excel" Command="{Binding ModeleCommand}" Style="{StaticResource Bouton}" />
+                    <TextBlock Text="{Binding Fichier}" VerticalAlignment="Center" Foreground="{StaticResource TexteDiscret}" AutomationProperties.Name="Fichier choisi" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+        <Border Style="{StaticResource Carte}" Visibility="{Binding Fichier, Converter={StaticResource Vis}}">
+            <StackPanel>
+                <TextBlock Text="2. Ligne d'en-tête et correspondance des colonnes" Style="{StaticResource TitreCarte}" />
+                <ComboBox ItemsSource="{Binding LignesEntete}" SelectedIndex="{Binding LigneEntete}" AutomationProperties.Name="Ligne d'en-tête" />
+                <ItemsControl ItemsSource="{Binding Correspondances}" Margin="0,10,0,0">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Width="270" Margin="0,0,16,8">
+                                <TextBlock Text="{Binding Libelle}" Style="{StaticResource Etiquette}" ToolTip="{Binding Aide}" />
+                                <ComboBox ItemsSource="{Binding Colonnes}" SelectedIndex="{Binding Index}" AutomationProperties.Name="{Binding Libelle}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="{Binding Manquants}" Foreground="{StaticResource Alerte}" TextWrapping="Wrap" Visibility="{Binding Manquants, Converter={StaticResource Vis}}" />
+            </StackPanel>
+        </Border>
+        <Border Style="{StaticResource Carte}" Visibility="{Binding Fichier, Converter={StaticResource Vis}}">
+            <StackPanel>
+                <TextBlock Text="3. Aperçu et contrôle" Style="{StaticResource TitreCarte}" />
+                <TextBlock Text="{Binding Compteurs}" FontWeight="SemiBold" Margin="0,0,0,8" />
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                    <TextBlock Text="Afficher" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <ComboBox ItemsSource="{Binding FiltresStatut}" SelectedItem="{Binding FiltreStatut}" Width="170" AutomationProperties.Name="Filtre statut" />
+                    <CheckBox Content="Mettre à jour les fiches existantes (champs non vides du fichier)" IsChecked="{Binding MajExistants}" Margin="20,0,0,0" VerticalAlignment="Center" />
+                </StackPanel>
+                <DataGrid ItemsSource="{Binding Apercu}" AutoGenerateColumns="False" IsReadOnly="True" Height="320" HeadersVisibility="Column" AutomationProperties.Name="Aperçu de l'import">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Ligne" Binding="{Binding Ligne}" Width="55" />
+                        <DataGridTextColumn Header="Statut" Binding="{Binding LibelleStatut}" Width="95" />
+                        <DataGridTextColumn Header="Nom" Binding="{Binding Nom}" Width="140" />
+                        <DataGridTextColumn Header="Prénom" Binding="{Binding Prenom}" Width="120" />
+                        <DataGridTextColumn Header="Classe" Binding="{Binding Classe}" Width="70" />
+                        <DataGridTextColumn Header="Détail (changements ou erreurs)" Binding="{Binding Detail}" Width="*" />
+                    </DataGrid.Columns>
+                </DataGrid>
+                <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                    <Button Content="Importer" Command="{Binding Importer_Command}" IsEnabled="{Binding Pret}" Style="{StaticResource BoutonPrincipal}" AutomationProperties.Name="Importer" />
+                    <Button Content="Rapport Excel" Command="{Binding RapportCommand}" Style="{StaticResource Bouton}" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

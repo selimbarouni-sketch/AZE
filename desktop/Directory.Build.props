@@ -1,0 +1,13 @@
+<Project>
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Permet de compiler l'application WPF depuis Linux (l'exécution reste sous Windows). -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Version>0.1.0</Version>
+    <Company>LFI Victor Hugo – Djerba</Company>
+    <Product>EXAMENVH</Product>
+    <Copyright>LFI Victor Hugo – Djerba</Copyright>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,61 @@
+<UserControl x:Class="ExamenVH.App.Views.EnseignantsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:ExamenVH.App.Controls"
+             xmlns:local="clr-namespace:ExamenVH.App">
+    <UserControl.Resources>
+        <local:NullToVisibilityConverter x:Key="Vis" />
+    </UserControl.Resources>
+    <DockPanel>
+        <StackPanel DockPanel.Dock="Top">
+            <TextBlock Text="Enseignants" Style="{StaticResource TitrePage}" />
+            <TextBlock Text="Équipe commune à toutes les sessions. Indisponibilités : « lundi matin ; mardi 14:00-17:00 ; 18/05/2026 08:00-12:00 ». Disponibilités (facultatif) : plages datées, libre par défaut." Style="{StaticResource SousTitre}" />
+            <c:BandeauMessage />
+            <WrapPanel Margin="0,0,0,8">
+                <Button Content="{Binding LibelleVerrou}" Command="{Binding BasculerVerrouCommand}" Style="{StaticResource BoutonVerrou}" Tag="{Binding Verrouille}" ToolTip="{Binding AideVerrou}" AutomationProperties.Name="Verrou de la liste" />
+                <Button Content="Ajouter un enseignant" Command="{Binding AjouterCommand}" Style="{StaticResource Bouton}" IsEnabled="{Binding Modifiable}" />
+                <Button Content="Supprimer l'enseignant" Command="{Binding SupprimerCommand}" Style="{StaticResource Bouton}" IsEnabled="{Binding Modifiable}" />
+                <Button Content="Import Excel rapide…" Command="{Binding ImportRapideCommand}" Style="{StaticResource Bouton}" IsEnabled="{Binding Modifiable}" />
+                <Button Content="Import de données (assistant)" Command="{Binding OuvrirImportCommand}" Style="{StaticResource Bouton}" />
+                <Button Content="Vider l'équipe" Command="{Binding ViderCommand}" Style="{StaticResource Bouton}" IsEnabled="{Binding Modifiable}" />
+            </WrapPanel>
+            <WrapPanel Margin="0,0,0,8">
+                <TextBlock Text="Rechercher" VerticalAlignment="Center" Margin="0,0,8,0" />
+                <TextBox Text="{Binding Recherche, UpdateSourceTrigger=PropertyChanged}" Width="240" AutomationProperties.Name="Rechercher" />
+            </WrapPanel>
+        </StackPanel>
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
+            <Button Content="Enregistrer" Command="{Binding EnregistrerCommand}" Style="{StaticResource BoutonPrincipal}" />
+            <Button Content="Annuler les modifications" Command="{Binding AnnulerCommand}" Style="{StaticResource Bouton}" />
+            <TextBlock Text="Modifications non enregistrées" VerticalAlignment="Center" Foreground="{StaticResource Alerte}" Margin="0,0,16,0"
+                       Visibility="{Binding Modifie, Converter={StaticResource Vis}}" />
+            <TextBlock Text="{Binding Resume}" VerticalAlignment="Center" Foreground="{StaticResource TexteDiscret}" />
+        </StackPanel>
+        <DataGrid x:Name="Grille" ItemsSource="{Binding Lignes}" SelectedItem="{Binding Selection}" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                  IsReadOnly="{Binding Modifiable, Converter={x:Static local:InverseBool.Instance}}" AutomationProperties.Name="Liste des enseignants"
+                  HeadersVisibility="Column" GridLinesVisibility="Horizontal" SelectionMode="Single">
+            <DataGrid.Columns>
+                <DataGridComboBoxColumn Header="Civilité" SelectedItemBinding="{Binding Civ}" Width="75">
+                    <DataGridComboBoxColumn.ElementStyle>
+                        <Style TargetType="ComboBox"><Setter Property="ItemsSource" Value="{Binding DataContext.Civilites, RelativeSource={RelativeSource AncestorType=DataGrid}}" /></Style>
+                    </DataGridComboBoxColumn.ElementStyle>
+                    <DataGridComboBoxColumn.EditingElementStyle>
+                        <Style TargetType="ComboBox"><Setter Property="ItemsSource" Value="{Binding DataContext.Civilites, RelativeSource={RelativeSource AncestorType=DataGrid}}" /></Style>
+                    </DataGridComboBoxColumn.EditingElementStyle>
+                </DataGridComboBoxColumn>
+                <DataGridTextColumn Header="Nom" Binding="{Binding Nom}" Width="140" />
+                <DataGridTextColumn Header="Prénom" Binding="{Binding Prenom}" Width="120" />
+                <DataGridTextColumn Header="Discipline" Binding="{Binding Matiere}" Width="130" />
+                <DataGridCheckBoxColumn Header="Refus HSE" Binding="{Binding RefusHse, UpdateSourceTrigger=PropertyChanged}" Width="75" />
+                <DataGridTextColumn Header="Indisponibilités de surveillance" Binding="{Binding Indisponibilites, ValidatesOnExceptions=True}" Width="260" />
+                <DataGridTextColumn Header="Disponibilités (plages)" Binding="{Binding Disponibilites, ValidatesOnExceptions=True}" Width="200" />
+                <DataGridTextColumn Header="Max surv." Binding="{Binding MaxSurveillances, ValidatesOnExceptions=True}" Width="70" />
+                <DataGridTextColumn Header="H. enseignement" Binding="{Binding HeuresEnseignement, ValidatesOnExceptions=True}" Width="105" />
+                <DataGridCheckBoxColumn Header="Hors auto-planning" Binding="{Binding ExcluAutoPlanning, UpdateSourceTrigger=PropertyChanged}" Width="110" />
+                <DataGridTextColumn Header="Classes" Binding="{Binding Classes}" Width="120" />
+                <DataGridTextColumn Header="Fonctions" Binding="{Binding Fonctions}" Width="110" />
+                <DataGridTextColumn Header="E-mail" Binding="{Binding Email}" Width="*" />
+            </DataGrid.Columns>
+        </DataGrid>
+    </DockPanel>
+</UserControl>

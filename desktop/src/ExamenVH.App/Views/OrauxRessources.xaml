@@ -1,0 +1,148 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:vm="clr-namespace:ExamenVH.App.ViewModels"
+                    xmlns:local="clr-namespace:ExamenVH.App">
+    <local:NullToVisibilityConverter x:Key="Vis" />
+    <local:NullToVisibilityConverter x:Key="VisInverse" Inverse="True" />
+    <local:InverseBool x:Key="InverseBool" />
+
+    <Style x:Key="Note" TargetType="TextBlock">
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Foreground" Value="{StaticResource TexteDiscret}" />
+        <Setter Property="Margin" Value="0,0,0,8" />
+    </Style>
+    <Style x:Key="TexteAlerte" TargetType="TextBlock">
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="Foreground" Value="{StaticResource Alerte}" />
+    </Style>
+    <Style x:Key="Avertissement" TargetType="TextBlock">
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="Foreground" Value="#8A5A00" />
+        <Setter Property="Margin" Value="0,2,0,0" />
+    </Style>
+    <Style x:Key="Petit" TargetType="Button" BasedOn="{StaticResource Bouton}">
+        <Setter Property="Padding" Value="10,3" />
+        <Setter Property="MinHeight" Value="28" />
+        <Setter Property="Margin" Value="4,0,0,0" />
+    </Style>
+    <Style x:Key="Badge" TargetType="Border">
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Padding" Value="8,2" />
+        <Setter Property="Margin" Value="0,0,6,4" />
+        <Setter Property="Background" Value="#EAF1FB" />
+    </Style>
+
+    <DataTemplate x:Key="Tuile">
+        <Border BorderThickness="1" CornerRadius="6" Padding="10,6" Margin="0,0,10,8" MinWidth="160">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="BorderBrush" Value="{StaticResource Acier}" />
+                    <Setter Property="Background" Value="White" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Ton}" Value="bon"><Setter Property="BorderBrush" Value="{StaticResource Succes}" /><Setter Property="Background" Value="#EAF7EF" /></DataTrigger>
+                        <DataTrigger Binding="{Binding Ton}" Value="attention"><Setter Property="BorderBrush" Value="#D98E04" /><Setter Property="Background" Value="#FFF6E5" /></DataTrigger>
+                        <DataTrigger Binding="{Binding Ton}" Value="mauvais"><Setter Property="BorderBrush" Value="{StaticResource Alerte}" /><Setter Property="Background" Value="#FDECEC" /></DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <StackPanel AutomationProperties.Name="{Binding Libelle}">
+                <TextBlock Text="{Binding Libelle}" FontSize="11" Foreground="{StaticResource TexteDiscret}" />
+                <TextBlock Text="{Binding Valeur}" FontSize="18" FontWeight="Bold" />
+                <TextBlock Text="{Binding Aide}" FontSize="10" Foreground="{StaticResource TexteDiscret}" TextWrapping="Wrap" MaxWidth="200"
+                           Visibility="{Binding Aide, Converter={StaticResource Vis}}" />
+            </StackPanel>
+        </Border>
+    </DataTemplate>
+
+    <ItemsPanelTemplate x:Key="Ligne"><WrapPanel /></ItemsPanelTemplate>
+
+    <DataTemplate x:Key="Puce">
+        <BulletDecorator Margin="4,1">
+            <BulletDecorator.Bullet><TextBlock Text="•" Margin="0,0,6,0" /></BulletDecorator.Bullet>
+            <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+        </BulletDecorator>
+    </DataTemplate>
+
+    <!-- Éditeur de dates -->
+    <DataTemplate DataType="{x:Type vm:EditeurDates}">
+        <StackPanel>
+            <ItemsControl ItemsSource="{Binding Dates}" ItemsPanel="{StaticResource Ligne}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Style="{StaticResource Badge}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="{Binding Libelle}" VerticalAlignment="Center" />
+                                <Button Content="✕" Style="{StaticResource Petit}" Padding="4,0" ToolTip="Retirer cette date"
+                                        AutomationProperties.Name="{Binding Libelle, StringFormat=Retirer {0}}"
+                                        Command="{Binding DataContext.RetirerCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Text="Aucune date." Style="{StaticResource Note}" Visibility="{Binding Aucune, Converter={StaticResource Vis}}" />
+            <StackPanel Orientation="Horizontal">
+                <DatePicker SelectedDate="{Binding Nouvelle}" Width="150" AutomationProperties.Name="Nouvelle date" />
+                <Button Content="Ajouter la date" Style="{StaticResource Petit}" Command="{Binding AjouterCommand}" />
+            </StackPanel>
+        </StackPanel>
+    </DataTemplate>
+
+    <!-- Éditeur de pauses -->
+    <DataTemplate DataType="{x:Type vm:EditeurPauses}">
+        <StackPanel>
+            <ItemsControl ItemsSource="{Binding Pauses}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                            <TextBox Text="{Binding Libelle, UpdateSourceTrigger=LostFocus}" Width="150" AutomationProperties.Name="Libellé de la pause" />
+                            <TextBox Text="{Binding Debut, UpdateSourceTrigger=LostFocus}" Width="60" Margin="6,0,0,0" AutomationProperties.Name="Début de la pause" />
+                            <TextBlock Text="–" Margin="4,0" VerticalAlignment="Center" />
+                            <TextBox Text="{Binding Fin, UpdateSourceTrigger=LostFocus}" Width="60" AutomationProperties.Name="Fin de la pause" />
+                            <CheckBox Content="Reprise avec accueil" IsChecked="{Binding Reprise}" Margin="8,0,0,0" VerticalAlignment="Center"
+                                      Visibility="{Binding DataContext.AvecReprise, RelativeSource={RelativeSource AncestorType=ItemsControl}, Converter={StaticResource Vis}}" />
+                            <Button Content="✕" Style="{StaticResource Petit}" ToolTip="Retirer cette pause" AutomationProperties.Name="Retirer la pause"
+                                    Command="{Binding DataContext.RetirerCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button Content="Ajouter une pause" Style="{StaticResource Petit}" Margin="0" HorizontalAlignment="Left" Command="{Binding AjouterCommand}" />
+        </StackPanel>
+    </DataTemplate>
+
+    <!-- Choix des salles -->
+    <DataTemplate DataType="{x:Type vm:EditeurSalles}">
+        <StackPanel>
+            <ItemsControl ItemsSource="{Binding Salles}" ItemsPanel="{StaticResource Ligne}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate><CheckBox Content="{Binding Libelle}" IsChecked="{Binding Coche}" Margin="0,0,12,4" /></DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Text="Aucune salle dans l'établissement : saisissez-en une." Style="{StaticResource Note}" Visibility="{Binding Aucune, Converter={StaticResource Vis}}" />
+            <StackPanel Orientation="Horizontal">
+                <TextBox Text="{Binding Autre, UpdateSourceTrigger=PropertyChanged}" Width="150" AutomationProperties.Name="Autre salle" />
+                <Button Content="Ajouter la salle" Style="{StaticResource Petit}" Command="{Binding AjouterCommand}" />
+            </StackPanel>
+        </StackPanel>
+    </DataTemplate>
+
+    <!-- Enseignants pouvant être jurés -->
+    <DataTemplate DataType="{x:Type vm:EditeurJures}">
+        <StackPanel>
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="{Binding Resume}" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="380" />
+                <Button Content="Choisir…" Style="{StaticResource Petit}" Command="{Binding BasculerCommand}" AutomationProperties.Name="Choisir les jurés possibles" />
+            </StackPanel>
+            <ScrollViewer MaxHeight="220" VerticalScrollBarVisibility="Auto" Visibility="{Binding Ouvert, Converter={StaticResource Vis}}" Margin="0,4,0,0">
+                <ItemsControl ItemsSource="{Binding Enseignants}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate><CheckBox Content="{Binding Libelle}" IsChecked="{Binding Coche}" Margin="0,1" /></DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </StackPanel>
+    </DataTemplate>
+</ResourceDictionary>

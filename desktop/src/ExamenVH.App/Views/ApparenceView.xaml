@@ -1,0 +1,84 @@
+<UserControl x:Class="ExamenVH.App.Views.ApparenceView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:ExamenVH.App.Controls">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="OrauxRessources.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <StackPanel MaxWidth="1000" HorizontalAlignment="Left">
+        <TextBlock Text="Apparence (thème)" Style="{StaticResource TitrePage}" />
+        <TextBlock Text="Le thème et l'accent ne concernent que l'écran : les documents imprimés gardent leur mise en page sobre." Style="{StaticResource SousTitre}" />
+        <c:BandeauMessage />
+
+        <Border Style="{StaticResource Carte}" Padding="14">
+            <StackPanel>
+                <TextBlock Text="Thème de l'interface" Style="{StaticResource TitreCarte}" />
+                <ItemsControl ItemsSource="{Binding Cartes}" ItemsPanel="{StaticResource Ligne}" AutomationProperties.Name="Thème de l'interface">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <RadioButton GroupName="Theme" IsChecked="{Binding Actif, Mode=OneWay}" Margin="0,0,10,10" Width="170"
+                                         Command="{Binding DataContext.ChoisirThemeCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"
+                                         AutomationProperties.Name="{Binding Libelle}">
+                                <StackPanel>
+                                    <Border CornerRadius="6" BorderThickness="1" BorderBrush="#CBD5E1" Width="130" ClipToBounds="True">
+                                        <StackPanel>
+                                            <Border Height="10" Background="{Binding Bandeau}" />
+                                            <Border Background="{Binding Fond}" Padding="8,10">
+                                                <DockPanel>
+                                                    <Border DockPanel.Dock="Right" Width="18" Height="6" CornerRadius="3" Background="{Binding Accent}" Opacity="0.4" Margin="6,0,0,0" />
+                                                    <Border Height="6" CornerRadius="3" Background="{Binding Accent}" />
+                                                </DockPanel>
+                                            </Border>
+                                        </StackPanel>
+                                    </Border>
+                                    <TextBlock Text="{Binding Libelle}" FontWeight="Bold" FontSize="12" Margin="0,4,0,0" />
+                                </StackPanel>
+                            </RadioButton>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource Carte}" Padding="14">
+            <StackPanel>
+                <TextBlock Text="Couleur d'accent" Style="{StaticResource TitreCarte}" />
+                <WrapPanel>
+                    <ToggleButton Content="Du thème" IsChecked="{Binding AccentDuTheme, Mode=OneWay}" Command="{Binding AccentThemeCommand}" Padding="14,4" Margin="0,0,10,0" VerticalAlignment="Center" />
+                    <ItemsControl ItemsSource="{Binding Pastilles}" ItemsPanel="{StaticResource Ligne}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Width="32" Height="32" Margin="0,0,8,0" Padding="0" ToolTip="{Binding Couleur}" AutomationProperties.Name="{Binding Nom}"
+                                        Command="{Binding DataContext.ChoisirAccentCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Grid>
+                                                <Ellipse Fill="{Binding Couleur}" />
+                                                <Ellipse Stroke="#475569" StrokeThickness="3" Margin="-3">
+                                                    <Ellipse.Style>
+                                                        <Style TargetType="Ellipse">
+                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Actif}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Ellipse.Style>
+                                                </Ellipse>
+                                            </Grid>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBox Text="{Binding AccentLibre, UpdateSourceTrigger=PropertyChanged}" Width="100" Margin="8,0,6,0" VerticalAlignment="Center" ToolTip="Couleur libre (#RRGGBB)" AutomationProperties.Name="Couleur d'accent libre" />
+                    <Button Content="Appliquer" Style="{StaticResource Bouton}" Command="{Binding AppliquerAccentLibreCommand}" VerticalAlignment="Center" AutomationProperties.Name="Appliquer la couleur libre" />
+                </WrapPanel>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

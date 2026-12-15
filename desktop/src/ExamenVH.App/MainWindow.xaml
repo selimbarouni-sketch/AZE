@@ -1,0 +1,106 @@
+<Window x:Class="ExamenVH.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:ExamenVH.App.ViewModels"
+        xmlns:v="clr-namespace:ExamenVH.App.Views"
+        xmlns:local="clr-namespace:ExamenVH.App"
+        Title="EXAMENVH" Icon="Assets/examenvh.ico"
+        Width="1280" Height="820" MinWidth="980" MinHeight="620"
+        WindowStartupLocation="CenterScreen" Background="{DynamicResource FondFenetre}">
+    <Window.Resources>
+        <local:BytesToImageConverter x:Key="Img" />
+        <local:NullToVisibilityConverter x:Key="Vis" />
+        <local:NullToVisibilityConverter x:Key="VisInv" Inverse="True" />
+        <DataTemplate DataType="{x:Type vm:AccueilViewModel}"><v:AccueilView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:EtablissementViewModel}"><v:EtablissementView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:SauvegardesViewModel}"><v:SauvegardesView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:VersionsViewModel}"><v:VersionsView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:JournalViewModel}"><v:JournalView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:MisesAJourViewModel}"><v:MisesAJourView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:SessionsViewModel}"><v:SessionsView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:ElevesViewModel}"><v:ElevesView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:EnseignantsViewModel}"><v:EnseignantsView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:SallesViewModel}"><v:SallesView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:AmenagementsViewModel}"><v:AmenagementsView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:SpecialitesViewModel}"><v:SpecialitesView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:ImportViewModel}"><v:ImportView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:RepriseViewModel}"><v:RepriseView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:EpreuvesViewModel}"><v:EpreuvesView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:RepartitionViewModel}"><v:RepartitionView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:SurveillancesViewModel}"><v:SurveillancesView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:OrauxViewModel}"><v:OrauxView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:MoteurOrauxViewModel}"><v:MoteurOrauxView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:AncienOrauxViewModel}"><v:AncienOrauxView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:GrillesViewModel}"><v:GrillesView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:PlanningProfsViewModel}"><v:PlanningProfsView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:ConvocationsElevesViewModel}"><v:ConvocationsElevesView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:ConvocationsEnseignantsViewModel}"><v:ConvocationsEnseignantsView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:SecretariatViewModel}"><v:SecretariatView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:PublicationViewModel}"><v:PublicationView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:TableauDeBordViewModel}"><v:TableauDeBordView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:IncidentsViewModel}"><v:IncidentsView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:ResultatsViewModel}"><v:ResultatsView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:GuideViewModel}"><v:GuideView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:ApparenceViewModel}"><v:ApparenceView /></DataTemplate>
+    </Window.Resources>
+
+    <DockPanel>
+        <!-- En-tête : identité EXAMENVH et établissement -->
+        <Border DockPanel.Dock="Top" Background="{DynamicResource Bandeau}" Padding="20,12">
+            <DockPanel>
+                <Image DockPanel.Dock="Left" Width="40" Height="40" Margin="0,0,14,0" Source="Assets/logo.png" />
+                <Border DockPanel.Dock="Right" CornerRadius="6" Background="White" Padding="4"
+                        Visibility="{Binding Logo, Converter={StaticResource Vis}}">
+                    <Image Height="36" MaxWidth="120" Source="{Binding Logo, Converter={StaticResource Img}}" />
+                </Border>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="EXAMENVH" Foreground="White" FontSize="20" FontWeight="Bold" />
+                    <TextBlock Foreground="{StaticResource Acier}">
+                        <Run Text="{Binding NomEtablissement, Mode=OneWay}" /><Run Text="  ·  Session : " /><Run Text="{Binding SessionActive, Mode=OneWay}" FontWeight="SemiBold" />
+                    </TextBlock>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Bandeau : nouvelle version disponible -->
+        <Border DockPanel.Dock="Top" Background="#FFF4CE" Padding="20,8"
+                Visibility="{Binding BandeauMiseAJour, Converter={StaticResource Vis}}">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="Voir la mise à jour" Command="{Binding OuvrirMisesAJourCommand}" Style="{StaticResource Bouton}" />
+                <TextBlock Text="{Binding BandeauMiseAJour}" VerticalAlignment="Center" />
+            </DockPanel>
+        </Border>
+
+        <!-- Menu -->
+        <Border DockPanel.Dock="Left" Width="230" Background="{DynamicResource FondMenu}" BorderBrush="{DynamicResource Acier}" BorderThickness="0,0,1,0">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Bottom" Text="{Binding Version}" Margin="20,12" Foreground="{DynamicResource TexteDiscret}" />
+                <ListBox VirtualizingPanel.IsVirtualizing="False" ScrollViewer.VerticalScrollBarVisibility="Auto" ItemsSource="{Binding Pages}" SelectedItem="{Binding PageCourante}" BorderThickness="0" Background="Transparent" Margin="8,12" AutomationProperties.Name="Menu">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Orientation="Horizontal" Margin="6,5">
+                                <TextBlock Text="{Binding Icone}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16" Width="28" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding Titre}" FontSize="14" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+        </Border>
+
+        <!-- Contenu de l'écran choisi -->
+        <ScrollViewer Padding="32,24">
+            <ScrollViewer.Style>
+                <Style TargetType="ScrollViewer">
+                    <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding PageCourante.DefileSeul}" Value="True">
+                            <Setter Property="VerticalScrollBarVisibility" Value="Disabled" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </ScrollViewer.Style>
+            <ContentControl Content="{Binding PageCourante}" />
+        </ScrollViewer>
+    </DockPanel>
+</Window>

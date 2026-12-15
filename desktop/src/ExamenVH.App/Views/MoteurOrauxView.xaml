@@ -1,0 +1,135 @@
+<UserControl x:Class="ExamenVH.App.Views.MoteurOrauxView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:ExamenVH.App.Controls"
+             xmlns:vm="clr-namespace:ExamenVH.App.ViewModels">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="OrauxRessources.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <StackPanel>
+        <TextBlock Text="Planification automatique des oraux" Style="{StaticResource TitrePage}" />
+        <TextBlock Text="{Binding SousTitre}" Style="{StaticResource SousTitre}" TextWrapping="Wrap" Visibility="{Binding SousTitre, Converter={StaticResource Vis}}" />
+        <c:BandeauMessage />
+
+        <Border Style="{StaticResource Carte}" Padding="14" Visibility="{Binding NonConfigure, Converter={StaticResource Vis}}">
+            <WrapPanel>
+                <TextBlock Text="Définissez d'abord le type d'oral, les dates, les horaires et les jurys (commissions, salles, examinateurs) dans" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0" />
+                <Button Content="Ancien module d'oraux" Style="{StaticResource Bouton}" Command="{Binding OuvrirAncienModuleCommand}" />
+            </WrapPanel>
+        </Border>
+
+        <StackPanel Visibility="{Binding Configure, Converter={StaticResource Vis}}">
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                <Button Content="Excel" Style="{StaticResource Bouton}" Command="{Binding ExcelCommand}" AutomationProperties.Name="Listes de passage Excel" />
+                <Button Content="Listes de passage (PDF)" Style="{StaticResource Bouton}" Command="{Binding ListesPdfCommand}" />
+                <Button Content="Ouvrir le document" Style="{StaticResource Bouton}" Command="{Binding OuvrirDocumentCommand}" Visibility="{Binding DernierDocument, Converter={StaticResource Vis}}" />
+            </StackPanel>
+
+            <Border Style="{StaticResource Carte}" Padding="14">
+                <StackPanel>
+                    <TextBlock Text="Règles de calcul des horaires" Style="{StaticResource TitreCarte}" />
+                    <WrapPanel>
+                        <StackPanel Margin="0,0,16,0"><TextBlock Text="Pause méridienne – début" Style="{StaticResource Etiquette}" /><TextBox Text="{Binding DebutMidi, UpdateSourceTrigger=LostFocus}" Width="80" HorizontalAlignment="Left" AutomationProperties.Name="Pause méridienne début" /></StackPanel>
+                        <StackPanel Margin="0,0,16,0"><TextBlock Text="Pause méridienne – fin" Style="{StaticResource Etiquette}" /><TextBox Text="{Binding FinMidi, UpdateSourceTrigger=LostFocus}" Width="80" HorizontalAlignment="Left" AutomationProperties.Name="Pause méridienne fin" /></StackPanel>
+                        <StackPanel Margin="0,0,16,0"><TextBlock Text="Pause du jury tous les N passages (0 = aucune)" Style="{StaticResource Etiquette}" /><TextBox Text="{Binding PauseTous, UpdateSourceTrigger=LostFocus}" Width="80" HorizontalAlignment="Left" AutomationProperties.Name="Pause du jury tous les N passages" /></StackPanel>
+                        <StackPanel><TextBlock Text="Durée de cette pause (min)" Style="{StaticResource Etiquette}" /><TextBox Text="{Binding DureePause, UpdateSourceTrigger=LostFocus}" Width="80" HorizontalAlignment="Left" AutomationProperties.Name="Durée de la pause du jury" /></StackPanel>
+                    </WrapPanel>
+                    <WrapPanel>
+                        <StackPanel Margin="0,0,16,0"><TextBlock Text="Ordre de passage" Style="{StaticResource Etiquette}" />
+                            <ComboBox ItemsSource="{x:Static vm:MoteurOrauxViewModel.Ordres}" DisplayMemberPath="Libelle" SelectedValuePath="Valeur" SelectedValue="{Binding Ordre}" Width="240" AutomationProperties.Name="Ordre de passage" /></StackPanel>
+                        <StackPanel Margin="0,0,16,0"><TextBlock Text="Remplissage" Style="{StaticResource Etiquette}" />
+                            <ComboBox ItemsSource="{x:Static vm:MoteurOrauxViewModel.Remplissages}" DisplayMemberPath="Libelle" SelectedValuePath="Valeur" SelectedValue="{Binding Remplissage}" Width="220" AutomationProperties.Name="Remplissage" /></StackPanel>
+                        <StackPanel Margin="0,0,16,0"><TextBlock Text="Créneaux" Style="{StaticResource Etiquette}" />
+                            <CheckBox Content="Recalculer les créneaux selon ces règles" IsChecked="{Binding Regenerer}" /></StackPanel>
+                        <StackPanel><TextBlock Text="Contraintes" Style="{StaticResource Etiquette}" />
+                            <CheckBox Content="Pas d'examinateur de la classe du candidat" IsChecked="{Binding EviterSonProf}" />
+                            <CheckBox Content="Conserver les candidats déjà placés" IsChecked="{Binding ConserverPlaces}" /></StackPanel>
+                    </WrapPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                        <Button Content="Calculer le planning" Style="{StaticResource BoutonPrincipal}" Command="{Binding CalculerCommand}" IsEnabled="{Binding Modifiable}" AutomationProperties.Name="Calculer le planning des oraux" />
+                        <StackPanel Orientation="Horizontal" Visibility="{Binding AProposition, Converter={StaticResource Vis}}">
+                            <Button Content="Annuler" Style="{StaticResource Bouton}" Command="{Binding AnnulerCommand}" />
+                            <Button Content="Appliquer" Style="{StaticResource BoutonPrincipal}" Command="{Binding AppliquerCommand}" AutomationProperties.Name="Appliquer le planning des oraux" />
+                        </StackPanel>
+                    </StackPanel>
+                    <TextBlock Text="Le classement des examinateurs par classe utilise le champ « Classes enseignées » des enseignants (import ou fiche)." Style="{StaticResource Note}" Margin="0,8,0,0" />
+                </StackPanel>
+            </Border>
+
+            <ItemsControl ItemsSource="{Binding Stats}" ItemTemplate="{StaticResource Tuile}" ItemsPanel="{StaticResource Ligne}" Margin="0,0,0,8" />
+
+            <Border Style="{StaticResource Carte}" Padding="14" Visibility="{Binding NonPlaces.Count, Converter={StaticResource Vis}, FallbackValue=Collapsed}">
+                <StackPanel>
+                    <TextBlock Text="Candidats non placés" Style="{StaticResource TitreCarte}" />
+                    <ItemsControl ItemsSource="{Binding NonPlaces}" ItemTemplate="{StaticResource Puce}" />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Carte}" Padding="14">
+                <StackPanel>
+                    <TextBlock Text="Changement de créneau (absence, contrainte…)" Style="{StaticResource TitreCarte}" />
+                    <WrapPanel>
+                        <StackPanel Margin="0,0,12,0"><TextBlock Text="Candidat" Style="{StaticResource Etiquette}" />
+                            <ComboBox ItemsSource="{Binding ChoixCandidats}" DisplayMemberPath="Libelle" SelectedValuePath="Valeur" SelectedValue="{Binding Candidat}" Width="280" AutomationProperties.Name="Candidat à déplacer" /></StackPanel>
+                        <StackPanel Margin="0,0,12,0"><TextBlock Text="Jury" Style="{StaticResource Etiquette}" />
+                            <ComboBox ItemsSource="{Binding ChoixJurys}" DisplayMemberPath="Libelle" SelectedValuePath="Valeur" SelectedValue="{Binding Jury}" Width="200" AutomationProperties.Name="Jury de destination" /></StackPanel>
+                        <StackPanel Margin="0,0,12,0"><TextBlock Text="Créneau" Style="{StaticResource Etiquette}" />
+                            <ComboBox ItemsSource="{Binding ChoixCreneaux}" DisplayMemberPath="Libelle" SelectedValuePath="Valeur" SelectedValue="{Binding Creneau}" Width="300" AutomationProperties.Name="Créneau de destination" /></StackPanel>
+                        <Button Content="Déplacer" Style="{StaticResource BoutonPrincipal}" VerticalAlignment="Bottom" Command="{Binding DeplacerCommand}" IsEnabled="{Binding PeutDeplacer}" />
+                    </WrapPanel>
+                    <TextBlock Text="{Binding MessageDeplacement}" FontWeight="SemiBold" Margin="0,8,0,0" TextWrapping="Wrap" Visibility="{Binding MessageDeplacement, Converter={StaticResource Vis}}" />
+                    <TextBlock Text="Le déplacement est refusé s'il crée un conflit (écrit simultané, examinateur indisponible ou de la classe). Un échange vérifie les deux candidats." Style="{StaticResource Note}" Margin="0,6,0,0" />
+                </StackPanel>
+            </Border>
+
+            <ItemsControl ItemsSource="{Binding Jurys}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Style="{StaticResource Carte}" Padding="12" Margin="0,0,12,12">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="{Binding Nom}" Style="{StaticResource TitreCarte}" Margin="0,0,8,6" />
+                                    <Border Style="{StaticResource Badge}" VerticalAlignment="Top"><TextBlock Text="{Binding Salle}" FontSize="11" /></Border>
+                                </StackPanel>
+                                <TextBlock FontSize="11" Margin="0,0,0,6">
+                                    <Run Text="Examinateur(s) : " Foreground="{StaticResource TexteDiscret}" />
+                                    <Run Text="{Binding Examinateurs, Mode=OneWay}">
+                                        <Run.Style>
+                                            <Style TargetType="Run">
+                                                <Style.Triggers><DataTrigger Binding="{Binding ADesigner}" Value="True"><Setter Property="Foreground" Value="{StaticResource Alerte}" /><Setter Property="FontWeight" Value="SemiBold" /></DataTrigger></Style.Triggers>
+                                            </Style>
+                                        </Run.Style>
+                                    </Run>
+                                </TextBlock>
+                                <ScrollViewer MaxHeight="300" VerticalScrollBarVisibility="Auto">
+                                    <ItemsControl ItemsSource="{Binding Creneaux}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <StackPanel Orientation="Horizontal" Margin="0,1">
+                                                    <TextBlock Text="{Binding Horaire}" FontFamily="Consolas" Width="150" />
+                                                    <TextBlock Text="{Binding Candidat}">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Style.Triggers><DataTrigger Binding="{Binding Libre}" Value="True"><Setter Property="Foreground" Value="#A0AAB8" /></DataTrigger></Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                    <TextBlock Text="{Binding Classe}" Foreground="{StaticResource TexteDiscret}" Margin="6,0,0,0" />
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

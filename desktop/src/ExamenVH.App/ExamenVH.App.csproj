@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>ExamenVH</AssemblyName>
+    <RootNamespace>ExamenVH.App</RootNamespace>
+    <ApplicationIcon>Assets\examenvh.ico</ApplicationIcon>
+    <StartupObject>ExamenVH.App.Program</StartupObject>
+    <!-- Thème Fluent de WPF (ThemeMode) : API marquée expérimentale par Microsoft. -->
+    <NoWarn>$(NoWarn);WPF0001</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ApplicationDefinition Remove="App.xaml" />
+    <Page Include="App.xaml" />
+    <Resource Include="Assets\examenvh.ico" />
+    <Resource Include="Assets\logo.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="Velopack" Version="1.2.161" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ExamenVH.Core\ExamenVH.Core.csproj" />
+  </ItemGroup>
+
+</Project>

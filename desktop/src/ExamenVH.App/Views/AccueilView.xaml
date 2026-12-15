@@ -1,0 +1,87 @@
+<UserControl x:Class="ExamenVH.App.Views.AccueilView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:ExamenVH.App">
+    <UserControl.Resources>
+        <local:BytesToImageConverter x:Key="Img" />
+        <local:NullToVisibilityConverter x:Key="Vis" />
+        <local:NullToVisibilityConverter x:Key="VisInv" Inverse="True" />
+    </UserControl.Resources>
+    <DockPanel MaxWidth="1100" HorizontalAlignment="Stretch">
+        <StackPanel DockPanel.Dock="Top">
+            <TextBlock Text="{Binding NomEtablissement}" Style="{StaticResource TitrePage}" />
+            <TextBlock Text="{Binding AnneeScolaire}" Style="{StaticResource SousTitre}" Margin="0" />
+            <TextBlock Text="{Binding Chef}" Style="{StaticResource SousTitre}" />
+        </StackPanel>
+        <Border DockPanel.Dock="Top" Padding="12,8" Margin="0,0,0,16" CornerRadius="6" Background="#EAF1FB"
+                Visibility="{Binding Message, Converter={StaticResource Vis}}">
+            <TextBlock Text="{Binding Message}" TextWrapping="Wrap">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding MessageErreur}" Value="True">
+                                <Setter Property="Foreground" Value="{StaticResource Alerte}" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+        </Border>
+        <StackPanel>
+            <Border Style="{StaticResource Carte}">
+                <StackPanel>
+                    <TextBlock Text="Sauvegardes" Style="{StaticResource TitreCarte}" />
+                    <TextBlock Text="{Binding DerniereSauvegarde, StringFormat=Dernière sauvegarde : {0}}" />
+                    <TextBlock Text="{Binding NombreSauvegardes}" Foreground="{StaticResource TexteDiscret}" Margin="0,4,0,0" />
+                    <TextBlock Text="{Binding DerniereCopieExterne}" Margin="0,4,0,0" TextWrapping="Wrap">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding CopieExterneAncienne}" Value="True">
+                                        <Setter Property="Foreground" Value="{StaticResource Alerte}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                        <Button Content="Sauvegarder maintenant" Command="{Binding SauvegarderCommand}" Style="{StaticResource BoutonPrincipal}" />
+                        <Button Content="Gérer les sauvegardes" Command="{Binding AllerSauvegardesCommand}" Style="{StaticResource Bouton}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Carte}">
+                <StackPanel>
+                    <TextBlock Text="Dossier de travail" Style="{StaticResource TitreCarte}" />
+                    <TextBlock Text="{Binding Dossier, StringFormat=Documents et sauvegardes : {0}}" />
+                    <TextBlock Text="{Binding Base, StringFormat=Base de données : {0}}" Foreground="{StaticResource TexteDiscret}" Margin="0,4,0,0" TextWrapping="Wrap" />
+                    <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                        <Button Content="Ouvrir C:\examen" Command="{Binding OuvrirDossierCommand}" Style="{StaticResource Bouton}" />
+                        <Button Content="Établissement et signature" Command="{Binding AllerEtablissementCommand}" Style="{StaticResource Bouton}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Carte}">
+                <StackPanel>
+                    <TextBlock Text="Dernières opérations" Style="{StaticResource TitreCarte}" />
+                    <ItemsControl ItemsSource="{Binding DerniersEvenements}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="0,3">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="150" />
+                                        <ColumnDefinition Width="130" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{Binding Horodatage, StringFormat=dd/MM/yyyy HH:mm}" Foreground="{StaticResource TexteDiscret}" />
+                                    <TextBlock Grid.Column="1" Text="{Binding Action}" FontWeight="SemiBold" />
+                                    <TextBlock Grid.Column="2" Text="{Binding Objet}" TextTrimming="CharacterEllipsis" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </DockPanel>
+</UserControl>

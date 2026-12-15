@@ -1,0 +1,61 @@
+<UserControl x:Class="ExamenVH.App.Views.ElevesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:ExamenVH.App.Controls"
+             xmlns:local="clr-namespace:ExamenVH.App">
+    <UserControl.Resources>
+        <local:NullToVisibilityConverter x:Key="Vis" />
+    </UserControl.Resources>
+    <DockPanel>
+        <StackPanel DockPanel.Dock="Top">
+            <TextBlock Text="Élèves" Style="{StaticResource TitrePage}" />
+            <TextBlock Text="Élèves de la session active. Modifiez directement dans le tableau, puis « Enregistrer » : chaque changement est inscrit au journal." Style="{StaticResource SousTitre}" />
+            <c:BandeauMessage />
+            <WrapPanel Margin="0,0,0,8">
+                <Button Content="{Binding LibelleVerrou}" Command="{Binding BasculerVerrouCommand}" Style="{StaticResource BoutonVerrou}" Tag="{Binding Verrouille}" ToolTip="{Binding AideVerrou}" AutomationProperties.Name="Verrou de la liste" />
+                <Button Content="Ajouter un élève" Command="{Binding AjouterCommand}" Style="{StaticResource Bouton}" IsEnabled="{Binding Modifiable}" />
+                <Button Content="Supprimer l'élève" Command="{Binding SupprimerCommand}" Style="{StaticResource Bouton}" IsEnabled="{Binding Modifiable}" />
+                <Button Content="Import Excel rapide…" Command="{Binding ImportRapideCommand}" Style="{StaticResource Bouton}" IsEnabled="{Binding Modifiable}" />
+                <Button Content="Import de données (assistant)" Command="{Binding OuvrirImportCommand}" Style="{StaticResource Bouton}" />
+                <Button Content="Aménagements" Command="{Binding OuvrirAmenagementsCommand}" Style="{StaticResource Bouton}" />
+                <Button Content="Vider la liste" Command="{Binding ViderCommand}" Style="{StaticResource Bouton}" IsEnabled="{Binding Modifiable}" />
+            </WrapPanel>
+            <WrapPanel Margin="0,0,0,8">
+                <TextBlock Text="Rechercher" VerticalAlignment="Center" Margin="0,0,8,0" />
+                <TextBox Text="{Binding Recherche, UpdateSourceTrigger=PropertyChanged}" Width="220" AutomationProperties.Name="Rechercher" Margin="0,0,16,0" />
+                <TextBlock Text="Classe" VerticalAlignment="Center" Margin="0,0,8,0" />
+                <ComboBox ItemsSource="{Binding Classes}" SelectedItem="{Binding FiltreClasse}" Width="140" AutomationProperties.Name="Filtre classe" Margin="0,0,16,0" />
+                <TextBlock Text="Spécialité" VerticalAlignment="Center" Margin="0,0,8,0" />
+                <ComboBox ItemsSource="{Binding Specialites}" SelectedItem="{Binding FiltreSpecialite}" Width="160" AutomationProperties.Name="Filtre spécialité" />
+            </WrapPanel>
+        </StackPanel>
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
+            <Button Content="Enregistrer" Command="{Binding EnregistrerCommand}" Style="{StaticResource BoutonPrincipal}" />
+            <Button Content="Annuler les modifications" Command="{Binding AnnulerCommand}" Style="{StaticResource Bouton}" />
+            <TextBlock Text="Modifications non enregistrées" VerticalAlignment="Center" Foreground="{StaticResource Alerte}" Margin="0,0,16,0"
+                       Visibility="{Binding Modifie, Converter={StaticResource Vis}}" />
+            <TextBlock Text="{Binding Resume}" VerticalAlignment="Center" Foreground="{StaticResource TexteDiscret}" />
+        </StackPanel>
+        <DataGrid ItemsSource="{Binding Lignes}" SelectedItem="{Binding Selection}" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                  IsReadOnly="{Binding Modifiable, Converter={x:Static local:InverseBool.Instance}}" AutomationProperties.Name="Liste des élèves"
+                  HeadersVisibility="Column" GridLinesVisibility="Horizontal" EnableRowVirtualization="True" SelectionMode="Single">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Nom" Binding="{Binding Nom, ValidatesOnExceptions=True}" Width="150" />
+                <DataGridTextColumn Header="Prénom" Binding="{Binding Prenom}" Width="130" />
+                <DataGridTextColumn Header="Né(e) le" Binding="{Binding NeLe, ValidatesOnExceptions=True}" Width="95" />
+                <DataGridTextColumn Header="Classe" Binding="{Binding Classe}" Width="75" />
+                <DataGridTextColumn Header="Sexe" Binding="{Binding Sexe}" Width="50" />
+                <DataGridTextColumn Header="Spé 1 (Tle)" Binding="{Binding Specialite1}" Width="95" />
+                <DataGridTextColumn Header="Spé 2 (Tle)" Binding="{Binding Specialite2}" Width="95" />
+                <DataGridTextColumn Header="Spécialité" Binding="{Binding Specialite}" Width="95" />
+                <DataGridTextColumn Header="Prof répétiteur" Binding="{Binding ProfRepetiteur}" Width="120" />
+                <DataGridTextColumn Header="Anonymat" Binding="{Binding Anonymat}" Width="85" />
+                <DataGridTextColumn Header="INE" Binding="{Binding Ine}" Width="105" />
+                <DataGridTextColumn Header="MEF" Binding="{Binding Mef}" Width="80" />
+                <DataGridCheckBoxColumn Header="Tiers-temps" Binding="{Binding TiersTemps, UpdateSourceTrigger=PropertyChanged}" Width="80" />
+                <DataGridCheckBoxColumn Header="PAP" Binding="{Binding Pap, UpdateSourceTrigger=PropertyChanged}" Width="50" />
+                <DataGridTextColumn Header="Aménagements" Binding="{Binding Amenagements, Mode=OneWay}" IsReadOnly="True" Width="*" />
+            </DataGrid.Columns>
+        </DataGrid>
+    </DockPanel>
+</UserControl>

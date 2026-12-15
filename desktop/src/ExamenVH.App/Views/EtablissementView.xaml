@@ -1,0 +1,99 @@
+<UserControl x:Class="ExamenVH.App.Views.EtablissementView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:ExamenVH.App">
+    <UserControl.Resources>
+        <local:BytesToImageConverter x:Key="Img" />
+        <local:NullToVisibilityConverter x:Key="Vis" />
+        <local:NullToVisibilityConverter x:Key="VisInv" Inverse="True" />
+        <BooleanToVisibilityConverter x:Key="BoolVis" />
+    </UserControl.Resources>
+    <DockPanel MaxWidth="1100" HorizontalAlignment="Stretch">
+        <StackPanel DockPanel.Dock="Top">
+            <TextBlock Text="Établissement" Style="{StaticResource TitrePage}" />
+            <TextBlock Text="Identité reprise sur les convocations et les documents. Chaque modification est inscrite au journal." Style="{StaticResource SousTitre}" />
+        </StackPanel>
+        <Border DockPanel.Dock="Top" Padding="12,8" Margin="0,0,0,16" CornerRadius="6" Background="#EAF1FB"
+                Visibility="{Binding Message, Converter={StaticResource Vis}}">
+            <TextBlock Text="{Binding Message}" TextWrapping="Wrap">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding MessageErreur}" Value="True">
+                                <Setter Property="Foreground" Value="{StaticResource Alerte}" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+        </Border>
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,4,0,0">
+            <Button Content="Enregistrer" Command="{Binding EnregistrerCommand}" Style="{StaticResource BoutonPrincipal}" IsDefault="True" />
+            <Button Content="Annuler les modifications" Command="{Binding AnnulerCommand}" Style="{StaticResource Bouton}" />
+            <TextBlock Text="Modifications non enregistrées" VerticalAlignment="Center" Foreground="{StaticResource Alerte}"
+                       Visibility="{Binding Modifie, Converter={StaticResource Vis}}" />
+        </StackPanel>
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="24" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Border Style="{StaticResource Carte}" VerticalAlignment="Top">
+                <StackPanel>
+                    <TextBlock Text="Établissement" Style="{StaticResource TitreCarte}" />
+                    <TextBlock Text="Nom de l'établissement" Style="{StaticResource Etiquette}" />
+                    <TextBox Text="{Binding Nom, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Nom de l'établissement" />
+                    <TextBlock Text="Ville" Style="{StaticResource Etiquette}" />
+                    <TextBox Text="{Binding Ville, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Ville" />
+                    <TextBlock Text="Année scolaire" Style="{StaticResource Etiquette}" />
+                    <TextBox Text="{Binding AnneeScolaire, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Année scolaire" />
+                    <TextBlock Text="Logo (en-tête des documents)" Style="{StaticResource Etiquette}" />
+                    <Border Height="90" Background="White" BorderBrush="{StaticResource Acier}" BorderThickness="1" CornerRadius="6" Padding="6">
+                        <Grid>
+                            <Image Source="{Binding Logo, Converter={StaticResource Img}}" />
+                            <TextBlock Text="Aucun logo" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource TexteDiscret}"
+                                       Visibility="{Binding Logo, Converter={StaticResource VisInv}}" />
+                        </Grid>
+                    </Border>
+                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                        <Button Content="Choisir une image…" Command="{Binding ChoisirLogoCommand}" Style="{StaticResource Bouton}" />
+                        <Button Content="Retirer" Command="{Binding RetirerLogoCommand}" Style="{StaticResource Bouton}" />
+                    </StackPanel>
+                    <TextBlock Text="Évaluation (titre des documents)" Style="{StaticResource Etiquette}" />
+                    <ComboBox ItemsSource="{Binding TypesEvaluation}" Text="{Binding TypeEvaluation, UpdateSourceTrigger=PropertyChanged}" IsEditable="True" AutomationProperties.Name="Type d'évaluation" />
+                    <TextBlock Text="Intitulé personnalisé" Style="{StaticResource Etiquette}" Visibility="{Binding IntitulePersonnalise, Converter={StaticResource BoolVis}}" />
+                    <TextBox Text="{Binding IntituleEvaluation, UpdateSourceTrigger=PropertyChanged}" Visibility="{Binding IntitulePersonnalise, Converter={StaticResource BoolVis}}" AutomationProperties.Name="Intitulé personnalisé" />
+                    <TextBlock Text="Date d'impression des documents (vide = date du jour)" Style="{StaticResource Etiquette}" />
+                    <TextBox Text="{Binding DateImpression, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Date d'impression" />
+                </StackPanel>
+            </Border>
+            <Border Grid.Column="2" Style="{StaticResource Carte}" VerticalAlignment="Top">
+                <StackPanel>
+                    <TextBlock Text="Chef d'établissement" Style="{StaticResource TitreCarte}" />
+                    <TextBlock Text="Titre (formule de signature des documents)" Style="{StaticResource Etiquette}" />
+                    <ComboBox ItemsSource="{Binding TitresChef}" Text="{Binding TitreChef, UpdateSourceTrigger=PropertyChanged}" IsEditable="True" AutomationProperties.Name="Titre du chef d'établissement" />
+                    <TextBlock Text="Nom" Style="{StaticResource Etiquette}" />
+                    <TextBox Text="{Binding NomChef, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Nom du chef d'établissement" />
+                    <TextBlock Text="Signature numérique" Style="{StaticResource Etiquette}" />
+                    <Border Height="90" Background="White" BorderBrush="{StaticResource Acier}" BorderThickness="1" CornerRadius="6" Padding="6">
+                        <Grid>
+                            <Image Source="{Binding Signature, Converter={StaticResource Img}}" />
+                            <TextBlock Text="Aucune signature" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource TexteDiscret}"
+                                       Visibility="{Binding Signature, Converter={StaticResource VisInv}}" />
+                        </Grid>
+                    </Border>
+                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                        <Button Content="Importer une image…" Command="{Binding ChoisirSignatureCommand}" Style="{StaticResource Bouton}" />
+                        <Button Content="Dessiner" Command="{Binding DessinerSignatureCommand}" Style="{StaticResource Bouton}" Margin="6,0,6,0" />
+                        <Button Content="Retirer" Command="{Binding RetirerSignatureCommand}" Style="{StaticResource Bouton}" />
+                    </StackPanel>
+                    <CheckBox Content="Apposer la signature sur chaque document" IsChecked="{Binding SignerTousLesDocuments}" Margin="0,12,0,0" />
+                    <TextBlock Text="Libellé du visa (bas des documents)" Style="{StaticResource Etiquette}" />
+                    <TextBox Text="{Binding VisaLibelle, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Libellé du visa" />
+                    <CheckBox Content="Masquer le visa" IsChecked="{Binding VisaMasque}" Margin="0,8,0,0" />
+                </StackPanel>
+            </Border>
+        </Grid>
+    </DockPanel>
+</UserControl>

@@ -1,0 +1,33 @@
+<UserControl x:Class="ExamenVH.App.Views.SpecialitesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:ExamenVH.App.Controls"
+             xmlns:local="clr-namespace:ExamenVH.App">
+    <UserControl.Resources>
+        <local:NullToVisibilityConverter x:Key="Vis" />
+    </UserControl.Resources>
+    <DockPanel>
+        <StackPanel DockPanel.Dock="Top">
+            <TextBlock Text="Affectation des spécialités (Terminale)" Style="{StaticResource TitrePage}" />
+            <TextBlock Text="Pour chaque épreuve de spécialité du bac, la matière passée par chaque élève : elle figure sur les plans de salle et les convocations." Style="{StaticResource SousTitre}" />
+            <c:BandeauMessage />
+            <WrapPanel Margin="0,0,0,8">
+                <Button Content="Auto S1/S2" Command="{Binding AutoS1S2Command}" Style="{StaticResource Bouton}" IsEnabled="{Binding Modifiable}" />
+                <Button Content="Exporter CSV" Command="{Binding ExporterCsvCommand}" Style="{StaticResource Bouton}" />
+                <TextBlock Text="Salle" VerticalAlignment="Center" Margin="16,0,8,0" />
+                <ComboBox ItemsSource="{Binding Salles}" SelectedItem="{Binding FiltreSalle}" Width="160" AutomationProperties.Name="Filtre salle" Margin="0,0,16,0" />
+                <TextBlock Text="Rechercher" VerticalAlignment="Center" Margin="0,0,8,0" />
+                <TextBox Text="{Binding Recherche, UpdateSourceTrigger=PropertyChanged}" Width="200" AutomationProperties.Name="Rechercher" />
+            </WrapPanel>
+        </StackPanel>
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
+            <Button Content="Enregistrer" Command="{Binding EnregistrerCommand}" Style="{StaticResource BoutonPrincipal}" />
+            <Button Content="Annuler les modifications" Command="{Binding AnnulerCommand}" Style="{StaticResource Bouton}" />
+            <TextBlock Text="Modifications non enregistrées" VerticalAlignment="Center" Foreground="{StaticResource Alerte}" Margin="0,0,16,0"
+                       Visibility="{Binding Modifie, Converter={StaticResource Vis}}" />
+            <TextBlock Text="{Binding Resume}" VerticalAlignment="Center" Foreground="{StaticResource TexteDiscret}" />
+        </StackPanel>
+        <DataGrid x:Name="Grille" ItemsSource="{Binding Lignes}" AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True"
+                  HeadersVisibility="Column" GridLinesVisibility="Horizontal" AutomationProperties.Name="Spécialités des élèves" SelectionMode="Single" />
+    </DockPanel>
+</UserControl>

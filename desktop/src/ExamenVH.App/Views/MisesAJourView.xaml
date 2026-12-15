@@ -1,0 +1,53 @@
+<UserControl x:Class="ExamenVH.App.Views.MisesAJourView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:ExamenVH.App">
+    <UserControl.Resources>
+        <local:BytesToImageConverter x:Key="Img" />
+        <local:NullToVisibilityConverter x:Key="Vis" />
+        <local:NullToVisibilityConverter x:Key="VisInv" Inverse="True" />
+    </UserControl.Resources>
+    <DockPanel MaxWidth="1100" HorizontalAlignment="Stretch">
+        <StackPanel DockPanel.Dock="Top">
+            <TextBlock Text="Mises à jour" Style="{StaticResource TitrePage}" />
+            <TextBlock Style="{StaticResource SousTitre}" Text="EXAMENVH cherche une nouvelle version à chaque démarrage. Internet ne sert qu'à cela : aucune donnée d'examen n'est envoyée. Vos données sont sauvegardées avant chaque installation." />
+        </StackPanel>
+        <Border DockPanel.Dock="Top" Padding="12,8" Margin="0,0,0,16" CornerRadius="6" Background="#EAF1FB"
+                Visibility="{Binding Message, Converter={StaticResource Vis}}">
+            <TextBlock Text="{Binding Message}" TextWrapping="Wrap">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding MessageErreur}" Value="True">
+                                <Setter Property="Foreground" Value="{StaticResource Alerte}" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+        </Border>
+        <StackPanel>
+            <Border Style="{StaticResource Carte}">
+                <StackPanel>
+                    <TextBlock Text="{Binding VersionActuelle, StringFormat=Version installée : {0}}" Style="{StaticResource TitreCarte}" />
+                    <TextBlock Text="{Binding Etat}" TextWrapping="Wrap" />
+                    <ProgressBar Value="{Binding Progression}" Height="6" Margin="0,10,0,0" Visibility="{Binding EnCours, Converter={StaticResource Vis}}" />
+                    <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                        <Button Content="Rechercher une mise à jour" Command="{Binding RechercherCommand}" Style="{StaticResource Bouton}" />
+                        <Button Content="Installer et redémarrer" Command="{Binding InstallerCommand}" Style="{StaticResource BoutonPrincipal}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Carte}">
+                <StackPanel>
+                    <TextBlock Text="Adresse des mises à jour" Style="{StaticResource TitreCarte}" />
+                    <TextBlock Text="Page GitHub du dépôt public qui contient seulement les installeurs (le code reste privé)." Foreground="{StaticResource TexteDiscret}" TextWrapping="Wrap" />
+                    <DockPanel Margin="0,8,0,0">
+                        <Button DockPanel.Dock="Right" Content="Enregistrer" Command="{Binding EnregistrerAdresseCommand}" Style="{StaticResource Bouton}" Margin="8,0,0,0" />
+                        <TextBox Text="{Binding Adresse, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Adresse des mises à jour" />
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </DockPanel>
+</UserControl>
