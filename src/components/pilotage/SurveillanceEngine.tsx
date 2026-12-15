@@ -8,6 +8,7 @@ import { can, isFrozen, isReadOnly, withAudit } from '../../domain/store';
 import { exportXlsx, pdfTable } from '../../lib/reports';
 import { Teacher } from '../../types';
 import { UnavailabilityInput } from './UnavailabilityInput';
+import { hoursRecap } from '../../domain/hoursRecap';
 
 export function SurveillanceEngine({ db, updateDb }: PageProps) {
   const role = db.uiState.currentRole;
@@ -49,19 +50,22 @@ export function SurveillanceEngine({ db, updateDb }: PageProps) {
     }
   };
 
-  // Récapitulatif des heures : moyenne, écart-type, écart à la moyenne de chacun
-  const eligible = report.perTeacher.filter(r => db.teachers.some(t => teacherName(t) === r.name && !t.excludeFromAutoPlanning));
-  const totals = eligible.map(r => r.minutes + r.volantMinutes);
-  const mean = totals.length ? totals.reduce((a, b) => a + b, 0) / totals.length : 0;
-  const stdev = totals.length ? Math.sqrt(totals.reduce((a, b) => a + (b - mean) ** 2, 0) / totals.length) : 0;
-  const recapRows = [...report.perTeacher].sort((a, b) => (b.minutes + b.volantMinutes) - (a.minutes + a.volantMinutes) || a.name.localeCompare(b.name));
-  const exportRecap = () => pdfTable(db, 'Récapitulatif des heures de surveillance', ['Enseignant', 'Discipline', 'Surveillances', 'Heures en salle', 'Volants', 'Total', 'Écart à la moyenne'],
-    recapRows.map(r => {
-      const t = db.teachers.find(x => teacherName(x) === r.name);
-      const tot = r.minutes + r.volantMinutes;
-      return [r.name, t?.matiere || '', r.count, hours(r.minutes), r.volants ? `${r.volants} (${hours(r.volantMinutes)})` : '–', hours(tot), `${tot - mean >= 0 ? '+' : '−'}${hours(Math.abs(tot - mean))}`];
-    }),
-    { filename: `Recapitulatif_heures_${db.uiState.activeDataset}.pdf`, subtitle: `Moyenne ${hours(mean)} – écart-type ${hours(stdev)} – min ${hours(report.minMinutes)} / max ${hours(report.maxMinutes)}` });
+  // Récapitulatif des heures : équilibre sur les heures en salle (volants non comptés), cible de chacun
+  // (moyenne, ou part au prorata des heures d'enseignement), écart à la cible et raison des enseignants sans surveillance
+  const recap = useMemo(() => hoursRecap(ctx, report), [ctx, report]);
+  const signed = (d: number) => `${d >= 0 ? '+' : '−'}${hours(Math.abs(d))}`;
+  // Police standard du PDF : pas de signe « − » (U+2212), on écrit un tiret
+  const signedPdf = (d: number) => `${d >= 0 ? '+' : '-'}${hours(Math.abs(d))}`;
+  const exportRecap = () => pdfTable(db, 'Récapitulatif des heures de surveillance',
+    ['Enseignant', 'Discipline', 'Surveillances', 'Heures en salle', ...(recap.prorata ? ["H. d'enseignement", 'Cible'] : []),
+      recap.prorata ? 'Écart à la cible' : 'Écart à la moyenne', 'Volants (hors équilibre)', 'Remarque'],
+    recap.rows.map(x => [x.report.name, x.discipline, x.report.count, hours(x.report.minutes),
+      ...(recap.prorata ? [x.teachingHours ? `${x.teachingHours} h` : '–', x.active ? hours(x.target) : '–'] : []),
+      x.active ? signedPdf(x.gap) : '–', x.report.volants ? `${x.report.volants} (${hours(x.report.volantMinutes)})` : '–', x.remark]),
+    {
+      filename: `Recapitulatif_heures_${db.uiState.activeDataset}.pdf`, landscape: true,
+      subtitle: [recap.period, `Heures en salle (volants non comptés${recap.prorata ? ", au prorata des heures d'enseignement" : ''}) – moyenne ${hours(recap.mean)} – écart-type ${recap.prorata ? 'à la cible ' : ''}${hours(recap.stdev)} – min ${hours(recap.minMinutes)} / max ${hours(recap.maxMinutes)}`].filter(Boolean).join('\n'),
+    });
 
   const needsByKey = new Map(needs.map(n => [n.key, n]));
   const rowsFor = (planning: Record<string, string>) => Object.entries(planning).filter(([, v]) => v).map(([k, v]) => {
@@ -99,7 +103,7 @@ export function SurveillanceEngine({ db, updateDb }: PageProps) {
         <Button variant="secondary" onClick={exportSignature}><Printer size={16} />Émargement surveillants</Button>
       </>}>
       <Card title="Paramètres">
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-4">
           <Field label="Surveillants par salle (défaut)" hint="Modifiable salle par salle dans Préparer > Salles">
             <input type="number" min={1} className={inputCls} value={db.config.nbSurv} disabled={readOnly} onChange={e => updateDb(p => ({ ...p, config: { ...p.config, nbSurv: Math.max(1, Number(e.target.value) || 1) } }))} />
           </Field>
@@ -108,6 +112,13 @@ export function SurveillanceEngine({ db, updateDb }: PageProps) {
           </Field>
           <Field label="Pause minimale entre deux surveillances (min)">
             <input type="number" min={0} className={inputCls} value={db.config.minBreakBetweenSurv ?? 0} disabled={readOnly} onChange={e => updateDb(p => ({ ...p, config: { ...p.config, minBreakBetweenSurv: Math.max(0, Number(e.target.value) || 0) } }))} />
+          </Field>
+          <Field label="Équilibre" hint="Les volants ne sont pas comptés. Avec l'option, la cible de chacun suit ses heures de cours (fiche enseignant).">
+            <label className="flex items-center gap-2 text-sm mt-1">
+              <input type="checkbox" aria-label="Équilibrer au prorata des heures d'enseignement" disabled={readOnly} checked={!!db.config.balanceByTeachingHours}
+                onChange={e => updateDb(p => ({ ...p, config: { ...p.config, balanceByTeachingHours: e.target.checked } }))} />
+              Au prorata des heures d'enseignement
+            </label>
           </Field>
           <Field label="Règles toujours appliquées">
             <p className="text-xs text-slate-600 mt-1">Jamais une épreuve de sa propre discipline (en spécialité : discipline des élèves de la salle), jamais pendant une indisponibilité, jamais deux endroits à la fois (surveillances et jurys d'oral).</p>
@@ -121,7 +132,7 @@ export function SurveillanceEngine({ db, updateDb }: PageProps) {
           <Button disabled={readOnly} variant="ghost" onClick={() => lockAll(false)}><Unlock size={14} />Tout déverrouiller</Button>
         </div>
         <p className="text-xs text-slate-500 mt-2">« Générer » complète les postes vacants sans toucher aux affectations existantes. « Rééquilibrer » recalcule toutes les affectations non verrouillées. Rien n'est appliqué avant votre validation.</p>
-        <p className="text-xs text-slate-500 mt-1">Algorithme : affectation gloutonne des postes du plus contraint au moins contraint (enseignant le moins chargé), puis amélioration locale par déplacements et échanges de postes entre enseignants tant que l'écart d'heures diminue, chaque mouvement étant revérifié contre toutes les règles.</p>
+        <p className="text-xs text-slate-500 mt-1">Algorithme : affectation gloutonne des postes du plus contraint au moins contraint (enseignant le moins chargé), puis amélioration locale par déplacements et échanges de postes entre enseignants tant que l'écart d'heures en salle diminue (volants non comptés), chaque mouvement étant revérifié contre toutes les règles.</p>
       </Card>
 
       {proposal && (
@@ -136,7 +147,7 @@ export function SurveillanceEngine({ db, updateDb }: PageProps) {
         <Stat label={proposal ? 'Couverture proposée' : 'Couverture'} value={`${Math.round(report.coverage * 100)} %`} tone={report.coverage === 1 ? 'good' : 'warn'} hint={`${report.covered}/${report.needs} postes (volants compris)`} />
         <Stat label="Postes impossibles" value={report.uncovered.length} tone={report.uncovered.length ? 'bad' : 'good'} />
         <Stat label="Enseignants non affectés" value={report.unassignedTeachers.length} />
-        <Stat label="Charge min / max" value={`${hours(report.minMinutes)} / ${hours(report.maxMinutes)}`} hint="volants compris, hors exclus" />
+        <Stat label="Heures en salle min / max" value={`${hours(report.minMinutes)} / ${hours(report.maxMinutes)}`} hint="hors volants, hors exclus" />
         <Stat label="Total heures" value={hours(report.perTeacher.reduce((a, t) => a + t.minutes + t.volantMinutes, 0))} />
         <Stat label="Verrouillées" value={Object.keys(db.planningLocks || {}).length} />
       </div>
@@ -155,19 +166,25 @@ export function SurveillanceEngine({ db, updateDb }: PageProps) {
       )}
 
       <Card title="Récapitulatif des heures par professeur" actions={<Button variant="secondary" onClick={exportRecap}><Printer size={16} />Récapitulatif (PDF)</Button>}>
+        {recap.period && <p className="text-sm text-slate-500 mb-2">{recap.period}</p>}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
-          <Stat label="Moyenne" value={hours(mean)} hint={`${eligible.length} enseignant(s) mobilisables`} />
-          <Stat label="Écart-type" value={hours(stdev)} tone={stdev <= 60 ? 'good' : stdev <= 120 ? 'warn' : 'bad'} hint="plus il est faible, plus la charge est équilibrée" />
-          <Stat label="Minimum" value={hours(report.minMinutes)} />
-          <Stat label="Maximum" value={hours(report.maxMinutes)} />
+          <Stat label="Moyenne en salle" value={hours(recap.mean)} hint={`${recap.active} enseignant(s) mobilisables, volants non comptés`} />
+          <Stat label={recap.prorata ? 'Écart-type à la cible' : 'Écart-type'} value={hours(recap.stdev)} tone={recap.stdev <= 60 ? 'good' : recap.stdev <= 120 ? 'warn' : 'bad'}
+            hint={recap.prorata ? "cible au prorata des heures d'enseignement" : 'plus il est faible, plus la charge est équilibrée'} />
+          <Stat label="Minimum" value={hours(recap.minMinutes)} hint="heures en salle" />
+          <Stat label="Maximum" value={hours(recap.maxMinutes)} hint="heures en salle" />
         </div>
-        <DataTable rows={recapRows} search={t => t.name} pageSize={40}
+        <DataTable rows={recap.rows} search={x => x.report.name} pageSize={40}
           columns={[
-            { key: 'n', label: 'Enseignant', render: r => <span className="font-semibold">{r.name}</span>, sort: r => r.name },
-            { key: 'd', label: 'Discipline', render: r => db.teachers.find(x => teacherName(x) === r.name)?.matiere || '–' },
-            { key: 't', label: 'Total', render: r => <strong>{hours(r.minutes + r.volantMinutes)}</strong>, sort: r => r.minutes + r.volantMinutes },
-            { key: 'e', label: 'Écart à la moyenne', render: r => { const d = r.minutes + r.volantMinutes - mean; return <span className={Math.abs(d) > 90 ? 'text-amber-700 font-semibold' : 'text-slate-600'}>{d >= 0 ? '+' : '−'}{hours(Math.abs(d))}</span>; }, sort: r => r.minutes + r.volantMinutes - mean },
-            { key: 'b', label: 'Répartition', render: r => { const max = Math.max(1, report.maxMinutes); return <div className="h-2 w-40 bg-slate-100 rounded"><div className="h-2 bg-indigo-500 rounded" style={{ width: `${Math.round((r.minutes + r.volantMinutes) / max * 100)}%` }} /></div>; } },
+            { key: 'n', label: 'Enseignant', render: x => <span className="font-semibold">{x.report.name}</span>, sort: x => x.report.name },
+            { key: 'd', label: 'Discipline', render: x => x.discipline || '–' },
+            { key: 't', label: 'Heures en salle', render: x => <strong>{hours(x.report.minutes)}</strong>, sort: x => x.report.minutes },
+            { key: 'h', label: 'H. enseignement', render: x => (x.teachingHours ? `${x.teachingHours} h` : '–'), sort: x => x.teachingHours ?? 0 },
+            { key: 'c', label: 'Cible', render: x => (x.active ? hours(x.target) : '–'), sort: x => x.target },
+            { key: 'e', label: 'Écart', render: x => (x.active ? <span className={Math.abs(x.gap) > 90 ? 'text-amber-700 font-semibold' : 'text-slate-600'}>{signed(x.gap)}</span> : '–'), sort: x => x.gap },
+            { key: 'b', label: 'Répartition', render: x => { const max = Math.max(1, ...recap.rows.map(y => y.report.minutes)); return <div className="h-2 w-40 bg-slate-100 rounded"><div className="h-2 bg-indigo-500 rounded" style={{ width: `${Math.round(x.report.minutes / max * 100)}%` }} /></div>; } },
+            { key: 'v', label: 'Volants (hors équilibre)', render: x => (x.report.volants ? `${x.report.volants} (${hours(x.report.volantMinutes)})` : '–'), sort: x => x.report.volantMinutes },
+            { key: 'r', label: 'Remarque', render: x => <span className="text-xs text-slate-600">{x.remark}</span> },
           ]} />
       </Card>
 

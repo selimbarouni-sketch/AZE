@@ -239,7 +239,7 @@ describe('5/8. Surveillance : jamais sa discipline, charge équilibrée', () => 
     expect(group(bad, 'discipline').severity).toBe('bloquant');
     expect(group(bad, 'discipline').issues).toHaveLength(2);
   });
-  it('équilibre le total d\'heures : écart max − min au plus la durée d\'un poste', () => {
+  it('équilibre les heures en salle (volants non comptés) : écart max − min au plus la durée d\'un poste', () => {
     const s = classOf('3A', 20);
     const days = ['2026-05-11', '2026-05-12', '2026-05-13'];
     const exams = days.flatMap(d => [exam(`E1 ${d}`, d, '08:00', 240, 'DNB'), exam(`E2 ${d}`, d, '13:00', 60, 'DNB'), exam(`E3 ${d}`, d, '15:00', 120, 'DNB')]);
@@ -249,9 +249,9 @@ describe('5/8. Surveillance : jamais sa discipline, charge équilibrée', () => 
     const res = generateSurveillance(c, { mode: 'reequilibrer' });
     expect(res.report.coverage).toBe(1);
     expect(res.report.maxMinutes - res.report.minMinutes).toBeLessThanOrEqual(240);
-    const total = res.report.perTeacher.reduce((a, t) => a + t.minutes + t.volantMinutes, 0);
+    const total = res.report.perTeacher.reduce((a, t) => a + t.minutes, 0);
     const mean = total / 13;
-    res.report.perTeacher.forEach(t => expect(Math.abs(t.minutes + t.volantMinutes - mean)).toBeLessThanOrEqual(240));
+    res.report.perTeacher.forEach(t => expect(Math.abs(t.minutes - mean)).toBeLessThanOrEqual(240));
   });
   it('un juré d\'oral n\'est pas affecté en surveillance pendant son jury', () => {
     const s = classOf('3A', 10);

@@ -39,6 +39,7 @@ export const FIELDS: Record<Entity, FieldDef[]> = {
     { field: 'id', label: 'Identifiant (facultatif)', synonyms: ['identifiant', 'id', 'matricule'] },
     { field: 'classes', label: 'Classes enseignées (facultatif)', synonyms: ['classes', 'classes enseignees', 'groupes'], help: 'Séparées par « ; »' },
     { field: 'maxSurveillances', label: 'Maximum de surveillances (facultatif)', synonyms: ['max surveillances', 'maximum surveillances', 'nb max', 'maximum'] },
+    { field: 'teachingHours', label: "Heures d'enseignement / semaine (facultatif)", synonyms: ['heures d enseignement', 'heures enseignement', 'heures de cours', 'obligation de service'] },
     { field: 'email', label: 'E-mail (facultatif)', synonyms: ['email', 'e mail', 'courriel', 'mail'] },
   ],
   stage: [
@@ -299,6 +300,11 @@ function readRecord(entity: Entity, row: unknown[], mapping: Mapping, exams: Exa
       const n = Number(rec.maxSurveillances);
       if (!Number.isInteger(n) || n < 0) errors.push(`Maximum de surveillances invalide : « ${rec.maxSurveillances} »`);
       else rec.maxSurveillances = n;
+    }
+    if (rec.teachingHours !== undefined) {
+      const n = Number(String(rec.teachingHours).replace(',', '.'));
+      if (!Number.isFinite(n) || n < 0 || n > 60) errors.push(`Heures d'enseignement invalides : « ${rec.teachingHours} »`);
+      else rec.teachingHours = n;
     }
     if (rec.indisponibilites) {
       const { slots, weekly, errors: e } = parseSlots(rec.indisponibilites);

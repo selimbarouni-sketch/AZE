@@ -284,13 +284,29 @@ export interface SurveillanceResult {
 export interface SurveillanceOptions {
   /** completer : garder toutes les affectations existantes ; reequilibrer : ne garder que les verrouillées. */
   mode: 'completer' | 'reequilibrer';
-  /** Poids des volants dans l'équilibrage (1 : une heure de volant compte comme une heure en salle). */
+  /** Poids des volants dans l'équilibrage. Par défaut, les volants ne comptent pas (seules les heures en salle sont
+   *  équilibrées) : leur poids très faible sert seulement à départager deux enseignants à égalité. */
   volantWeight: number;
   /** Nombre de passes d'amélioration locale. */
   passes: number;
 }
 
-const DEFAULT_OPTIONS: SurveillanceOptions = { mode: 'completer', volantWeight: 1, passes: 40 };
+export const DEFAULT_VOLANT_WEIGHT = 0.01;
+const DEFAULT_OPTIONS: SurveillanceOptions = { mode: 'completer', volantWeight: DEFAULT_VOLANT_WEIGHT, passes: 40 };
+
+/** Heures d'enseignement renseignées (> 0), sinon null. */
+export const teachingHoursOf = (t: Teacher): number | null => (typeof t.teachingHours === 'number' && t.teachingHours > 0 ? t.teachingHours : null);
+
+/** Facteurs de l'option « au prorata des heures d'enseignement » : (moyenne des heures) / (heures de l'enseignant).
+ *  Un enseignant qui fait deux fois plus d'heures de cours reçoit deux fois plus d'heures en salle ; une fiche sans heures
+ *  compte pour la moyenne. Sans l'option (ou sans aucune heure renseignée), tous les facteurs valent 1. */
+export function loadFactors(ctx: Pick<PlanningContext, 'teachers' | 'config'>): { of: (normName: string) => number; mean: number } {
+  const hours = ctx.teachers.filter(t => !t.excludeFromAutoPlanning).map(teachingHoursOf).filter((h): h is number => h !== null);
+  if (!ctx.config.balanceByTeachingHours || hours.length === 0) return { of: () => 1, mean: 0 };
+  const mean = hours.reduce((a, b) => a + b, 0) / hours.length;
+  const byName = new Map(ctx.teachers.map(t => [norm(teacherName(t)), mean / (teachingHoursOf(t) ?? mean)]));
+  return { of: k => byName.get(k) ?? 1, mean };
+}
 
 interface Slot { key: string; date: string; start: number; end: number; room: string | null }
 
@@ -317,6 +333,8 @@ class State {
 
 export function generateSurveillance(ctx: PlanningContext, options: Partial<SurveillanceOptions> = {}): SurveillanceResult {
   const opts = { ...DEFAULT_OPTIONS, ...options };
+  const factors = loadFactors(ctx);
+  const F = factors.of;
   const needs = buildNeeds(ctx, ctx);
   const needsByKey = new Map(needs.map(n => [n.key, n]));
   const external = externalBusy(ctx);
@@ -369,7 +387,7 @@ export function generateSurveillance(ctx: PlanningContext, options: Partial<Surv
 
   const cost = (t: Teacher, n: Need): number => {
     const k = norm(teacherName(t));
-    let c = state.load.get(k) || 0;
+    let c = (state.load.get(k) || 0) * F(k);
     const mine = state.byTeacher.get(k) || [];
     const adjacent = mine.filter(s => s.date === n.date && Math.max(s.start - n.end, n.start - s.end) <= 15);
     adjacent.forEach(s => { c += s.room && s.room === n.room ? 10 : 40; });
@@ -406,12 +424,13 @@ export function generateSurveillance(ctx: PlanningContext, options: Partial<Surv
   const movable = (key: string) => !ctx.planningLocks[key] && needsByKey.has(key) && !needsByKey.get(key)!.manual
     && (opts.mode === 'reequilibrer' || !ctx.planning[key]);
   const loadOf = (k: string) => state.load.get(k) || 0;
+  const relative = (k: string) => loadOf(k) * F(k);
   const eligibleTeachers = teachers.filter(t => !t.excludeFromAutoPlanning);
   for (let pass = 0; pass < opts.passes; pass++) {
     let improved = false;
     // 3 a. Déplacement d'un poste vers l'enseignant éligible le moins chargé, si l'écart diminue
     const keys = Object.keys(planning).filter(movable)
-      .sort((a, b) => loadOf(norm(planning[b])) - loadOf(norm(planning[a])) || a.localeCompare(b));
+      .sort((a, b) => relative(norm(planning[b])) - relative(norm(planning[a])) || a.localeCompare(b));
     for (const key of keys) {
       const n = needsByKey.get(key)!;
       const from = planning[key];
@@ -424,8 +443,8 @@ export function generateSurveillance(ctx: PlanningContext, options: Partial<Surv
       for (const t of eligibleTeachers) {
         const k = norm(teacherName(t));
         if (k === fk) continue;
-        // variation de Σ charge² : (lf − w)² + (lt + w)² − lf² − lt² = 2w(lt − lf + w)
-        const d = 2 * w * (loadOf(k) - lf + w);
+        // variation de Σ f·charge² : f_t((lt + w)² − lt²) + f_d((lf − w)² − lf²) (sans l'option : 2w(lt − lf + w))
+        const d = F(k) * (2 * w * loadOf(k) + w * w) + F(fk) * (w * w - 2 * w * lf);
         if (d >= bestDelta) continue;
         if (ineligible(t, n)) continue;
         best = t; bestDelta = d;
@@ -447,11 +466,11 @@ export function generateSurveillance(ctx: PlanningContext, options: Partial<Surv
       if (!assigned.has(t)) assigned.set(t, []);
       assigned.get(t)!.push(k);
     });
-    const order = [...assigned.keys()].sort((a, b) => loadOf(b) - loadOf(a));
-    const all = eligibleTeachers.map(t => norm(teacherName(t))).sort((a, b) => loadOf(a) - loadOf(b));
+    const order = [...assigned.keys()].sort((a, b) => relative(b) - relative(a));
+    const all = eligibleTeachers.map(t => norm(teacherName(t))).sort((a, b) => relative(a) - relative(b));
     swapLoop: for (const a of order) {
       for (const b of all) {
-        const gap = loadOf(a) - loadOf(b);
+        const gap = relative(a) - relative(b);
         if (b === a || gap <= 0) break;
         const ta = byName.get(a), tb = byName.get(b);
         if (!ta || !tb) continue;
@@ -463,7 +482,9 @@ export function generateSurveillance(ctx: PlanningContext, options: Partial<Surv
           for (const q of kb) {
             const nq = needsByKey.get(q)!;
             const d = weight(np) - weight(nq);
-            if (d <= 0 || d >= gap) continue; // 2d(lb − la + d) < 0 ⇔ 0 < d < écart
+            if (d <= 0) continue;
+            const la = loadOf(a), lb = loadOf(b);
+            if (F(a) * (d * d - 2 * d * la) + F(b) * (d * d + 2 * d * lb) >= 0) continue; // sans l'option : 0 < d < écart
             state.remove(a, np); state.remove(b, nq);
             const okB = !ineligible(tb, np);
             if (okB) state.add(b, np);
@@ -523,7 +544,8 @@ export function buildReport(
   });
   const perTeacher = [...per.values()].sort((a, b) => a.name.localeCompare(b.name));
   const covered = needs.filter(n => planning[n.key]).length;
-  const active = perTeacher.filter(r => byNameExists(ctx, r.name)).map(r => r.minutes + r.volantMinutes);
+  // Équilibre : heures en salle seulement (les volants ne sont pas comptés)
+  const active = perTeacher.filter(r => byNameExists(ctx, r.name)).map(r => r.minutes);
   return {
     perTeacher,
     unassignedTeachers: perTeacher.filter(r => r.count + r.volants === 0).map(r => r.name),

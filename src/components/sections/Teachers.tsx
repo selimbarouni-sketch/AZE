@@ -204,6 +204,7 @@ export function Teachers({ db, updateDb }: SectionProps) {
                 <th className="py-4 px-6 text-[10px] font-bold text-slate-400 uppercase tracking-widest text-center w-32">Refus HSE</th>
                 <th className="py-4 px-6 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Dispo. (Plages Horaires)</th>
                 <th className="py-4 px-6 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Discipline</th>
+                <th className="py-4 px-6 text-[10px] font-bold text-slate-400 uppercase tracking-widest w-28" title="Heures de cours par semaine : utilisées par l'option « équilibrer au prorata des heures d'enseignement » du moteur de surveillance">H. enseignement</th>
                 <th className="py-4 px-6 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Indisponibilités de surveillance</th>
                 {!isLocked && <th className="py-4 px-6 text-[10px] font-bold text-slate-400 uppercase tracking-widest text-center w-16">Actions</th>}
               </tr>
@@ -326,6 +327,20 @@ export function Teachers({ db, updateDb }: SectionProps) {
                       disabled={isLocked}
                       onChange={(e) => updateTeacher(teacher.id, 'matiere', e.target.value)}
                       className="bg-indigo-50 text-indigo-700 px-3 py-1 rounded-xl text-xs font-black border-none focus:ring-2 focus:ring-indigo-500 transition-all text-center min-w-[100px]"
+                    />
+                  </td>
+                  <td className="py-4 px-6">
+                    <input
+                      type="number" min={0} max={60} step={0.5}
+                      aria-label={`Heures d'enseignement ${teacher.nom} ${teacher.prenom}`}
+                      placeholder="–"
+                      value={teacher.teachingHours ?? ''}
+                      disabled={isLocked}
+                      onChange={(e) => {
+                        const v = e.target.value === '' ? undefined : Number(e.target.value);
+                        updateTeacher(teacher.id, 'teachingHours', v !== undefined && Number.isFinite(v) && v > 0 ? Math.min(60, v) : undefined);
+                      }}
+                      className="w-20 bg-slate-50 text-slate-700 px-2 py-1 rounded-lg text-xs font-bold border border-slate-200 focus:ring-2 focus:ring-indigo-500 text-center"
                     />
                   </td>
                   <td className="py-4 px-6">

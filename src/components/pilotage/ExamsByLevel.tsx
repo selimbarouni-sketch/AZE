@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { CalendarClock, Plus, Trash2, Wand2, AlertTriangle, Copy, Users, ChevronDown, ClipboardList } from 'lucide-react';
 import { PageProps, Page, Card, Badge, Button, Field, inputCls, frDate } from './ui';
-import { CATEGORY_LABELS, ExamCategory, examTemplate, saturdayOf } from '../../domain/examTemplates';
+import { CATEGORY_LABELS, ExamCategory, examTemplate, newExamDate, saturdayOf } from '../../domain/examTemplates';
 import { can, isReadOnly, newExamId, withAudit } from '../../domain/store';
 import { DB, Exam } from '../../types';
 import { classesOf, normClasse, takesExam, timeToMinSafe } from '../../domain/enrollment';
@@ -135,7 +135,7 @@ export function ExamsByLevel({ db, updateDb }: PageProps) {
   };
 
   const add = () => updateDb(prev => replaceExams(prev, [...prev.exams, {
-    id: newExamId(), name: tab === 'BLANC' ? 'Examen blanc' : 'Nouvelle épreuve', date: list[list.length - 1]?.e.date || new Date().toISOString().slice(0, 10),
+    id: newExamId(), name: tab === 'BLANC' ? 'Examen blanc' : 'Nouvelle épreuve', date: newExamDate(list.map(x => x.e.date), prev.exams.map(e => e.date), prev.session?.startDate, new Date()),
     time: '08:00', timeTT: '08:00', durStd: 120, durTT: 160, slots: { std: [], tt: [] }, category: tab,
     ...(tab === 'BLANC' ? { classes: [] } : {}),
   }]));
