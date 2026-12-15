@@ -27,7 +27,8 @@ export interface CloudBackend {
   watch(onHeads: (heads: PartHead[]) => void, onError: (e: unknown) => void): () => void;
 }
 
-export interface BaseEntry { rev: number; hash: string }
+/** rev/hash : version du serveur ; local : empreinte de la même version telle qu'enregistrée sur cet appareil. */
+export interface BaseEntry { rev: number; hash: string; local?: string }
 export interface SyncBase { owner: string; parts: Record<string, BaseEntry> }
 
 export interface Conflict { id: string; label: string; remote: PartHead | null; remoteDevice?: string }
@@ -116,7 +117,8 @@ export class SyncEngine {
         const json = await this.backend.read(head);
         if (json == null) return; // a encore changé : nouvelle comparaison au prochain passage
         this.host.setDb(db => applyParts(db, { [id]: json }));
-        this.base.parts[id] = { rev: head.rev, hash: head.hash };
+        const after = splitDb(this.host.getDb())[id];
+        this.base.parts[id] = { rev: head.rev, hash: head.hash, local: after !== undefined ? hashText(after) : DELETED_HASH };
       }
       this.conflicts.delete(id);
       this.persist();
@@ -153,6 +155,7 @@ export class SyncEngine {
 
     // 1. Réception : parties modifiées sur le serveur.
     const incoming: Record<string, string | null> = {};
+    const merged = new Set<string>();
     const blank = Object.keys(this.base.parts).length === 0 && isBlankDb(this.host.getDb());
     for (const head of this.heads.values()) {
       const b = this.base.parts[head.id];
@@ -160,12 +163,13 @@ export class SyncEngine {
       const localHash = local[head.id] !== undefined ? hashText(local[head.id]) : DELETED_HASH;
       const remoteHash = head.deleted ? DELETED_HASH : head.hash;
       if (localHash === remoteHash) { this.base.parts[head.id] = { rev: head.rev, hash: remoteHash }; this.conflicts.delete(head.id); continue; }
-      const localChanged = b ? localHash !== b.hash : (local[head.id] !== undefined && !blank);
+      const localChanged = b ? localHash !== (b.local ?? b.hash) : (local[head.id] !== undefined && !blank);
       if (localChanged && AUTO_MERGE[head.id] && !head.deleted && local[head.id] !== undefined) {
         const json = await this.backend.read(head);
         if (json == null) continue;
         // Fusion : la version fusionnée sera envoyée à l'étape 2 (base = révision du serveur)
         incoming[head.id] = AUTO_MERGE[head.id](local[head.id], json);
+        merged.add(head.id);
         this.base.parts[head.id] = { rev: head.rev, hash: head.hash };
         this.conflicts.delete(head.id);
         continue;
@@ -181,6 +185,8 @@ export class SyncEngine {
     if (Object.keys(incoming).length) {
       this.host.setDb(db => applyParts(db, incoming));
       local = splitDb(this.host.getDb());
+      // Forme locale de la version reçue (écriture JSON éventuellement différente de l'autre appareil)
+      for (const id of Object.keys(incoming)) if (!merged.has(id)) this.base.parts[id].local = local[id] !== undefined ? hashText(local[id]) : DELETED_HASH;
     }
     this.persist();
 
@@ -191,11 +197,11 @@ export class SyncEngine {
       const json = local[id] ?? null;
       const hash = json == null ? DELETED_HASH : hashText(json);
       const b = this.base.parts[id];
-      if (b && b.hash === hash) continue;
+      if (b && (b.local ?? b.hash) === hash) continue;
       if (!b && json == null) continue;
       const res = await this.backend.write(id, b?.rev || 0, json, hash, this.device);
       if (res.ok) {
-        this.base.parts[id] = { rev: res.rev!, hash };
+        this.base.parts[id] = { rev: res.rev!, hash, local: hash };
         this.heads.set(id, { id, rev: res.rev!, hash, deleted: json == null, device: this.device });
       } else {
         // Le serveur a changé pendant ce temps : comparaison au prochain passage.
@@ -214,7 +220,7 @@ export class SyncEngine {
   private pendingCount() {
     const local = splitDb(this.host.getDb());
     let n = 0;
-    for (const [id, json] of Object.entries(local)) if (this.base.parts[id]?.hash !== hashText(json)) n++;
+    for (const [id, json] of Object.entries(local)) { const b = this.base.parts[id]; if (!b || (b.local ?? b.hash) !== hashText(json)) n++; }
     return n;
   }
 

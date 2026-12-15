@@ -221,7 +221,7 @@ if (Get-ChildItem "$racineExamen\Sauvegardes" -Filter '*Ouverture.db') { Ok "Sau
 # 3. Parcours des écrans
 $menuList = Trouver $fenetre 'Menu'
 $items = $menuList.FindAll($TS::Children, [System.Windows.Automation.Condition]::TrueCondition)
-$noms = @('accueil','tableau-de-bord','guide','etablissement','sessions','eleves','enseignants','salles','amenagements','specialites','epreuves','repartition','surveillances','grilles','profs','oraux','moteur-oraux','ancien-oraux','convocations-eleves','convocations-enseignants','secretariat','publication','incidents','resultats','apparence','import','reprise','sauvegardes','versions','journal','mises-a-jour')
+$noms = @('accueil','tableau-de-bord','guide','etablissement','sessions','eleves','enseignants','salles','amenagements','specialites','epreuves','repartition','surveillances','grilles','profs','oraux','moteur-oraux','ancien-oraux','convocations-eleves','convocations-enseignants','secretariat','publication','incidents','resultats','apparence','import','reprise','sauvegardes','en-ligne','versions','journal','mises-a-jour')
 function Ecran($nom) {
     $i = [array]::IndexOf($noms, $nom)
     $items[$i].GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
@@ -730,6 +730,24 @@ try {
 # Boîte restée ouverte après un échec : on la ferme pour poursuivre l'essai
 foreach ($h in [Fenetres]::Dialogues()) { Ko "Boîte restée ouverte : $([Fenetres]::Titre($h))"; [Fenetres]::Commande($h, 2) }
 Start-Sleep 1
+
+# 5 octies. Synchronisation en ligne : configuration enregistrée, connexion refusée avec une clé d'essai
+try {
+    Ecran 'en-ligne'
+    Contient $fenetre '*Enregistrez d''abord la configuration*' 10 | Out-Null
+    Saisir $fenetre 'Configuration Firebase' "const firebaseConfig = { apiKey: 'AIzaSyEssai-essai-essai-essai-0000', projectId: 'examenvh-essai' };"
+    Cliquer $fenetre 'Enregistrer la configuration'
+    Contient $fenetre '*Projet en ligne « examenvh-essai » enregistré*' 10 | Out-Null
+    Ok "En ligne : configuration du projet enregistrée"
+    Saisir $fenetre 'Adresse e-mail du compte en ligne' 'essai@essai.test'
+    $mdp = Trouver $fenetre 'Mot de passe du compte en ligne' 10
+    $mdp.SetFocus(); [System.Windows.Forms.SendKeys]::SendWait('Essai12345678')
+    Cliquer $fenetre 'Se connecter et synchroniser'
+    try { Contient $fenetre '*Configuration du projet en ligne invalide*' 30 | Out-Null; Ok "En ligne : clé d'essai refusée par Firebase, message clair, rien d'enregistré" }
+    catch { try { Contient $fenetre '*Pas de connexion au service en ligne*' 5 | Out-Null; Ok "En ligne : pas d'Internet sur le poste d'essai, message clair" } catch { Ko "En ligne : message de connexion attendu absent" } }
+    Capture $fenetre '29j-en-ligne'
+    if (-not (Get-ChildItem "$racineExamen\Donnees" -File | Select-String -Pattern 'Essai12345678' -SimpleMatch -Quiet)) { Ok "En ligne : mot de passe jamais enregistré" } else { Ko "En ligne : mot de passe retrouvé dans la base" }
+} catch { Ko "Synchronisation en ligne : $_" }
 
 # 6. Modification non sauvegardée puis fermeture : sauvegarde « Fermeture »
 Ecran 'etablissement'

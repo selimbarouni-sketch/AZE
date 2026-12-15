@@ -24,6 +24,8 @@ public static class AppServices
     public static Incidents Incidents { get; private set; } = null!;
     public static Notes Notes { get; private set; } = null!;
     public static Services.UpdateService Updates { get; private set; } = null!;
+    /// <summary>Synchronisation en ligne (application Windows, site, téléphone).</summary>
+    public static Core.EnLigne.SynchroEnLigne EnLigne { get; private set; } = null!;
 
     public static readonly AutoBackupPolicy AutoBackup = new();
     public static string Version => typeof(AppServices).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
@@ -77,12 +79,53 @@ public static class AppServices
         _usbTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
         _usbTimer.Tick += (_, _) => SurveillerCles();
         _usbTimer.Start();
+
+        DemarrerEnLigne();
+    }
+
+    private static DispatcherTimer? _synchroTimer;
+    private static DispatcherTimer? _synchroDelai;
+
+    /// <summary>
+    /// Synchronisation en ligne : toutes les 30 secondes, 4 secondes après chaque modification,
+    /// et au retour du réseau. Rien n'est envoyé tant que le compte en ligne n'est pas connecté.
+    /// </summary>
+    private static void DemarrerEnLigne()
+    {
+        EnLigne = new Core.EnLigne.SynchroEnLigne(Database, Referentiel, Settings, Journal, new Services.ProtecteurWindows());
+        // Saisie en cours dans une liste : on attend son enregistrement (rien n'est écrasé à l'écran)
+        EnLigne.SaisieEnCours = () => ViewModels.MainViewModel.Courant?.PageCourante is ViewModels.ListeViewModel { Modifie: true };
+        EnLigne.Reprendre();
+        _synchroTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
+        _synchroTimer.Tick += (_, _) => Synchroniser();
+        _synchroTimer.Start();
+        _synchroDelai = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
+        _synchroDelai.Tick += (_, _) => { _synchroDelai.Stop(); Synchroniser(); };
+        Database.Modifiee += () => Application.Current?.Dispatcher.BeginInvoke(() => { _synchroDelai.Stop(); _synchroDelai.Start(); });
+        System.Net.NetworkInformation.NetworkChange.NetworkAvailabilityChanged += (_, e) =>
+            Application.Current?.Dispatcher.BeginInvoke(() => { if (e.IsAvailable) Synchroniser(complet: true); else EnLigne.Moteur?.SignalerHorsLigne(); });
+        Application.Current?.Dispatcher.BeginInvoke(() => Synchroniser(complet: true), DispatcherPriority.ApplicationIdle);
+    }
+
+    private static bool _synchroEnCours;
+
+    /// <summary>Lance un passage de synchronisation (sur le fil de l'interface ; le réseau est attendu sans bloquer).</summary>
+    public static async void Synchroniser(bool complet = false)
+    {
+        if (EnLigne?.Moteur is null || _synchroEnCours) return;
+        if (!System.Net.NetworkInformation.NetworkInterface.GetIsNetworkAvailable()) { EnLigne.Moteur.SignalerHorsLigne(); return; }
+        _synchroEnCours = true;
+        try { await EnLigne.SynchroniserAsync(complet); }
+        catch { /* l'état affiché porte l'erreur */ }
+        finally { _synchroEnCours = false; }
     }
 
     public static void Stop()
     {
         _autoTimer?.Stop();
         _usbTimer?.Stop();
+        _synchroTimer?.Stop();
+        _synchroDelai?.Stop();
         if (!_restarting && AutoBackup.ModificationsEnAttente)
         {
             try { Sauvegarder("Fermeture", journaliser: false); } catch { /* fermeture : ne pas bloquer */ }

@@ -240,3 +240,29 @@ describe('Journal', () => {
     expect(b.s.db.audit!.map(e => e.by)).toEqual(['B', 'A']);
   });
 });
+
+describe('Écriture JSON différente selon l\'appareil (application Windows)', () => {
+  it('une version reçue dans une autre écriture n\'est ni renvoyée ni prise pour un conflit', async () => {
+    const server = new MemoryServer();
+    const a = device(server, makeDb(), 'a');
+    await a.engine.now();
+    // L'application Windows écrit les salles avec une autre mise en forme JSON
+    const json = '[ { "nom": "S1", "id": "S1", "capacite": 30, "isTT": false, "isAmen": false } ]';
+    const r = await server.backend().write('salles', server.heads.get('salles')!.rev, json, hashText(json), 'application Windows');
+    expect(r.ok).toBe(true);
+    await a.engine.now();
+    expect(a.s.db.rooms[0].nom).toBe('S1');
+    expect(a.s.status?.phase).toBe('a-jour');
+    expect(a.s.status?.pending).toBe(0);
+    const rev = server.heads.get('salles')!.rev;
+    await a.engine.now();
+    expect(server.heads.get('salles')!.rev).toBe(rev); // pas de renvoi inutile
+    // Nouvelle écriture Windows pendant une modification locale d'une autre partie : pas de conflit
+    a.edit(db => ({ ...db, teachers: [teacher('ZED', 'EPS')] }));
+    const json2 = '[ { "nom": "S2", "id": "S2", "capacite": 30, "isTT": false, "isAmen": false } ]';
+    await server.backend().write('salles', rev, json2, hashText(json2), 'application Windows');
+    await a.engine.now();
+    expect(a.s.status?.phase).toBe('a-jour');
+    expect(a.s.db.rooms[0].nom).toBe('S2');
+  });
+});

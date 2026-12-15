@@ -1,0 +1,113 @@
+<UserControl x:Class="ExamenVH.App.Views.SynchroEnLigneView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:ExamenVH.App">
+    <UserControl.Resources>
+        <local:NullToVisibilityConverter x:Key="Vis" />
+        <local:NullToVisibilityConverter x:Key="VisInv" Inverse="True" />
+        <local:InverseBool x:Key="Non" />
+    </UserControl.Resources>
+    <DockPanel MaxWidth="1100" HorizontalAlignment="Stretch">
+        <StackPanel DockPanel.Dock="Top">
+            <TextBlock Text="Synchronisation en ligne" Style="{StaticResource TitrePage}" />
+            <TextBlock Style="{StaticResource SousTitre}" TextWrapping="Wrap"
+                       Text="Travaillez avec les mêmes données sur cette application, le site et votre téléphone. Les données restent enregistrées sur ce poste : sans Internet, vous continuez normalement, et tout est envoyé au retour de la connexion. Si une même donnée a été modifiée ici et sur un autre appareil, l'application vous demande la version à garder." />
+        </StackPanel>
+        <Border DockPanel.Dock="Top" Padding="12,8" Margin="0,0,0,16" CornerRadius="6" Background="#EAF1FB"
+                Visibility="{Binding Message, Converter={StaticResource Vis}}">
+            <TextBlock Text="{Binding Message}" TextWrapping="Wrap">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding MessageErreur}" Value="True">
+                                <Setter Property="Foreground" Value="{StaticResource Alerte}" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+        </Border>
+        <StackPanel>
+            <!-- État -->
+            <Border Style="{StaticResource Carte}" Visibility="{Binding Connecte, Converter={StaticResource Vis}}">
+                <StackPanel>
+                    <TextBlock Text="État" Style="{StaticResource TitreCarte}" />
+                    <TextBlock Text="{Binding Etat}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.Name="État de la synchronisation" />
+                    <TextBlock Margin="0,6,0,0" TextWrapping="Wrap">
+                        <Run Text="Compte : " /><Run Text="{Binding Email, Mode=OneWay}" FontWeight="SemiBold" />
+                        <Run Text="  ·  Projet : " /><Run Text="{Binding Projet, Mode=OneWay}" />
+                        <Run Text="  ·  Dernière synchronisation : " /><Run Text="{Binding Derniere, Mode=OneWay}" />
+                        <Run Text="  ·  Modifications en attente : " /><Run Text="{Binding EnAttente, Mode=OneWay}" />
+                    </TextBlock>
+                    <TextBlock Text="{Binding Recues}" Foreground="{StaticResource TexteDiscret}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding Recues, Converter={StaticResource Vis}}" />
+                    <WrapPanel Margin="0,12,0,0">
+                        <Button Content="Synchroniser maintenant" Command="{Binding SynchroniserMaintenantCommand}" Style="{StaticResource BoutonPrincipal}" IsEnabled="{Binding Occupe, Converter={StaticResource Non}}" />
+                        <Button Content="Se déconnecter" Command="{Binding SeDeconnecterCommand}" Style="{StaticResource Bouton}" />
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Conflits -->
+            <Border Style="{StaticResource Carte}" Visibility="{Binding Conflits.Count, Converter={StaticResource Vis}}">
+                <StackPanel>
+                    <TextBlock Text="Modifié des deux côtés : choisissez la version à garder" Style="{StaticResource TitreCarte}" Foreground="{StaticResource Alerte}" />
+                    <TextBlock TextWrapping="Wrap" Foreground="{StaticResource TexteDiscret}"
+                               Text="Ces données ont été modifiées sur ce poste et sur un autre appareil depuis la dernière synchronisation. Rien n'est écrasé tant que vous n'avez pas choisi. Une sauvegarde est faite avant de reprendre la version du serveur." />
+                    <ItemsControl ItemsSource="{Binding Conflits}" Margin="0,8,0,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border BorderBrush="{DynamicResource Acier}" BorderThickness="1" CornerRadius="6" Padding="10" Margin="0,0,0,8">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Libelle}" FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding Detail}" TextWrapping="Wrap" Foreground="{StaticResource TexteDiscret}" />
+                                        <WrapPanel Margin="0,8,0,0">
+                                            <Button Content="Garder la version de ce poste" Style="{StaticResource BoutonPrincipal}"
+                                                    Command="{Binding DataContext.GarderLocaleCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                            <Button Content="Prendre la version du serveur" Style="{StaticResource Bouton}"
+                                                    Command="{Binding DataContext.PrendreServeurCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
+            <!-- Connexion -->
+            <Border Style="{StaticResource Carte}" Visibility="{Binding Connecte, Converter={StaticResource VisInv}}">
+                <StackPanel>
+                    <TextBlock Text="Compte en ligne" Style="{StaticResource TitreCarte}" />
+                    <TextBlock TextWrapping="Wrap" Foreground="{StaticResource TexteDiscret}" Visibility="{Binding Configuree, Converter={StaticResource VisInv}}"
+                               Text="Enregistrez d'abord la configuration du projet en ligne (ci-dessous)." />
+                    <StackPanel Visibility="{Binding Configuree, Converter={StaticResource Vis}}">
+                        <TextBlock TextWrapping="Wrap" Foreground="{StaticResource TexteDiscret}">
+                            <Run Text="Projet : " /><Run Text="{Binding Projet, Mode=OneWay}" FontWeight="SemiBold" />
+                            <Run Text=". Même compte que sur le site et le téléphone. Le mot de passe n'est pas enregistré : seule une clé de connexion, chiffrée pour votre session Windows, est conservée sur ce poste." />
+                        </TextBlock>
+                        <TextBlock Text="Adresse e-mail" Margin="0,10,0,2" />
+                        <TextBox Text="{Binding Email, UpdateSourceTrigger=PropertyChanged}" MaxWidth="420" HorizontalAlignment="Left" Width="420" AutomationProperties.Name="Adresse e-mail du compte en ligne" />
+                        <TextBlock Text="Mot de passe" Margin="0,8,0,2" />
+                        <PasswordBox x:Name="Mdp" MaxWidth="420" HorizontalAlignment="Left" Width="420" AutomationProperties.Name="Mot de passe du compte en ligne" />
+                        <Button Content="Se connecter et synchroniser" Margin="0,12,0,0" HorizontalAlignment="Left" Style="{StaticResource BoutonPrincipal}"
+                                Command="{Binding SeConnecterCommand}" CommandParameter="{Binding ElementName=Mdp}" />
+                        <TextBlock TextWrapping="Wrap" Margin="0,10,0,0" Foreground="{StaticResource TexteDiscret}"
+                                   Text="Si ce poste contient déjà des données et le serveur aussi, l'application vous montre les différences et vous choisissez la version à garder, partie par partie (salles, enseignants, chaque session…)." />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Configuration -->
+            <Border Style="{StaticResource Carte}">
+                <StackPanel>
+                    <TextBlock Text="Configuration du projet en ligne" Style="{StaticResource TitreCarte}" />
+                    <TextBlock TextWrapping="Wrap" Foreground="{StaticResource TexteDiscret}"
+                               Text="Collez le bloc « firebaseConfig » de votre projet Firebase (console Firebase › Paramètres du projet › Vos applications). Ces valeurs sont publiques : la protection repose sur votre mot de passe et les règles de sécurité du projet." />
+                    <TextBox Text="{Binding ConfigTexte, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="110" Margin="0,8,0,0"
+                             FontFamily="Consolas" AutomationProperties.Name="Configuration Firebase" VerticalScrollBarVisibility="Auto" />
+                    <Button Content="Enregistrer la configuration" Margin="0,10,0,0" HorizontalAlignment="Left" Command="{Binding EnregistrerConfigCommand}" Style="{StaticResource Bouton}" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </DockPanel>
+</UserControl>
