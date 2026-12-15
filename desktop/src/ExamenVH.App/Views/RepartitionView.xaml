@@ -37,6 +37,8 @@
                         <TextBlock Text="élèves par niveau" VerticalAlignment="Center" Margin="6,0,0,0" />
                     </StackPanel>
                 </DockPanel>
+                <CheckBox Content="Ne pas mélanger les classes (une seule classe par salle)" IsChecked="{Binding ClassesSeparees}" IsEnabled="{Binding Modifiable}"
+                          Margin="0,6,0,0" AutomationProperties.Name="Ne pas mélanger les classes" />
                 <TextBlock Text="{Binding AideSeuil}" TextWrapping="Wrap" Margin="0,6,0,8" />
                 <ItemsControl ItemsSource="{Binding Stats}" AutomationProperties.Name="Bilan par niveau">
                     <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>

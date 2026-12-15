@@ -88,6 +88,7 @@ s'il y en a). Le nombre entre parenthèses est le nombre d'épreuves.
   les solutions, points à vérifier) est présenté avant d'appliquer. Les niveaux ne sont jamais mélangés au même moment,
   y compris avec les autres sessions (DNB, bac et EAF la même semaine) ; la capacité est respectée à chaque instant ;
   les salles spéciales ne sont pas utilisées ; les élèves verrouillés gardent leur salle.
+- **Ne pas mélanger les classes** (case dans « Salles par niveau ») : quand elle est cochée, chaque salle ne reçoit qu'une classe à la fois, pour la répartition de la session comme pour celle d'une épreuve. Une classe plus nombreuse qu'une salle occupe plusieurs salles, sans autre classe ; la salle séparée des élèves à aménagements regroupe toujours plusieurs classes. S'il manque des salles, tout le monde est placé quand même : une classe est complétée avec une autre et le bilan signale la salle (« Salle 102 : classes 3A, 3B ensemble »). Décochez la case pour revenir au remplissage habituel. Le réglage est commun au site et à l'application Windows.
 - **Ajustements** : glissez un élève d'une salle à l'autre ou vers « Attente répartition », ou choisissez-le puis
   **Déplacer vers**. Si la salle accueille un autre niveau, une confirmation est demandée. Une salle trop remplie
   apparaît en rouge.

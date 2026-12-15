@@ -107,8 +107,10 @@ public partial class RepartitionViewModel : PageViewModel
     partial void OnSessionLectureSeuleChanged(bool value) => OnPropertyChanged(nameof(Modifiable));
 
     [ObservableProperty] private int _seuil = Repartition.SeuilParDefaut;
+    [ObservableProperty] private bool _classesSeparees;
     public string AideSeuil => $"Cochez les salles de chaque niveau : la répartition automatique n'utilise que ces salles et ne mélange jamais deux niveaux au même moment. "
         + $"Les salles « aménagées » accueillent en priorité les élèves à aménagements (PAP, PPS, tiers-temps, ordinateur…) lorsqu'ils sont au moins {Seuil} dans le niveau."
+        + (ClassesSeparees ? " Classes séparées : chaque salle ne reçoit qu'une classe (la salle séparée des aménagements regroupe plusieurs classes) ; s'il manque des salles, une classe est complétée avec une autre et la salle est signalée." : "")
         + (AucunChoix ? " Aucune salle n'est encore choisie : toutes les salles sont utilisables par tous les niveaux." : "");
     public bool AucunChoix => _ctx is not null && !_ctx.Salles.Any(r => (r.Niveaux ?? []).Count > 0);
     public ObservableCollection<StatVue> Stats { get; } = [];
@@ -166,6 +168,15 @@ public partial class RepartitionViewModel : PageViewModel
         Recharger();
     }
 
+    partial void OnClassesSepareesChanged(bool value)
+    {
+        OnPropertyChanged(nameof(AideSeuil));
+        if (_chargement || _ctx is null) return;
+        if (!Modifiable) { Erreur("La répartition est figée."); Recharger(); return; }
+        AppServices.Organisation.FixerClassesSeparees(value);
+        Recharger();
+    }
+
     public override void Refresh()
     {
         var s = AppServices.Referentiel.SessionActive();
@@ -188,6 +199,7 @@ public partial class RepartitionViewModel : PageViewModel
             Portee = Portees.Any(x => x.Valeur == pAvant) ? pAvant : PorteeSession;
             ChargerPortee();
             Seuil = _ctx.Seuil;
+            ClassesSeparees = _ctx.ClassesSeparees;
             Stats.Clear();
             foreach (var st in Repartition.Statistiques(_ctx.Eleves, _ctx.Salles, _ctx.Epreuves, _ctx.Seuil)) Stats.Add(new StatVue(st));
             SallesNiveau.Clear();

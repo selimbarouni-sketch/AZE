@@ -11,6 +11,9 @@
  *  - capacité de chaque salle à chaque instant ;
  *  - salles « spéciales » exclues de la répartition automatique ;
  *  - candidats verrouillés conservés dans leur salle.
+ * Option « ne pas mélanger les classes » : une salle ne reçoit qu'une classe à la fois (les salles
+ * d'élèves à aménagements séparés regroupent par nature plusieurs classes). Faute de place, une
+ * classe est complétée dans la salle d'une autre et la salle est signalée.
  * Règle d'établissement : à partir de `papThreshold` élèves à aménagements dans un niveau,
  * ces élèves composent dans une salle séparée (salle aménagée en priorité).
  */
@@ -33,6 +36,8 @@ export interface DistributionOptions {
   papThreshold: number;
   /** Terminale : regrouper les élèves ayant les mêmes spécialités (sujets et durées identiques par salle). */
   groupBySpecialty: boolean;
+  /** Ne jamais mettre deux classes dans une même salle au même moment (hors salle séparée des aménagements). */
+  noClassMixing: boolean;
 }
 
 export const DEFAULT_PAP_THRESHOLD = 4;
@@ -44,6 +49,7 @@ export const DEFAULT_DISTRIBUTION_OPTIONS: DistributionOptions = {
   allowStdInTTRooms: false,
   papThreshold: DEFAULT_PAP_THRESHOLD,
   groupBySpecialty: true,
+  noClassMixing: false,
 };
 
 /** Clé de spécialités d'un élève de Terminale (spécialité 1 puis 2). */
@@ -74,7 +80,7 @@ export interface DistributionResult {
 }
 
 /** Occupation d'une salle : intervalle et niveau des candidats présents. */
-export interface Occ { date: string; start: number; end: number; level: Niveau | null; session?: string }
+export interface Occ { date: string; start: number; end: number; level: Niveau | null; session?: string; classe?: string }
 
 const isAmenRoom = (r: Room) => !!(r.isTT || r.isAmen);
 
@@ -121,12 +127,17 @@ function homeWindows(student: Student, exams: Exam[], byExam: ByExam = {}): Time
   return exams.filter(e => !e.forcedRoom && !hasOwnDistribution(e, byExam)).flatMap(e => candidateWindows(student, e));
 }
 
-type Fail = { ok: false; why: 'capacite' | 'niveau'; date: string; at: number; peak?: number; other?: string };
+type Fail = { ok: false; why: 'capacite' | 'niveau' | 'classe'; date: string; at: number; peak?: number; other?: string };
 type FitResult = { ok: true } | Fail;
 
-function fits(room: Room, occ: Occ[], add: TimeWindow[], level: Niveau | null, separateLevels: boolean): FitResult {
+/** `classe` renseignée : la salle ne doit contenir aucune autre classe au même moment. */
+function fits(room: Room, occ: Occ[], add: TimeWindow[], level: Niveau | null, separateLevels: boolean, classe?: string): FitResult {
   for (const w of add) {
     const sameTime = occ.filter(o => o.date === w.date && o.start < w.end && w.start < o.end);
+    if (classe !== undefined) {
+      const other = sameTime.find(o => o.classe !== undefined && o.classe !== classe);
+      if (other) return { ok: false, why: 'classe', date: w.date, at: Math.max(w.start, other.start), other: other.classe };
+    }
     if (separateLevels) {
       const clash = sameTime.find(o => o.level !== level);
       if (clash) return { ok: false, why: 'niveau', date: w.date, at: Math.max(w.start, clash.start), other: clash.session ? `${clash.session}, ${clash.level ? NIVEAU_LABELS[clash.level] : 'autre niveau'}` : (clash.level ? NIVEAU_LABELS[clash.level] : 'autre niveau') };
@@ -175,10 +186,15 @@ export function distributeCandidates(
   const separate = (l: Niveau | null) => (amenCount.get(l) || 0) >= opts.papThreshold;
   const wantsPap = (s: Student) => isAmenage(s) && separate(level(s));
 
+  /** Élèves de chaque classe restant à placer (pour ouvrir une salle à la taille de la classe). */
+  const remaining = new Map<string, number>();
   const place = (s: Student, roomName: string, k: 'pap' | 'std') => {
     if (!distribution[roomName]) distribution[roomName] = [];
     distribution[roomName].push(s);
-    pushOcc(roomName, homeWindows(s, exams, byExam).map(w => ({ ...w, level: level(s) })));
+    if (remaining.has(s.classe)) remaining.set(s.classe, remaining.get(s.classe)! - 1);
+    // Les salles séparées des aménagements regroupent plusieurs classes : leur classe n'est pas suivie
+    const kk = kind.get(roomName) || k;
+    pushOcc(roomName, homeWindows(s, exams, byExam).map(w => ({ ...w, level: level(s), classe: kk === 'std' ? s.classe : undefined })));
     if (!classesIn.has(roomName)) classesIn.set(roomName, new Set());
     classesIn.get(roomName)!.add(s.classe);
     if (level(s) === 'Tle') {
@@ -203,11 +219,13 @@ export function distributeCandidates(
   //    puis élèves à aménagements séparés dans les salles restantes (aménagées en priorité)
   const rank = (s: Student) => ({ '3e': 1, '1re': 2, Tle: 3 } as Record<string, number>)[level(s) || ''] || 9;
   const bySpe = (s: Student) => opts.groupBySpecialty && level(s) === 'Tle' && !wantsPap(s);
+  const byClass = (a: Student, b: Student) => opts.noClassMixing ? a.classe.localeCompare(b.classe, 'fr', { numeric: true }) : 0;
   const toPlace = candidats
     .filter(s => !kept.has(s.id))
     .sort((a, b) =>
       Number(wantsPap(a)) - Number(wantsPap(b)) ||
       rank(a) - rank(b) ||
+      byClass(a, b) ||
       (bySpe(a) && bySpe(b) ? specialtyKey(a).localeCompare(specialtyKey(b)) : 0) ||
       a.classe.localeCompare(b.classe, 'fr', { numeric: true }) ||
       a.nom.localeCompare(b.nom) ||
@@ -218,13 +236,17 @@ export function distributeCandidates(
   /** Salles refusées parce qu'un autre niveau (éventuellement d'une autre session) les occupe. */
   const blocked = new Map<string, string>();
 
-  const tryPlace = (s: Student, pool: Room[], k: 'pap' | 'std', preferAmen: boolean) => {
+  toPlace.forEach(s => remaining.set(s.classe, (remaining.get(s.classe) || 0) + 1));
+  /** Salles où des classes ont dû être mélangées faute de place. */
+  const mixedRooms = new Set<string>();
+
+  const tryPlace = (s: Student, pool: Room[], k: 'pap' | 'std', preferAmen: boolean, strictClass = false) => {
     const windows = homeWindows(s, exams, byExam);
     let best: { room: Room; score: number } | null = null;
     let lastFail: (Fail & { room: string }) | null = null;
     pool.forEach((room, order) => {
       if (kind.has(room.nom) && kind.get(room.nom) !== k) return;
-      const res = fits(room, occupancy.get(room.nom) || [], windows, level(s), opts.separateLevels);
+      const res = fits(room, occupancy.get(room.nom) || [], windows, level(s), opts.separateLevels, strictClass && k === 'std' ? s.classe : undefined);
       if (!res.ok) {
         lastFail = { ...(res as Fail), room: room.nom };
         if ((res as Fail).why === 'niveau') blocked.set(room.nom, (res as Fail).other || 'autre niveau');
@@ -238,6 +260,11 @@ export function distributeCandidates(
         score += 15 * Math.min(1, (spe1In.get(room.nom)?.get((s.specialty1 || '').trim().toUpperCase()) || 0));
       } else if (opts.groupByClass && classesIn.get(room.nom)?.has(s.classe)) score += 30;
       if (filled) score += 5; // remplir avant d'ouvrir une salle
+      else if (strictClass && k === 'std') {
+        // Classes séparées : ouvrir de préférence la salle dont la taille convient au reste de la classe
+        const rest = Math.max(1, remaining.get(s.classe) || 1);
+        score += room.capacite >= rest ? 4 - Math.min(3, (room.capacite - rest) * 0.05) : Math.min(0.9, room.capacite * 0.01);
+      }
       // Sans salle séparée disponible : les élèves à aménagements restent regroupés autant que possible
       if (k !== 'pap' && wantsPap(s) && (distribution[room.nom] || []).some(wantsPap)) score += 40;
       if (k === 'pap') {
@@ -260,10 +287,20 @@ export function distributeCandidates(
     // Salles possibles : élèves séparés → toute salle du niveau (aménagée en priorité) ;
     // autres → salles non aménagées du niveau (les élèves à aménagement sous le seuil restent avec leur classe)
     const pool = pap ? levelRooms : levelRooms.filter(r => !isAmenRoom(r) || opts.allowStdInTTRooms || (isAmenage(s) && !separate(l)));
-    let { best, lastFail } = tryPlace(s, pool, pap ? 'pap' : 'std', pap);
+    let { best, lastFail } = tryPlace(s, pool, pap ? 'pap' : 'std', pap, opts.noClassMixing);
+    if (!best && !pap && opts.noClassMixing) {
+      // Plus de salle libre pour la classe : on la complète avec une autre classe, et on le signale
+      ({ best, lastFail } = tryPlace(s, pool, 'std', false));
+      if (best) mixedRooms.add(best.room.nom);
+    }
     if (!best && pap) {
       // Pas de salle séparée disponible : l'élève compose avec son niveau, et on le signale
-      ({ best, lastFail } = tryPlace(s, levelRooms.filter(r => !isAmenRoom(r) || opts.allowStdInTTRooms), 'std', false));
+      const fallback = levelRooms.filter(r => !isAmenRoom(r) || opts.allowStdInTTRooms);
+      ({ best, lastFail } = tryPlace(s, fallback, 'std', false, opts.noClassMixing));
+      if (!best && opts.noClassMixing) {
+        ({ best, lastFail } = tryPlace(s, fallback, 'std', false));
+        if (best) mixedRooms.add(best.room.nom);
+      }
       if (best) warnings.push(`${s.nom} ${s.prenom} (${s.classe}) : pas de salle séparée disponible pour les aménagements du niveau ${l ? NIVEAU_LABELS[l] : ''}, placé(e) avec sa classe.`);
     }
     if (best) { place(s, best.room.nom, kind.get(best.room.nom) || (pap ? 'pap' : 'std')); return; }
@@ -289,6 +326,11 @@ export function distributeCandidates(
       if (isTT(s) || isAmenage(s)) suggestions.push('Choisir une salle aménagée supplémentaire pour ce niveau.');
     }
     unplaced.push({ student: s, reason, suggestions });
+  });
+
+  [...mixedRooms].sort((a, b) => a.localeCompare(b, 'fr', { numeric: true })).forEach(room => {
+    const cls = [...new Set((distribution[room] || []).map(s => s.classe))].sort((a, b) => a.localeCompare(b, 'fr', { numeric: true }));
+    warnings.push(`Salle ${room} : classes ${cls.join(', ')} ensemble (pas assez de salles libres pour séparer les classes).`);
   });
 
   const moved: DistributionResult['moved'] = [];

@@ -7,6 +7,8 @@
  *  - jamais deux niveaux dans une salle au même moment ;
  *  - élèves à aménagements regroupés à partir du seuil (salle aménagée en priorité).
  * En option, les élèves de Terminale sont regroupés selon la spécialité qu'ils passent pendant l'épreuve.
+ * En option, les classes ne sont pas mélangées : une classe par salle (hors salle séparée des aménagements),
+ * et la salle est signalée quand la place manque pour les séparer.
  *
  * Format enregistré dans la session : `distributionParEpreuve` = identifiant d'épreuve → salle → identifiants
  * d'élèves (même format que l'application Windows, qui relit et réécrit les mêmes données).
@@ -25,6 +27,8 @@ export interface ExamDistributionOptions {
   papThreshold?: number;
   /** Jamais deux niveaux dans une même salle au même moment. */
   separateLevels?: boolean;
+  /** Une seule classe par salle (hors salle séparée des aménagements). */
+  noClassMixing?: boolean;
 }
 
 const isAmenRoom = (r: Room) => !!(r.isTT || r.isAmen);
@@ -67,7 +71,7 @@ function fits(room: Room, occ: Occ[], add: TimeWindow[], level: Niveau | null, s
 /** Calcule la répartition d'une épreuve dans les salles choisies (rien n'est enregistré). */
 export function distributeExam(students: Student[], rooms: Room[], exam: Exam, options: ExamDistributionOptions,
   around: Map<string, Occ[]> = new Map(), before: Map<string, string> = new Map()): DistributionResult {
-  const opts = { groupBySpecialty: false, papThreshold: DEFAULT_PAP_THRESHOLD, separateLevels: true, ...options };
+  const opts = { groupBySpecialty: false, papThreshold: DEFAULT_PAP_THRESHOLD, separateLevels: true, noClassMixing: false, ...options };
   const byName = new Map(rooms.map(r => [r.nom, r] as const));
   const chosen = [...new Set(opts.rooms)].map(n => byName.get(n)).filter((r): r is Room => !!r);
   const occupancy = new Map<string, Occ[]>();
@@ -85,7 +89,9 @@ export function distributeExam(students: Student[], rooms: Room[], exam: Exam, o
   const wantsPap = (s: Student) => isAmenage(s) && (amen.get(level(s) || '') || 0) >= opts.papThreshold;
   const bySpe = (s: Student) => !!opts.groupBySpecialty && level(s) === 'Tle';
   // Élèves à aménagements séparés : regroupés ensemble, quelle que soit leur spécialité
-  const key = (s: Student) => (bySpe(s) && !wantsPap(s) ? specialtyTaken(s, exam) : '');
+  // Classes séparées : le groupe d'un élève est aussi sa classe
+  const key = (s: Student) => wantsPap(s) ? '' : `${bySpe(s) ? specialtyTaken(s, exam) : ''}${opts.noClassMixing ? `|${s.classe}` : ''}`;
+  const grouped = (s: Student) => !wantsPap(s) && (bySpe(s) || !!opts.noClassMixing);
 
   const place = (s: Student, r: Room, k: 'pap' | 'std') => {
     (distribution[r.nom] ||= []).push(s);
@@ -128,8 +134,8 @@ export function distributeExam(students: Student[], rooms: Room[], exam: Exam, o
   order.forEach(s => {
     const pap = wantsPap(s);
     const k = pap ? 'pap' : 'std';
-    let r = choose(s, k, pap, !bySpe(s) || pap);
-    if (!r && bySpe(s) && !pap) {
+    let r = choose(s, k, pap, !grouped(s));
+    if (!r && grouped(s)) {
       r = choose(s, k, false, true);
       if (r) mixed.add(r.nom);
     }
@@ -146,7 +152,13 @@ export function distributeExam(students: Student[], rooms: Room[], exam: Exam, o
         : ["Ajouter une salle à l'épreuve ou augmenter une capacité.", 'Vérifier les autres épreuves au même moment dans ces salles.'],
     });
   });
-  [...mixed].sort(naturel).forEach(m => warnings.push(`${m} : plusieurs spécialités dans la salle (pas assez de salles pour les séparer).`));
+  [...mixed].sort(naturel).forEach(m => {
+    const list = (distribution[m] || []).filter(x => !wantsPap(x));
+    const classes = [...new Set(list.map(x => x.classe))].sort(naturel);
+    const spes = new Set(list.filter(bySpe).map(x => specialtyTaken(x, exam)));
+    if (opts.noClassMixing && classes.length > 1) warnings.push(`${m} : classes ${classes.join(', ')} ensemble (pas assez de salles pour séparer les classes).`);
+    if (spes.size > 1) warnings.push(`${m} : plusieurs spécialités dans la salle (pas assez de salles pour les séparer).`);
+  });
 
   const moved: DistributionResult['moved'] = [];
   Object.entries(distribution).forEach(([room, list]) => list.forEach(s => {

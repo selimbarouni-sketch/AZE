@@ -16,10 +16,12 @@ public sealed record OptionsRepartition
     public int SeuilSalleSeparee { get; init; } = Repartition.SeuilParDefaut;
     /// <summary>Terminale : regrouper les élèves ayant les mêmes spécialités.</summary>
     public bool RegrouperParSpecialite { get; init; } = true;
+    /// <summary>Ne jamais mettre deux classes dans une même salle au même moment (hors salle séparée des aménagements).</summary>
+    public bool ClassesSeparees { get; init; }
 }
 
 /// <summary>Occupation d'une salle : intervalle et niveau des candidats présents.</summary>
-public sealed record Occupation(string Date, int Debut, int Fin, string? Niveau, string? Session = null);
+public sealed record Occupation(string Date, int Debut, int Fin, string? Niveau, string? Session = null, string? Classe = null);
 
 public sealed record NonPlace(Eleve Eleve, string Raison, List<string> Suggestions);
 public sealed record Deplacement(string IdEleve, string? De, string Vers);
@@ -124,11 +126,14 @@ public static class Repartition
 
     private sealed record Echec(string Pourquoi, string Date, int A, string? Autre, string Salle);
 
-    private static Echec? Tient(Salle salle, List<Occupation> occ, List<Fenetre> ajout, string? niveau, bool separer)
+    /// <summary><paramref name="classe"/> renseignée : la salle ne doit contenir aucune autre classe au même moment.</summary>
+    private static Echec? Tient(Salle salle, List<Occupation> occ, List<Fenetre> ajout, string? niveau, bool separer, string? classe = null)
     {
         foreach (var w in ajout)
         {
             var meme = occ.Where(o => o.Date == w.Date && o.Debut < w.Fin && w.Debut < o.Fin).ToList();
+            if (classe is not null && meme.FirstOrDefault(o => o.Classe is not null && o.Classe != classe) is { } autreClasse)
+                return new("classe", w.Date, Math.Max(w.Debut, autreClasse.Debut), autreClasse.Classe, salle.Nom);
             if (separer)
             {
                 var conflit = meme.FirstOrDefault(o => o.Niveau != niveau);
@@ -183,11 +188,16 @@ public static class Repartition
         bool Separe(string? n) => nbAmen.GetValueOrDefault(K(n)) >= opts.SeuilSalleSeparee;
         bool VeutPap(Eleve s) => Inscriptions.EstAmenage(s) && Separe(Niv(s));
 
+        // Élèves de chaque classe restant à placer (pour ouvrir une salle à la taille de la classe)
+        var restants = new Dictionary<string, int>();
         void Placer(Eleve s, string salle, string k)
         {
             if (!dist.TryGetValue(salle, out var l)) dist[salle] = l = [];
             l.Add(s);
-            Ajouter(occupation, salle, FenetresHabituelles(s, epreuves, propres).Select(w => new Occupation(w.Date, w.Debut, w.Fin, Niv(s))));
+            if (restants.TryGetValue(s.Classe, out var n)) restants[s.Classe] = n - 1;
+            // Les salles séparées des aménagements regroupent plusieurs classes : leur classe n'est pas suivie
+            var kk = nature.GetValueOrDefault(salle) ?? k;
+            Ajouter(occupation, salle, FenetresHabituelles(s, epreuves, propres).Select(w => new Occupation(w.Date, w.Debut, w.Fin, Niv(s), null, kk == "std" ? s.Classe : null)));
             if (!classesDans.TryGetValue(salle, out var c)) classesDans[salle] = c = [];
             c.Add(s.Classe);
             if (Niv(s) == Domain.Niveaux.Terminale)
@@ -219,6 +229,7 @@ public static class Repartition
             int c;
             if ((c = VeutPap(a).CompareTo(VeutPap(b))) != 0) return c;
             if ((c = Rang(a).CompareTo(Rang(b))) != 0) return c;
+            if (opts.ClassesSeparees && (c = OrdreNaturel.Instance.Compare(a.Classe, b.Classe)) != 0) return c;
             if (ParSpe(a) && ParSpe(b) && (c = fr.Compare(CleSpecialites(a), CleSpecialites(b))) != 0) return c;
             if ((c = OrdreNaturel.Instance.Compare(a.Classe, b.Classe)) != 0) return c;
             if ((c = fr.Compare(a.Nom, b.Nom)) != 0) return c;
@@ -227,8 +238,11 @@ public static class Repartition
 
         var triees = Triees(salles);
         var bloquees = new Dictionary<string, string>();
+        foreach (var s in aPlacer) restants[s.Classe] = restants.GetValueOrDefault(s.Classe) + 1;
+        // Salles où des classes ont dû être mélangées faute de place
+        var melangees = new HashSet<string>();
 
-        (Salle? Meilleure, Echec? Dernier) Essayer(Eleve s, List<Salle> pool, string k, bool preferAmen)
+        (Salle? Meilleure, Echec? Dernier) Essayer(Eleve s, List<Salle> pool, string k, bool preferAmen, bool classeStricte = false)
         {
             var fen = FenetresHabituelles(s, epreuves, propres);
             Salle? best = null; double bestScore = 0; Echec? dernier = null;
@@ -236,7 +250,7 @@ public static class Repartition
             {
                 var room = pool[ordre];
                 if (nature.TryGetValue(room.Nom, out var nk) && nk != k) continue;
-                var ec = Tient(room, occupation.GetValueOrDefault(room.Nom) ?? [], fen, Niv(s), opts.SeparerNiveaux);
+                var ec = Tient(room, occupation.GetValueOrDefault(room.Nom) ?? [], fen, Niv(s), opts.SeparerNiveaux, classeStricte && k == "std" ? s.Classe : null);
                 if (ec is not null)
                 {
                     dernier = ec;
@@ -252,6 +266,12 @@ public static class Repartition
                 }
                 else if (opts.RegrouperParClasse && classesDans.GetValueOrDefault(room.Nom)?.Contains(s.Classe) == true) score += 30;
                 if (occupee) score += 5;
+                else if (classeStricte && k == "std")
+                {
+                    // Classes séparées : ouvrir de préférence la salle dont la taille convient au reste de la classe
+                    var reste = Math.Max(1, restants.GetValueOrDefault(s.Classe, 1));
+                    score += room.Capacite >= reste ? 4 - Math.Min(3, (room.Capacite - reste) * 0.05) : Math.Min(0.9, room.Capacite * 0.01);
+                }
                 if (k != "pap" && VeutPap(s) && (dist.GetValueOrDefault(room.Nom) ?? []).Any(VeutPap)) score += 40;
                 if (k == "pap") score += occupee ? 60 : Math.Min(room.Capacite, 60) * 0.5;
                 if (preferAmen && SalleAmenagee(room)) score += 50;
@@ -268,10 +288,22 @@ public static class Repartition
             var duNiveau = SallesDuNiveau(triees, l);
             var pap = VeutPap(s);
             var pool = pap ? duNiveau : duNiveau.Where(r => !SalleAmenagee(r) || opts.StdDansSallesAmenagees || (Inscriptions.EstAmenage(s) && !Separe(l))).ToList();
-            var (best, dernier) = Essayer(s, pool, pap ? "pap" : "std", pap);
+            var (best, dernier) = Essayer(s, pool, pap ? "pap" : "std", pap, opts.ClassesSeparees);
+            if (best is null && !pap && opts.ClassesSeparees)
+            {
+                // Plus de salle libre pour la classe : on la complète avec une autre classe, et on le signale
+                (best, dernier) = Essayer(s, pool, "std", false);
+                if (best is not null) melangees.Add(best.Nom);
+            }
             if (best is null && pap)
             {
-                (best, dernier) = Essayer(s, duNiveau.Where(r => !SalleAmenagee(r) || opts.StdDansSallesAmenagees).ToList(), "std", false);
+                var repli = duNiveau.Where(r => !SalleAmenagee(r) || opts.StdDansSallesAmenagees).ToList();
+                (best, dernier) = Essayer(s, repli, "std", false, opts.ClassesSeparees);
+                if (best is null && opts.ClassesSeparees)
+                {
+                    (best, dernier) = Essayer(s, repli, "std", false);
+                    if (best is not null) melangees.Add(best.Nom);
+                }
                 if (best is not null)
                     res.Avertissements.Add($"{s.Nom} {s.Prenom} ({s.Classe}) : pas de salle séparée disponible pour les aménagements du niveau {(l is null ? "" : Libelle(l))}, placé(e) avec sa classe.");
             }
@@ -304,6 +336,12 @@ public static class Repartition
                 if (Inscriptions.EstTT(s) || Inscriptions.EstAmenage(s)) sugg.Add("Choisir une salle aménagée supplémentaire pour ce niveau.");
             }
             res.NonPlaces.Add(new NonPlace(s, raison, sugg));
+        }
+
+        foreach (var m in melangees.Order(OrdreNaturel.Instance))
+        {
+            var cls = dist.GetValueOrDefault(m, []).Select(x => x.Classe).Distinct().Order(OrdreNaturel.Instance);
+            res.Avertissements.Add($"Salle {m} : classes {string.Join(", ", cls)} ensemble (pas assez de salles libres pour séparer les classes).");
         }
 
         foreach (var (salle, l) in dist)

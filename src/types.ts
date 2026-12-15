@@ -70,6 +70,8 @@ export interface Config {
   ruleNoOwnSubject?: boolean;
   /** À partir de ce nombre d'élèves à aménagements (PAP, tiers-temps…) dans un niveau, ils composent en salle séparée. */
   papSeuilSalle?: number;
+  /** Répartition des élèves : une seule classe par salle (hors salle séparée des aménagements). */
+  classesSeparees?: boolean;
   /** Nombre minimal de surveillants par salle (règle de l'établissement). */
   minSurvParSalle?: number;
 }

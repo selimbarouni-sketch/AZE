@@ -43,10 +43,16 @@ export function RoomLevels({ db, updateDb, locked }: Props) {
             className="w-16 border border-slate-300 rounded px-2 py-1" />
           élèves par niveau
         </label>
+        <label className="text-sm text-slate-700 flex items-center gap-2">
+          <input type="checkbox" disabled={locked} checked={!!db.config.classesSeparees} aria-label="Ne pas mélanger les classes"
+            onChange={e => updateDb(prev => ({ ...prev, config: { ...prev.config, classesSeparees: e.target.checked } }))} />
+          Ne pas mélanger les classes (une seule classe par salle)
+        </label>
       </div>
       <p className="text-sm text-slate-600">
         Cochez les salles de chaque niveau : la répartition automatique n'utilise que ces salles et ne mélange jamais deux niveaux au même moment.
         Les salles « aménagées » accueillent en priorité les élèves à aménagements (PAP, PPS, tiers-temps, ordinateur…) lorsqu'ils sont au moins {seuil} dans le niveau.
+        {db.config.classesSeparees && <> Classes séparées : chaque salle ne reçoit qu'une classe (la salle séparée des aménagements regroupe plusieurs classes) ; s'il manque des salles, une classe est complétée avec une autre et la salle est signalée.</>}
         {!anyChoice && <strong> Aucune salle n'est encore choisie : toutes les salles sont utilisables par tous les niveaux.</strong>}
       </p>
 
