@@ -68,3 +68,17 @@ export function examTemplate(category: ExamCategory, firstDay: string): Exam[] {
     ex('DNB', 'Sciences', d2, '10:45', 60, { discipline: 'Sciences', timeTT: '11:20' }),
   ];
 }
+
+const isDay = (d?: string) => !!d && /^\d{4}-\d{2}-\d{2}$/.test(d) && !isNaN(new Date(`${d}T12:00:00`).getTime());
+
+/** Date proposée pour une nouvelle épreuve : un jour d'examen de la session, jamais la date du jour quand la session en a
+ *  un. Dans l'ordre : dernière épreuve de l'onglet, dernière épreuve de la session, début de la session, aujourd'hui. */
+export function newExamDate(tabDates: string[], sessionDates: string[], sessionStart: string | undefined, today: Date): string {
+  const inTab = tabDates.filter(isDay);
+  if (inTab.length) return inTab[inTab.length - 1];
+  const all = sessionDates.filter(isDay).sort();
+  if (all.length) return all[all.length - 1];
+  if (isDay(sessionStart)) return sessionStart!;
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${today.getFullYear()}-${p(today.getMonth() + 1)}-${p(today.getDate())}`;
+}

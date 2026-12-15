@@ -64,6 +64,8 @@ export interface Config {
   nbVolants?: number;
   /** Pause minimale (min) entre deux surveillances d'un même enseignant. */
   minBreakBetweenSurv?: number;
+  /** Équilibrer les heures de surveillance en salle au prorata des heures d'enseignement (Teacher.teachingHours). */
+  balanceByTeachingHours?: boolean;
   /** Interdire de surveiller une épreuve de sa propre discipline (règle historique). */
   ruleNoOwnSubject?: boolean;
   /** À partir de ce nombre d'élèves à aménagements (PAP, tiers-temps…) dans un niveau, ils composent en salle séparée. */
@@ -171,6 +173,8 @@ export interface Teacher {
   availabilitySlots?: { date: string; start: string; end: string }[];
   unavailabilitySlots?: { date: string; start: string; end: string; motif?: string }[];
   maxSurveillances?: number;
+  /** Heures d'enseignement hebdomadaires (option d'équilibre des surveillances au prorata). */
+  teachingHours?: number;
   classes?: string[];
   fonctions?: string;
   excludeFromAutoPlanning?: boolean;

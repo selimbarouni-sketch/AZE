@@ -52,9 +52,17 @@ Les données sont enregistrées automatiquement dans le navigateur de l'ordinate
 - **Terminale** : les élèves ayant les mêmes spécialités sont placés dans la même salle.
 - **Discipline** : un professeur ne surveille **jamais** une épreuve de sa propre discipline (pour les spécialités : discipline des élèves de la salle). Cette règle ne se désactive pas.
 - **Capacité** : aucune salle ne dépasse son nombre de places, à aucun moment.
-- **Deux surveillants par salle** (modifiable salle par salle), une seule équipe quand plusieurs épreuves ont lieu dans la même salle au même moment ; charge horaire équilibrée entre les enseignants (récapitulatif des heures, écart à la moyenne, export PDF).
+- **Deux surveillants par salle** (modifiable salle par salle), une seule équipe quand plusieurs épreuves ont lieu dans la même salle au même moment ; charge horaire équilibrée entre les enseignants (voir ci-dessous).
 - **Logo** : il garde ses proportions dans toutes les convocations et documents (ajusté dans une boîte maximale, jamais étiré).
 - **PV de présence** (Documents du secrétariat) : une page par salle et par épreuve, en-tête de l'établissement, signatures des candidats et des surveillants, visa de la direction.
+
+## Équilibre des surveillances
+
+- **Ce qui est équilibré** : les heures de surveillance **en salle**. Les heures de volant ne comptent pas dans l'équilibre ; elles sont affichées à part dans le récapitulatif (colonne « Volants (hors équilibre) ») et réparties entre les enseignants les moins chargés.
+- **Option « au prorata des heures d'enseignement »** (Surveillances : génération > Paramètres, ou case « Prorata heures de cours » dans la grille par salle) : renseignez les heures de cours par semaine dans **Enseignants** (colonne « H. enseignement », ou colonne « Heures d'enseignement » à l'import Excel). Un enseignant à 18 h reçoit deux fois plus d'heures en salle qu'un enseignant à 9 h. Une fiche sans heures compte pour la moyenne.
+- **« Générer » / « Auto-Planning »** ne remplit que les postes vides : les affectations déjà faites ne bougent pas. Pour rééquilibrer tout le planning, utilisez **« Rééquilibrer » / « Équilibrer »** (les affectations verrouillées sont conservées).
+- **Récapitulatif des heures** : moyenne et écart-type des heures en salle des enseignants mobilisables, cible de chacun (la moyenne, ou sa part au prorata), écart à la cible, et une remarque pour chaque enseignant sans surveillance (exclu de la planification automatique, indisponible, ou disponible : relancer « Équilibrer »). Le document indique la période des épreuves (« Épreuves du samedi 12 au mardi 15 décembre 2026 »), pas seulement la date d'impression.
+- **Nouvelle épreuve** : elle est créée au dernier jour d'examen de l'onglet, sinon de la session, sinon au début de la session ; plus à la date du jour.
 
 ## Une salle différente selon l'épreuve
 

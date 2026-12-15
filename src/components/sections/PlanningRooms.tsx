@@ -7,6 +7,7 @@ import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import ReactQuill from 'react-quill-new';
 import { generateSurveillance } from '../../domain/surveillance';
+import { examPeriod } from '../../domain/hoursRecap';
 import { contextFromDb } from '../../domain/context';
 import { isFrozen, withAudit } from '../../domain/store';
 import { roomActiveFor, roomsInUse } from '../../domain/examDistribution';
@@ -526,6 +527,9 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
     doc.setFontSize(12);
     doc.setFont("helvetica", "normal");
     doc.text(`${db.config.examType} - Session ${db.config.year}`, pageWidth / 2, 48, { align: 'center' });
+    // Le récapitulatif se rapporte aux jours d'examen, pas au jour où il est imprimé
+    const period = examPeriod({ exams: db.exams });
+    if (period) { doc.setFontSize(10); doc.text(period, pageWidth / 2, 54, { align: 'center' }); }
 
     const stats = db.teachers.map(t => {
       const { totalMins } = getTeacherTasks(t, db);
@@ -694,7 +698,7 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
       `Modifications proposées : ${res.changes.length}`,
       `Couverture : ${Math.round(r.coverage * 100)} % (${r.covered}/${r.needs} postes)`,
       `Postes impossibles à couvrir : ${r.uncovered.length}`,
-      `Charge par enseignant : ${Math.round(r.minMinutes / 60 * 10) / 10} h à ${Math.round(r.maxMinutes / 60 * 10) / 10} h`,
+      `Heures en salle par enseignant (volants non comptés${db.config.balanceByTeachingHours ? ", au prorata des heures d'enseignement" : ''}) : ${Math.round(r.minMinutes / 60 * 10) / 10} h à ${Math.round(r.maxMinutes / 60 * 10) / 10} h`,
       '',
       'Le détail (conflits, enseignants non affectés) est dans Planifier > Surveillances : génération.',
       res.changes.length ? 'Appliquer ces modifications ?' : '',
@@ -976,6 +980,13 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
                 ))}
              </div>
              
+             <label className="flex items-center gap-2 bg-slate-50 rounded-2xl px-3 py-2 border border-slate-100 text-[10px] font-black text-slate-500 uppercase tracking-widest cursor-pointer"
+                title="Sans l'option, chacun reçoit autant d'heures en salle (volants non comptés). Avec, la part de chacun suit ses heures de cours (fiche enseignant).">
+                <input type="checkbox" aria-label="Équilibrer au prorata des heures d'enseignement" checked={!!db.config.balanceByTeachingHours}
+                  onChange={e => updateDb(prev => ({ ...prev, config: { ...prev.config, balanceByTeachingHours: e.target.checked } }))} />
+                Prorata heures de cours
+             </label>
+
              <button 
                 onClick={() => generatePDF('a4', false)}
                 className="flex items-center gap-2 bg-slate-800 text-white px-4 py-2.5 rounded-xl font-bold hover:bg-slate-900 transition-all shadow-md shadow-slate-100 active:scale-95 text-xs"
