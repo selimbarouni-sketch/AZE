@@ -12,6 +12,8 @@ public sealed record ContexteRepartition(
 {
     /// <summary>Répartitions propres à certaines épreuves (épreuve → salle → élèves).</summary>
     public Dictionary<string, Dictionary<string, List<string>>> ParEpreuve { get; init; } = [];
+    /// <summary>Option « ne pas mélanger les classes » (une seule classe par salle).</summary>
+    public bool ClassesSeparees { get; init; }
     public VueSession Vue => new(Session.Libelle, Eleves, Epreuves, Distribution, ParEpreuve);
     public Dictionary<string, Eleve> ParId { get; } = Eleves.GroupBy(e => e.Id).ToDictionary(g => g.Key, g => g.First());
 }
@@ -33,13 +35,13 @@ public sealed class Organisation(Database database, Referentiel referentiel, Jou
         return new ContexteRepartition(session, Eleves(id), Epreuves(id), db.Salles.AsNoTracking().OrderBy(s => s.Ordre).ToList(),
             DonneesSession.Distribution(session.Donnees), DonneesSession.VerrousRepartition(session.Donnees),
             DonneesSession.SeuilSalleSeparee(etab), DonneesSession.SurveillantsParDefaut(etab), autres)
-        { ParEpreuve = DonneesSession.ParEpreuve(session.Donnees) };
+        { ParEpreuve = DonneesSession.ParEpreuve(session.Donnees), ClassesSeparees = DonneesSession.ClassesSeparees(etab) };
     }
 
     /// <summary>Calcule une répartition automatique (sans l'appliquer).</summary>
     public static ResultatRepartition Calculer(ContexteRepartition c) =>
         Repartition.Repartir(c.Eleves, c.Salles, c.Epreuves, c.Distribution, c.Verrous,
-            new OptionsRepartition { Mode = ModeRepartition.Reconstruire, SeuilSalleSeparee = c.Seuil },
+            new OptionsRepartition { Mode = ModeRepartition.Reconstruire, SeuilSalleSeparee = c.Seuil, ClassesSeparees = c.ClassesSeparees },
             Repartition.OccupationAutres(c.Autres), c.ParEpreuve);
 
     /// <summary>Enregistre une répartition dans la session active.</summary>
@@ -64,7 +66,7 @@ public sealed class Organisation(Database database, Referentiel referentiel, Jou
         var avant = Inscriptions.IndexSalles(c.Distribution, c.ParEpreuve);
         var idxAvant = c.Eleves.Where(s => Inscriptions.SalleDe(s.Id, e, avant) is not null).ToDictionary(s => s.Id, s => Inscriptions.SalleDe(s.Id, e, avant)!);
         return RepartitionEpreuve.Repartir(c.Eleves, c.Salles, e,
-            new OptionsEpreuve { Salles = salles, RegrouperParSpecialite = regrouperParSpecialite, SeuilSalleSeparee = c.Seuil }, autour, idxAvant);
+            new OptionsEpreuve { Salles = salles, RegrouperParSpecialite = regrouperParSpecialite, SeuilSalleSeparee = c.Seuil, ClassesSeparees = c.ClassesSeparees }, autour, idxAvant);
     }
 
     /// <summary>Enregistre la répartition propre d'une épreuve ; null la retire (retour à la salle habituelle de chaque élève).</summary>
@@ -154,5 +156,15 @@ public sealed class Organisation(Database database, Referentiel referentiel, Jou
         var e = db.Etablissements.First();
         DonneesSession.FixerSeuilSalleSeparee(e, seuil);
         db.SaveChanges();
+    }
+
+    /// <summary>Option « ne pas mélanger les classes » de la répartition automatique.</summary>
+    public void FixerClassesSeparees(bool oui)
+    {
+        using var db = database.CreateContext();
+        var e = db.Etablissements.First();
+        DonneesSession.FixerClassesSeparees(e, oui);
+        db.SaveChanges();
+        journal.Add("Répartition", "Option", oui ? "Classes séparées : une seule classe par salle" : "Classes mélangées autorisées");
     }
 }

@@ -13,6 +13,8 @@ public sealed record OptionsEpreuve
     public int SeuilSalleSeparee { get; init; } = Repartition.SeuilParDefaut;
     /// <summary>Jamais deux niveaux dans une même salle au même moment.</summary>
     public bool SeparerNiveaux { get; init; } = true;
+    /// <summary>Une seule classe par salle (hors salle séparée des aménagements).</summary>
+    public bool ClassesSeparees { get; init; }
 }
 
 /// <summary>
@@ -21,6 +23,8 @@ public sealed record OptionsEpreuve
 /// capacité à chaque instant (y compris avec les autres épreuves et les autres sessions au même moment), jamais deux
 /// niveaux dans une salle au même moment, élèves à aménagements regroupés à partir du seuil (salle aménagée en priorité).
 /// En option, les élèves de Terminale sont regroupés selon la spécialité qu'ils passent pendant l'épreuve.
+/// En option, les classes ne sont pas mélangées (une classe par salle, hors salle séparée des aménagements) ;
+/// faute de salles, la salle mélangée est signalée.
 /// </summary>
 public static class RepartitionEpreuve
 {
@@ -69,7 +73,9 @@ public static class RepartitionEpreuve
         bool VeutPap(Eleve s) => Inscriptions.EstAmenage(s) && nbAmen.GetValueOrDefault(Niv(s) ?? "") >= opts.SeuilSalleSeparee;
         bool ParSpe(Eleve s) => opts.RegrouperParSpecialite && Niv(s) == Niveaux.Terminale;
         // Élèves à aménagements séparés : regroupés ensemble, quelle que soit leur spécialité
-        string Cle(Eleve s) => ParSpe(s) && !VeutPap(s) ? SpecialitePassee(s, e) : "";
+        // Classes séparées : le groupe d'un élève est aussi sa classe
+        string Cle(Eleve s) => VeutPap(s) ? "" : (ParSpe(s) ? SpecialitePassee(s, e) : "") + (opts.ClassesSeparees ? "|" + s.Classe : "");
+        bool Groupe(Eleve s) => !VeutPap(s) && (ParSpe(s) || opts.ClassesSeparees);
 
         void Placer(Eleve s, Salle r, string k)
         {
@@ -126,8 +132,8 @@ public static class RepartitionEpreuve
         {
             var pap = VeutPap(s);
             var k = pap ? "pap" : "std";
-            var r = Choisir(s, k, pap, !ParSpe(s) || pap);
-            if (r is null && ParSpe(s) && !pap)
+            var r = Choisir(s, k, pap, !Groupe(s));
+            if (r is null && Groupe(s))
             {
                 r = Choisir(s, k, false, true);
                 if (r is not null) melangees.Add(r.Nom);
@@ -145,7 +151,14 @@ public static class RepartitionEpreuve
                 : ["Ajouter une salle à l'épreuve ou augmenter une capacité.", "Vérifier les autres épreuves au même moment dans ces salles."]));
         }
         foreach (var m in melangees.Order(OrdreNaturel.Instance))
-            res.Avertissements.Add($"{m} : plusieurs spécialités dans la salle (pas assez de salles pour les séparer).");
+        {
+            var l = dist.GetValueOrDefault(m, []).Where(x => !VeutPap(x)).ToList();
+            var classes = l.Select(x => x.Classe).Distinct().Order(OrdreNaturel.Instance).ToList();
+            if (opts.ClassesSeparees && classes.Count > 1)
+                res.Avertissements.Add($"{m} : classes {string.Join(", ", classes)} ensemble (pas assez de salles pour séparer les classes).");
+            if (l.Where(ParSpe).Select(x => SpecialitePassee(x, e)).Distinct().Count() > 1)
+                res.Avertissements.Add($"{m} : plusieurs spécialités dans la salle (pas assez de salles pour les séparer).");
+        }
         foreach (var (salle, l) in dist)
             foreach (var s in l)
             {

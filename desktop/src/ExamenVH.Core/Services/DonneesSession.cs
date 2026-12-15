@@ -202,6 +202,17 @@ public static partial class DonneesSession
         e.AutresParametres = o.ToJsonString(WebProject.Camel);
     }
 
+    /// <summary>Option « ne pas mélanger les classes » de la répartition (réglage partagé avec le site : config.classesSeparees).</summary>
+    public static bool ClassesSeparees(Etablissement e) =>
+        Objet(e.AutresParametres)["classesSeparees"] is JsonValue v && v.TryGetValue<bool>(out var b) && b;
+
+    public static void FixerClassesSeparees(Etablissement e, bool oui)
+    {
+        var o = Objet(e.AutresParametres);
+        o["classesSeparees"] = oui;
+        e.AutresParametres = o.ToJsonString(WebProject.Camel);
+    }
+
     public static int SurveillantsParDefaut(Etablissement e) =>
         Objet(e.AutresParametres)["nbSurv"] is JsonValue v && double.TryParse(v.ToJsonString(), System.Globalization.CultureInfo.InvariantCulture, out var d) && d >= 1 ? (int)d : 2;
 

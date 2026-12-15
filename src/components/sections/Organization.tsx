@@ -87,7 +87,7 @@ export function Organization({ db, updateDb, go }: SectionProps) {
     if (!checkedRooms.length) return alert("Cochez au moins une salle pour cette épreuve.");
     const ctx = contextFromDb(db);
     const around = occupancyAround(ctx, exam, othersOccupancy(ctx.others));
-    const res = distributeExam(db.students, db.rooms, exam, { rooms: sortedAllRooms.map(r => r.nom).filter(n => checkedRooms.includes(n)), groupBySpecialty: speOption && groupSpe, papThreshold: db.config.papSeuilSalle ?? 4 },
+    const res = distributeExam(db.students, db.rooms, exam, { rooms: sortedAllRooms.map(r => r.nom).filter(n => checkedRooms.includes(n)), groupBySpecialty: speOption && groupSpe, papThreshold: db.config.papSeuilSalle ?? 4, noClassMixing: !!db.config.classesSeparees },
       around, seatsBefore(db.students, exam, db.distribution, byExam));
     const salles = Object.entries(res.distribution).sort(([a], [b]) => a.localeCompare(b, 'fr', { numeric: true })).map(([r, l]) => `${r} (${l.length})`).join(', ');
     const text = [`${res.placedCount} candidat(s) placé(s) dans ${Object.keys(res.distribution).length} salle(s) : ${salles}.`,
@@ -202,7 +202,7 @@ export function Organization({ db, updateDb, go }: SectionProps) {
     // Les salles occupées au même moment par les autres sessions (DNB, bac, EAF) sont prises en compte
     if (exam) return distributeThisExam();
     const res = distributeCandidates(db.students, db.rooms, db.exams, db.distribution, db.distributionLocks || {},
-      { mode: 'reconstruire', papThreshold: db.config.papSeuilSalle ?? 4 }, othersOccupancy(contextFromDb(db).others), byExam);
+      { mode: 'reconstruire', papThreshold: db.config.papSeuilSalle ?? 4, noClassMixing: !!db.config.classesSeparees }, othersOccupancy(contextFromDb(db).others), byExam);
     // Épreuves où personne ne compose : on l'explique au lieu de proposer « 0 candidat placé »
     const sans = db.exams.map(e => noCandidateReason(e, db.students)).filter((x): x is string => !!x);
     if (res.placedCount === 0 && res.unplaced.length === 0) {

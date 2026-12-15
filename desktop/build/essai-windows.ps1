@@ -348,6 +348,25 @@ try {
 } catch { Ko "Répartition : $_" }
 
 try {
+    # Option « ne pas mélanger les classes » : cochée, répartition relancée, puis décochée
+    $cbc = Trouver $fenetre 'Ne pas mélanger les classes' 20 ([System.Windows.Automation.ControlType]::CheckBox)
+    $tgc = $cbc.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
+    $tgc.Toggle()
+    Start-Sleep -Milliseconds 800
+    $cbc = Trouver $fenetre 'Ne pas mélanger les classes' 20 ([System.Windows.Automation.ControlType]::CheckBox)
+    $tgc = $cbc.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
+    if ($tgc.Current.ToggleState -ne 'On') { throw "option « classes séparées » non cochée" }
+    Contient $fenetre '*Classes séparées : chaque salle ne reçoit qu''une classe*' | Out-Null
+    Cliquer $fenetre 'Répartition automatique'
+    Repondre 'OK'
+    Contient $fenetre '3 élève(s) placé(s) sur 3*' | Out-Null
+    Capture $fenetre '28d1-classes-separees'
+    $tgc.Toggle()
+    Start-Sleep -Milliseconds 800
+    Ok "Option « Ne pas mélanger les classes » : cochée, répartition relancée, décochée"
+} catch { Ko "Classes séparées : $_" }
+
+try {
     # Salle propre à une épreuve : répartir la première épreuve à part, puis revenir à la salle habituelle
     ChoisirRang $fenetre 'Répartition de' 1
     Cliquer $fenetre 'Répartir cette épreuve'
