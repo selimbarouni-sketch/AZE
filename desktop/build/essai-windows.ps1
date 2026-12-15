@@ -745,7 +745,7 @@ try {
     Start-Sleep -Milliseconds 800
     Capture $fenetre '29j-autres-classes'
     # Aucune épreuve de la session ne comprend la classe 2A : l'écran l'explique au lieu de les ignorer
-    Contient $fenetre '2 élève(s) ne passent aucune épreuve de la session (classes 2A)*' | Out-Null
+    Contient $fenetre '*2 élève(s) ne passent aucune épreuve de la session (classes 2A)*' | Out-Null
     Ok "Secondes (autres classes) : import, onglet « Autres classes » et explication affichée"
 } catch { Ko "Autres classes : $_" }
 
