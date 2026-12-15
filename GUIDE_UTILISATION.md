@@ -89,3 +89,27 @@ Le plus simple : une seule session « mixte » qui contient les trois examens. S
 Avec Chrome ou Edge, ouvrez le site puis cliquez « Installer l'application sur ce poste » (bas de page) ou l'icône d'installation de la barre d'adresse. L'application s'ouvre ensuite depuis le menu Démarrer et fonctionne sans internet. Les données restent sur le poste : sauvegardez régulièrement le projet (fichier .json).
 
 **Attention à l'adresse du site** : les données sont liées à l'adresse utilisée. Des données saisies sur une ancienne adresse (par exemple barouni.vercel.app) n'apparaissent pas sur une nouvelle (examenvh.vercel.app) : sur l'ancienne, « Sauvegarder Projet » ; sur la nouvelle, « Charger Projet ».
+
+## Synchronisation en ligne (Windows, site, téléphone)
+
+Les mêmes données sur l'application Windows, ce site et votre téléphone, avec un seul compte.
+La mise en service se fait une fois ; elle est décrite pas à pas dans `docs/MISE-EN-LIGNE.md`.
+
+- **Activer** : écran de connexion › « Utiliser un compte en ligne… » › coller la configuration du projet › se connecter.
+- **Pastille d'état** (en haut) : Synchronisé, Synchronisation…, Hors ligne (avec le nombre de modifications en attente) ou conflit(s) à régler.
+- **Hors ligne** : on travaille normalement. Tout est envoyé au retour de la connexion.
+- **Conflit** : une même partie (salles, enseignants, paramètres ou une session) a été modifiée sur deux appareils.
+  - Choisissez la version à garder.
+  - Rien n'est écrasé sans votre accord.
+
+## Aujourd'hui (téléphone)
+
+Sur téléphone, l'application s'ouvre sur **Aujourd'hui**. Cet écran est aussi dans le menu, sous le tableau de bord.
+
+- Épreuves du jour dans l'ordre, avec leurs horaires.
+- Pour chaque salle : les candidats (dont tiers temps), les surveillants, les postes manquants et les volants.
+- **Rechercher un candidat** : salle et heure de chacune de ses épreuves du jour.
+- **Absent** en un geste dans la liste d'une salle.
+- Saisie rapide d'un incident.
+
+Les flèches passent d'un jour d'épreuves à l'autre.
