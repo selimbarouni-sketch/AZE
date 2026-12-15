@@ -727,6 +727,59 @@ try {
     Ok "Établissement : signature dessinée (cadre de dessin)"
 } catch { Ko "Signature dessinée : $_" }
 
+# 5 quinquies. Secondes et autres classes : import, onglet « Autres classes », répartition
+try {
+    $csv2 = Join-Path $Sortie 'secondes.csv'
+    "Nom;Prénom;Classe`r`nSECONDE;Un;2A`r`nSECONDE;Deux;2A" | Set-Content $csv2 -Encoding utf8
+    Ecran 'import'
+    Choisir $fenetre "Type d'import" 'Autres classes (examens blancs)'
+    Cliquer $fenetre 'Choisir le fichier…'
+    DialogueFichier $csv2
+    Contient $fenetre '2 nouveau(x)*' | Out-Null
+    Cliquer $fenetre 'Importer'
+    Repondre 'OK'
+    Contient $fenetre 'Import terminé : 2 ajouté(s)*' | Out-Null
+    Ecran 'repartition'
+    $ong = Trouver $fenetre 'Autres classes (2)' 20 ([System.Windows.Automation.ControlType]::ListItem)
+    $ong.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    Start-Sleep -Milliseconds 800
+    Capture $fenetre '29j-autres-classes'
+    # Aucune épreuve de la session ne comprend la classe 2A : l'écran l'explique au lieu de les ignorer
+    Contient $fenetre '*2 élève(s) ne passent aucune épreuve de la session (classes 2A)*' | Out-Null
+    Ok "Secondes (autres classes) : import, onglet « Autres classes » et explication affichée"
+} catch { Ko "Autres classes : $_" }
+
+# 5 sexies. Thèmes : chaque thème appliqué (clic réel), écrans capturés, retour au thème par défaut
+Add-Type @"
+using System; using System.Runtime.InteropServices;
+public static class Souris {
+    [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, UIntPtr e);
+    public static void Clic(int x, int y) { SetCursorPos(x, y); mouse_event(2, 0, 0, 0, UIntPtr.Zero); mouse_event(4, 0, 0, 0, UIntPtr.Zero); }
+}
+"@
+try {
+    $themes = @('Classique', 'Tricolore', 'Djerba', 'Émeraude', 'Sable', 'Nuit', 'Contraste', 'EXAMENVH (par défaut)')
+    $k = 0
+    foreach ($t in $themes) {
+        $k++
+        Ecran 'apparence'
+        $rb = Trouver $fenetre $t 20 ([System.Windows.Automation.ControlType]::RadioButton)
+        $rb.SetFocus()
+        $r = $rb.Current.BoundingRectangle
+        [Souris]::Clic([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2))
+        Start-Sleep -Milliseconds 900
+        $rb = Trouver $fenetre $t 20 ([System.Windows.Automation.ControlType]::RadioButton)
+        if (-not $rb.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected) { throw "thème « $t » non appliqué" }
+        Capture $fenetre ("40-theme-{0}-apparence" -f $k)
+        Ecran 'repartition'
+        Capture $fenetre ("40-theme-{0}-repartition" -f $k)
+        Ecran 'surveillances'
+        Capture $fenetre ("40-theme-{0}-surveillances" -f $k)
+    }
+    Ok "Thèmes : $($themes.Count) thèmes appliqués et capturés, retour au thème par défaut"
+} catch { Ko "Thèmes : $_" }
+
 # Boîte restée ouverte après un échec : on la ferme pour poursuivre l'essai
 foreach ($h in [Fenetres]::Dialogues()) { Ko "Boîte restée ouverte : $([Fenetres]::Titre($h))"; [Fenetres]::Commande($h, 2) }
 Start-Sleep 1
