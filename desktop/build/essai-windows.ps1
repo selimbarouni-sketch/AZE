@@ -744,11 +744,9 @@ try {
     $ong.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
     Start-Sleep -Milliseconds 800
     Capture $fenetre '29j-autres-classes'
-    Cliquer $fenetre 'Répartition automatique'
-    Repondre 'OK'
-    Contient $fenetre '2 élève(s) placé(s) sur 2*' | Out-Null
-    Capture $fenetre '29k-autres-classes-reparties'
-    Ok "Secondes (autres classes) : import, onglet « Autres classes » et répartition"
+    # Aucune épreuve de la session ne comprend la classe 2A : l'écran l'explique au lieu de les ignorer
+    Contient $fenetre '2 élève(s) ne passent aucune épreuve de la session (classes 2A)*' | Out-Null
+    Ok "Secondes (autres classes) : import, onglet « Autres classes » et explication affichée"
 } catch { Ko "Autres classes : $_" }
 
 # 5 sexies. Thèmes : chaque thème appliqué (clic réel), écrans capturés, retour au thème par défaut

@@ -69,16 +69,12 @@
                                    Text="Jamais une épreuve de sa propre discipline (en spécialité : discipline des élèves de la salle), jamais pendant une indisponibilité, jamais deux endroits à la fois (autres sessions et oraux compris), accompagnateur retenu pendant les épreuves de son élève." />
                     </StackPanel>
                 </WrapPanel>
-                <DockPanel Margin="0,8,0,0" IsEnabled="{Binding Modifiable}">
-                    <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
-                        <Button Content="Tout verrouiller" Style="{StaticResource Bouton}" Command="{Binding ToutVerrouillerCommand}" />
-                        <Button Content="Tout déverrouiller" Style="{StaticResource Bouton}" Command="{Binding ToutDeverrouillerCommand}" />
-                    </StackPanel>
-                    <StackPanel Orientation="Horizontal">
-                        <Button Content="Générer les surveillances" Style="{StaticResource BoutonPrincipal}" Command="{Binding GenererCommand}" />
-                        <Button Content="Rééquilibrer les surveillances" Style="{StaticResource Bouton}" Command="{Binding ReequilibrerCommand}" />
-                    </StackPanel>
-                </DockPanel>
+                <WrapPanel Margin="0,8,0,0" IsEnabled="{Binding Modifiable}">
+                    <Button Content="Générer les surveillances" Style="{StaticResource BoutonPrincipal}" Command="{Binding GenererCommand}" Margin="0,0,8,6" />
+                    <Button Content="Rééquilibrer les surveillances" Style="{StaticResource Bouton}" Command="{Binding ReequilibrerCommand}" Margin="0,0,24,6" />
+                    <Button Content="Tout verrouiller" Style="{StaticResource Bouton}" Command="{Binding ToutVerrouillerCommand}" Margin="0,0,8,6" />
+                    <Button Content="Tout déverrouiller" Style="{StaticResource Bouton}" Command="{Binding ToutDeverrouillerCommand}" Margin="0,0,8,6" />
+                </WrapPanel>
                 <TextBlock TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource TexteDiscret}" Margin="0,6,0,0"
                            Text="« Générer » complète les postes vacants sans toucher aux affectations existantes. « Rééquilibrer » recalcule toutes les affectations non verrouillées. Rien n'est modifié avant « Appliquer »." />
                 <TextBlock TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource TexteDiscret}"
