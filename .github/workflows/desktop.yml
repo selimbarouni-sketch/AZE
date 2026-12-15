@@ -47,14 +47,19 @@ jobs:
         shell: pwsh
         run: ./build/essai-windows.ps1 -Installeur ../artefacts/installeur/ExamenVH-win-Setup.exe -Sortie ../artefacts/essai
 
+      # Dépôt des fichiers : sans effet sur le résultat (quota de stockage GitHub)
       - uses: actions/upload-artifact@v4
         if: always()
+        continue-on-error: true
         with:
+          retention-days: 3
           name: essai-windows
           path: artefacts/essai
 
       - uses: actions/upload-artifact@v4
+        continue-on-error: true
         with:
+          retention-days: 7
           name: installeur-examenvh-${{ steps.v.outputs.version }}
           path: |
             artefacts/installeur
