@@ -53,7 +53,8 @@ c'est la dernière version sous licence MIT (la 6.5 est passée en AGPL avec con
 - La répartition reste au format du site (salle → copies complètes des élèves) ; la « Zone Tampon » signifie « non placé ».
 - Ajout propre à l'application : une répartition par épreuve (`distributionParEpreuve` : épreuve → salle → identifiants,
   `Domain/RepartitionEpreuve.cs`), avec regroupement optionnel des Terminales par spécialité passée.
-  `Inscriptions.SalleDe` la consulte en premier ; le site l'ignore.
+  `Inscriptions.SalleDe` la consulte en premier. Le site utilise la même clé et le même format
+  (`src/domain/examDistribution.ts`, branche `claude/web-repartition-par-epreuve`).
 
 ## Comparaison avec le site
 

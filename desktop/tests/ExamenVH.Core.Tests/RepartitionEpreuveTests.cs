@@ -236,4 +236,16 @@ public class RepartitionEpreuveTests
         Assert.Equal(30, r.Places);
         Assert.Equal(30, RepartitionEpreuve.Repartir(secondes, Salles, francais, new OptionsEpreuve { Salles = ["001", "002"] }, []).Places);
     }
+
+    [Fact]
+    public void Amenagements_de_specialites_differentes_dans_la_meme_salle_separee()
+    {
+        var eleves = Terminales();
+        foreach (var i in new[] { 0, 1, 20, 21, 30 }) eleves[i].TiersTemps = true;
+        var r = RepartitionEpreuve.Repartir(eleves, Salles, Spe1,
+            new OptionsEpreuve { Salles = ["001", "002", "003", "Salle polyvalente"], RegrouperParSpecialite = true, SeuilSalleSeparee = 1 }, []);
+        Assert.Empty(r.NonPlaces);
+        var tt = Assert.Single(r.Distribution, kv => kv.Value.Any(s => s.TiersTemps));
+        Assert.All(tt.Value, s => Assert.True(s.TiersTemps));
+    }
 }

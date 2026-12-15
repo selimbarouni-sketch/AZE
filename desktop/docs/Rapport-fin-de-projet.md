@@ -47,12 +47,14 @@ l'artefact `essai-windows`.
 - Le réglage « HG et EMC notées séparément » (`splitHGEMC`) n'avait pas d'écran sur le site : il est dans l'onglet
   Import des notes.
 
-### Ajouté à votre demande (n'existe pas sur le site)
+### Ajouté à votre demande (aussi ajouté au site)
 
 - **Salle différente selon l'épreuve**, avec en option le **regroupement des Terminales selon la spécialité passée**
-  (écran Répartition, choix « Répartir : »). Cette répartition est enregistrée dans la session sous la clé
-  `distributionParEpreuve` : elle est conservée par l'export et la reprise de l'application, mais **le site l'ignore**
-  (sur le site, chaque élève garde sa salle de session pour toutes les épreuves).
+  (écran Répartition, choix « Répartir : »), bouton **Garder ces salles pour toute la session**, onglet
+  **Autres classes** (Seconde, 4e… des examens blancs). Cette répartition est enregistrée dans la session sous la clé
+  `distributionParEpreuve` (épreuve → salle → identifiants d'élèves). Le site a reçu les mêmes fonctions et le même
+  format (branche `claude/web-repartition-par-epreuve`) : un fichier projet passe de l'un à l'autre sans perte. Tant
+  que cette branche n'est pas publiée sur le site, le site en ligne ignore cette répartition.
 - Correction associée : à la reprise d'un fichier du site, les clés inconnues du site dans la session active ne sont
   plus perdues.
 

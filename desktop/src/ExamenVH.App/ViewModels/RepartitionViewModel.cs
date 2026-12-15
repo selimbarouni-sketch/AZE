@@ -144,7 +144,11 @@ public partial class RepartitionViewModel : PageViewModel
     partial void OnPorteeChanged(string value)
     {
         OnPropertyChanged(nameof(ModeEpreuve)); OnPropertyChanged(nameof(ModeSession));
-        if (!_chargement) Recharger();
+        if (_chargement) return;
+        Recharger();
+        // Onglet sans candidat de l'épreuve : on affiche tous les niveaux
+        if (_ctx is not null && EpreuveChoisie is { } e && NiveauxOnglets.Count > 0 && !RepartitionEpreuve.Candidats(_ctx.Eleves, e).Any(DansNiveau))
+            Niveau = NiveauxOnglets[^1];
     }
 
     private static string Horaire(Epreuve e) =>

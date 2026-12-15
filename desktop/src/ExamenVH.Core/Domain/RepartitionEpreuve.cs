@@ -68,7 +68,8 @@ public static class RepartitionEpreuve
         var nbAmen = candidats.Where(Inscriptions.EstAmenage).GroupBy(s => Niv(s) ?? "").ToDictionary(g => g.Key, g => g.Count());
         bool VeutPap(Eleve s) => Inscriptions.EstAmenage(s) && nbAmen.GetValueOrDefault(Niv(s) ?? "") >= opts.SeuilSalleSeparee;
         bool ParSpe(Eleve s) => opts.RegrouperParSpecialite && Niv(s) == Niveaux.Terminale;
-        string Cle(Eleve s) => ParSpe(s) ? SpecialitePassee(s, e) : "";
+        // Élèves à aménagements séparés : regroupés ensemble, quelle que soit leur spécialité
+        string Cle(Eleve s) => ParSpe(s) && !VeutPap(s) ? SpecialitePassee(s, e) : "";
 
         void Placer(Eleve s, Salle r, string k)
         {
