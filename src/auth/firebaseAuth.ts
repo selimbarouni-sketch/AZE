@@ -37,10 +37,19 @@ export class FirebaseAuth implements AuthProvider {
     const [{ initializeApp }, auth, fs, fn] = await Promise.all([
       import('firebase/app'), import('firebase/auth'), import('firebase/firestore'), import('firebase/functions'),
     ]);
-    return new FirebaseAuth(initializeApp(config, 'gestion-examens'), region, { auth, fs, fn });
+    const app = initializeApp(config, 'gestion-examens');
+    // Essais automatisés uniquement : émulateurs Firebase locaux (jamais défini en production)
+    const emu = import.meta.env.VITE_FIREBASE_EMULATOR;
+    if (emu) {
+      auth.connectAuthEmulator(auth.getAuth(app), `http://${emu}:9099`, { disableWarnings: true });
+      fs.connectFirestoreEmulator(fs.getFirestore(app), emu, 8080);
+    }
+    return new FirebaseAuth(app, region, { auth, fs, fn });
   }
 
   private get auth() { return this.sdk.auth.getAuth(this.app); }
+  /** Accès Firestore pour la synchronisation des données. */
+  firestore() { return { fs: this.sdk.fs, db: this.db }; }
   private get db() { return this.sdk.fs.getFirestore(this.app); }
   private call<T>(name: string, data: T) {
     return this.sdk.fn.httpsCallable(this.sdk.fn.getFunctions(this.app, this.region), name)(data).catch(e => { throw new AuthError(message(e)); });
@@ -63,9 +72,15 @@ export class FirebaseAuth implements AuthProvider {
       if (!fu) return cb(null);
       try {
         const snap = await this.sdk.fs.getDoc(this.sdk.fs.doc(this.db, 'utilisateurs', fu.uid));
+        // Utilisation à une seule personne (sans fonctions serveur) : pas de profil = propriétaire
+        // du compte, administrateur de son propre espace (les règles limitent chaque compte à ses données).
+        if (!snap.exists()) {
+          cb({ uid: fu.uid, email: fu.email || '', nom: fu.email || '', role: 'admin', actif: true });
+          return;
+        }
         const d = snap.data();
         const role = pickRole(d?.roles);
-        if (!snap.exists() || !d?.actif || !role) {
+        if (!d?.actif || !role) {
           await this.sdk.auth.signOut(this.auth);
           cb(null);
           return;
@@ -92,7 +107,8 @@ export class FirebaseAuth implements AuthProvider {
       await this.sdk.auth.reauthenticateWithCredential(u, this.sdk.auth.EmailAuthProvider.credential(u.email, current));
       await this.sdk.auth.updatePassword(u, next);
       // Seul champ que la personne peut modifier elle-même (règles Firestore)
-      await this.sdk.fs.updateDoc(this.sdk.fs.doc(this.db, 'utilisateurs', u.uid), { mustChangePassword: false });
+      const ref = this.sdk.fs.doc(this.db, 'utilisateurs', u.uid);
+      if ((await this.sdk.fs.getDoc(ref)).exists()) await this.sdk.fs.updateDoc(ref, { mustChangePassword: false });
     } catch (err) { throw new AuthError(message(err)); }
   }
 

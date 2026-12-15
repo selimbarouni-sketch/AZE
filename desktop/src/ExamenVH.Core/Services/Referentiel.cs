@@ -226,6 +226,22 @@ public sealed class Referentiel(Database database, Backups backups, Journal jour
         return sauvegarde;
     }
 
+    /// <summary>
+    /// Données reçues de la synchronisation en ligne : remplace toutes les données et journalise.
+    /// La sauvegarde préalable est décidée par l'appelant (au plus une par heure).
+    /// </summary>
+    public void RemplacerDepuisSynchro(ProjetDonnees p, string details, bool sauvegarder)
+    {
+        if (sauvegarder) backups.Create("Avant synchronisation en ligne");
+        using (var db = database.CreateContext())
+        {
+            WebProject.Remplacer(db, p);
+            db.ApresModification?.Invoke();
+        }
+        journal.Add("Synchronisation en ligne", "Données reçues", details);
+        SessionActiveChangee?.Invoke();
+    }
+
     /// <summary>Reprise d'un fichier « Sauvegarder Projet » du site : remplace toutes les données.</summary>
     public (ProjetDonnees Projet, string Sauvegarde) Reprendre(string cheminJson)
     {

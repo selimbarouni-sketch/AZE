@@ -1,11 +1,17 @@
 rules_version = '2';
-// Gestion des examens : comptes. Le rôle est dans utilisateurs/{uid}.roles.
-// Création et modification des comptes uniquement par les fonctions serveur (administrateurs).
+// Gestion des examens.
+//  - etablissements/{uid}/** : données d'examen synchronisées (site, application Windows, téléphone).
+//    Chaque compte n'accède qu'à son propre espace.
+//  - utilisateurs/{uid} : profil et rôle (mode multi-comptes, facultatif).
 service cloud.firestore {
   match /databases/{database}/documents {
     function connecte() { return request.auth != null; }
     function profil() { return get(/databases/$(database)/documents/utilisateurs/$(request.auth.uid)).data; }
     function admin() { return connecte() && profil().actif == true && 'admin' in profil().roles; }
+
+    match /etablissements/{uid}/{document=**} {
+      allow read, write: if connecte() && request.auth.uid == uid;
+    }
 
     match /utilisateurs/{uid} {
       allow read: if (connecte() && request.auth.uid == uid) || admin();
@@ -16,7 +22,7 @@ service cloud.firestore {
       allow create, delete: if false;
     }
 
-    // Tout le reste est fermé tant que les données d'examen ne sont pas stockées sur le serveur.
+    // Tout le reste est fermé.
     match /{document=**} {
       allow read, write: if false;
     }

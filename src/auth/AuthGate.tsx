@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useRef, useState, type For
 import { Lock, LogIn, ShieldCheck, KeyRound } from 'lucide-react';
 import { AppUser, AuthProvider, checkPassword } from './types';
 import { createAuth } from './index';
+import { CloudSetupForm } from '../components/layout/CloudSync';
 
 interface AuthCtx { auth: AuthProvider; user: AppUser; logout: () => void }
 const Ctx = createContext<AuthCtx | null>(null);
@@ -47,6 +48,13 @@ function ErrorMsg({ msg }: { msg: string | null }) {
   return msg ? <p role="alert" className="text-sm text-rose-700 bg-rose-50 border border-rose-200 rounded-xl p-3">{msg}</p> : null;
 }
 
+/** Mode local : lien vers l'activation de la synchronisation en ligne (Windows, site, téléphone). */
+function CloudLink() {
+  const [open, setOpen] = useState(false);
+  if (!open) return <button type="button" className="block text-sm font-semibold text-indigo-600 hover:underline" onClick={() => setOpen(true)}>Utiliser un compte en ligne (application Windows, site et téléphone synchronisés)…</button>;
+  return <div className="border-t border-slate-200 pt-4"><CloudSetupForm onCancel={() => setOpen(false)} /></div>;
+}
+
 function Login({ auth, onReset }: { auth: AuthProvider; onReset: () => void }) {
   const [email, setEmail] = useState('');
   const [pw, setPw] = useState('');
@@ -67,6 +75,7 @@ function Login({ auth, onReset }: { auth: AuthProvider; onReset: () => void }) {
         <button className={button} disabled={busy}>{busy ? 'Connexion…' : 'Se connecter'}</button>
       </form>
       <button type="button" className="text-sm font-semibold text-indigo-600 hover:underline" onClick={() => setForgot(true)}>Mot de passe oublié ?</button>
+      {auth.mode === 'local' && <CloudLink />}
       <p className="text-xs text-slate-500">Pas de compte ? Demandez à un administrateur de l'application.
         {auth.mode === 'local' && ' Les comptes sont enregistrés sur ce poste et dans ce navigateur uniquement : un compte créé sur un autre ordinateur, un autre navigateur ou une autre adresse du site n\'existe pas ici.'}</p>
     </Shell>
@@ -159,6 +168,7 @@ function FirstAdmin({ auth, onDone }: { auth: AuthProvider; onDone: (code?: stri
         <button className={button} disabled={busy}>Créer le compte administrateur</button>
       </form>
       <p className="text-xs text-slate-500">Vos données d'examen déjà présentes sur ce poste sont conservées.</p>
+      <CloudLink />
     </Shell>
   );
 }

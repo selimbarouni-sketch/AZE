@@ -9,6 +9,8 @@ on:
 
 jobs:
   windows:
+    permissions:
+      contents: write
     runs-on: windows-latest
     defaults:
       run:
@@ -47,14 +49,33 @@ jobs:
         shell: pwsh
         run: ./build/essai-windows.ps1 -Installeur ../artefacts/installeur/ExamenVH-win-Setup.exe -Sortie ../artefacts/essai
 
+      # Dépôt des fichiers : sans effet sur le résultat (quota de stockage GitHub)
       - uses: actions/upload-artifact@v4
         if: always()
+        continue-on-error: true
         with:
+          retention-days: 3
           name: essai-windows
           path: artefacts/essai
 
+      # Captures de l'essai aussi publiées sur la branche « captures-essai » (consultables sans télécharger d'artefact)
+      - name: Captures sur la branche captures-essai
+        if: always() && github.event_name == 'push'
+        shell: pwsh
+        working-directory: artefacts/essai
+        run: |
+          git init -q
+          git config user.name "essai-windows"
+          git config user.email "essai-windows@users.noreply.github.com"
+          git checkout -q -b captures-essai
+          git add *.png
+          git commit -qm "Captures de l'essai : ${{ github.ref_name }} ${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" captures-essai
+
       - uses: actions/upload-artifact@v4
+        continue-on-error: true
         with:
+          retention-days: 7
           name: installeur-examenvh-${{ steps.v.outputs.version }}
           path: |
             artefacts/installeur

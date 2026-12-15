@@ -335,6 +335,26 @@ EXAMENVH vérifie au démarrage si une nouvelle version existe et affiche un ban
 **Installer et redémarrer**. Vos données sont sauvegardées avant l'installation. Sans Internet, installez simplement le
 nouvel `ExamenVH-win-Setup.exe` par-dessus : les données sont conservées.
 
+## Synchronisation en ligne
+
+Écran **Synchronisation en ligne** : les mêmes données sur cette application, le site et votre téléphone, avec un seul compte.
+La mise en service est décrite pas à pas dans `docs/MISE-EN-LIGNE.md` (création du projet Firebase gratuit).
+
+1. Collez la configuration du projet (bloc « firebaseConfig »), puis cliquez sur **Enregistrer la configuration**.
+2. Saisissez l'adresse e-mail et le mot de passe du compte, puis cliquez sur **Se connecter et synchroniser**.
+   - Le mot de passe n'est pas enregistré.
+   - Seule une clé de connexion, chiffrée pour votre session Windows, est gardée.
+3. L'en-tête indique l'état : *Synchronisé*, *Hors ligne · n modification(s) en attente*, *conflit(s) à régler*. Un clic sur l'état ouvre l'écran.
+
+Fonctionnement :
+
+- **Quand la synchronisation a lieu** : toutes les 30 secondes, quelques secondes après chaque modification et au retour du réseau.
+- **Pendant une saisie non enregistrée dans une liste** : la synchronisation attend son enregistrement.
+- **Sans Internet** : on travaille normalement. Tout part au retour de la connexion.
+- **Données reçues d'un autre appareil** : elles sont enregistrées et inscrites au journal. Une sauvegarde est faite avant la première réception de chaque heure.
+- **Conflit** : une même partie (salles, enseignants, paramètres ou une session) a été modifiée ici et ailleurs. Choisissez **Garder la version de ce poste** ou **Prendre la version du serveur** ; une sauvegarde est faite avant.
+- **Se déconnecter** arrête la synchronisation. Les données restent sur le poste.
+
 ## Protéger le PC
 
 Il n'y a pas d'écran de connexion : protégez la session Windows par un mot de passe, et activez BitLocker

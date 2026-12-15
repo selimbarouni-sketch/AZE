@@ -14,6 +14,9 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private byte[]? _logo;
     [ObservableProperty] private string _bandeauMiseAJour = "";
     [ObservableProperty] private string _sessionActive = "";
+    /// <summary>État de la synchronisation en ligne (en-tête) ; vide si non connecté.</summary>
+    [ObservableProperty] private string _etatEnLigne = "";
+    public SynchroEnLigneViewModel EnLigne { get; }
 
     public string Version => "Version " + AppServices.Version;
 
@@ -24,6 +27,7 @@ public partial class MainViewModel : ObservableObject
     {
         Courant = this;
         MisesAJour = new MisesAJourViewModel();
+        EnLigne = new SynchroEnLigneViewModel();
         var accueil = new AccueilViewModel(this);
         Pages =
         [
@@ -55,6 +59,7 @@ public partial class MainViewModel : ObservableObject
             new ImportViewModel(),
             new RepriseViewModel(this),
             new SauvegardesViewModel(),
+            EnLigne,
             new VersionsViewModel(this),
             new JournalViewModel(),
             MisesAJour,
@@ -63,6 +68,15 @@ public partial class MainViewModel : ObservableObject
         RafraichirEnTete();
         accueil.Refresh();
         AppServices.SauvegardeFaite += () => { if (PageCourante is AccueilViewModel or SauvegardesViewModel) PageCourante.Refresh(); };
+        AppServices.EnLigne.EtatChange += e => System.Windows.Application.Current?.Dispatcher.BeginInvoke(() =>
+            EtatEnLigne = AppServices.EnLigne.Connecte ? "En ligne : " + SynchroEnLigneViewModel.Libelle(e) : "");
+        // Données reçues d'un autre appareil : en-tête et écran affiché rechargés (jamais pendant une saisie : la synchro attend)
+        AppServices.EnLigne.DonneesRecues += () => System.Windows.Application.Current?.Dispatcher.BeginInvoke(() =>
+        {
+            RafraichirEnTete();
+            if (PageCourante is not ListeViewModel { Modifie: true }) PageCourante.Refresh();
+        });
+        if (AppServices.EnLigne.Connecte) EtatEnLigne = "En ligne : connexion…";
     }
 
     partial void OnPageCouranteChanging(PageViewModel value)
@@ -112,4 +126,7 @@ public partial class MainViewModel : ObservableObject
 
     [RelayCommand]
     private void OuvrirMisesAJour() => PageCourante = MisesAJour;
+
+    [RelayCommand]
+    private void OuvrirEnLigne() => PageCourante = EnLigne;
 }

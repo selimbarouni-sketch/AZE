@@ -35,11 +35,14 @@ import { ImportWizard } from './components/pilotage/ImportWizard';
 import { SurveillanceEngine } from './components/pilotage/SurveillanceEngine';
 import { OralEngine } from './components/pilotage/OralEngine';
 import { Incidents } from './components/pilotage/Incidents';
+import { Today } from './components/pilotage/Today';
 import { ExamsByLevel } from './components/pilotage/ExamsByLevel';
 import { OralsHub } from './components/pilotage/OralsHub';
 import { Guide } from './components/pilotage/Guide';
 import { Accounts } from './components/pilotage/Accounts';
 import { useAuth } from './auth/AuthGate';
+import { useCloudSync } from './cloud/useCloudSync';
+import { CloudSetupPanel, CloudSyncChip } from './components/layout/CloudSync';
 
 import { DB, ExamDataset } from './types';
 import { DEFAULT_LABELS, cn } from './lib/utils';
@@ -87,7 +90,7 @@ const INITIAL_DB: DB = {
 };
 
 export default function App() {
-  const { user, logout } = useAuth();
+  const { user, logout, auth } = useAuth();
   // Le rôle effectif vient toujours du compte connecté, jamais des données chargées.
   const userRef = useRef(user);
   userRef.current = user;
@@ -140,7 +143,11 @@ export default function App() {
     return INITIAL_DB;
   }
 
-  const [activeSection, setActiveSectionRaw] = useState('dashboard');
+  // Synchronisation en ligne (application Windows, site, téléphone) quand un compte en ligne est utilisé
+  const sync = useCloudSync(auth, user, db, setDb);
+
+  // Sur téléphone, l'application s'ouvre sur la journée d'examen
+  const [activeSection, setActiveSectionRaw] = useState(() => (typeof window !== 'undefined' && window.matchMedia?.('(max-width: 640px)').matches ? 'aujourdhui' : 'dashboard'));
   const [menuOpen, setMenuOpen] = useState(false);
   const setActiveSection = (id: string) => { setActiveSectionRaw(id); setMenuOpen(false); };
   const [lastUnsavedTime, setLastUnsavedTime] = useState<number | null>(null);
@@ -268,6 +275,7 @@ export default function App() {
   const renderContent = () => {
     switch (activeSection) {
       case 'dashboard': return <Dashboard db={db} updateDb={updateDb} go={setActiveSection} />;
+      case 'aujourdhui': return <Today db={db} updateDb={updateDb} go={setActiveSection} />;
       case 'sessions': return <Sessions db={db} updateDb={updateDb} />;
       case 'publication': return <PublicationControl db={db} updateDb={updateDb} go={setActiveSection} />;
       case 'historique': return <History db={db} updateDb={updateDb} />;
@@ -341,13 +349,15 @@ export default function App() {
           <button onClick={() => setMenuOpen(o => !o)} className="p-2 rounded-lg hover:bg-slate-100" aria-label="Menu">
             {menuOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
-          <span className="font-bold text-sm truncate">{db.session?.label || db.uiState.activeDataset}</span>
+          <span className="font-bold text-sm truncate flex-1">{db.session?.label || db.uiState.activeDataset}</span>
+          <CloudSyncChip sync={sync} compact />
         </div>
+        {sync.enabled && <div className="hidden lg:flex justify-end px-8 pt-3 -mb-2 no-print"><CloudSyncChip sync={sync} /></div>}
         {/* Scrollable Content Container */}
         <div className="flex-1 p-4 md:p-8 overflow-y-auto">
           {!online && (
             <div role="status" className="mb-4 p-3 rounded border border-slate-300 bg-white text-slate-700 text-sm no-print">
-              Hors ligne : l'application fonctionne normalement et vos données restent enregistrées sur ce poste.
+              Hors ligne : l'application fonctionne normalement et vos données restent enregistrées sur ce poste.{sync.enabled && ' Elles seront envoyées au serveur au retour de la connexion.'}
             </div>
           )}
           {storageError && (
@@ -367,7 +377,7 @@ export default function App() {
           
           {/* Footer actions for saving/loading projects */}
           <div className="mt-12 pt-8 border-t border-slate-200 no-print">
-            <div className="mb-4 grid gap-4 xl:grid-cols-2 items-start"><ExamFolderPanel />{can(user.role, 'modifier') && <SignaturePanel db={db} updateDb={updateDb} />}</div>
+            <div className="mb-4 grid gap-4 xl:grid-cols-2 items-start"><ExamFolderPanel />{can(user.role, 'modifier') && <SignaturePanel db={db} updateDb={updateDb} />}{user.role === 'admin' && <CloudSetupPanel />}</div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-2xl">
               <button 
                 onClick={handleGlobalSave}

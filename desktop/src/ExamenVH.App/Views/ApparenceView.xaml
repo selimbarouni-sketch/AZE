@@ -48,7 +48,19 @@
             <StackPanel>
                 <TextBlock Text="Couleur d'accent" Style="{StaticResource TitreCarte}" />
                 <WrapPanel>
-                    <ToggleButton Content="Du thème" IsChecked="{Binding AccentDuTheme, Mode=OneWay}" Command="{Binding AccentThemeCommand}" Padding="14,4" Margin="0,0,10,0" VerticalAlignment="Center" />
+                    <Button Content="Du thème" Command="{Binding AccentThemeCommand}" Margin="0,0,10,0" VerticalAlignment="Center"
+                            ToolTip="Revenir à la couleur d'accent du thème" AutomationProperties.Name="Accent du thème">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource Bouton}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding AccentDuTheme}" Value="True">
+                                        <Setter Property="Background" Value="{DynamicResource Marine}" />
+                                        <Setter Property="Foreground" Value="{DynamicResource SurAccent}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
                     <ItemsControl ItemsSource="{Binding Pastilles}" ItemsPanel="{StaticResource Ligne}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>

@@ -221,7 +221,7 @@ if (Get-ChildItem "$racineExamen\Sauvegardes" -Filter '*Ouverture.db') { Ok "Sau
 # 3. Parcours des écrans
 $menuList = Trouver $fenetre 'Menu'
 $items = $menuList.FindAll($TS::Children, [System.Windows.Automation.Condition]::TrueCondition)
-$noms = @('accueil','tableau-de-bord','guide','etablissement','sessions','eleves','enseignants','salles','amenagements','specialites','epreuves','repartition','surveillances','grilles','profs','oraux','moteur-oraux','ancien-oraux','convocations-eleves','convocations-enseignants','secretariat','publication','incidents','resultats','apparence','import','reprise','sauvegardes','versions','journal','mises-a-jour')
+$noms = @('accueil','tableau-de-bord','guide','etablissement','sessions','eleves','enseignants','salles','amenagements','specialites','epreuves','repartition','surveillances','grilles','profs','oraux','moteur-oraux','ancien-oraux','convocations-eleves','convocations-enseignants','secretariat','publication','incidents','resultats','apparence','import','reprise','sauvegardes','en-ligne','versions','journal','mises-a-jour')
 function Ecran($nom) {
     $i = [array]::IndexOf($noms, $nom)
     $items[$i].GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
@@ -727,9 +727,80 @@ try {
     Ok "Établissement : signature dessinée (cadre de dessin)"
 } catch { Ko "Signature dessinée : $_" }
 
+# 5 quinquies. Secondes et autres classes : import, onglet « Autres classes », répartition
+try {
+    $csv2 = Join-Path $Sortie 'secondes.csv'
+    "Nom;Prénom;Classe`r`nSECONDE;Un;2A`r`nSECONDE;Deux;2A" | Set-Content $csv2 -Encoding utf8
+    Ecran 'import'
+    Choisir $fenetre "Type d'import" 'Autres classes (examens blancs)'
+    Cliquer $fenetre 'Choisir le fichier…'
+    DialogueFichier $csv2
+    Contient $fenetre '2 nouveau(x)*' | Out-Null
+    Cliquer $fenetre 'Importer'
+    Repondre 'OK'
+    Contient $fenetre 'Import terminé : 2 ajouté(s)*' | Out-Null
+    Ecran 'repartition'
+    $ong = Trouver $fenetre 'Autres classes (2)' 20 ([System.Windows.Automation.ControlType]::ListItem)
+    $ong.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    Start-Sleep -Milliseconds 800
+    Capture $fenetre '29j-autres-classes'
+    # Aucune épreuve de la session ne comprend la classe 2A : l'écran l'explique au lieu de les ignorer
+    Contient $fenetre '*2 élève(s) ne passent aucune épreuve de la session (classes 2A)*' | Out-Null
+    Ok "Secondes (autres classes) : import, onglet « Autres classes » et explication affichée"
+} catch { Ko "Autres classes : $_" }
+
+# 5 sexies. Thèmes : chaque thème appliqué (clic réel), écrans capturés, retour au thème par défaut
+Add-Type @"
+using System; using System.Runtime.InteropServices;
+public static class Souris {
+    [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, UIntPtr e);
+    public static void Clic(int x, int y) { SetCursorPos(x, y); mouse_event(2, 0, 0, 0, UIntPtr.Zero); mouse_event(4, 0, 0, 0, UIntPtr.Zero); }
+}
+"@
+try {
+    $themes = @('Classique', 'Tricolore', 'Djerba', 'Émeraude', 'Sable', 'Nuit', 'Contraste', 'EXAMENVH (par défaut)')
+    $k = 0
+    foreach ($t in $themes) {
+        $k++
+        Ecran 'apparence'
+        $rb = Trouver $fenetre $t 20 ([System.Windows.Automation.ControlType]::RadioButton)
+        $rb.SetFocus()
+        $r = $rb.Current.BoundingRectangle
+        [Souris]::Clic([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2))
+        Start-Sleep -Milliseconds 900
+        $rb = Trouver $fenetre $t 20 ([System.Windows.Automation.ControlType]::RadioButton)
+        if (-not $rb.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected) { throw "thème « $t » non appliqué" }
+        Capture $fenetre ("40-theme-{0}-apparence" -f $k)
+        Ecran 'repartition'
+        Capture $fenetre ("40-theme-{0}-repartition" -f $k)
+        Ecran 'surveillances'
+        Capture $fenetre ("40-theme-{0}-surveillances" -f $k)
+    }
+    Ok "Thèmes : $($themes.Count) thèmes appliqués et capturés, retour au thème par défaut"
+} catch { Ko "Thèmes : $_" }
+
 # Boîte restée ouverte après un échec : on la ferme pour poursuivre l'essai
 foreach ($h in [Fenetres]::Dialogues()) { Ko "Boîte restée ouverte : $([Fenetres]::Titre($h))"; [Fenetres]::Commande($h, 2) }
 Start-Sleep 1
+
+# 5 octies. Synchronisation en ligne : configuration enregistrée, connexion refusée avec une clé d'essai
+try {
+    Ecran 'en-ligne'
+    Contient $fenetre '*Enregistrez d''abord la configuration*' 10 | Out-Null
+    Saisir $fenetre 'Configuration Firebase' "const firebaseConfig = { apiKey: 'AIzaSyEssai-essai-essai-essai-0000', projectId: 'examenvh-essai' };"
+    Cliquer $fenetre 'Enregistrer la configuration'
+    Contient $fenetre '*Projet en ligne « examenvh-essai » enregistré*' 10 | Out-Null
+    Ok "En ligne : configuration du projet enregistrée"
+    Saisir $fenetre 'Adresse e-mail du compte en ligne' 'essai@essai.test'
+    $mdp = Trouver $fenetre 'Mot de passe du compte en ligne' 10
+    $mdp.SetFocus(); [System.Windows.Forms.SendKeys]::SendWait('Essai12345678')
+    Cliquer $fenetre 'Se connecter et synchroniser'
+    try { Contient $fenetre '*Configuration du projet en ligne invalide*' 30 | Out-Null; Ok "En ligne : clé d'essai refusée par Firebase, message clair, rien d'enregistré" }
+    catch { try { Contient $fenetre '*Pas de connexion au service en ligne*' 5 | Out-Null; Ok "En ligne : pas d'Internet sur le poste d'essai, message clair" } catch { Ko "En ligne : message de connexion attendu absent" } }
+    Capture $fenetre '29j-en-ligne'
+    if (-not (Get-ChildItem "$racineExamen\Donnees" -File | Select-String -Pattern 'Essai12345678' -SimpleMatch -Quiet)) { Ok "En ligne : mot de passe jamais enregistré" } else { Ko "En ligne : mot de passe retrouvé dans la base" }
+} catch { Ko "Synchronisation en ligne : $_" }
 
 # 6. Modification non sauvegardée puis fermeture : sauvegarde « Fermeture »
 Ecran 'etablissement'
