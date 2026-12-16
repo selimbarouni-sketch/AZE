@@ -291,10 +291,12 @@ export interface SurveillanceOptions {
   passes: number;
   /** Recuit simulé avant l'amélioration locale (équilibrage beaucoup plus fin quand les épreuves sont simultanées). */
   annealing: boolean;
+  /** Rééquilibrer aussi les affectations verrouillées (les verrous sont alors ignorés). */
+  ignoreLocks: boolean;
 }
 
 export const DEFAULT_VOLANT_WEIGHT = 0.01;
-const DEFAULT_OPTIONS: SurveillanceOptions = { mode: 'completer', volantWeight: DEFAULT_VOLANT_WEIGHT, passes: 40, annealing: true };
+const DEFAULT_OPTIONS: SurveillanceOptions = { mode: 'completer', volantWeight: DEFAULT_VOLANT_WEIGHT, passes: 40, annealing: true, ignoreLocks: false };
 
 /** Heures d'enseignement renseignées (> 0), sinon null. */
 export const teachingHoursOf = (t: Teacher): number | null => (typeof t.teachingHours === 'number' && t.teachingHours > 0 ? t.teachingHours : null);
@@ -357,7 +359,7 @@ export function generateSurveillance(ctx: PlanningContext, options: Partial<Surv
   Object.entries(ctx.planning).forEach(([key, name]) => {
     if (!name) return;
     const need = needsByKey.get(key);
-    const locked = !!ctx.planningLocks[key];
+    const locked = !opts.ignoreLocks && !!ctx.planningLocks[key];
     const keep = locked || opts.mode === 'completer' || !need || need.manual;
     if (!keep) return;
     planning[key] = name;
@@ -423,7 +425,7 @@ export function generateSurveillance(ctx: PlanningContext, options: Partial<Surv
   // 3. Amélioration locale : on minimise la somme des carrés des charges (équivaut à réduire
   //    l'écart entre enseignants, le total d'heures étant fixe), par déplacements puis échanges,
   //    sans jamais enfreindre une règle obligatoire (chaque mouvement est revérifié).
-  const movable = (key: string) => !ctx.planningLocks[key] && needsByKey.has(key) && !needsByKey.get(key)!.manual
+  const movable = (key: string) => (opts.ignoreLocks || !ctx.planningLocks[key]) && needsByKey.has(key) && !needsByKey.get(key)!.manual
     && (opts.mode === 'reequilibrer' || !ctx.planning[key]);
   const loadOf = (k: string) => state.load.get(k) || 0;
   const relative = (k: string) => loadOf(k) * F(k);

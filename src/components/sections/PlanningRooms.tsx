@@ -690,10 +690,14 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
       return;
     }
     if (isFrozen(db.session) && !confirm("Cette session est publiée : toute modification rendra des convocations obsolètes. Continuer ?")) return;
-    const res = generateSurveillance(contextFromDb(db), { mode });
+    // Surveillances verrouillées : sans accord, « Rééquilibrer » ne les déplace pas (l'équilibre peut rester bloqué)
+    const lockedCount = Object.entries(db.planning).filter(([k, v]) => v && db.planningLocks?.[k]).length;
+    const ignoreLocks = mode === 'reequilibrer' && lockedCount > 0
+      && confirm(`${lockedCount} surveillance(s) sont verrouillées : elles ne seront pas déplacées et l'équilibre des heures peut rester bloqué.\n\nOK : rééquilibrer aussi les surveillances verrouillées (les verrous seront retirés si vous appliquez).\nAnnuler : garder les verrouillées telles quelles.`);
+    const res = generateSurveillance(contextFromDb(db), { mode, ignoreLocks });
     const r = res.report;
     const msg = [
-      mode === 'completer' ? 'Générer les surveillances' : 'Rééquilibrer les surveillances (verrous conservés)',
+      mode === 'completer' ? 'Générer les surveillances' : ignoreLocks ? 'Rééquilibrer toutes les surveillances (verrous retirés)' : 'Rééquilibrer les surveillances (verrous conservés)',
       '',
       `Modifications proposées : ${res.changes.length}`,
       `Couverture : ${Math.round(r.coverage * 100)} % (${r.covered}/${r.needs} postes)`,
@@ -705,8 +709,8 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
     ].join('\n');
     if (!res.changes.length) { alert(msg + "\nAucune modification n'est nécessaire."); return; }
     if (!confirm(msg)) return;
-    updateDb(prev => withAudit({ ...prev, planning: res.planning },
-      mode === 'completer' ? 'Génération des surveillances' : 'Rééquilibrage des surveillances',
+    updateDb(prev => withAudit({ ...prev, planning: res.planning, ...(ignoreLocks ? { planningLocks: {} } : {}) },
+      mode === 'completer' ? 'Génération des surveillances' : ignoreLocks ? 'Rééquilibrage de toutes les surveillances (verrous retirés)' : 'Rééquilibrage des surveillances',
       `${res.changes.length} modification(s), couverture ${Math.round(r.coverage * 100)} %`));
   };
 

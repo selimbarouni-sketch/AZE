@@ -15,18 +15,27 @@ export function SurveillanceEngine({ db, updateDb }: PageProps) {
   const ctx = useMemo(() => contextFromDb(db), [db]);
   const needs = useMemo(() => buildNeeds(ctx, ctx), [ctx]);
   const current = useMemo(() => buildReport(ctx, db.planning, needs), [ctx, db.planning, needs]);
-  const [proposal, setProposal] = useState<SurveillanceResult | null>(null);
+  const [proposal, setProposal] = useState<(SurveillanceResult & { ignoreLocks?: boolean }) | null>(null);
   const [unavFilter, setUnavFilter] = useState('');
   const [unav, setUnav] = useState({ teacher: '', date: '', start: '08:00', end: '12:00', motif: '', weekday: '' });
   const report = proposal?.report || current;
   const readOnly = isReadOnly(db.session) || !can(role, 'generer');
 
-  const run = (mode: 'completer' | 'reequilibrer') => setProposal(generateSurveillance(ctx, { mode }));
+  const run = (mode: 'completer' | 'reequilibrer', ignoreLocks = false) => setProposal({ ...generateSurveillance(ctx, { mode, ignoreLocks }), ignoreLocks });
+  // Surveillances verrouillées : « Rééquilibrer » ne les déplace pas. Quand elles sont nombreuses, l'équilibre est bloqué.
+  const lockedCount = Object.entries(db.planning).filter(([k, v]) => v && db.planningLocks?.[k]).length;
+  const assignedCount = Object.values(db.planning).filter(Boolean).length;
+  const rebalanceAll = () => {
+    if (!confirm(`Rééquilibrer toutes les surveillances, y compris les ${lockedCount} verrouillée(s) ?\n\nLes verrous seront retirés si vous appliquez la proposition. Rien n'est modifié avant « Appliquer ».`)) return;
+    run('reequilibrer', true);
+  };
 
   const apply = () => {
     if (!proposal) return;
     if (isFrozen(db.session) && !confirm('Session publiée : appliquer ces changements rendra des convocations obsolètes (elles seront listées dans Contrôle & publication). Continuer ?')) return;
-    updateDb(prev => withAudit({ ...prev, planning: proposal.planning }, 'Application du moteur de surveillance', `${proposal.changes.length} modification(s), couverture ${Math.round(proposal.report.coverage * 100)} %`));
+    updateDb(prev => withAudit({ ...prev, planning: proposal.planning, ...(proposal.ignoreLocks ? { planningLocks: {} } : {}) },
+      proposal.ignoreLocks ? 'Rééquilibrage de toutes les surveillances (verrous retirés)' : 'Application du moteur de surveillance',
+      `${proposal.changes.length} modification(s), couverture ${Math.round(proposal.report.coverage * 100)} %`));
     setProposal(null);
   };
 
@@ -127,12 +136,19 @@ export function SurveillanceEngine({ db, updateDb }: PageProps) {
         <div className="flex flex-wrap gap-2 mt-5">
           <Button disabled={readOnly} onClick={() => run('completer')}><Wand2 size={16} />Générer les surveillances</Button>
           <Button disabled={readOnly} variant="secondary" onClick={() => run('reequilibrer')}><Scale size={16} />Rééquilibrer les surveillances</Button>
+          {lockedCount > 0 && <Button disabled={readOnly} variant="secondary" onClick={rebalanceAll}><Scale size={16} />Rééquilibrer tout (y compris verrouillées)</Button>}
           <span className="flex-1" />
           <Button disabled={readOnly} variant="ghost" onClick={() => lockAll(true)}><Lock size={14} />Tout verrouiller</Button>
           <Button disabled={readOnly} variant="ghost" onClick={() => lockAll(false)}><Unlock size={14} />Tout déverrouiller</Button>
         </div>
+        {lockedCount > 0 && lockedCount * 2 >= assignedCount && (
+          <div role="alert" className="mt-4 p-3 rounded-xl border border-amber-200 bg-amber-50 text-amber-800 text-sm flex items-start gap-2">
+            <AlertTriangle size={16} className="mt-0.5 shrink-0" />
+            <span>{lockedCount} surveillance(s) sur {assignedCount} sont verrouillées : « Rééquilibrer » ne peut pas les déplacer, l'équilibre des heures reste donc bloqué. Utilisez « Rééquilibrer tout (y compris verrouillées) » ou « Tout déverrouiller ».</span>
+          </div>
+        )}
         <p className="text-xs text-slate-500 mt-2">« Générer » complète les postes vacants sans toucher aux affectations existantes. « Rééquilibrer » recalcule toutes les affectations non verrouillées. Rien n'est appliqué avant votre validation.</p>
-        <p className="text-xs text-slate-500 mt-1">Algorithme : affectation gloutonne des postes du plus contraint au moins contraint (enseignant le moins chargé), puis amélioration locale par déplacements et échanges de postes entre enseignants tant que l'écart d'heures en salle diminue (volants non comptés), chaque mouvement étant revérifié contre toutes les règles.</p>
+        <p className="text-xs text-slate-500 mt-1">Algorithme : affectation gloutonne des postes du plus contraint au moins contraint (enseignant le moins chargé), puis recuit simulé et amélioration locale par déplacements et échanges de postes entre enseignants tant que l'écart d'heures en salle diminue (volants non comptés), chaque mouvement étant revérifié contre toutes les règles.</p>
       </Card>
 
       {proposal && (

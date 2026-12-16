@@ -60,11 +60,17 @@ public sealed class Surveillances(Database database, Referentiel referentiel, Jo
         return s;
     }
 
-    public void Enregistrer(IReadOnlyDictionary<string, string> planning, string? action = null, string details = "")
+    public void Enregistrer(IReadOnlyDictionary<string, string> planning, string? action = null, string details = "", bool retirerVerrous = false)
     {
         using var db = database.CreateContext();
         var s = SessionModifiable(db);
         s.Donnees = DonneesSession.AvecPlanning(s.Donnees, planning);
+        if (retirerVerrous)
+        {
+            var o = DonneesSession.Objet(s.Donnees);
+            o["planningLocks"] = new JsonObject();
+            s.Donnees = o.ToJsonString(WebProject.Camel);
+        }
         db.SaveChanges();
         if (action is not null) journal.Add(action, s.Libelle, details);
     }
@@ -119,8 +125,9 @@ public sealed class Surveillances(Database database, Referentiel referentiel, Jo
     }
 
     /// <summary>Application d'une proposition du moteur (ou du bouton « Auto-Planning » / « Équilibrer » de la grille).</summary>
-    public void Appliquer(ResultatSurveillance r, string action) =>
-        Enregistrer(r.Planning, action, $"{r.Changements.Count} modification(s), couverture {Math.Round(r.Rapport.Couverture * 100, MidpointRounding.AwayFromZero)} %");
+    /// <param name="retirerVerrous">Proposition calculée en ignorant les verrous : ils sont retirés à l'application.</param>
+    public void Appliquer(ResultatSurveillance r, string action, bool retirerVerrous = false) =>
+        Enregistrer(r.Planning, action, $"{r.Changements.Count} modification(s), couverture {Math.Round(r.Rapport.Couverture * 100, MidpointRounding.AwayFromZero)} %", retirerVerrous);
 
     /// <summary>Tout verrouiller (affectations non vides) ou tout déverrouiller.</summary>
     public void VerrouillerTout(bool verrou)

@@ -100,3 +100,22 @@ describe('Équilibre des surveillances', () => {
     expect(newExamDate([], [''], undefined, today)).toBe('2026-12-15');
   });
 });
+
+describe('Surveillances verrouillées et rééquilibrage', () => {
+  it('« Rééquilibrer » garde les verrous ; avec ignoreLocks, il rééquilibre tout', () => {
+    // Planning déséquilibré : tout sur les deux premiers enseignants possibles, puis tout verrouillé
+    const base = session();
+    const first = generateSurveillance(base, { mode: 'reequilibrer' });
+    const names = [...new Set(Object.values(first.planning))];
+    const skew: Record<string, string> = {};
+    Object.entries(first.planning).forEach(([k, v], i) => { skew[k] = i % 3 === 0 ? v : names[i % 2]; });
+    const c = { ...base, planning: skew, planningLocks: Object.fromEntries(Object.keys(skew).map(k => [k, true])) };
+    const kept = generateSurveillance(c, { mode: 'reequilibrer' });
+    expect(kept.changes.length).toBe(0);
+    const all = generateSurveillance(c, { mode: 'reequilibrer', ignoreLocks: true });
+    expect(all.changes.length).toBeGreaterThan(0);
+    const spread = (r: typeof all) => r.report.maxMinutes - r.report.minMinutes;
+    expect(spread(all)).toBeLessThan(spread(kept));
+    expect(spread(all)).toBeLessThanOrEqual(120);
+  });
+});

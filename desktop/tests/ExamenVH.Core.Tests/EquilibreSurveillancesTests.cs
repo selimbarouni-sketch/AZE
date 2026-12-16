@@ -137,4 +137,26 @@ public class EquilibreSurveillancesTests
         }
         finally { File.Delete(f); }
     }
+
+    [Fact]
+    public void Verrous_reequilibrer_les_garde_et_ignorer_verrous_reequilibre_tout()
+    {
+        // Planning déséquilibré (les postes sur deux enseignants quand c'est possible), puis tout verrouillé
+        var (c, _) = Charger("juin rééquilibrer");
+        var premier = Surveillance.Generer(c, ModeSurveillance.Reequilibrer);
+        var noms = premier.Planning.Values.Distinct().ToList();
+        var bancal = premier.Planning.Select((kv, i) => (kv.Key, Nom: i % 3 == 0 ? kv.Value : noms[i % 2])).ToDictionary(x => x.Key, x => x.Nom);
+        var v = c.Session;
+        var cv = new ContexteSurveillance
+        {
+            Session = new VueSurveillance { Nom = v.Nom, Eleves = v.Eleves, Epreuves = v.Epreuves, Distribution = v.Distribution, ParEpreuve = v.ParEpreuve,
+                Planning = bancal, Verrous = bancal.Keys.ToDictionary(k => k, _ => true) },
+            Salles = c.Salles, Enseignants = c.Enseignants, NbSurv = c.NbSurv, NbVolants = c.NbVolants, PauseMin = c.PauseMin, ProrataHeures = c.ProrataHeures, Autres = c.Autres,
+        };
+        var garde = Surveillance.Generer(cv, ModeSurveillance.Reequilibrer);
+        Assert.Empty(garde.Changements);
+        var tout = Surveillance.Generer(cv, ModeSurveillance.Reequilibrer, ignorerVerrous: true);
+        Assert.NotEmpty(tout.Changements);
+        Assert.True(tout.Rapport.MaxMinutes - tout.Rapport.MinMinutes < garde.Rapport.MaxMinutes - garde.Rapport.MinMinutes);
+    }
 }

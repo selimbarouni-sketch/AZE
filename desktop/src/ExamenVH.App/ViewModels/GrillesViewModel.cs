@@ -317,11 +317,15 @@ public partial class GrillesViewModel : PageViewModel
         if (!Controle()) return;
         if (_ctx!.Enseignants.Count == 0) { Dialogues.Information("Veuillez d'abord ajouter des professeurs."); return; }
         if (AppServices.Surveillances.SessionFigee() && !Dialogues.Confirmer("Cette session est publiée : toute modification rendra des convocations obsolètes. Continuer ?")) return;
-        var res = Surveillance.Generer(_ctx, mode);
+        // Surveillances verrouillées : sans accord, « Équilibrer » ne les déplace pas (l'équilibre peut rester bloqué)
+        var verrouillees = _ctx.Session.Planning.Count(kv => !string.IsNullOrEmpty(kv.Value) && _ctx.Session.Verrous.GetValueOrDefault(kv.Key));
+        var ignorerVerrous = mode == ModeSurveillance.Reequilibrer && verrouillees > 0
+            && Dialogues.Confirmer($"{verrouillees} surveillance(s) sont verrouillées : elles ne seront pas déplacées et l'équilibre des heures peut rester bloqué.\n\nOui : rééquilibrer aussi les surveillances verrouillées (les verrous seront retirés si vous appliquez).\nNon : garder les verrouillées telles quelles.", "Surveillances verrouillées");
+        var res = Surveillance.Generer(_ctx, mode, ignorerVerrous: ignorerVerrous);
         var r = res.Rapport;
         var fr = CultureInfo.GetCultureInfo("fr-FR");
         var msg = string.Join("\n",
-            mode == ModeSurveillance.Completer ? "Générer les surveillances" : "Rééquilibrer les surveillances (verrous conservés)",
+            mode == ModeSurveillance.Completer ? "Générer les surveillances" : ignorerVerrous ? "Rééquilibrer toutes les surveillances (verrous retirés)" : "Rééquilibrer les surveillances (verrous conservés)",
             "",
             $"Modifications proposées : {res.Changements.Count}",
             $"Couverture : {Math.Round(r.Couverture * 100, MidpointRounding.AwayFromZero)} % ({r.Couverts}/{r.Besoins} postes)",
@@ -333,7 +337,8 @@ public partial class GrillesViewModel : PageViewModel
         var titre = mode == ModeSurveillance.Completer ? "Auto-Planning" : "Équilibrer";
         if (res.Changements.Count == 0) { Dialogues.Information(msg + "\nAucune modification n'est nécessaire.", titre); return; }
         if (!Dialogues.Confirmer(msg, titre)) return;
-        AppServices.Surveillances.Appliquer(res, mode == ModeSurveillance.Completer ? "Génération des surveillances" : "Rééquilibrage des surveillances");
+        AppServices.Surveillances.Appliquer(res, mode == ModeSurveillance.Completer ? "Génération des surveillances"
+            : ignorerVerrous ? "Rééquilibrage de toutes les surveillances (verrous retirés)" : "Rééquilibrage des surveillances", ignorerVerrous);
         Recalculer();
         Info($"{(mode == ModeSurveillance.Completer ? "Surveillances générées" : "Surveillances rééquilibrées")} : {res.Changements.Count} modification(s), couverture {Math.Round(r.Couverture * 100, MidpointRounding.AwayFromZero)} %.");
     }
