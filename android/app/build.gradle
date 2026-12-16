@@ -10,7 +10,7 @@ android {
     compileSdk 34
     defaultConfig {
         applicationId 'tn.lfivh.examenvh'
-        minSdk 21
+        minSdk 24  // Android 7 ou plus : signature v2
         targetSdk 34
         versionCode versionNum
         versionName (System.getenv('VERSION_NAME') ?: '1.0.0')
