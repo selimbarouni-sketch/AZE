@@ -71,14 +71,20 @@
                 </WrapPanel>
                 <WrapPanel Margin="0,8,0,0" IsEnabled="{Binding Modifiable}">
                     <Button Content="Générer les surveillances" Style="{StaticResource BoutonPrincipal}" Command="{Binding GenererCommand}" Margin="0,0,8,6" />
-                    <Button Content="Rééquilibrer les surveillances" Style="{StaticResource Bouton}" Command="{Binding ReequilibrerCommand}" Margin="0,0,24,6" />
+                    <Button Content="Rééquilibrer les surveillances" Style="{StaticResource Bouton}" Command="{Binding ReequilibrerCommand}" Margin="0,0,8,6" />
+                    <Button Content="Rééquilibrer tout (y compris verrouillées)" Style="{StaticResource Bouton}" Command="{Binding ReequilibrerToutCommand}" Margin="0,0,24,6"
+                            Visibility="{Binding AVerrous, Converter={StaticResource Vis}}" />
                     <Button Content="Tout verrouiller" Style="{StaticResource Bouton}" Command="{Binding ToutVerrouillerCommand}" Margin="0,0,8,6" />
                     <Button Content="Tout déverrouiller" Style="{StaticResource Bouton}" Command="{Binding ToutDeverrouillerCommand}" Margin="0,0,8,6" />
                 </WrapPanel>
+                <Border Background="#FFFBEB" BorderBrush="#FDE68A" BorderThickness="1" CornerRadius="8" Padding="10,6" Margin="0,6,0,0"
+                        Visibility="{Binding AvertissementVerrous, Converter={StaticResource Vis}}">
+                    <TextBlock TextWrapping="Wrap" Foreground="#92400E" Text="{Binding AvertissementVerrous}" />
+                </Border>
                 <TextBlock TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource TexteDiscret}" Margin="0,6,0,0"
                            Text="« Générer » complète les postes vacants sans toucher aux affectations existantes. « Rééquilibrer » recalcule toutes les affectations non verrouillées. Rien n'est modifié avant « Appliquer »." />
                 <TextBlock TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource TexteDiscret}"
-                           Text="Algorithme : affectation gloutonne des postes du plus contraint au moins contraint (enseignant le moins chargé), puis amélioration locale par déplacements et échanges pour réduire l'écart de charge." />
+                           Text="Algorithme : affectation gloutonne des postes du plus contraint au moins contraint (enseignant le moins chargé), puis recuit simulé et amélioration locale par déplacements et échanges pour réduire l'écart de charge." />
             </StackPanel>
         </Border>
 

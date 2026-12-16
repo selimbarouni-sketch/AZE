@@ -449,7 +449,10 @@ public static class Surveillance
         return new(parNom, moy);
     }
 
-    public static ResultatSurveillance Generer(ContexteSurveillance c, ModeSurveillance mode = ModeSurveillance.Completer, double poidsVolant = PoidsVolantParDefaut, int passes = 40)
+    /// <param name="ignorerVerrous">Rééquilibrer aussi les affectations verrouillées (les verrous sont alors ignorés).</param>
+    /// <param name="recuit">Recuit simulé avant l'amélioration locale (équilibrage plus fin quand les épreuves sont simultanées).</param>
+    public static ResultatSurveillance Generer(ContexteSurveillance c, ModeSurveillance mode = ModeSurveillance.Completer, double poidsVolant = PoidsVolantParDefaut, int passes = 40,
+        bool ignorerVerrous = false, bool recuit = true)
     {
         var facteurs = Facteurs(c);
         double F(string k) => facteurs.De(k);
@@ -478,7 +481,7 @@ public static class Surveillance
         {
             if (string.IsNullOrEmpty(name)) continue;
             parCle.TryGetValue(key, out var need);
-            var locked = v.Verrous.GetValueOrDefault(key);
+            var locked = !ignorerVerrous && v.Verrous.GetValueOrDefault(key);
             var keep = locked || mode == ModeSurveillance.Completer || need is null || need.Manuel;
             if (!keep) continue;
             planning[key] = name;
@@ -542,11 +545,93 @@ public static class Surveillance
         }
 
         // 3. Amélioration locale (Σ facteur × charge² décroissante), sans jamais enfreindre une règle obligatoire
-        bool Mobile(string key) => !v.Verrous.GetValueOrDefault(key) && parCle.TryGetValue(key, out var p) && !p.Manuel
+        bool Mobile(string key) => (ignorerVerrous || !v.Verrous.GetValueOrDefault(key)) && parCle.TryGetValue(key, out var p) && !p.Manuel
                                    && (mode == ModeSurveillance.Reequilibrer || string.IsNullOrEmpty(v.Planning.GetValueOrDefault(key)));
         double ChargeDe(string k) => etat.Charge.GetValueOrDefault(k);
         double Relative(string k) => ChargeDe(k) * F(k);
         var eligibles = profs.Where(t => t.ExcluAutoPlanning != true).ToList();
+
+        // 3 a'. Recuit simulé : déplacements et échanges tirés au hasard (graine fixe, résultat reproductible, identique au site),
+        //       en acceptant parfois une étape moins bonne pour sortir des blocages (épreuves simultanées : un enseignant moins
+        //       chargé est souvent déjà pris au même moment). La meilleure répartition rencontrée est conservée.
+        if (recuit) Recuire();
+        void Recuire()
+        {
+            var keys = planning.Keys.Where(Mobile).ToList();
+            if (keys.Count < 2 || eligibles.Count < 2) return;
+            var graine = unchecked((int)0x9e3779b9);
+            double Hasard()
+            {
+                unchecked
+                {
+                    graine += 0x6d2b79f5;
+                    var t = (int)((uint)graine >> 15 ^ (uint)graine) * (1 | graine);
+                    t = (t + (int)((uint)t >> 7 ^ (uint)t) * (61 | t)) ^ t;
+                    return (uint)(t ^ (int)((uint)t >> 14)) / 4294967296.0;
+                }
+            }
+            T Choisir<T>(List<T> l) => l[(int)Math.Floor(Hasard() * l.Count)];
+            double Sq(string k, double l) => F(k) * l * l;
+            var energie = 0.0;
+            foreach (var t in eligibles) { var k = Norm(NomEnseignant(t)); energie += Sq(k, ChargeDe(k)); }
+            var meilleureEnergie = energie;
+            var meilleur = new Dictionary<string, string>(planning);
+            var moyW = keys.Sum(k => Poids(parCle[k])) / keys.Count;
+            var iterations = Math.Min(400_000, 3_000 * keys.Count);
+            double t0 = 2 * moyW * moyW, t1 = 0.01 * moyW * moyW;
+            for (var i = 0; i < iterations; i++)
+            {
+                var temp = t0 * Math.Pow(t1 / t0, (double)i / iterations);
+                var p = Choisir(keys);
+                var np = parCle[p];
+                var from = planning[p]; var fk = Norm(from);
+                if (!parNom.TryGetValue(fk, out var ta)) continue;
+                double wp = Poids(np), la = ChargeDe(fk);
+                double d;
+                if (Hasard() < 0.5)
+                {
+                    // Déplacement du poste p vers un autre enseignant
+                    var tb = Choisir(eligibles); var bk = Norm(NomEnseignant(tb));
+                    if (bk == fk) continue;
+                    var lb = ChargeDe(bk);
+                    d = Sq(fk, la - wp) - Sq(fk, la) + Sq(bk, lb + wp) - Sq(bk, lb);
+                    if (d > 0 && Hasard() >= Math.Exp(-d / temp)) continue;
+                    etat.Retirer(from, np);
+                    if (Ineligible(tb, np) is not null) { etat.Ajouter(from, np); continue; }
+                    etat.Ajouter(NomEnseignant(tb), np);
+                    planning[p] = NomEnseignant(tb);
+                }
+                else
+                {
+                    // Échange de deux postes entre deux enseignants
+                    var q = Choisir(keys);
+                    var nq = parCle[q];
+                    var other = planning[q]; var bk = Norm(other);
+                    if (bk == fk || !parNom.TryGetValue(bk, out var tb)) continue;
+                    double wq = Poids(nq), lb = ChargeDe(bk);
+                    d = Sq(fk, la - wp + wq) - Sq(fk, la) + Sq(bk, lb - wq + wp) - Sq(bk, lb);
+                    if (d > 0 && Hasard() >= Math.Exp(-d / temp)) continue;
+                    etat.Retirer(from, np); etat.Retirer(other, nq);
+                    var okB = Ineligible(tb, np) is null;
+                    if (okB) etat.Ajouter(other, np);
+                    var okA = okB && Ineligible(ta, nq) is null;
+                    if (!okA)
+                    {
+                        if (okB) etat.Retirer(other, np);
+                        etat.Ajouter(from, np); etat.Ajouter(other, nq);
+                        continue;
+                    }
+                    etat.Ajouter(from, nq);
+                    planning[p] = other; planning[q] = from;
+                }
+                energie += d;
+                if (energie < meilleureEnergie - 1e-6) { meilleureEnergie = energie; meilleur = new Dictionary<string, string>(planning); }
+            }
+            // Retour à la meilleure répartition rencontrée
+            foreach (var k in keys) if (planning[k] != meilleur[k]) etat.Retirer(planning[k], parCle[k]);
+            foreach (var k in keys) if (planning[k] != meilleur[k]) { planning[k] = meilleur[k]; etat.Ajouter(meilleur[k], parCle[k]); }
+        }
+
         for (var pass = 0; pass < passes; pass++)
         {
             var ameliore = false;

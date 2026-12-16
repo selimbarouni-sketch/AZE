@@ -102,6 +102,12 @@ public partial class SurveillancesViewModel : PageViewModel
 
     [ObservableProperty] private ResultatSurveillance? _proposition;
     [ObservableProperty] private string _texteProposition = "";
+    /// <summary>La proposition en cours a été calculée en ignorant les verrous (ils seront retirés à l'application).</summary>
+    private bool _propositionSansVerrous;
+    /// <summary>Surveillances verrouillées (affectations non vides) : « Rééquilibrer » ne les déplace pas.</summary>
+    [ObservableProperty] private int _nbVerrouillees;
+    [ObservableProperty] private bool _aVerrous;
+    [ObservableProperty] private string _avertissementVerrous = "";
     public bool AProposition => Proposition is not null;
     partial void OnPropositionChanged(ResultatSurveillance? value) { OnPropertyChanged(nameof(AProposition)); ApplicableChanged(); }
     public bool Applicable => Proposition is { Changements.Count: > 0 };
@@ -167,6 +173,12 @@ public partial class SurveillancesViewModel : PageViewModel
             ProrataHeures = _ctx.ProrataHeures;
             _besoins = Surveillance.Besoins(_ctx);
             _courant = Surveillance.Rapport(_ctx, _ctx.Session.Planning, _besoins);
+            var affectees = _ctx.Session.Planning.Where(kv => !string.IsNullOrEmpty(kv.Value)).ToList();
+            NbVerrouillees = affectees.Count(kv => _ctx.Session.Verrous.GetValueOrDefault(kv.Key));
+            AVerrous = NbVerrouillees > 0;
+            AvertissementVerrous = NbVerrouillees > 0 && NbVerrouillees * 2 >= affectees.Count
+                ? $"{NbVerrouillees} surveillance(s) sur {affectees.Count} sont verrouillées : « Rééquilibrer » ne peut pas les déplacer, l'équilibre des heures reste donc bloqué. Utilisez « Rééquilibrer tout (y compris verrouillées) » ou « Tout déverrouiller »."
+                : "";
             EnseignantsTries.Clear();
             foreach (var t in _ctx.Enseignants.OrderBy(Surveillance.NomEnseignant, Comparer<string>.Create((a, b) => string.Compare(a, b, System.Globalization.CultureInfo.GetCultureInfo("fr-FR"), System.Globalization.CompareOptions.None))))
                 EnseignantsTries.Add(t);
@@ -287,10 +299,19 @@ public partial class SurveillancesViewModel : PageViewModel
     [RelayCommand]
     private void Reequilibrer() => Lancer(ModeSurveillance.Reequilibrer);
 
-    private void Lancer(ModeSurveillance mode)
+    [RelayCommand]
+    private void ReequilibrerTout()
     {
         if (!Controle()) return;
-        Proposition = Surveillance.Generer(_ctx!, mode);
+        if (!Dialogues.Confirmer($"Rééquilibrer toutes les surveillances, y compris les {NbVerrouillees} verrouillée(s) ?\n\nLes verrous seront retirés si vous appliquez la proposition. Rien n'est modifié avant « Appliquer ».", "Rééquilibrer tout")) return;
+        Lancer(ModeSurveillance.Reequilibrer, true);
+    }
+
+    private void Lancer(ModeSurveillance mode, bool ignorerVerrous = false)
+    {
+        if (!Controle()) return;
+        _propositionSansVerrous = ignorerVerrous;
+        Proposition = Surveillance.Generer(_ctx!, mode, ignorerVerrous: ignorerVerrous);
         AfficherRapport();
         Info(Proposition.Changements.Count == 0 ? "Aucune modification n'est nécessaire." : TexteProposition);
     }
@@ -310,7 +331,8 @@ public partial class SurveillancesViewModel : PageViewModel
         if (AppServices.Surveillances.SessionFigee() && !Dialogues.Confirmer("Session publiée : appliquer ces changements rendra des convocations obsolètes. Continuer ?", "Appliquer la proposition")) return;
         var n = Proposition.Changements.Count;
         var couv = Math.Round(Proposition.Rapport.Couverture * 100, MidpointRounding.AwayFromZero);
-        AppServices.Surveillances.Appliquer(Proposition, "Application du moteur de surveillance");
+        AppServices.Surveillances.Appliquer(Proposition, _propositionSansVerrous ? "Rééquilibrage de toutes les surveillances (verrous retirés)" : "Application du moteur de surveillance", _propositionSansVerrous);
+        _propositionSansVerrous = false;
         Proposition = null;
         Recharger();
         Info($"Proposition appliquée : {n} modification(s), couverture {couv} %.");

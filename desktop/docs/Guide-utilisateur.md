@@ -133,6 +133,9 @@ salle de l'épreuve. La répartition automatique de la session ne tient plus com
    pas cliqué sur « Appliquer » : vérifiez d'abord la couverture, les postes impossibles (avec la raison) et le détail
    des modifications proposées.
 3. « Tout verrouiller » protège toutes les affectations actuelles des optimisations.
+   Attention : si toutes les surveillances sont verrouillées, « Rééquilibrer » ne peut plus rien déplacer et un avertissement
+   s'affiche. « Rééquilibrer tout (y compris verrouillées) » recalcule alors tout le planning ; les verrous sont retirés
+   seulement si vous appliquez la proposition. « Équilibrer » (grilles) pose la même question.
 4. L'équilibre porte sur les heures **en salle** : les heures de volant ne comptent pas (elles sont affichées à part,
    colonne « Volants (hors équilibre) »). Option « Au prorata des heures d'enseignement » (Paramètres, et case
    « Équilibre » du Planning des salles) : saisissez les heures de cours par semaine dans Enseignants (colonne
