@@ -72,6 +72,25 @@ jobs:
           git commit -qm "Captures de l'essai : ${{ github.ref_name }} ${{ github.sha }}"
           git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" captures-essai
 
+      # Installeur toujours disponible sur GitHub, dans la version « windows-derniere-version » (onglet Releases),
+      # sans dépendre du quota des artefacts du compte
+      - name: Installeur dans les versions GitHub (branche principale)
+        if: github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = "${{ steps.v.outputs.version }}"
+          $f = "../artefacts/ExamenVH-$v-Setup.exe"
+          Copy-Item ../artefacts/installeur/ExamenVH-win-Setup.exe $f
+          gh release view windows-derniere-version *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create windows-derniere-version --title "EXAMENVH - application Windows (dernière version)" --notes "Télécharger le fichier ExamenVH-…-Setup.exe ci-dessous, puis double-cliquer dessus. Les données sont conservées lors d'une mise à jour." --target ${{ github.sha }}
+          }
+          gh release view windows-derniere-version --json assets --jq '.assets[].name' | Where-Object { $_ -like 'ExamenVH-*-Setup.exe' } | ForEach-Object { gh release delete-asset windows-derniere-version $_ --yes }
+          gh release upload windows-derniere-version $f --clobber
+          gh release edit windows-derniere-version --title "EXAMENVH $v - application Windows (dernière version)"
+
       - uses: actions/upload-artifact@v4
         continue-on-error: true
         with:

@@ -1,0 +1,43 @@
+name: Application Android
+
+on:
+  push:
+    branches: [main, 'claude/**']
+    paths: ['android/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Compilation (APK de publication, non signé)
+        working-directory: android
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: 1.0.${{ github.run_number }}
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease
+          ls -la app/build/outputs/apk/release
+      # Dépôt dans une version GitHub (le quota des artefacts du compte est souvent plein)
+      - name: Dépôt de l'APK non signé (version « android-non-signe »)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/release/app-release-unsigned.apk examenvh-${{ github.run_number }}-non-signe.apk
+          gh release view android-non-signe >/dev/null 2>&1 || gh release create android-non-signe --prerelease --title "Android (APK non signé, à signer)" --notes "APK compilé par GitHub, signé ensuite avec la clé de l'établissement (android/LISEZMOI.md)." --target ${{ github.sha }}
+          gh release upload android-non-signe examenvh-${{ github.run_number }}-non-signe.apk --clobber
+      - uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: examenvh-android-non-signe
+          path: android/app/build/outputs/apk/release/*.apk
+          retention-days: 7
