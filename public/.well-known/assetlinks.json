@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "tn.lfivh.examenvh",
+    "sha256_cert_fingerprints": ["77:0B:08:BD:2A:A9:60:BB:12:5E:60:63:C3:7F:4E:17:4D:E0:16:B2:71:3C:24:1D:9E:B3:94:90:B2:C9:13:3F"]
+  }
+}]

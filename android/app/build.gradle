@@ -1,0 +1,49 @@
+// Application Android EXAMENVH : le site examenvh.vercel.app en plein écran (Trusted Web Activity).
+// Le site s'exécute dans Chrome : exports, impression, hors ligne et synchronisation fonctionnent comme sur le site,
+// et l'application suit automatiquement chaque mise à jour du site.
+plugins { id 'com.android.application' }
+
+def versionNum = (System.getenv('VERSION_CODE') ?: '1') as int
+
+android {
+    namespace 'tn.lfivh.examenvh'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'tn.lfivh.examenvh'
+        minSdk 21
+        targetSdk 34
+        versionCode versionNum
+        versionName (System.getenv('VERSION_NAME') ?: '1.0.0')
+        manifestPlaceholders = [
+            hote: 'examenvh.vercel.app',
+            adresse: 'https://examenvh.vercel.app/',
+        ]
+    }
+    signingConfigs {
+        release {
+            // Clé de signature fournie par les secrets du dépôt (jamais dans le code)
+            def fichier = System.getenv('ANDROID_KEYSTORE_FILE')
+            if (fichier) {
+                storeFile file(fichier)
+                storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('ANDROID_KEY_ALIAS') ?: 'examenvh'
+                keyPassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            // Sans clé fournie : APK non signé, signé ensuite avec la clé de l'établissement (android/LISEZMOI.md)
+            signingConfig System.getenv('ANDROID_KEYSTORE_FILE') ? signingConfigs.release : null
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
+}

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">EXAMENVH</string>
+    <!-- Lien vérifié avec le site (fichier /.well-known/assetlinks.json) : plein écran, sans barre d'adresse -->
+    <string name="asset_statements" translatable="false">[{\"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": {\"namespace\": \"web\", \"site\": \"https://examenvh.vercel.app\"}}]</string>
+</resources>
