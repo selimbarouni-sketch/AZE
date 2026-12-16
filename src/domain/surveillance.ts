@@ -289,10 +289,12 @@ export interface SurveillanceOptions {
   volantWeight: number;
   /** Nombre de passes d'amélioration locale. */
   passes: number;
+  /** Recuit simulé avant l'amélioration locale (équilibrage beaucoup plus fin quand les épreuves sont simultanées). */
+  annealing: boolean;
 }
 
 export const DEFAULT_VOLANT_WEIGHT = 0.01;
-const DEFAULT_OPTIONS: SurveillanceOptions = { mode: 'completer', volantWeight: DEFAULT_VOLANT_WEIGHT, passes: 40 };
+const DEFAULT_OPTIONS: SurveillanceOptions = { mode: 'completer', volantWeight: DEFAULT_VOLANT_WEIGHT, passes: 40, annealing: true };
 
 /** Heures d'enseignement renseignées (> 0), sinon null. */
 export const teachingHoursOf = (t: Teacher): number | null => (typeof t.teachingHours === 'number' && t.teachingHours > 0 ? t.teachingHours : null);
@@ -426,6 +428,72 @@ export function generateSurveillance(ctx: PlanningContext, options: Partial<Surv
   const loadOf = (k: string) => state.load.get(k) || 0;
   const relative = (k: string) => loadOf(k) * F(k);
   const eligibleTeachers = teachers.filter(t => !t.excludeFromAutoPlanning);
+  // 3 a'. Recuit simulé : déplacements et échanges tirés au hasard (graine fixe, résultat reproductible), en acceptant
+  //       parfois une étape moins bonne pour sortir des blocages (épreuves simultanées : un enseignant moins chargé
+  //       est souvent déjà pris au même moment). La meilleure répartition rencontrée est conservée.
+  if (opts.annealing) anneal();
+  function anneal() {
+    const keys = Object.keys(planning).filter(movable);
+    if (keys.length < 2 || eligibleTeachers.length < 2) return;
+    let seed = 0x9e3779b9;
+    const rnd = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    const pick = <T,>(l: T[]) => l[Math.floor(rnd() * l.length)];
+    const sq = (k: string, l: number) => F(k) * l * l;
+    let energy = 0;
+    eligibleTeachers.forEach(t => { const k = norm(teacherName(t)); energy += sq(k, loadOf(k)); });
+    let bestEnergy = energy;
+    let best = { ...planning };
+    const meanW = keys.reduce((a, k) => a + weight(needsByKey.get(k)!), 0) / keys.length;
+    const iterations = Math.min(400_000, 3_000 * keys.length);
+    const t0 = 2 * meanW * meanW, t1 = 0.01 * meanW * meanW;
+    for (let i = 0; i < iterations; i++) {
+      const temp = t0 * Math.pow(t1 / t0, i / iterations);
+      const p = pick(keys);
+      const np = needsByKey.get(p)!;
+      const from = planning[p], fk = norm(from), ta = byName.get(fk);
+      if (!ta) continue;
+      const wp = weight(np), la = loadOf(fk);
+      if (rnd() < 0.5) {
+        // Déplacement du poste p vers un autre enseignant
+        const tb = pick(eligibleTeachers), bk = norm(teacherName(tb));
+        if (bk === fk) continue;
+        const lb = loadOf(bk);
+        const d = sq(fk, la - wp) - sq(fk, la) + sq(bk, lb + wp) - sq(bk, lb);
+        if (d > 0 && rnd() >= Math.exp(-d / temp)) continue;
+        state.remove(from, np);
+        if (ineligible(tb, np)) { state.add(from, np); continue; }
+        state.add(teacherName(tb), np);
+        planning[p] = teacherName(tb);
+        energy += d;
+      } else {
+        // Échange de deux postes entre deux enseignants
+        const q = pick(keys);
+        const nq = needsByKey.get(q)!;
+        const other = planning[q], bk = norm(other), tb = byName.get(bk);
+        if (!tb || bk === fk) continue;
+        const wq = weight(nq), lb = loadOf(bk);
+        const d = sq(fk, la - wp + wq) - sq(fk, la) + sq(bk, lb - wq + wp) - sq(bk, lb);
+        if (d > 0 && rnd() >= Math.exp(-d / temp)) continue;
+        state.remove(from, np); state.remove(other, nq);
+        const okB = !ineligible(tb, np);
+        if (okB) state.add(other, np);
+        const okA = okB && !ineligible(ta, nq);
+        if (!okA) {
+          if (okB) state.remove(other, np);
+          state.add(from, np); state.add(other, nq);
+          continue;
+        }
+        state.add(from, nq);
+        planning[p] = other; planning[q] = from;
+        energy += d;
+      }
+      if (energy < bestEnergy - 1e-6) { bestEnergy = energy; best = { ...planning }; }
+    }
+    // Retour à la meilleure répartition rencontrée
+    keys.forEach(k => { if (planning[k] !== best[k]) { state.remove(planning[k], needsByKey.get(k)!); } });
+    keys.forEach(k => { if (planning[k] !== best[k]) { planning[k] = best[k]; state.add(best[k], needsByKey.get(k)!); } });
+  }
+
   for (let pass = 0; pass < opts.passes; pass++) {
     let improved = false;
     // 3 a. Déplacement d'un poste vers l'enseignant éligible le moins chargé, si l'écart diminue
