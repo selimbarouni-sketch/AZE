@@ -44,10 +44,10 @@ const norm = (s: string) => (s || '').toUpperCase().normalize('NFD').replace(/[�
 
 /** Créneau « fictif » des postes de dictée dans les clés de planning (jamais un créneau d'épreuve réel). */
 const DICTEE_SLOT = 99;
-/** Heure et durée de la dictée d'une épreuve : 20 minutes, de 9h10 à 9h30, avant la rédaction. */
+/** Dictée d'une épreuve : 1h10 après le début de l'épreuve, pendant 20 minutes (avant la rédaction). */
 export function dicteeWindow(exam: Exam): { start: number; end: number } {
-  const start = timeToMinSafe(exam.dictee?.debut || '09:10');
-  return { start, end: start + (exam.dictee?.minutes || 20) };
+  const start = timeToMinSafe(exam.time) + (exam.dictee?.apres ?? 70);
+  return { start, end: start + (exam.dictee?.minutes ?? 20) };
 }
 
 /** Besoins de surveillance d'une session : un poste par surveillant requis, par salle et créneau. */
@@ -126,7 +126,7 @@ export function buildNeeds(view: DatasetView, ctx: Pick<PlanningContext, 'rooms'
 
   // Dictée (DNB) : un poste par salle qui passe l'épreuve, à l'heure de la dictée, réservé aux professeurs de français
   view.exams.forEach((exam, examIdx) => {
-    if (!exam.dictee || !exam.date) return;
+    if (!exam.dictee || !exam.date || !exam.time) return;
     const w = dicteeWindow(exam);
     const dictRooms = new Set<string>();
     view.students.forEach(s => {

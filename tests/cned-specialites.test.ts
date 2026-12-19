@@ -1,4 +1,4 @@
-// Spécialités suivies au CNED (pas d'épreuve en salle pour cette spécialité) et dictée du DNB de 9h10 à 9h30.
+// Spécialités suivies au CNED (pas d'épreuve en salle pour cette spécialité) et dictée du DNB.
 import { describe, expect, it } from 'vitest';
 import { exam, student } from './fixtures';
 import { takesExam } from '../src/domain/enrollment';
@@ -33,8 +33,13 @@ describe('Spécialités des Terminales', () => {
 });
 
 describe('Dictée du DNB', () => {
-  it('se déroule de 9h10 à 9h30 (20 minutes) par défaut', () => {
+  it('commence 1h10 après le début de l\'épreuve et dure 20 minutes', () => {
     const francais = { ...exam('Français', '2027-06-01', '08:00', 180, 'DNB'), id: 'FR', dictee: {} };
     expect(dicteeWindow(francais)).toEqual({ start: 9 * 60 + 10, end: 9 * 60 + 30 });
+  });
+
+  it('suit l\'heure de début de chaque épreuve', () => {
+    const francais = { ...exam('Français', '2027-06-01', '08:30', 180, 'DNB'), id: 'FR', dictee: {} };
+    expect(dicteeWindow(francais)).toEqual({ start: 9 * 60 + 40, end: 10 * 60 });
   });
 });

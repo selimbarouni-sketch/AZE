@@ -113,11 +113,11 @@ export interface Exam {
    */
   classes?: string[];
   /**
-   * Dictée (DNB, français) : surveillée à l'heure de la dictée par un professeur de français par salle
-   * qui passe l'épreuve. Heure de début (« 09:10 » par défaut) et durée en minutes (20 par défaut) :
-   * la dictée se termine à 9h30, avant la rédaction.
+   * Dictée (DNB, français) : surveillée par un professeur de français par salle qui passe l'épreuve.
+   * `apres` : minutes après le début de l'épreuve (70 par défaut, soit 1h10) ; `minutes` : durée (20 par défaut).
+   * La dictée se termine avant la rédaction.
    */
-  dictee?: { debut?: string; minutes?: number };
+  dictee?: { apres?: number; minutes?: number };
 }
 
 export interface Student {
