@@ -50,6 +50,24 @@ export function SpecialtyTLE({ db, updateDb }: SectionProps) {
     }));
   };
 
+  /** Spécialités de l'élève passées en salle (hors celles suivies au CNED). */
+  const salleSpecialties = (s: { specialty1?: string; specialty2?: string; cnedSpecialties?: string[] }) =>
+    [s.specialty1, s.specialty2].filter((v): v is string => !!v && !(s.cnedSpecialties || []).includes(v));
+
+  /** Spécialité suivie au CNED : elle n'est pas passée en salle, et ses choix éventuels sont retirés. */
+  const toggleCned = (studentId: string, specialty: string) => {
+    updateDb(prev => ({
+      ...prev,
+      students: prev.students.map(s => {
+        if (s.id !== studentId) return s;
+        const cur = s.cnedSpecialties || [];
+        if (cur.includes(specialty)) return { ...s, cnedSpecialties: cur.filter(x => x !== specialty) };
+        const choices = Object.fromEntries(Object.entries(s.specialtyChoice || {}).filter(([, v]) => v !== specialty));
+        return { ...s, cnedSpecialties: [...cur, specialty], specialtyChoice: choices };
+      })
+    }));
+  };
+
   /** Chaque élève passe ses deux spécialités, une par jour : on choisit l'orientation qui minimise le nombre de sujets. */
   const autoAssign = () => {
     const [jour1, jour2] = bacExams;
@@ -57,7 +75,7 @@ export function SpecialtyTLE({ db, updateDb }: SectionProps) {
       alert("Il faut deux épreuves de spécialité (jour 1 et jour 2) dans « Épreuves et horaires ».");
       return;
     }
-    const plan = planSpecialtyDays(terminales.map(s => ({ id: s.id, a: s.specialty1, b: s.specialty2 })));
+    const plan = planSpecialtyDays(terminales.map(s => { const [a, b] = salleSpecialties(s); return { id: s.id, a, b }; }));
     if (!plan) {
       alert("Trop de spécialités différentes pour calculer une affectation minimisant les sujets. Vérifiez les intitulés des spécialités.");
       return;
@@ -76,6 +94,8 @@ export function SpecialtyTLE({ db, updateDb }: SectionProps) {
       students: prev.students.map(s => {
         if (getLevelRank(s.classe) !== 30) return s;
         const choices: Record<string, string> = { ...s.specialtyChoice };
+        delete choices[jour1.name];
+        delete choices[jour2.name];
         if (plan.day1[s.id]) choices[jour1.name] = plan.day1[s.id];
         if (plan.day2[s.id]) choices[jour2.name] = plan.day2[s.id];
         return { ...s, specialtyChoice: choices };
@@ -188,7 +208,9 @@ export function SpecialtyTLE({ db, updateDb }: SectionProps) {
                 </thead>
                 <tbody className="divide-y divide-slate-50">
                   {filteredStudents.map(student => {
-                    const isComplete = bacExams.every(e => student.specialtyChoice?.[e.name]);
+                    const attendus = Math.min(salleSpecialties(student).length, bacExams.length);
+                    const isComplete = bacExams.filter(e => student.specialtyChoice?.[e.name]).length >= attendus;
+                    const cned = student.cnedSpecialties || [];
                     const roomName = getStudentRoom(student.id);
                     return (
                       <tr key={student.id} className="group hover:bg-slate-50/50 transition-colors">
@@ -206,8 +228,20 @@ export function SpecialtyTLE({ db, updateDb }: SectionProps) {
                         </td>
                         <td className="py-4 px-4">
                           <div className="flex flex-col gap-1">
-                            <div className="text-[9px] font-bold text-slate-500 uppercase bg-slate-100 px-2 rounded truncate" title={student.specialty1}>{student.specialty1 || "-"}</div>
-                            <div className="text-[9px] font-bold text-slate-500 uppercase bg-slate-100 px-2 rounded truncate" title={student.specialty2}>{student.specialty2 || "-"}</div>
+                            {[student.specialty1, student.specialty2].map((sp, i) => (
+                              <div key={i} className="flex items-center gap-2">
+                                <div
+                                  className={cn("flex-1 min-w-0 text-[9px] font-bold uppercase bg-slate-100 px-2 rounded truncate", sp && cned.includes(sp) ? "text-amber-700 line-through" : "text-slate-500")}
+                                  title={sp}
+                                >{sp || "-"}</div>
+                                {sp && (
+                                  <label className="flex items-center gap-1 text-[9px] font-black text-slate-400 uppercase whitespace-nowrap cursor-pointer">
+                                    <input type="checkbox" checked={cned.includes(sp)} onChange={() => toggleCned(student.id, sp)} className="w-3 h-3 rounded" />
+                                    CNED
+                                  </label>
+                                )}
+                              </div>
+                            ))}
                           </div>
                         </td>
                         {bacExams.map(exam => (
@@ -223,7 +257,7 @@ export function SpecialtyTLE({ db, updateDb }: SectionProps) {
                               )}
                             >
                               <option value="">Sélection...</option>
-                              {[student.specialty1, student.specialty2].filter(Boolean).map(spec => (
+                              {salleSpecialties(student).map(spec => (
                                 <option key={spec} value={spec}>{spec}</option>
                               ))}
                             </select>

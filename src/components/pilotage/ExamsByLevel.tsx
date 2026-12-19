@@ -226,7 +226,7 @@ export function ExamsByLevel({ db, updateDb }: PageProps) {
                   <th className={cell}>Durée (min)</th><th className={cell}>Durée TT</th>
                   {tab === 'BAC' && <th className={cell}>Spécialité</th>}
                   <th className={cell}>Classes</th>
-                  {tab === 'DNB' && <th className={cell} title="Dictée surveillée à l'heure de la dictée, un professeur de français par salle">Dictée (9h30)</th>}
+                  {tab === 'DNB' && <th className={cell} title="Dictée 1h10 après le début de l'épreuve (20 min), surveillée par un professeur de français par salle">Dictée (1h10, 20 min)</th>}
                   <th className={cell}>Discipline (règle de surveillance)</th><th className={cell}>Salle imposée</th><th className={cell}>Surveillance auto</th><th className={cell}></th>
                 </tr>
               </thead>
@@ -254,8 +254,8 @@ export function ExamsByLevel({ db, updateDb }: PageProps) {
                     </td>
                     {tab === 'DNB' && (
                       <td className={cell + ' text-center'}>
-                        <input aria-label="Dictée à 9h30 (professeurs de français)" type="checkbox" disabled={readOnly} checked={!!e.dictee}
-                          onChange={ev => patch(i, { dictee: ev.target.checked ? { debut: '09:30', minutes: 30 } : undefined })} />
+                        <input aria-label="Dictée 1h10 après le début (professeurs de français)" type="checkbox" disabled={readOnly} checked={!!e.dictee}
+                          onChange={ev => patch(i, { dictee: ev.target.checked ? { apres: 70, minutes: 20 } : undefined })} />
                       </td>
                     )}
                     <td className={cell}><input aria-label="Discipline" disabled={readOnly || !!e.specialtySlot} className={inputCls + ' min-w-[11rem]'} placeholder={e.specialtySlot ? 'selon les élèves de la salle' : 'ex. Mathématiques'} value={e.specialtySlot ? '' : e.discipline || ''} onChange={ev => patch(i, { discipline: ev.target.value })} /></td>
