@@ -84,9 +84,13 @@ export function takesExam(student: Student, exam: Exam): boolean {
   // La dictée DNB ne figure pas sur les convocations (règle historique)
   // (épreuve distincte nommée « Dictée » ; une partie de français « dont dictée » est bien convoquée)
   if (cat === 'DNB' && /^dict[ée]e\b/i.test(exam.name.trim())) return false;
-  if (level === 30 && student.specialtyChoice && student.specialtyChoice[exam.name]) return true;
-  // « Spécialité 1 / 2 » : chaque candidat compose dans sa propre spécialité
-  if (level === 30 && exam.specialtySlot) return true;
+  // Spécialité choisie pour cette épreuve (une spécialité suivie au CNED ne se passe pas en salle)
+  const chosen = student.specialtyChoice?.[exam.name];
+  if (level === 30 && chosen) return !(student.cnedSpecialties || []).includes(chosen);
+  // « Spécialité 1 / 2 » : chaque candidat compose dans sa propre spécialité. Dès que les jours sont
+  // affectés, il ne passe que les épreuves qui lui ont été attribuées (une seule spécialité, ou une
+  // spécialité suivie au CNED, ne donne qu'un jour d'épreuve).
+  if (level === 30 && exam.specialtySlot) return !Object.values(student.specialtyChoice || {}).some(Boolean);
   if (level === 30 && exam.specialty) {
     const s1 = (student.specialty1 || '').toUpperCase().trim();
     const s2 = (student.specialty2 || '').toUpperCase().trim();

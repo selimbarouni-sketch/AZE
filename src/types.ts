@@ -114,7 +114,8 @@ export interface Exam {
   classes?: string[];
   /**
    * Dictée (DNB, français) : surveillée à l'heure de la dictée par un professeur de français par salle
-   * qui passe l'épreuve. Heure de début (« 09:30 » par défaut) et durée en minutes (30 par défaut).
+   * qui passe l'épreuve. Heure de début (« 09:10 » par défaut) et durée en minutes (20 par défaut) :
+   * la dictée se termine à 9h30, avant la rédaction.
    */
   dictee?: { debut?: string; minutes?: number };
 }
@@ -135,6 +136,8 @@ export interface Student {
   specialty?: string;
   specialty1?: string;
   specialty2?: string;
+  /** Spécialités suivies au CNED (valeurs de specialty1 / specialty2) : le candidat ne passe pas cette épreuve en salle. */
+  cnedSpecialties?: string[];
   specialtyChoice?: Record<string, string>; // Maps date string or exam index to specialty name
   profRepetiteur?: string;
   /** Identifiant établissement (INE…) conservé tel quel à l'import. */
