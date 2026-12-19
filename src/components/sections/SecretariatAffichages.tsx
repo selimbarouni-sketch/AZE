@@ -8,6 +8,8 @@ import { LayoutGrid, Printer, Users, ClipboardCheck, BarChart3, FileText, Calend
 import { getLevelRank, getComputedSlots, toMin, addMinutes, shuffleArray, cn } from '../../lib/utils';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { NIVEAUX, NIVEAU_LABELS, Niveau } from '../../domain/enrollment';
+import { exportEmargements, exportEtiquettes } from '../../lib/listesNiveau';
 
 interface SectionProps {
   db: DB;
@@ -31,6 +33,18 @@ export function SecretariatAffichages({ db }: SectionProps) {
     // Procès-verbaux officiels (src/lib/officialDocs.ts) : une page par salle et par épreuve,
     // uniquement les candidats qui passent l'épreuve, signatures des surveillants et visa de la direction
     proceVerbaux(db, { examName: examFilter !== 'ALL' ? examFilter : undefined, classe: classFilter !== 'ALL' ? classFilter : undefined }, `PV_presence_${db.session?.label || db.config.examType}.pdf`);
+  };
+
+  const generateEmargementNiveau = (n: Niveau) => {
+    if (!exportEmargements(db, n, `Emargement_${NIVEAU_LABELS[n]}_${db.config.year}.pdf`)) {
+      alert(`Aucun candidat de niveau ${NIVEAU_LABELS[n]} dans les épreuves de cette session.`);
+    }
+  };
+
+  const generateEtiquettesNiveau = (n: Niveau) => {
+    if (!exportEtiquettes(db, n, `Etiquettes_${NIVEAU_LABELS[n]}_${db.config.year}.pdf`)) {
+      alert(`Aucun candidat de niveau ${NIVEAU_LABELS[n]} dans les épreuves de cette session.`);
+    }
   };
 
   const generateEmergementSpecialites = () => {
@@ -1511,6 +1525,16 @@ export function SecretariatAffichages({ db }: SectionProps) {
                     <Printer size={16} />
                     PV de présence et émargement
                 </button>
+                {/* Modèles de l'établissement, par niveau : émargement en paysage, étiquettes de table 2 × 4 */}
+                <div className="grid grid-cols-3 gap-2 w-full mt-4">
+                  {NIVEAUX.map(n => (
+                    <div key={n} className="flex flex-col gap-2">
+                      <span className="text-[9px] font-black uppercase tracking-widest text-slate-400">{NIVEAU_LABELS[n]}</span>
+                      <button onClick={() => generateEmargementNiveau(n)} className="py-2.5 bg-white text-rose-600 border border-rose-100 rounded-xl font-bold uppercase tracking-widest text-[8px] hover:bg-rose-50 transition-all active:scale-95">Émargements</button>
+                      <button onClick={() => generateEtiquettesNiveau(n)} className="py-2.5 bg-white text-sky-700 border border-sky-100 rounded-xl font-bold uppercase tracking-widest text-[8px] hover:bg-sky-50 transition-all active:scale-95">Étiquettes</button>
+                    </div>
+                  ))}
+                </div>
             </div>
         </div>
       </div>

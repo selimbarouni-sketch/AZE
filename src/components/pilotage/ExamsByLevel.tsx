@@ -226,6 +226,7 @@ export function ExamsByLevel({ db, updateDb }: PageProps) {
                   <th className={cell}>Durée (min)</th><th className={cell}>Durée TT</th>
                   {tab === 'BAC' && <th className={cell}>Spécialité</th>}
                   <th className={cell}>Classes</th>
+                  {tab === 'DNB' && <th className={cell} title="Dictée surveillée à l'heure de la dictée, un professeur de français par salle">Dictée (9h30)</th>}
                   <th className={cell}>Discipline (règle de surveillance)</th><th className={cell}>Salle imposée</th><th className={cell}>Surveillance auto</th><th className={cell}></th>
                 </tr>
               </thead>
@@ -251,6 +252,12 @@ export function ExamsByLevel({ db, updateDb }: PageProps) {
                         onChange={v => patch(i, { classes: v.length || tab === 'BLANC' ? v : undefined })} />
                       <div className={'text-[11px] mt-1 flex items-center gap-1 ' + (nbStudents(e) ? 'text-slate-500' : 'text-amber-700')}><Users size={11} />{nbStudents(e)} élève(s)</div>
                     </td>
+                    {tab === 'DNB' && (
+                      <td className={cell + ' text-center'}>
+                        <input aria-label="Dictée à 9h30 (professeurs de français)" type="checkbox" disabled={readOnly} checked={!!e.dictee}
+                          onChange={ev => patch(i, { dictee: ev.target.checked ? { debut: '09:30', minutes: 30 } : undefined })} />
+                      </td>
+                    )}
                     <td className={cell}><input aria-label="Discipline" disabled={readOnly || !!e.specialtySlot} className={inputCls + ' min-w-[11rem]'} placeholder={e.specialtySlot ? 'selon les élèves de la salle' : 'ex. Mathématiques'} value={e.specialtySlot ? '' : e.discipline || ''} onChange={ev => patch(i, { discipline: ev.target.value })} /></td>
                     <td className={cell}>
                       <select aria-label="Salle imposée" disabled={readOnly} className={inputCls + ' min-w-[9rem]'} value={e.forcedRoom || ''} onChange={ev => patch(i, { forcedRoom: ev.target.value || undefined })}>
