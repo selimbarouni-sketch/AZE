@@ -112,6 +112,11 @@ export interface Exam {
    * automatique par niveau : seules ces classes composent. Indispensable pour les examens blancs.
    */
   classes?: string[];
+  /**
+   * Dictée (DNB, français) : surveillée à l'heure de la dictée par un professeur de français par salle
+   * qui passe l'épreuve. Heure de début (« 09:30 » par défaut) et durée en minutes (30 par défaut).
+   */
+  dictee?: { debut?: string; minutes?: number };
 }
 
 export interface Student {

@@ -3,6 +3,7 @@ import React from 'react';
 import { DB } from '../../types';
 import { GraduationCap, AlertCircle, CheckCircle2, Search, Download } from 'lucide-react';
 import { cn, getLevelRank } from '../../lib/utils';
+import { planSpecialtyDays } from '../../domain/specialtyPlan';
 
 interface SectionProps {
   db: DB;
@@ -49,16 +50,34 @@ export function SpecialtyTLE({ db, updateDb }: SectionProps) {
     }));
   };
 
+  /** Chaque élève passe ses deux spécialités, une par jour : on choisit l'orientation qui minimise le nombre de sujets. */
   const autoAssign = () => {
-    if (!confirm("Voulez-vous affecter automatiquement la Spécialité 1 au Jour 1 et Spécialité 2 au Jour 2 pour tous les élèves ?")) return;
-    
+    const [jour1, jour2] = bacExams;
+    if (!jour1 || !jour2) {
+      alert("Il faut deux épreuves de spécialité (jour 1 et jour 2) dans « Épreuves et horaires ».");
+      return;
+    }
+    const plan = planSpecialtyDays(terminales.map(s => ({ id: s.id, a: s.specialty1, b: s.specialty2 })));
+    if (!plan) {
+      alert("Trop de spécialités différentes pour calculer une affectation minimisant les sujets. Vérifiez les intitulés des spécialités.");
+      return;
+    }
+    const msg = [
+      'Affecter les spécialités par jour pour tous les élèves de Terminale, en minimisant le nombre de sujets ?',
+      '',
+      `${jour1.name} : ${plan.subjects1.length} sujet(s) (${plan.subjects1.join(', ') || '—'})`,
+      `${jour2.name} : ${plan.subjects2.length} sujet(s) (${plan.subjects2.join(', ') || '—'})`,
+      '',
+      'Les choix déjà saisis pour ces épreuves seront remplacés.',
+    ].join('\n');
+    if (!confirm(msg)) return;
     updateDb(prev => ({
       ...prev,
       students: prev.students.map(s => {
         if (getLevelRank(s.classe) !== 30) return s;
         const choices: Record<string, string> = { ...s.specialtyChoice };
-        if (bacExams[0] && s.specialty1) choices[bacExams[0].name] = s.specialty1;
-        if (bacExams[1] && s.specialty2) choices[bacExams[1].name] = s.specialty2;
+        if (plan.day1[s.id]) choices[jour1.name] = plan.day1[s.id];
+        if (plan.day2[s.id]) choices[jour2.name] = plan.day2[s.id];
         return { ...s, specialtyChoice: choices };
       })
     }));
