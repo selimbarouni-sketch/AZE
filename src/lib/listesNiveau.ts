@@ -159,22 +159,22 @@ export function etiquettesDocument(lignes: EtiquetteLigne[], logo?: string): jsP
     doc.setLineDashPattern([], 0);
     const cx = x + cardW / 2;
     // Logo (s'il est configuré), date de l'épreuve, nom, classe, épreuve ou spécialité
-    drawImageFit(doc, logo, { x: cx - 12, y: y + 3, w: 24, h: 6 }, 'center');
+    drawImageFit(doc, logo, { x: cx - 37, y: y + 3, w: 74, h: 11 }, 'center');
     doc.setFont('helvetica', 'bold'); doc.setTextColor(...GREY);
     fit(l.date.toUpperCase(), cardW - 10, 7.5);
-    doc.text(l.date.toUpperCase(), cx, y + 13, { align: 'center' });
+    doc.text(l.date.toUpperCase(), cx, y + 19, { align: 'center' });
     const name = `${l.prenom} ${l.nom.toUpperCase()}`.trim();
     doc.setTextColor(...NAVY);
     fit(name, cardW - 10, 15, 8);
-    doc.text(name, cx, y + 25, { align: 'center' });
+    doc.text(name, cx, y + 30, { align: 'center' });
     doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...GREY);
-    doc.text(`CLASSE : ${l.classe || '—'}`, cx, y + 33, { align: 'center' });
+    doc.text(`CLASSE : ${l.classe || '—'}`, cx, y + 37, { align: 'center' });
     doc.setFillColor(...TINT);
-    doc.roundedRect(x + 8, y + 39, cardW - 16, 13, 2, 2, 'F');
+    doc.roundedRect(x + 8, y + 42, cardW - 16, 13, 2, 2, 'F');
     doc.setTextColor(...NAVY);
     const subject = l.epreuve.toUpperCase();
     fit(subject, cardW - 22, 9.5, 6);
-    doc.text(subject, cx, y + 47, { align: 'center' });
+    doc.text(subject, cx, y + 50, { align: 'center' });
   });
 
   return doc;
