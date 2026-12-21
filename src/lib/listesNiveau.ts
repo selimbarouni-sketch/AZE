@@ -131,7 +131,7 @@ export function exportEmargements(db: DB, niveau: Niveau, filename: string): num
 }
 
 /** Une étiquette de table : date de l'épreuve, candidat, classe, épreuve (ou spécialité). */
-export interface EtiquetteLigne { date: string; prenom: string; nom: string; classe: string; epreuve: string }
+export interface EtiquetteLigne { date: string; prenom: string; nom: string; classe: string; epreuve: string; salle?: string }
 
 /** Document des étiquettes de table : une carte par ligne, 8 par page (2 × 4), cartes en pointillés. */
 export function etiquettesDocument(lignes: EtiquetteLigne[], logo?: string): jsPDF {
@@ -168,7 +168,7 @@ export function etiquettesDocument(lignes: EtiquetteLigne[], logo?: string): jsP
     fit(name, cardW - 10, 15, 8);
     doc.text(name, cx, y + 30, { align: 'center' });
     doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...GREY);
-    doc.text(`CLASSE : ${l.classe || '—'}`, cx, y + 37, { align: 'center' });
+    doc.text(`CLASSE : ${l.classe || '—'}` + (l.salle ? `   ·   SALLE ${l.salle}` : ''), cx, y + 37, { align: 'center' });
     doc.setFillColor(...TINT);
     doc.roundedRect(x + 8, y + 42, cardW - 16, 13, 2, 2, 'F');
     doc.setTextColor(...NAVY);
@@ -187,7 +187,7 @@ export function buildEtiquettes(db: DB, niveau: Niveau): { doc: jsPDF; count: nu
   if (!items.length) return null;
   const lignes: EtiquetteLigne[] = items.map(c => ({
     date: longDate(c.exam.date), prenom: c.student.prenom || '', nom: c.student.nom || '',
-    classe: c.student.classe || '', epreuve: c.subject || c.exam.name,
+    classe: c.student.classe || '', epreuve: c.subject || c.exam.name, salle: c.room,
   }));
   return { doc: etiquettesDocument(lignes, db.config.logo), count: items.length };
 }
