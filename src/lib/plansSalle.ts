@@ -1,6 +1,7 @@
 /**
  * Plans de salle : une page par salle (paysage A4) — bandeau des logos, titre, épreuves avec leurs horaires
- * dans la salle, puis la grille des tables (N° de table, nom, classe). Les places viennent des listes d'émargement.
+ * dans la salle, puis les tables sur trois rangées (N° de table, nom, classe). Les places viennent des listes
+ * d'émargement.
  */
 import { jsPDF } from 'jspdf';
 import { drawImageFit } from './pdfImage';
@@ -11,7 +12,8 @@ const GREY: RGB = [110, 117, 125];
 const TINT: RGB = [234, 240, 247];
 const LINE: RGB = [150, 160, 172];
 
-const COLS = 6;
+/** La salle compte trois rangées de tables. */
+const RANGEES = 3;
 
 export interface PlaceSalle { num: number; prenom: string; nom: string; classe: string }
 
@@ -49,34 +51,43 @@ export function planDeSalleDocument(plans: PlanSalle[], logo?: string): jsPDF {
     doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(...GREY);
     p.epreuves.forEach((t, i) => doc.text(t, W / 2, 49 + i * 5, { align: 'center' }));
 
-    // Bandeau « TABLEAU », puis grille des tables
+    // Bandeau « TABLEAU », puis les trois rangées de tables
     const y0 = 49 + Math.max(p.epreuves.length, 1) * 5 + 3;
     doc.setFillColor(...TINT); doc.roundedRect(W / 2 - 25, y0, 50, 7, 2, 2, 'F');
     doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...NAVY);
     doc.text('TABLEAU', W / 2, y0 + 4.6, { align: 'center' });
 
+    const n = p.places.length;
     const gy = y0 + 12;
-    const rows = Math.max(1, Math.ceil(p.places.length / COLS));
-    const cellW = (W - 2 * M) / COLS;
-    const cellH = Math.min(30, (H - 14 - gy) / rows);
-    p.places.forEach((pl, i) => {
-      const x = M + (i % COLS) * cellW;
-      const y = gy + Math.floor(i / COLS) * cellH;
-      doc.setDrawColor(...LINE); doc.setLineWidth(0.25);
-      doc.roundedRect(x + 1.5, y + 1.5, cellW - 3, cellH - 3, 2, 2, 'S');
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(...GREY);
-      doc.text(`N° ${pl.num}`, x + 4.5, y + 6.5);
-      const name = `${pl.prenom} ${pl.nom.toUpperCase()}`;
-      doc.setTextColor(...NAVY);
-      fit(name, cellW - 10, 11, 7);
-      doc.text(name, x + cellW / 2, y + cellH / 2 + 1, { align: 'center' });
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...GREY);
-      doc.text(`Classe : ${pl.classe}`, x + cellW / 2, y + cellH - 5, { align: 'center' });
-    });
+    const cols = Math.max(1, Math.ceil(n / RANGEES));
+    const cellW = Math.min(44, (W - 2 * M) / cols);
+    const cellH = Math.min(44, (H - 14 - gy) / RANGEES);
+    // Répartition équilibrée (ex. 21 tables : 7 / 7 / 7 ; 19 : 7 / 6 / 6), numérotées rangée après rangée
+    const base = Math.floor(n / RANGEES), extra = n % RANGEES;
+    let i = 0;
+    for (let r = 0; r < RANGEES; r++) {
+      const count = base + (r < extra ? 1 : 0);
+      const rowX0 = (W - count * cellW) / 2;
+      for (let c = 0; c < count; c++, i++) {
+        const pl = p.places[i];
+        const x = rowX0 + c * cellW;
+        const y = gy + r * cellH;
+        doc.setDrawColor(...LINE); doc.setLineWidth(0.25);
+        doc.roundedRect(x + 1.5, y + 1.5, cellW - 3, cellH - 3, 2, 2, 'S');
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(...GREY);
+        doc.text(`N° ${pl.num}`, x + 4.5, y + 6.5);
+        const name = `${pl.prenom} ${pl.nom.toUpperCase()}`;
+        doc.setTextColor(...NAVY);
+        fit(name, cellW - 10, 11, 7);
+        doc.text(name, x + cellW / 2, y + cellH / 2 + 1, { align: 'center' });
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...GREY);
+        doc.text(`Classe : ${pl.classe}`, x + cellW / 2, y + cellH - 5, { align: 'center' });
+      }
+    }
 
     doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...GREY);
     doc.text(p.pied, M, H - 6);
-    doc.text(`${p.places.length} candidat(s)`, W - M, H - 6, { align: 'right' });
+    doc.text(`${n} candidat(s)`, W - M, H - 6, { align: 'right' });
   });
   return doc;
 }
