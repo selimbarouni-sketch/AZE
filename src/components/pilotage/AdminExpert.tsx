@@ -1,5 +1,5 @@
 import React from 'react';
-import { Activity, ClipboardCheck, FileText, LayoutGrid, ListChecks, LockKeyhole, Users } from 'lucide-react';
+import { ClipboardCheck, FileText, LayoutGrid, ListChecks, LockKeyhole, Users } from 'lucide-react';
 import type { DB } from '../../types';
 
 type Props = { db: DB; go: (section: string) => void };
@@ -9,7 +9,6 @@ export function AdminExpert({ db, go }: Props) {
     { title: 'Analyser les candidats', detail: 'Effectifs par épreuve, par classe et nombre de copies.', section: 'effectifs-epreuves', icon: Users },
     { title: 'Organisation automatique', detail: 'Ouvrir le moteur actuel de répartition des salles.', section: 'organization', icon: LayoutGrid },
     { title: 'Comparer et vérifier', detail: 'Contrôler les répartitions et les contraintes de publication.', section: 'publication', icon: ClipboardCheck },
-    { title: 'Modifier les salles', detail: 'Accéder à la répartition et aux ajustements manuels.', section: 'organization', icon: Activity },
     { title: 'Générer les documents', detail: 'Ouvrir les documents du secrétariat.', section: 'sec-affichages', icon: FileText },
     { title: 'Historique et versions', detail: 'Consulter les validations et les opérations enregistrées.', section: 'historique', icon: ListChecks },
   ];
