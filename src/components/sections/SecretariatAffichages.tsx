@@ -3,7 +3,7 @@ import React from 'react';
 import { DB } from '../../types';
 import { distributionFor } from '../../domain/enrollment';
 import { roomActiveFor, roomsInUse } from '../../domain/examDistribution';
-import { listesAffichage, longDate, proceVerbaux } from '../../lib/officialDocs';
+import { listesAffichage, longDate, proceVerbaux, listesEmargementParSalle } from '../../lib/officialDocs';
 import { LayoutGrid, Printer, Users, ClipboardCheck, BarChart3, FileText, Calendar, BookOpen } from 'lucide-react';
 import { getLevelRank, getComputedSlots, toMin, addMinutes, shuffleArray, cn } from '../../lib/utils';
 import { jsPDF } from 'jspdf';
@@ -34,6 +34,10 @@ export function SecretariatAffichages({ db }: SectionProps) {
     // Procès-verbaux officiels (src/lib/officialDocs.ts) : une page par salle et par épreuve,
     // uniquement les candidats qui passent l'épreuve, signatures des surveillants et visa de la direction
     proceVerbaux(db, { examName: examFilter !== 'ALL' ? examFilter : undefined, classe: classFilter !== 'ALL' ? classFilter : undefined }, `PV_presence_${db.session?.label || db.config.examType}.pdf`);
+  };
+
+  const generateEmargementReference = () => {
+    listesEmargementParSalle(db, `Emargement_Par_Salle_${db.session?.label || db.config.examType}.pdf`);
   };
 
   const generateEmargementNiveau = (n: Niveau) => {
@@ -1324,6 +1328,13 @@ export function SecretariatAffichages({ db }: SectionProps) {
                 >
                     <Printer size={16} />
                     PV de présence et émargement
+                </button>
+                <button
+                  onClick={generateEmargementReference}
+                  className="w-full mt-3 flex items-center justify-center gap-3 py-4 bg-blue-800 text-white rounded-2xl font-black uppercase tracking-widest text-[10px] hover:bg-blue-900 transition-all shadow-lg active:scale-95"
+                >
+                  <Printer size={16} />
+                  Listes par journée et par salle (modèle officiel)
                 </button>
                 {/* Modèles de l'établissement, par niveau : émargement en paysage, étiquettes de table 2 × 4 */}
                 <div className="grid grid-cols-3 gap-2 w-full mt-4">
