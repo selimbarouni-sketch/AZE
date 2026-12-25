@@ -136,3 +136,43 @@ body:has(.app-theme) { background: var(--t-bg); }
   main > div { padding: 0 !important; }
   .break-inside-avoid { break-inside: avoid; }
 }
+
+
+/* Ergonomie mobile : téléphones compacts (dont Galaxy S7, viewport CSS 360 × 640). */
+@media (max-width: 767px) {
+  html, body, #root { width: 100%; min-width: 0; height: 100%; overflow: hidden; }
+  body { font-size: 14px; }
+  .app-theme { height: 100dvh !important; min-height: 0; width: 100%; overflow: hidden; }
+  .app-theme main { min-width: 0; width: 100%; }
+  .app-theme main > .mobile-content { width: 100%; min-width: 0; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; }
+  .app-theme main > .mobile-content > * { min-width: 0; }
+  .app-theme main h1 { font-size: 1.35rem; line-height: 1.3; }
+  .app-theme main h2 { font-size: 1.12rem; line-height: 1.35; }
+  .app-theme main button, .app-theme main select, .app-theme main input, .app-theme main textarea { touch-action: manipulation; }
+  .app-theme main button { min-height: 38px; }
+  .app-theme main input, .app-theme main select, .app-theme main textarea { max-width: 100%; font-size: 16px; }
+  .app-theme main table { min-width: 620px; }
+  .app-theme main .overflow-x-auto { max-width: 100%; -webkit-overflow-scrolling: touch; }
+  .app-theme main .grid { min-width: 0; }
+  .mobile-bottom-nav {
+    position: fixed; z-index: 25; left: 0; right: 0; bottom: 0;
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+    min-height: 60px; padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+    background: var(--t-surface); border-top: 1px solid var(--t-border);
+    box-shadow: 0 -4px 16px rgba(15, 23, 42, .07);
+  }
+  .mobile-nav-item {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 3px; min-width: 0; min-height: 48px; padding: 3px 1px;
+    border: 0; border-radius: 8px; background: transparent; color: var(--t-muted);
+    font-size: 10px; font-weight: 600; line-height: 1.15;
+  }
+  .mobile-nav-item span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mobile-nav-item.is-active { color: var(--t-accent); background: var(--t-surface2); }
+  .app-theme aside { width: min(82vw, 300px); max-width: 300px; }
+  .app-theme main > .mobile-content .rounded-xl { border-radius: 10px; }
+}
+@media (max-width: 380px) {
+  .app-theme main > .mobile-content { padding-left: 10px; padding-right: 10px; }
+  .mobile-nav-item { font-size: 9px; }
+}

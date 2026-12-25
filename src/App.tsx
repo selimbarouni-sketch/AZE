@@ -50,7 +50,7 @@ import { DB, ExamDataset } from './types';
 import { DEFAULT_LABELS, cn } from './lib/utils';
 import { themeOf, themeStyle } from './lib/themes';
 import { migrateDb, pickDataset, withAudit, emptyDataset, ROLE_LABELS, can } from './domain/store';
-import { Save, FileInput, Menu, X } from 'lucide-react';
+import { Save, FileInput, Menu, X, Home, CalendarDays, MapPinned, FileText, MoreHorizontal } from 'lucide-react';
 import { SUBFOLDERS, autoBackup, saveFile } from './lib/examFolder';
 import { setSignatureSource } from './lib/signature';
 import { SignaturePanel } from './components/pilotage/SignaturePanel';
@@ -368,7 +368,7 @@ export default function App() {
         </div>
         {sync.enabled && <div className="hidden lg:flex justify-end px-8 pt-3 -mb-2 no-print"><CloudSyncChip sync={sync} /></div>}
         {/* Scrollable Content Container */}
-        <div className="flex-1 p-4 md:p-8 overflow-y-auto">
+        <div className="flex-1 min-h-0 p-3 sm:p-4 md:p-8 pb-24 lg:pb-8 overflow-y-auto mobile-content">
           {!online && (
             <div role="status" className="mb-4 p-3 rounded border border-slate-300 bg-white text-slate-700 text-sm no-print">
               Hors ligne : l'application fonctionne normalement et vos données restent enregistrées sur ce poste.{sync.enabled && ' Elles seront envoyées au serveur au retour de la connexion.'}
@@ -427,6 +427,23 @@ export default function App() {
             </div>
           </div>
         </div>
+        <nav className="mobile-bottom-nav lg:hidden no-print" aria-label="Navigation rapide">
+          <button type="button" onClick={() => setActiveSection('dashboard')} className={cn('mobile-nav-item', activeSection === 'dashboard' && 'is-active')} aria-current={activeSection === 'dashboard' ? 'page' : undefined}>
+            <Home size={20} /><span>Accueil</span>
+          </button>
+          <button type="button" onClick={() => setActiveSection('sessions')} className={cn('mobile-nav-item', activeSection === 'sessions' && 'is-active')} aria-current={activeSection === 'sessions' ? 'page' : undefined}>
+            <CalendarDays size={20} /><span>Sessions</span>
+          </button>
+          <button type="button" onClick={() => setActiveSection('organization')} className={cn('mobile-nav-item', activeSection === 'organization' && 'is-active')} aria-current={activeSection === 'organization' ? 'page' : undefined}>
+            <MapPinned size={20} /><span>Salles</span>
+          </button>
+          <button type="button" onClick={() => setActiveSection('sec-affichages')} className={cn('mobile-nav-item', activeSection === 'sec-affichages' && 'is-active')} aria-current={activeSection === 'sec-affichages' ? 'page' : undefined}>
+            <FileText size={20} /><span>Documents</span>
+          </button>
+          <button type="button" onClick={() => setMenuOpen(true)} className="mobile-nav-item" aria-label="Ouvrir tous les modules">
+            <MoreHorizontal size={20} /><span>Plus</span>
+          </button>
+        </nav>
       </main>
     </div>
   );
