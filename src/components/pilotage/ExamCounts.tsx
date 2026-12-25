@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Download, FileSpreadsheet, FileText, Printer, Search } from 'lucide-react';
+import { FileSpreadsheet, FileText, Printer, Search } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import 'jspdf-autotable';
 import type { DB, Exam, Student } from '../../types';
@@ -45,10 +45,10 @@ export function ExamCounts({ db }: Props) {
 
   const exportCsv = () => {
     const lines = [
-      ['Date', 'Horaire', 'Épreuve', 'Catégorie', 'Spécialité', 'Classe', 'Nombre de candidats', 'Copies à préparer'].join(';'),
-      ...filtered.flatMap(row => row.byClass.length
-        ? row.byClass.map(c => [dateLabel(row.exam.date), row.exam.time, row.exam.name, row.exam.category || 'Autre', row.exam.specialty || '', c.classe, c.count, c.count].map(safe).join(';'))
-        : [[dateLabel(row.exam.date), row.exam.time, row.exam.name, row.exam.category || 'Autre', row.exam.specialty || '', '', 0, 0].map(safe).join(';')])
+      ['Date', 'Horaire', 'Épreuve', 'Catégorie', 'Spécialité', 'Classe', 'Nom', 'Prénom', 'Copies à préparer'].join(';'),
+      ...filtered.flatMap(row => row.candidates.length
+        ? row.candidates.map(student => [dateLabel(row.exam.date), row.exam.time, row.exam.name, row.exam.category || 'Autre', row.exam.specialty || '', student.classe, student.nom, student.prenom, 1].map(safe).join(';'))
+        : [[dateLabel(row.exam.date), row.exam.time, row.exam.name, row.exam.category || 'Autre', row.exam.specialty || '', '', '', '', 0].map(safe).join(';')])
     ];
     const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -67,27 +67,27 @@ export function ExamCounts({ db }: Props) {
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(9);
     doc.text([db.session?.label || db.uiState.activeDataset, db.session?.year || db.config.year || '', 'Édité le ' + new Date().toLocaleDateString('fr-FR')].filter(Boolean).join(' · '), 14, 21);
-    const body = filtered.flatMap(row => row.byClass.length
-      ? row.byClass.map(c => [dateLabel(row.exam.date), row.exam.time || '—', row.exam.name, row.exam.category || 'Autre', c.classe, String(c.count), String(c.count)])
-      : [[dateLabel(row.exam.date), row.exam.time || '—', row.exam.name, row.exam.category || 'Autre', '—', '0', '0']]);
+    const body = filtered.flatMap(row => row.candidates.length
+      ? row.candidates.map(student => [dateLabel(row.exam.date), row.exam.time || '—', row.exam.name, row.exam.category || 'Autre', student.classe, `${student.nom} ${student.prenom}`, '1'])
+      : [[dateLabel(row.exam.date), row.exam.time || '—', row.exam.name, row.exam.category || 'Autre', '—', 'Aucun candidat', '0']]);
     (doc as any).autoTable({
       startY: 27,
-      head: [['Date', 'Horaire', 'Épreuve', 'Catégorie', 'Classe', 'Candidats', 'Copies']],
+      head: [['Date', 'Horaire', 'Épreuve', 'Catégorie', 'Classe', 'Candidat', 'Copies']],
       body,
       theme: 'grid',
       margin: { top: 12, right: 12, bottom: 16, left: 12 },
       styles: { font: 'helvetica', fontSize: 8, cellPadding: 2.2, overflow: 'linebreak', valign: 'middle' },
       headStyles: { fillColor: [31, 58, 95], textColor: 255, fontStyle: 'bold' },
-      columnStyles: { 0: { cellWidth: 25 }, 1: { cellWidth: 20 }, 2: { cellWidth: 75 }, 3: { cellWidth: 25 }, 4: { cellWidth: 35 }, 5: { cellWidth: 22 }, 6: { cellWidth: 18 } },
+      columnStyles: { 0: { cellWidth: 24 }, 1: { cellWidth: 18 }, 2: { cellWidth: 64 }, 3: { cellWidth: 23 }, 4: { cellWidth: 24 }, 5: { cellWidth: 88 }, 6: { cellWidth: 16 } },
       rowPageBreak: 'avoid',
       showHead: 'everyPage',
-      didDrawPage: () => {
-        const pageCount = (doc as any).internal.getNumberOfPages();
-        const page = (doc as any).internal.getCurrentPageInfo().pageNumber;
-        doc.setFontSize(8);
-        doc.text('Page ' + page + ' / ' + pageCount, 280, 202, { align: 'right' });
-      }
     });
+    const totalPages = (doc as any).internal.getNumberOfPages();
+    for (let page = 1; page <= totalPages; page++) {
+      (doc as any).setPage(page);
+      doc.setFontSize(8);
+      doc.text('Page ' + page + ' / ' + totalPages, 280, 202, { align: 'right' });
+    }
     doc.save('effectifs-par-epreuve.pdf');
   };
 
@@ -121,6 +121,20 @@ export function ExamCounts({ db }: Props) {
           <option value="TOUTES">Toutes les catégories</option>
           {categories.map(c => <option key={c} value={c}>{c}</option>)}
         </select>
+      </div>
+
+      <div className="space-y-3">
+        {filtered.map(row => <details key={row.exam.id || row.exam.name} className="rounded-xl border border-slate-200 bg-white">
+          <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-slate-800">
+            {row.exam.name} · {dateLabel(row.exam.date)} · {row.candidates.length} candidat(s)
+          </summary>
+          <div className="overflow-x-auto border-t border-slate-100">
+            <table className="w-full text-sm"><thead className="bg-slate-50 text-left text-xs text-slate-600"><tr><th className="px-3 py-2">Classe</th><th className="px-3 py-2">Nom</th><th className="px-3 py-2">Prénom</th><th className="px-3 py-2">Identifiant</th><th className="px-3 py-2">Aménagement</th></tr></thead>
+              <tbody>{row.candidates.map(student => <tr key={student.id} className="border-t border-slate-100"><td className="px-3 py-2">{student.classe}</td><td className="px-3 py-2">{student.nom}</td><td className="px-3 py-2">{student.prenom}</td><td className="px-3 py-2">{student.anonymat || student.ine || '—'}</td><td className="px-3 py-2">{student.tt || student.tiersTemps ? 'Tiers-temps' : (student.labels || []).join(', ') || '—'}</td></tr>)}
+              {row.candidates.length === 0 && <tr><td colSpan={5} className="px-3 py-4 text-center text-slate-500">Aucun candidat inscrit à cette épreuve.</td></tr>}</tbody>
+            </table>
+          </div>
+        </details>)}
       </div>
 
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
