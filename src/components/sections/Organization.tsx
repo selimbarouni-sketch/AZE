@@ -34,6 +34,9 @@ export function Organization({ db, updateDb, go }: SectionProps) {
   const byExam = db.distributionParEpreuve || {};
   const examsWithCandidates = db.exams.filter(e => e.id && examCandidates(db.students, e).length > 0);
   const [scope, setScope] = useState<string>('');
+  const examDays = [...new Set(examsWithCandidates.map(e => e.date).filter(Boolean))].sort();
+  const [dayFilter, setDayFilter] = useState<string>('ALL');
+  const visibleExams = dayFilter === 'ALL' ? examsWithCandidates : examsWithCandidates.filter(e => e.date === dayFilter);
   const exam = scope ? db.exams.find(e => e.id === scope) : undefined;
   const examMode = !!exam;
   const ownDist = exam ? byExam[exam.id!] : undefined;
@@ -297,21 +300,31 @@ export function Organization({ db, updateDb, go }: SectionProps) {
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 mb-4">
-          <label htmlFor="portee-repartition" className="text-sm font-bold text-slate-700">Répartir :</label>
-          <select id="portee-repartition" aria-label="Répartition de" value={scope} onChange={e => {
-              const id = e.target.value;
-              setScope(id);
-              setProposal(null);
-              // Onglet sans candidat de l'épreuve : on affiche tous les niveaux
-              const ex = db.exams.find(x => x.id === id);
-              if (ex && !examCandidates(db.students, ex).some(inLevel)) setLevel('ALL');
-            }}
-            title="La session entière (une salle par élève), ou une épreuve précise (salle différente selon l'épreuve)"
-            className="border border-slate-200 rounded-xl px-3 py-2 text-sm font-semibold text-slate-700 bg-white min-w-[22rem]">
-            <option value="">Toute la session (salle habituelle de chaque élève)</option>
-            {examsWithCandidates.map(e => <option key={e.id} value={e.id}>{examLabel(e)}</option>)}
-          </select>
+        <div className="mb-3 rounded-2xl border border-violet-200 bg-violet-50/70 p-4">
+          <div className="text-sm font-black text-violet-900">Répartition des spécialités de Terminale par jour</div>
+          <p className="mt-1 text-xs text-slate-700">Choisissez d'abord une journée, puis l'épreuve de spécialité à organiser. Activez ensuite « Regrouper par spécialité passée » : l'algorithme essaiera de placer ensemble les candidats qui composent dans la même spécialité, dans des salles distinctes lorsque les capacités le permettent.</p>
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <label htmlFor="jour-repartition-spe" className="text-sm font-bold text-slate-700">Journée :</label>
+            <select id="jour-repartition-spe" value={dayFilter} onChange={e => { setDayFilter(e.target.value); setScope(''); setProposal(null); }}
+              className="border border-violet-200 rounded-xl px-3 py-2 text-sm font-semibold text-slate-700 bg-white">
+              <option value="ALL">Toutes les journées</option>
+              {examDays.map(day => <option key={day} value={day}>{new Date(day + 'T00:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' })}</option>)}
+            </select>
+            <label htmlFor="portee-repartition" className="text-sm font-bold text-slate-700">Épreuve :</label>
+            <select id="portee-repartition" aria-label="Répartition de" value={scope} onChange={e => {
+                const id = e.target.value;
+                setScope(id);
+                setProposal(null);
+                setGroupSpe(false);
+                const ex = db.exams.find(x => x.id === id);
+                if (ex && !examCandidates(db.students, ex).some(inLevel)) setLevel('ALL');
+              }}
+              title="Choisir une épreuve précise pour répartir ses candidats dans des salles différentes de leur salle habituelle"
+              className="border border-slate-200 rounded-xl px-3 py-2 text-sm font-semibold text-slate-700 bg-white min-w-[22rem]">
+              <option value="">Toute la session (salle habituelle de chaque élève)</option>
+              {visibleExams.map(e => <option key={e.id} value={e.id}>{examLabel(e)}</option>)}
+            </select>
+          </div>
         </div>
 
         {exam && (
@@ -335,11 +348,15 @@ export function Organization({ db, updateDb, go }: SectionProps) {
                 ))}
               </div>
             </div>
-            {speOption && (
-              <label className="flex items-center gap-2 text-sm text-slate-700">
-                <input type="checkbox" aria-label="Regrouper par spécialité passée" disabled={isLocked} checked={groupSpe} onChange={e => { setProposal(null); setGroupSpe(e.target.checked); }} />
-                Terminale : regrouper les élèves selon la spécialité qu'ils passent (une spécialité par salle quand c'est possible)
-              </label>
+            {candidates.some(s => levelOf(s.classe) === 'Tle') && (
+              <div className="rounded-xl border border-violet-200 bg-white p-3">
+                <label className="flex items-start gap-2 text-sm font-semibold text-violet-900">
+                  <input type="checkbox" aria-label="Regrouper par spécialité passée" disabled={isLocked || !speOption} checked={groupSpe} onChange={e => { setProposal(null); setGroupSpe(e.target.checked); }} className="mt-0.5" />
+                  <span>Regrouper les Terminales par spécialité passée — une spécialité par salle lorsque c'est possible.
+                    {!speOption && <span className="block mt-1 text-xs font-normal text-slate-500">Cette séance ne comporte qu'une seule spécialité identifiée parmi les candidats : le regroupement n'est pas nécessaire.</span>}
+                  </span>
+                </label>
+              </div>
             )}
             {!isLocked && (
               <div className="flex flex-wrap gap-2">
