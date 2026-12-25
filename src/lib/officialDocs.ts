@@ -490,8 +490,9 @@ export interface DisplayFilter { date?: string; examName?: string; room?: string
  */
 export function listesAffichage(db: DB, filter: DisplayFilter, filename: string) {
   const idx = roomIndex(db.distribution, db.distributionParEpreuve);
-  const c = newDoc(db);
-  let count = 0;
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  const c: Ctx = { doc, db, w: doc.internal.pageSize.getWidth(), h: doc.internal.pageSize.getHeight() };
+  let pageCount = 0;
   const exams = [...db.exams]
     .filter(e => e.date && (!filter.date || e.date === filter.date) && (!filter.examName || e.name === filter.examName))
     .sort((a, b) => a.date.localeCompare(b.date) || (a.time || '').localeCompare(b.time || '') || a.name.localeCompare(b.name));
@@ -505,55 +506,41 @@ export function listesAffichage(db: DB, filter: DisplayFilter, filename: string)
       if (!byRoom.has(room)) byRoom.set(room, []);
       byRoom.get(room)!.push(s);
     });
-    [...byRoom.entries()].sort((a, b) => a[0].localeCompare(b[0], 'fr', { numeric: true })).forEach(([room, list]) => {
-      if (count > 0) c.doc.addPage();
-      count++;
-      const title = 'Liste d\'affichage';
-      const sub = `${longDate(exam.date)} — ${exam.name}`;
-      header(c, title, sub);
-      const ws = list.flatMap(s => candidateWindows(s, exam));
-      const start = Math.min(...ws.map(w => w.start)), end = Math.max(...ws.map(w => w.end));
-      const withSpe = list.some(s => studentSpecialtyFor(s, exam));
-
-      // Bandeau : salle en grand, épreuve, jour, horaire, effectif
-      c.doc.setFillColor(...FILL); c.doc.setDrawColor(...RULE); c.doc.setLineWidth(0.2);
-      c.doc.rect(M, 53, c.w - 2 * M, 26, 'FD');
-      label(c, 'Salle', M + 5, 59);
-      c.doc.setFont('times', 'bold'); c.doc.setFontSize(26); c.doc.setTextColor(...NAVY);
-      c.doc.text(room, M + 5, 72);
-      c.doc.setTextColor(...INK);
-      const x2 = M + 62;
-      label(c, 'Épreuve', x2, 59);
-      c.doc.setFont('helvetica', 'bold'); c.doc.setFontSize(12);
-      c.doc.text(exam.name, x2, 65, { maxWidth: c.w - M - x2 - 38 });
-      c.doc.setFont('helvetica', 'normal'); c.doc.setFontSize(10);
-      c.doc.text(`${longDate(exam.date)} · ${plage(start, end)}`, x2, 73);
-      label(c, 'Candidats', c.w - M - 30, 59);
-      c.doc.setFont('helvetica', 'bold'); c.doc.setFontSize(18);
-      c.doc.text(String(list.length), c.w - M - 30, 70);
-
-      const rows = [...list].sort((a, b) => a.nom.localeCompare(b.nom) || a.prenom.localeCompare(b.prenom)).map((s, i) => {
-        const w = candidateWindows(s, exam);
-        const h = w.length ? plage(Math.min(...w.map(x => x.start)), Math.max(...w.map(x => x.end))) : '';
-        return [String(i + 1), s.nom.toUpperCase(), s.prenom, s.classe, ...(withSpe ? [(studentSpecialtyFor(s, exam) || '').toUpperCase()] : []), h, isTT(s) ? 'Tiers-temps' : isAmenage(s) ? 'Aménagé' : ''];
+    const rooms = [...byRoom.entries()].sort((a, b) => a[0].localeCompare(b[0], 'fr', { numeric: true }));
+    if (!rooms.length) return;
+    if (pageCount++) doc.addPage();
+    const title = "Liste d'affichage";
+    const subtitle = `${longDate(exam.date)} — ${exam.name}`;
+    header(c, title, subtitle);
+    const all = rooms.flatMap(([room, students]) => students.map(student => ({ room, student })));
+    const withSpe = all.some(x => !!studentSpecialtyFor(x.student, exam));
+    const rows = all.sort((a, b) => a.room.localeCompare(b.room, 'fr', { numeric: true }) || a.student.nom.localeCompare(b.student.nom, 'fr') || a.student.prenom.localeCompare(b.student.prenom))
+      .map(({ room, student }, i) => {
+        const windows = candidateWindows(student, exam);
+        const hours = windows.length ? plage(Math.min(...windows.map(x => x.start)), Math.max(...windows.map(x => x.end))) : '';
+        return [room, String(i + 1), student.nom.toUpperCase(), student.prenom, student.classe,
+          ...(withSpe ? [(studentSpecialtyFor(student, exam) || '').toUpperCase()] : []),
+          hours, isTT(student) ? 'Tiers-temps' : isAmenage(student) ? 'Aménagé' : ''];
       });
-      autoTable(c.doc, {
-        ...tableStyle, startY: 85,
-        margin: { ...tableStyle.margin, top: 56 },
-        head: [['N°', 'Nom', 'Prénom', 'Classe', ...(withSpe ? ['Spécialité'] : []), 'Horaire', 'Aménag.']],
-        body: rows,
-        styles: { ...tableStyle.styles, minCellHeight: 7, valign: 'middle' },
-        columnStyles: withSpe
-          ? { 0: { cellWidth: 9, halign: 'right', textColor: GREY }, 1: { cellWidth: 36, fontStyle: 'bold' }, 2: { cellWidth: 28 }, 3: { cellWidth: 20 }, 4: { cellWidth: 26 }, 5: { cellWidth: 34 }, 6: { cellWidth: 'auto', fontSize: 8 } }
-          : { 0: { cellWidth: 9, halign: 'right', textColor: GREY }, 1: { cellWidth: 44, fontStyle: 'bold' }, 2: { cellWidth: 34 }, 3: { cellWidth: 24 }, 4: { cellWidth: 36 }, 5: { cellWidth: 'auto', fontSize: 8 } },
-        didDrawPage: () => header(c, title, sub),
-      });
-      let y = (c.doc as any).lastAutoTable.finalY + 12;
-      if (y > c.h - 50) { c.doc.addPage(); header(c, title, sub); y = 60; }
-      directorSignature(c, Math.max(y, c.h - 62));
+    const total = all.length;
+    const startY = 55;
+    autoTable(doc, {
+      ...tableStyle, startY,
+      margin: { left: M, right: M, top: 54, bottom: 18 },
+      head: [['Salle', 'N°', 'Nom', 'Prénom', 'Classe', ...(withSpe ? ['Spécialité'] : []), 'Horaire', 'Aménag.']],
+      body: rows,
+      styles: { ...tableStyle.styles, fontSize: 8.5, minCellHeight: 6, valign: 'middle' },
+      columnStyles: withSpe
+        ? { 0: { cellWidth: 24, fontStyle: 'bold' }, 1: { cellWidth: 9, halign: 'center' }, 2: { cellWidth: 37, fontStyle: 'bold' }, 3: { cellWidth: 31 }, 4: { cellWidth: 18 }, 5: { cellWidth: 28 }, 6: { cellWidth: 31 }, 7: { cellWidth: 'auto', fontSize: 7.5 } }
+        : { 0: { cellWidth: 24, fontStyle: 'bold' }, 1: { cellWidth: 9, halign: 'center' }, 2: { cellWidth: 43, fontStyle: 'bold' }, 3: { cellWidth: 36 }, 4: { cellWidth: 22 }, 5: { cellWidth: 34 }, 6: { cellWidth: 'auto', fontSize: 7.5 } },
+      didDrawPage: () => {
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...GREY);
+        doc.text(`LFI Victor Hugo · ${db.session?.label || db.config.examType}`, M, c.h - 8);
+        doc.text(`${total} candidat(s) · ${rooms.length} salle(s)`, c.w - M, c.h - 8, { align: 'right' });
+      },
     });
   });
-  if (!count) { alert('Aucun candidat placé pour cette sélection : faites d\'abord la répartition dans les salles.'); return false; }
+  if (!pageCount) { alert("Aucun candidat placé pour cette sélection : faites d'abord la répartition dans les salles."); return false; }
   finish(c, filename);
   return true;
 }
