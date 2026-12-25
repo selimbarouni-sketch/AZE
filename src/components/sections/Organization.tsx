@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { DB, Student, Room } from '../../types';
 import { Puzzle, Lock, Unlock, Zap, Save, Trash2, FileText, CheckCircle } from 'lucide-react';
 import { cn, getLevelRank } from '../../lib/utils';
@@ -63,11 +63,14 @@ export function Organization({ db, updateDb, go }: SectionProps) {
   };
   const [examRooms, setExamRooms] = useState<Record<string, string[]>>({});
   const checkedRooms = exam ? (examRooms[exam.id!] ?? defaultRooms(exam)) : [];
-  const toggleExamRoom = (nom: string) => exam && setExamRooms(prev => {
+  const toggleExamRoom = (nom: string) => { if (!exam) return; setProposal(null); setExamRooms(prev => {
     const cur = prev[exam.id!] ?? defaultRooms(exam);
     return { ...prev, [exam.id!]: cur.includes(nom) ? cur.filter(x => x !== nom) : [...cur, nom] };
-  });
+  }); };
   const [groupSpe, setGroupSpe] = useState(false);
+  const [proposal, setProposal] = useState<{ result: DistributionResult; examId?: string; examName: string } | null>(null);
+  // Une modification des données invalide toute simulation calculée sur l'ancien état.
+  useEffect(() => { setProposal(null); }, [db]);
   const speOption = !!exam && hasSeveralSpecialties(exam, candidates);
   const sortedAllRooms = [...db.rooms].sort((a, b) => String(a.nom).localeCompare(String(b.nom), 'fr', { numeric: true }));
 
@@ -110,6 +113,7 @@ export function Organization({ db, updateDb, go }: SectionProps) {
       distributionParEpreuve: withExamDistribution(prev.distributionParEpreuve, exam.id!, null),
     }, "Répartition de l'épreuve gardée pour la session", `${exam.name} : ${n} élève(s)`));
     setScope('');
+    setProposal(null);
   };
 
   const backToHomeRoom = () => {
@@ -117,6 +121,7 @@ export function Organization({ db, updateDb, go }: SectionProps) {
     if (!ownDist) return alert(`« ${exam.name} » suit déjà la salle habituelle de chaque élève.`);
     if (!confirm(`Supprimer la répartition propre de « ${exam.name} » ? Chaque candidat retrouvera sa salle habituelle pour cette épreuve.`)) return;
     updateDb(prev => withAudit({ ...prev, distributionParEpreuve: withExamDistribution(prev.distributionParEpreuve, exam.id!, null) }, "Répartition de l'épreuve retirée", exam.name));
+    setProposal(null);
   };
 
   const isLocked = db.uiState.locked.distrib;
@@ -190,31 +195,48 @@ export function Organization({ db, updateDb, go }: SectionProps) {
   const resetDistribution = () => {
     if (exam) {
       if (!confirm(`Remettre tous les candidats de « ${exam.name} » en attente de répartition pour cette épreuve ?`)) return;
+      setProposal(null);
       updateDb(prev => withAudit({ ...prev, distributionParEpreuve: withExamDistribution(prev.distributionParEpreuve, exam.id!, {}) }, "Répartition de l'épreuve", `${exam.name} : réinitialisée`));
       return;
     }
     if (!confirm("Voulez-vous réinitialiser la répartition ? Tous les élèves seront remis en zone tampon.")) return;
+    setProposal(null);
     updateDb(prev => ({ ...prev, distribution: {} }));
   };
 
-  const autoDistribute = () => {
-    // Moteur src/domain/distribution.ts : capacité au créneau près, salles TT, niveaux séparés
-    // Les salles occupées au même moment par les autres sessions (DNB, bac, EAF) sont prises en compte
-    if (exam) return distributeThisExam();
-    const res = distributeCandidates(db.students, db.rooms, db.exams, db.distribution, db.distributionLocks || {},
-      { mode: 'reconstruire', papThreshold: db.config.papSeuilSalle ?? 4, noClassMixing: !!db.config.classesSeparees }, othersOccupancy(contextFromDb(db).others), byExam);
-    // Épreuves où personne ne compose : on l'explique au lieu de proposer « 0 candidat placé »
-    const sans = db.exams.map(e => noCandidateReason(e, db.students)).filter((x): x is string => !!x);
+  /** Calcule une proposition sans toucher aux affectations enregistrées. */
+  const prepareDistribution = () => {
+    if (isLocked) return;
+    let res: DistributionResult;
+    if (exam) {
+      if (!checkedRooms.length) return alert('Cochez au moins une salle pour cette épreuve.');
+      const ctx = contextFromDb(db);
+      const around = occupancyAround(ctx, exam, othersOccupancy(ctx.others));
+      res = distributeExam(db.students, db.rooms, exam, { rooms: sortedAllRooms.map(r => r.nom).filter(n => checkedRooms.includes(n)), groupBySpecialty: speOption && groupSpe, papThreshold: db.config.papSeuilSalle ?? 4, noClassMixing: !!db.config.classesSeparees }, around, seatsBefore(db.students, exam, db.distribution, byExam));
+    } else {
+      res = distributeCandidates(db.students, db.rooms, db.exams, db.distribution, db.distributionLocks || {}, { mode: 'reconstruire', papThreshold: db.config.papSeuilSalle ?? 4, noClassMixing: !!db.config.classesSeparees }, othersOccupancy(contextFromDb(db).others), byExam);
+      const sans = db.exams.map(e => noCandidateReason(e, db.students)).filter((x): x is string => !!x);
+      res.warnings.unshift(...sans.map(x => 'Personne ne compose : ' + x));
+    }
     if (res.placedCount === 0 && res.unplaced.length === 0) {
-      alert(sans.length
-        ? `Aucun élève ne compose dans les épreuves de cette session, il n'y a donc personne à placer :\n\n${sans.slice(0, 10).join('\n')}`
-        : "Aucun élève n'est candidat dans cette session : vérifiez les épreuves (classes, date, heure).");
+      const sans = db.exams.map(e => noCandidateReason(e, db.students)).filter((x): x is string => !!x);
+      alert(sans.length ? 'Aucun élève ne compose dans les épreuves de cette session :\n\n' + sans.slice(0, 10).join('\n') : 'Aucun élève candidat : vérifiez les épreuves, les classes, les dates et les horaires.');
       return;
     }
-    res.warnings.unshift(...sans.map(x => `Personne ne compose : ${x}`));
-    const lines = [...summaryLines(res), '\nAppliquer cette répartition ?'].filter(Boolean).join('\n');
-    if (!confirm(lines)) return;
-    updateDb(prev => withAudit({ ...prev, distribution: res.distribution }, 'Répartition automatique', `${res.placedCount} placé(s), ${res.unplaced.length} non placé(s)`));
+    setProposal({ result: res, examId: exam?.id, examName: exam?.name || 'Toute la session' });
+  };
+
+  /** Applique uniquement la proposition affichée, après validation explicite. */
+  const applyProposal = () => {
+    if (!proposal || isLocked) return;
+    const { result, examId, examName } = proposal;
+    const question = result.unplaced.length
+      ? result.placedCount + ' candidat(s) placé(s), ' + result.unplaced.length + ' non placé(s).\n\nAppliquer la proposition partielle ? Les candidats non placés resteront en attente.'
+      : 'Appliquer l’organisation proposée pour « ' + examName + ' » ?';
+    if (!confirm(question)) return;
+    if (examId) updateDb(prev => withAudit({ ...prev, distributionParEpreuve: withExamDistribution(prev.distributionParEpreuve, examId, result.distribution) }, 'Répartition intelligente d’une épreuve', examName + ' : ' + result.placedCount + ' placé(s), ' + result.unplaced.length + ' non placé(s)'));
+    else updateDb(prev => withAudit({ ...prev, distribution: result.distribution }, 'Répartition intelligente', result.placedCount + ' placé(s), ' + result.unplaced.length + ' non placé(s)'));
+    setProposal(null);
   };
 
   // Helper to find students not in any room
@@ -280,6 +302,7 @@ export function Organization({ db, updateDb, go }: SectionProps) {
           <select id="portee-repartition" aria-label="Répartition de" value={scope} onChange={e => {
               const id = e.target.value;
               setScope(id);
+              setProposal(null);
               // Onglet sans candidat de l'épreuve : on affiche tous les niveaux
               const ex = db.exams.find(x => x.id === id);
               if (ex && !examCandidates(db.students, ex).some(inLevel)) setLevel('ALL');
@@ -314,13 +337,13 @@ export function Organization({ db, updateDb, go }: SectionProps) {
             </div>
             {speOption && (
               <label className="flex items-center gap-2 text-sm text-slate-700">
-                <input type="checkbox" aria-label="Regrouper par spécialité passée" disabled={isLocked} checked={groupSpe} onChange={e => setGroupSpe(e.target.checked)} />
+                <input type="checkbox" aria-label="Regrouper par spécialité passée" disabled={isLocked} checked={groupSpe} onChange={e => { setProposal(null); setGroupSpe(e.target.checked); }} />
                 Terminale : regrouper les élèves selon la spécialité qu'ils passent (une spécialité par salle quand c'est possible)
               </label>
             )}
             {!isLocked && (
               <div className="flex flex-wrap gap-2">
-                <button onClick={distributeThisExam} className="flex items-center gap-2 bg-indigo-600 text-white px-4 py-2 rounded-xl font-bold hover:bg-indigo-700"><Zap size={16} />Répartir cette épreuve</button>
+                <button onClick={prepareDistribution} className="flex items-center gap-2 bg-indigo-600 text-white px-4 py-2 rounded-xl font-bold hover:bg-indigo-700"><Zap size={16} />Analyser et proposer</button>
                 <button onClick={keepForSession} title="Chaque candidat de l'épreuve garde cette salle pour toutes les épreuves de la session" className="px-4 py-2 rounded-xl font-bold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50">Garder ces salles pour toute la session</button>
                 <button onClick={backToHomeRoom} className="px-4 py-2 rounded-xl font-bold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50">Revenir à la salle habituelle</button>
               </div>
@@ -348,11 +371,11 @@ export function Organization({ db, updateDb, go }: SectionProps) {
           {!isLocked && (
             <>
               {!exam && <button 
-                onClick={autoDistribute}
+                onClick={prepareDistribution}
                 className="flex items-center gap-2 bg-indigo-600 text-white px-5 py-2.5 rounded-xl font-bold hover:bg-indigo-700 transition-all shadow-md shadow-indigo-100 active:scale-95"
               >
                 <Zap size={18} />
-                Répartition Automatique
+                Analyser et proposer une organisation
               </button>}
               <button 
                 onClick={resetDistribution}
@@ -384,6 +407,30 @@ export function Organization({ db, updateDb, go }: SectionProps) {
             Listes d'affichage
           </button>
         </div>
+        {proposal && (
+          <div className="mt-5 rounded-2xl border-2 border-indigo-200 bg-indigo-50/70 p-5 space-y-4" aria-live="polite">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div><div className="text-xs font-black uppercase tracking-widest text-indigo-700">Proposition d'organisation intelligente</div>
+                <p className="mt-1 text-sm font-bold text-slate-800">{proposal.examName}</p>
+                <p className="text-xs text-slate-600">Simulation uniquement : aucune salle n’a encore été modifiée.</p></div>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={applyProposal} disabled={isLocked} className="flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-black text-white shadow-sm hover:bg-emerald-700 disabled:opacity-50"><CheckCircle size={16} /> Valider et appliquer</button>
+                <button type="button" onClick={() => setProposal(null)} className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50">Annuler la proposition</button>
+              </div></div>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              <div className="rounded-xl bg-white p-3"><div className="text-[10px] font-bold uppercase text-slate-500">Placés</div><div className="text-2xl font-black text-emerald-700">{proposal.result.placedCount}</div></div>
+              <div className="rounded-xl bg-white p-3"><div className="text-[10px] font-bold uppercase text-slate-500">Non placés</div><div className="text-2xl font-black text-rose-600">{proposal.result.unplaced.length}</div></div>
+              <div className="rounded-xl bg-white p-3"><div className="text-[10px] font-bold uppercase text-slate-500">Salles utilisées</div><div className="text-2xl font-black text-indigo-700">{Object.values(proposal.result.distribution).filter(list => list.length).length}</div></div>
+              <div className="rounded-xl bg-white p-3"><div className="text-[10px] font-bold uppercase text-slate-500">Déplacements</div><div className="text-2xl font-black text-slate-800">{proposal.result.moved.length}</div></div></div>
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2">
+              {Object.entries(proposal.result.distribution).filter(([, list]) => list.length).sort(([a], [b]) => a.localeCompare(b, "fr", { numeric: true })).map(([roomName, list]) => {
+                const room = db.rooms.find(r => r.nom === roomName); const over = !!room && list.length > room.capacite;
+                return <div key={roomName} className="flex items-center justify-between gap-3 rounded-xl bg-white px-3 py-2 border border-slate-100"><span className="text-sm font-bold text-slate-800">{roomName}</span><span className={cn("text-xs font-black", over ? "text-rose-600" : "text-emerald-700")}>{list.length}{room ? " / " + room.capacite : ""} candidats</span></div>;
+              })}</div>
+            {proposal.result.unplaced.length > 0 && <div className="rounded-xl border border-rose-200 bg-rose-50 p-3"><div className="text-xs font-black uppercase text-rose-700">Candidats non placés — {proposal.result.unplaced.length}</div><ul className="mt-2 space-y-1 text-xs text-rose-800">{proposal.result.unplaced.slice(0, 8).map(item => <li key={item.student.id}>• {item.student.nom} {item.student.prenom} ({item.student.classe}) : {item.reason}</li>)}{proposal.result.unplaced.length > 8 && <li>… et {proposal.result.unplaced.length - 8} autre(s).</li>}</ul></div>}
+            {proposal.result.warnings.length > 0 && <div className="rounded-xl border border-amber-200 bg-amber-50 p-3"><div className="text-xs font-black uppercase text-amber-800">Points à vérifier</div><ul className="mt-2 space-y-1 text-xs text-amber-900">{proposal.result.warnings.slice(0, 8).map((warning, i) => <li key={i}>• {warning}</li>)}</ul></div>}
+          </div>
+        )}
         <p className="text-sm text-slate-500 mt-4" aria-live="polite">{summary}</p>
         {hint && <p className="text-sm text-amber-700 mt-1">{hint}</p>}
       </div>
