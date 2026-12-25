@@ -595,62 +595,18 @@ export function SecretariatAffichages({ db }: SectionProps) {
 
         const dates = Array.from(new Set(db.exams.map(e => e.date))).sort();
 
-        const TLE_MAPPING: Record<string, string[]> = {
-            "ADAIEL SAFI RAHMAN": ["MATHS", "SES"],
-            "ANANE DALIA": ["MATHS", "PC"],
-            "BACHAR LINA": ["MATHS", "HGGSP"],
-            "BANNOUR CHAHD": ["MATHS", "PC"],
-            "BANNOUR FATMA": ["MATHS", "PC"],
-            "BARDI HAMZA": ["HGGSP", "SES"],
-            "BEN ACHOUR IMEN": ["MATHS", "SES"],
-            "BEN YAHYA AMNA": ["MATHS", "SES"],
-            "BENZID GHASSEN": ["MATHS", "SES"],
-            "BERKAOUI ALA": ["MATHS", "SVT"],
-            "BOUAOUAJA YASSINE": ["MATHS", "NSI"],
-            "EL HADOUCHI HAMZA": ["MATHS", "NSI"],
-            "EL KATEB BAYA": ["HGGSP", "LLCR"],
-            "EL YOUNSI YOUSSEF": ["MATHS", "NSI"],
-            "ERRAIS ISLEM": ["MATHS", "SES"],
-            "FRANKA AMINE": ["MATHS", "SES"],
-            "GABSI RINED": ["MATHS", "SES"],
-            "JRAD YOUNES": ["PC", "NSI"],
-            "LEHNID BARAA": ["MATHS", "PC"],
-            "MAAMAR AMBRE": ["MATHS", "SVT"],
-            "OUELGHABET LIANNE": ["HGGSP", "SES"],
-            "RAHMANI ISSRA": ["PC", "SVT"],
-            "ROJBI RAYAN": ["MATHS", "NSI"],
-            "SLAMA HIBA": ["HGGSP", "SES"],
-            "TLIBA SARRA": ["MATHS", "SVT"],
-            "TRABELSI MALEK": ["PC", "SVT"],
-            "TRABELSI YASMINE": ["PC", "SVT"],
-            "ZARAA MOHAMED YOUSSEF": ["MATHS", "SES"],
-            "ZLITNI AYMEN": ["MATHS", "NSI"],
-            "ZRIDETTE MERYEM": ["MATHS", "SES"]
-        };
-
+        // Spécialité réellement passée à cette séance : jamais une spécialité choisie au hasard.
+        // La philosophie ne porte pas de spécialité sur le PV.
         const getResSpec = (s: any, exam: any) => {
-            if (getLevelRank(s.classe) !== 30) return "";
-            const fullName = `${s.nom.trim().toUpperCase()} ${s.prenom.trim().toUpperCase()}`;
-            const mapping = TLE_MAPPING[fullName];
-            
-            const examName = exam.name.toLowerCase();
-            
-            if (examName.includes('spécialité 1') || examName.includes('spé 1')) {
-                return mapping ? mapping[0] : (s.specialty1 || s.specialty || "-");
-            }
-            if (examName.includes('spécialité 2') || examName.includes('spé 2')) {
-                return mapping ? mapping[1] : (s.specialty2 || "-");
-            }
-
-            let choice = s.specialtyChoice?.[exam.name];
-            if (choice) return choice;
-
-            if (mapping) {
-                if (examName.includes(mapping[0].toLowerCase())) return mapping[0];
-                if (mapping[1] && examName.includes(mapping[1].toLowerCase())) return mapping[1];
-            }
-
-            return mapping ? mapping[0] : (s.specialty1 || s.specialty || "-");
+            if (getLevelRank(s.classe) !== 30 || /philo(sophie)?/i.test(`${exam.name} ${exam.discipline || ''}`)) return "";
+            const explicit = studentSpecialtyFor(s, exam);
+            if (explicit) return explicit;
+            const examName = String(exam.name || '').toLowerCase();
+            if (/spécialité\\s*1|spé\\s*1/.test(examName)) return s.specialty1 || s.specialty || "";
+            if (/spécialité\\s*2|spé\\s*2/.test(examName)) return s.specialty2 || "";
+            if (exam.specialty) return exam.specialty;
+            const choices = [s.specialty1, s.specialty2, s.specialty].filter(Boolean);
+            return choices.find((spec: string) => examName.includes(String(spec).toLowerCase())) || "";
         };
 
         db.exams.forEach((exam) => {
@@ -724,10 +680,18 @@ export function SecretariatAffichages({ db }: SectionProps) {
                 doc.setFillColor(lightBg[0], lightBg[1], lightBg[2]);
                 doc.rect(halfWidth + 40, 115, halfWidth - 80, 45, 'FD');
                 
-                doc.setFontSize(42); doc.setFont("helvetica", "bold");
+                doc.setFont("helvetica", "bold");
                 doc.setTextColor(accentColor[0], accentColor[1], accentColor[2]);
                 const rawRoomNom = room.nom.replace(/SALLE/gi, "").trim().toUpperCase();
                 const roomLabel = `SALLE ${rawRoomNom}`;
+                // Ajuster automatiquement la police à la largeur intérieure du cadre (notamment salle polyvalente).
+                const roomBoxWidth = halfWidth - 80;
+                let roomFontSize = 42;
+                doc.setFontSize(roomFontSize);
+                while (roomFontSize > 16 && doc.getTextWidth(roomLabel) > roomBoxWidth - 12) {
+                    roomFontSize -= 2;
+                    doc.setFontSize(roomFontSize);
+                }
                 doc.text(roomLabel, rightX, 147, { align: 'center' });
 
                 const getEndTime = (start: string, durationMin: number) => {
