@@ -7,7 +7,15 @@
 import type { FirebaseOptions } from 'firebase/app';
 
 /** À remplir avec la configuration web du projet Firebase de l'établissement (mise en service). */
-export const PROJET_EN_LIGNE: FirebaseOptions | null = null;
+export const PROJET_EN_LIGNE: FirebaseOptions | null = {
+  // Configuration web publique : les données sont protégées par la connexion et les règles Firestore.
+  apiKey: 'AIzaSyAUOhdW-FWMxRvhA3FyCcCxMSRDdGwN6PI',
+  authDomain: 'examenvh-djerba.firebaseapp.com',
+  projectId: 'examenvh-djerba',
+  storageBucket: 'examenvh-djerba.firebasestorage.app',
+  messagingSenderId: '380615431205',
+  appId: '1:380615431205:web:5baf38a7e0dd31d9a91bcc',
+};
 
 const KEY = 'OrgaExamCollege_Cloud_v1';
 const FIELDS = ['apiKey', 'authDomain', 'projectId', 'storageBucket', 'messagingSenderId', 'appId'] as const;
