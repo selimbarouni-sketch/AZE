@@ -84,21 +84,39 @@ const examTitle = (e: Exam) => `${e.name} · ${longDate(e.date)}${e.time ? ` · 
 const STYLE = { theme: 'grid' as const, headStyles: { fillColor: [28, 52, 84] as [number, number, number] }, styles: { fontSize: 10, valign: 'middle' as const } };
 
 /** Une page par épreuve et par salle, élèves regroupés par spécialité puis par nom. */
+/** Une page par journée, numéro de spécialité et salle, conforme au modèle fourni. */
 export function buildSpeEmargement(db: DB): jsPDF | null {
-  const rows = speRows(db);
+  const rows = speRows(db).filter(r => r.room !== NON_PLACE);
   if (!rows.length) return null;
-  const doc = new jsPDF({ format: 'a4' });
-  const pages = [...group(rows, r => `${examKey(r.exam)}|${r.room}`).values()]
-    .sort((a, b) => cmp(a[0].exam.date, b[0].exam.date) || cmp(a[0].exam.name, b[0].exam.name) || cmp(a[0].room, b[0].room));
+  const slotOf = (e: Exam): 1 | 2 => e.specialtySlot === 2 || /sp[eé]cialit[eé]\\s*2|sp[eé]\\s*2/i.test(e.name) ? 2 : 1;
+  const pages = [...group(rows, r => `${r.exam.date}|${slotOf(r.exam)}|${r.room}`).values()]
+    .sort((a, b) => cmp(a[0].exam.date, b[0].exam.date) || slotOf(a[0].exam) - slotOf(b[0].exam) || cmp(a[0].room, b[0].room));
+  const doc = new jsPDF({ format: 'a4', orientation: 'portrait' });
   pages.forEach((list, i) => {
     if (i) doc.addPage();
     list.sort((a, b) => cmp(a.subject, b.subject) || cmp(nomOf(a.student), nomOf(b.student)));
+    const exam = list[0].exam;
+    const slotTitle = `Spécialité ${slotOf(exam)}`;
+    const subtitle = `${slotTitle} · ${longDate(exam.date)} · ${exam.time || ''} · Salle ${list[0].room}`;
+    header(doc, db, "LISTE D'ÉMARGEMENT PAR SPÉCIALITÉ", subtitle);
     autoTable(doc, {
-      ...STYLE, startY: 34, margin: { top: 34, bottom: 14 }, rowPageBreak: 'avoid',
-      didDrawPage: () => header(doc, db, "LISTE D'ÉMARGEMENT PAR SPÉCIALITÉ", `${examTitle(list[0].exam)} · Salle ${list[0].room}`),
+      ...STYLE, startY: 35, margin: { top: 35, bottom: 18 },
       head: [['N°', 'Nom et prénom', 'Classe', 'Spécialité', 'T.-T.', 'Signature']],
       body: list.map((r, n) => [String(n + 1), nomOf(r.student), r.student.classe, r.subject, isTT(r.student) ? 'Oui' : '', '']),
-      columnStyles: { 0: { cellWidth: 10 }, 1: { cellWidth: 55 }, 2: { cellWidth: 18 }, 3: { cellWidth: 45 }, 4: { cellWidth: 12 } },
+      columnStyles: {
+        0: { cellWidth: 10, halign: 'center' },
+        1: { cellWidth: 55 },
+        2: { cellWidth: 18, halign: 'center' },
+        3: { cellWidth: 45 },
+        4: { cellWidth: 12, halign: 'center' },
+        5: { cellWidth: 'auto', minCellWidth: 32 },
+      },
+      styles: { fontSize: 9, minCellHeight: 7, valign: 'middle' },
+      didDrawPage: () => {
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(8);
+        doc.text(`LFI Victor Hugo Djerba · ${db.config.year}`, 14, doc.internal.pageSize.getHeight() - 8);
+        doc.text(`Salle ${list[0].room} · ${slotTitle}`, doc.internal.pageSize.getWidth() - 14, doc.internal.pageSize.getHeight() - 8, { align: 'right' });
+      },
     });
   });
   return doc;
@@ -129,6 +147,42 @@ export function buildSpeRoomRecap(db: DB): jsPDF | null {
     if (i) doc.addPage();
     header(doc, db, 'RÉCAPITULATIF PAR SALLE ET SPÉCIALITÉ', examTitle(d.exam));
     autoTable(doc, { ...STYLE, startY: 34, head: [d.head], body: d.body, foot: [d.foot] });
+  });
+  return doc;
+}
+
+
+/** Effectifs de chaque épreuve, détaillés par salle et par classe. */
+export function buildExamEffectifs(db: DB): jsPDF | null {
+  const exams = [...db.exams].filter(e => e.date).sort((a, b) => cmp(a.date, b.date) || cmp(a.time || '', b.time || '') || cmp(a.name, b.name));
+  const pages = exams.map(exam => {
+    const byRoom = distributionFor(db.students, db.distribution, db.distributionParEpreuve, exam);
+    const roomOf = new Map<string, string>();
+    Object.entries(byRoom).forEach(([room, students]) => (students || []).forEach(s => roomOf.set(s.id, room)));
+    const candidates = db.students.filter(s => takesExam(s, exam));
+    if (!candidates.length) return null;
+    const buckets = group(candidates, s => `${roomOf.get(s.id) || NON_PLACE}|${s.classe || 'Classe non renseignée'}`);
+    const rows = [...buckets.entries()].map(([key, students]) => {
+      const [room, classe] = key.split('|');
+      return { room, classe, count: students.length, tt: students.filter(isTT).length };
+    }).sort((a, b) => cmp(a.room, b.room) || cmp(a.classe, b.classe));
+    return { exam, rows, total: candidates.length, tt: candidates.filter(isTT).length };
+  }).filter((x): x is NonNullable<typeof x> => !!x);
+  if (!pages.length) return null;
+  const doc = new jsPDF({ format: 'a4', orientation: 'landscape' });
+  pages.forEach((page, i) => {
+    if (i) doc.addPage();
+    const subject = page.exam.discipline || page.exam.name;
+    header(doc, db, 'RÉCAPITULATIF DES EFFECTIFS PAR MATIÈRE', `${subject} · ${longDate(page.exam.date)} · ${page.exam.time || ''}`);
+    autoTable(doc, {
+      ...STYLE, startY: 36,
+      head: [['Matière / Épreuve', 'Salle', 'Classe', "Nombre d'élèves", 'Dont tiers-temps']],
+      body: page.rows.map(r => [subject, r.room, r.classe, String(r.count), String(r.tt)]),
+      foot: [['TOTAL ÉPREUVE', '', '', String(page.total), String(page.tt)]],
+      styles: { fontSize: 9, valign: 'middle' },
+      headStyles: { fillColor: [28, 52, 84], halign: 'center' },
+      columnStyles: { 0: { cellWidth: 72 }, 1: { cellWidth: 35 }, 2: { cellWidth: 35 }, 3: { cellWidth: 42, halign: 'center' }, 4: { cellWidth: 42, halign: 'center' } },
+    });
   });
   return doc;
 }
