@@ -529,7 +529,7 @@ export function listesAffichage(db: DB, filter: DisplayFilter, filename: string)
       margin: { left: M, right: M, top: 54, bottom: 18 },
       head: [['Salle', 'N°', 'Nom', 'Prénom', 'Classe', ...(withSpe ? ['Spécialité'] : []), 'Horaire', 'Aménag.']],
       body: rows,
-      styles: { ...tableStyle.styles, fontSize: 8.5, minCellHeight: 6, valign: 'middle' },
+      styles: { ...tableStyle.styles, fontSize: 7.5, cellPadding: { top: 0.8, bottom: 0.8, left: 1.5, right: 1.5 }, minCellHeight: 3.8, valign: 'middle' },
       columnStyles: withSpe
         ? { 0: { cellWidth: 24, fontStyle: 'bold' }, 1: { cellWidth: 9, halign: 'center' }, 2: { cellWidth: 37, fontStyle: 'bold' }, 3: { cellWidth: 31 }, 4: { cellWidth: 18 }, 5: { cellWidth: 28 }, 6: { cellWidth: 31 }, 7: { cellWidth: 'auto', fontSize: 7.5 } }
         : { 0: { cellWidth: 24, fontStyle: 'bold' }, 1: { cellWidth: 9, halign: 'center' }, 2: { cellWidth: 43, fontStyle: 'bold' }, 3: { cellWidth: 36 }, 4: { cellWidth: 22 }, 5: { cellWidth: 34 }, 6: { cellWidth: 'auto', fontSize: 7.5 } },
@@ -539,6 +539,8 @@ export function listesAffichage(db: DB, filter: DisplayFilter, filename: string)
         doc.text(`${total} candidat(s) · ${rooms.length} salle(s)`, c.w - M, c.h - 8, { align: 'right' });
       },
     });
+    const finalY = (doc as any).lastAutoTable.finalY;
+    if (finalY < c.h - 50) directorSignature(c, Math.max(finalY + 6, c.h - 44));
   });
   if (!pageCount) { alert("Aucun candidat placé pour cette sélection : faites d'abord la répartition dans les salles."); return false; }
   finish(c, filename);
