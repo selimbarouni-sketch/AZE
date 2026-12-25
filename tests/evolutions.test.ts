@@ -476,9 +476,9 @@ describe('12. Contrôle avant publication', () => {
 });
 
 describe('Thèmes de l\'interface', () => {
-  it('7 thèmes, anciennes valeurs reprises, accent appliqué aux nuances', async () => {
+  it('12 thèmes, anciennes valeurs reprises, accent appliqué aux nuances', async () => {
     const { THEMES, themeOf, themeStyle, accentScale, onAccent } = await import('../src/lib/themes');
-    expect(THEMES.map(t => t.label)).toEqual(['Classique', 'Tricolore', 'Djerba', 'Émeraude', 'Sable', 'Nuit', 'Contraste']);
+    expect(THEMES.map(t => t.label)).toEqual(['Classique', 'Institutionnel', 'Océan', 'Tricolore', 'Djerba', 'Émeraude', 'Sable', 'Lagon', 'Graphite', 'Eduka', 'Nuit', 'Contraste']);
     expect(themeOf('midnight').id).toBe('nuit');
     expect(themeOf('sepia').id).toBe('sable');
     expect(themeOf(undefined).id).toBe('classique');
