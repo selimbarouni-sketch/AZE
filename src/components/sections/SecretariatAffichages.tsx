@@ -11,6 +11,7 @@ import autoTable from 'jspdf-autotable';
 import { NIVEAUX, NIVEAU_LABELS, Niveau } from '../../domain/enrollment';
 import { exportEmargements, exportEtiquettes } from '../../lib/listesNiveau';
 import { buildSpeCounts, buildSpeEmargement, buildSpeRoomRecap } from '../../lib/specialites';
+import { studentSpecialtyFor } from '../../domain/disciplines';
 
 interface SectionProps {
   db: DB;
