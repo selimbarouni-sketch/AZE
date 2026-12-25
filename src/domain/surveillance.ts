@@ -15,7 +15,7 @@ import { Exam, Student, Teacher } from '../types';
 import { PlanningContext, DatasetView, teacherName } from './context';
 import { SlotType, candidateWindows, examWindows, overlaps, roomIndex, seatFor, timeToMinSafe } from './enrollment';
 import { OralKind, oralDuties } from './oralDuties';
-import { DisciplineKey, examDisciplines, teachesAny, teacherDisciplines } from './disciplines';
+import { DisciplineKey, examDisciplines, isFrenchTeacher, teachesAny, teacherDisciplines } from './disciplines';
 import { parseKey, roomKey, volantKey } from './planningKeys';
 
 export interface Need {
@@ -34,11 +34,21 @@ export interface Need {
   manual: boolean;
   /** Toutes les épreuves couvertes par ce poste (épreuves simultanées dans la même salle). */
   examIdxs?: number[];
+  /** Dictée (DNB) : poste réservé à un professeur de français, à l'heure de la dictée. */
+  dictee?: boolean;
 }
 
 export interface Busy { date: string; start: number; end: number; label: string }
 
 const norm = (s: string) => (s || '').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+
+/** Créneau « fictif » des postes de dictée dans les clés de planning (jamais un créneau d'épreuve réel). */
+const DICTEE_SLOT = 99;
+/** Dictée d'une épreuve : 1h10 après le début de l'épreuve, pendant 20 minutes (avant la rédaction). */
+export function dicteeWindow(exam: Exam): { start: number; end: number } {
+  const start = timeToMinSafe(exam.time) + (exam.dictee?.apres ?? 70);
+  return { start, end: start + (exam.dictee?.minutes ?? 20) };
+}
 
 /** Besoins de surveillance d'une session : un poste par surveillant requis, par salle et créneau. */
 export function buildNeeds(view: DatasetView, ctx: Pick<PlanningContext, 'rooms' | 'config'>): Need[] {
@@ -114,6 +124,24 @@ export function buildNeeds(view: DatasetView, ctx: Pick<PlanningContext, 'rooms'
       }
     });
 
+  // Dictée (DNB) : un poste par salle qui passe l'épreuve, à l'heure de la dictée, réservé aux professeurs de français
+  view.exams.forEach((exam, examIdx) => {
+    if (!exam.dictee || !exam.date || !exam.time) return;
+    const w = dicteeWindow(exam);
+    const dictRooms = new Set<string>();
+    view.students.forEach(s => {
+      const r = seatFor(s.id, exam, rooms);
+      if (r && candidateWindows(s, exam).length > 0) dictRooms.add(r);
+    });
+    [...dictRooms].sort((a, b) => a.localeCompare(b, 'fr', { numeric: true })).forEach(room => {
+      needs.push({
+        key: roomKey(examIdx, room, 'std', DICTEE_SLOT, 0), examIdx, examName: `${exam.name} (dictée)`, room, volant: false,
+        type: 'std', slotIdx: DICTEE_SLOT, post: 0, date: exam.date, start: w.start, end: w.end,
+        manual: !!exam.excludeFromAutoPlanning, examIdxs: [examIdx], dictee: true,
+      });
+    });
+  });
+
   // Volants : par plage horaire (épreuves simultanées regroupées), pas par épreuve
   const byDay = new Map<string, Group[]>();
   merged.filter(g => !g.manual && g.type === 'std').forEach(g => {
@@ -152,6 +180,10 @@ export function keyWindow(key: string, view: DatasetView, needsByKey: Map<string
   if (!pk) return null;
   const exam = view.exams[pk.examIdx];
   if (!exam) return null;
+  if (pk.slotIdx === DICTEE_SLOT && exam.dictee && exam.date) {
+    const d = dicteeWindow(exam);
+    return { key, examIdx: pk.examIdx, examName: `${exam.name} (dictée)`, room: pk.room, volant: false, type: 'std', slotIdx: DICTEE_SLOT, post: pk.post, date: exam.date, start: d.start, end: d.end, manual: !!exam.excludeFromAutoPlanning, dictee: true };
+  }
   const w = examWindows(exam, pk.type).find(x => x.slotIdx === pk.slotIdx) || examWindows(exam, pk.type)[0];
   if (!w) return null;
   return {
@@ -227,15 +259,21 @@ export const DISCIPLINE_NAMES: Record<DisciplineKey, string> = {
 /**
  * Disciplines évaluées pendant un poste de surveillance : toutes les épreuves couvertes par le poste,
  * avec, pour les épreuves de spécialité, les spécialités des candidats de la salle.
- * Un volant circule dans toutes les salles : disciplines des épreuves (hors spécialités individuelles).
+ * Un volant circule dans toutes les salles de son créneau : disciplines de tous les candidats présents (spécialités comprises).
  */
 export function needDisciplines(view: DatasetView, need: Need, rooms = roomIndex(view.distribution, view.distributionParEpreuve)): Set<DisciplineKey> {
   const keys = new Set<DisciplineKey>();
+  if (need.dictee) return keys; // dictée : professeurs de français, règle de discipline levée
   (need.examIdxs || [need.examIdx]).forEach(i => {
     const exam = view.exams[i];
     if (!exam || `${exam.name} ${exam.discipline || ''}`.toUpperCase().includes('ORAL')) return;
-    const inRoom = need.room ? view.students.filter(s => seatFor(s.id, exam, rooms) === need.room && candidateWindows(s, exam).length > 0) : [];
-    examDisciplines(exam, inRoom).forEach(k => keys.add(k));
+    // Salle : les candidats de cette salle. Volant : il circule entre les salles pendant son créneau,
+    // il lui faut donc éviter les disciplines de tous les candidats présents à ce moment-là (spécialités comprises).
+    const present = view.students.filter(s => {
+      if (need.room) return seatFor(s.id, exam, rooms) === need.room && candidateWindows(s, exam).length > 0;
+      return seatFor(s.id, exam, rooms) !== undefined && candidateWindows(s, exam).some(w => overlaps(w, need));
+    });
+    examDisciplines(exam, present).forEach(k => keys.add(k));
   });
   return keys;
 }
@@ -383,6 +421,8 @@ export function generateSurveillance(ctx: PlanningContext, options: Partial<Surv
     if (t.maxSurveillances !== undefined && t.maxSurveillances !== null && (state.count.get(k) || 0) >= t.maxSurveillances) {
       return `Maximum de ${t.maxSurveillances} surveillance(s) atteint`;
     }
+    // Dictée : réservée aux professeurs de français (règle de discipline levée pour ce poste)
+    if (n.dictee && !isFrenchTeacher(t)) return 'Dictée : réservée aux professeurs de français';
     // Règle obligatoire : jamais une épreuve de sa propre discipline
     const sr = disciplineConflict(t, disciplinesOf(n));
     if (sr) return sr;

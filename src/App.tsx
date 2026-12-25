@@ -147,7 +147,7 @@ export default function App() {
   const sync = useCloudSync(auth, user, db, setDb);
 
   // Sur téléphone, l'application s'ouvre sur la journée d'examen
-  const [activeSection, setActiveSectionRaw] = useState(() => (typeof window !== 'undefined' && window.matchMedia?.('(max-width: 640px)').matches ? 'aujourdhui' : 'dashboard'));
+  const [activeSection, setActiveSectionRaw] = useState('dashboard');
   const [menuOpen, setMenuOpen] = useState(false);
   const setActiveSection = (id: string) => { setActiveSectionRaw(id); setMenuOpen(false); };
   const [lastUnsavedTime, setLastUnsavedTime] = useState<number | null>(null);
@@ -332,8 +332,6 @@ export default function App() {
         roleLabel={ROLE_LABELS[user.role]}
         isUserAdmin={user.role === 'admin'}
         onLogout={handleLogout}
-        simple={db.uiState.simpleMode !== false}
-        onToggleSimple={() => setDb(prev => ({ ...prev, uiState: { ...prev.uiState, simpleMode: prev.uiState.simpleMode === false } }))}
         activeSection={activeSection} 
         setActiveSection={setActiveSection} 
         examType={db.config.examType} 
