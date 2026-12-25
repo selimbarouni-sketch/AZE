@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { DB, Student, Room } from '../../types';
 import { Puzzle, Lock, Unlock, Zap, Save, Trash2, FileText, CheckCircle } from 'lucide-react';
 import { cn, getLevelRank } from '../../lib/utils';
@@ -63,12 +63,14 @@ export function Organization({ db, updateDb, go }: SectionProps) {
   };
   const [examRooms, setExamRooms] = useState<Record<string, string[]>>({});
   const checkedRooms = exam ? (examRooms[exam.id!] ?? defaultRooms(exam)) : [];
-  const toggleExamRoom = (nom: string) => exam && setExamRooms(prev => {
+  const toggleExamRoom = (nom: string) => { if (!exam) return; setProposal(null); setExamRooms(prev => {
     const cur = prev[exam.id!] ?? defaultRooms(exam);
     return { ...prev, [exam.id!]: cur.includes(nom) ? cur.filter(x => x !== nom) : [...cur, nom] };
-  });
+  }); };
   const [groupSpe, setGroupSpe] = useState(false);
   const [proposal, setProposal] = useState<{ result: DistributionResult; examId?: string; examName: string } | null>(null);
+  // Une modification des données invalide toute simulation calculée sur l'ancien état.
+  useEffect(() => { setProposal(null); }, [db]);
   const speOption = !!exam && hasSeveralSpecialties(exam, candidates);
   const sortedAllRooms = [...db.rooms].sort((a, b) => String(a.nom).localeCompare(String(b.nom), 'fr', { numeric: true }));
 
@@ -111,6 +113,7 @@ export function Organization({ db, updateDb, go }: SectionProps) {
       distributionParEpreuve: withExamDistribution(prev.distributionParEpreuve, exam.id!, null),
     }, "Répartition de l'épreuve gardée pour la session", `${exam.name} : ${n} élève(s)`));
     setScope('');
+    setProposal(null);
   };
 
   const backToHomeRoom = () => {
@@ -118,6 +121,7 @@ export function Organization({ db, updateDb, go }: SectionProps) {
     if (!ownDist) return alert(`« ${exam.name} » suit déjà la salle habituelle de chaque élève.`);
     if (!confirm(`Supprimer la répartition propre de « ${exam.name} » ? Chaque candidat retrouvera sa salle habituelle pour cette épreuve.`)) return;
     updateDb(prev => withAudit({ ...prev, distributionParEpreuve: withExamDistribution(prev.distributionParEpreuve, exam.id!, null) }, "Répartition de l'épreuve retirée", exam.name));
+    setProposal(null);
   };
 
   const isLocked = db.uiState.locked.distrib;
@@ -189,13 +193,14 @@ export function Organization({ db, updateDb, go }: SectionProps) {
   };
 
   const resetDistribution = () => {
-    setProposal(null);
     if (exam) {
       if (!confirm(`Remettre tous les candidats de « ${exam.name} » en attente de répartition pour cette épreuve ?`)) return;
+      setProposal(null);
       updateDb(prev => withAudit({ ...prev, distributionParEpreuve: withExamDistribution(prev.distributionParEpreuve, exam.id!, {}) }, "Répartition de l'épreuve", `${exam.name} : réinitialisée`));
       return;
     }
     if (!confirm("Voulez-vous réinitialiser la répartition ? Tous les élèves seront remis en zone tampon.")) return;
+    setProposal(null);
     updateDb(prev => ({ ...prev, distribution: {} }));
   };
 
@@ -332,7 +337,7 @@ export function Organization({ db, updateDb, go }: SectionProps) {
             </div>
             {speOption && (
               <label className="flex items-center gap-2 text-sm text-slate-700">
-                <input type="checkbox" aria-label="Regrouper par spécialité passée" disabled={isLocked} checked={groupSpe} onChange={e => setGroupSpe(e.target.checked)} />
+                <input type="checkbox" aria-label="Regrouper par spécialité passée" disabled={isLocked} checked={groupSpe} onChange={e => { setProposal(null); setGroupSpe(e.target.checked); }} />
                 Terminale : regrouper les élèves selon la spécialité qu'ils passent (une spécialité par salle quand c'est possible)
               </label>
             )}
