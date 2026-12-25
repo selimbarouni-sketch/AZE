@@ -88,7 +88,7 @@ const STYLE = { theme: 'grid' as const, headStyles: { fillColor: [28, 52, 84] as
 export function buildSpeEmargement(db: DB): jsPDF | null {
   const rows = speRows(db).filter(r => r.room !== NON_PLACE);
   if (!rows.length) return null;
-  const slotOf = (e: Exam): 1 | 2 => e.specialtySlot === 2 || /sp[eé]cialit[eé]\\s*2|sp[eé]\\s*2/i.test(e.name) ? 2 : 1;
+  const slotOf = (e: Exam): 1 | 2 => e.specialtySlot === 2 || e.name.toLocaleLowerCase('fr').includes('2') ? 2 : 1;
   const pages = [...group(rows, r => `${r.exam.date}|${slotOf(r.exam)}|${r.room}`).values()]
     .sort((a, b) => cmp(a[0].exam.date, b[0].exam.date) || slotOf(a[0].exam) - slotOf(b[0].exam) || cmp(a[0].room, b[0].room));
   const doc = new jsPDF({ format: 'a4', orientation: 'portrait' });
