@@ -297,6 +297,7 @@ export function Organization({ db, updateDb, go }: SectionProps) {
           <select id="portee-repartition" aria-label="Répartition de" value={scope} onChange={e => {
               const id = e.target.value;
               setScope(id);
+              setProposal(null);
               // Onglet sans candidat de l'épreuve : on affiche tous les niveaux
               const ex = db.exams.find(x => x.id === id);
               if (ex && !examCandidates(db.students, ex).some(inLevel)) setLevel('ALL');
