@@ -1,11 +1,6 @@
 name: CI - Vérification application
 
 on:
-  push:
-    branches:
-      - main
-      - fix/emargement-par-jour-et-salle
-      - feature/organisation-intelligente-examens
   pull_request:
     branches:
       - main
