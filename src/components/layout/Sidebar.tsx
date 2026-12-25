@@ -1,17 +1,15 @@
 import React, { useState } from 'react';
 import { 
-  Settings, 
-  Users, 
-  School, 
-  GraduationCap, 
-  Accessibility, 
-  Puzzle, 
-  Calendar, 
-  ArrowRight, 
-  Mail, 
-  Briefcase, 
-  Box, 
-  BarChart, 
+  Settings,
+  Users,
+  School,
+  GraduationCap,
+  Accessibility,
+  Puzzle,
+  Calendar,
+  Mail,
+  Box,
+  BarChart,
   Zap,
   ChevronDown,
   ChevronRight,
@@ -50,10 +48,7 @@ export function Sidebar({ activeSection, setActiveSection, examType, year, logo,
   const [openSubmenus, setOpenSubmenus] = useState<Record<string, boolean>>({
     data: false,
     planning: false,
-    convoc: false,
-    sec: false,
-    results: false,
-    oral: false
+    results: false
   });
 
   const isMidnight = theme === 'midnight';
@@ -157,17 +152,31 @@ export function Sidebar({ activeSection, setActiveSection, examType, year, logo,
             <MenuItem id="config" label="Établissement & documents" icon={Settings} />
             <MenuItem id="epreuves" label="Épreuves et horaires" icon={Calendar} />
             <MenuItem id="import" label="Import élèves & professeurs" icon={Box} />
-            <MenuItem id="data-eleves" label="Élèves" icon={GraduationCap} />
-            <MenuItem id="data-profs" label="Enseignants" icon={Users} />
-            <MenuItem id="data-salles" label="Salles" icon={School} />
-            <MenuItem id="data-amenagements" label="Aménagements" icon={Accessibility} />
-            <MenuItem id="data-specialties" label="Spécialités de Terminale" icon={FileText} />
+            <div>
+              <SubmenuHeader label="Données de l’examen" icon={Users} menuKey="data" />
+              {openSubmenus.data && (
+                <div className={cn("mt-1 space-y-1 ml-1 border-l-2", isMidnight ? "border-slate-800" : "border-slate-100")}>
+                  <SubmenuItem id="data-eleves" label="Élèves" />
+                  <SubmenuItem id="data-profs" label="Enseignants" />
+                  <SubmenuItem id="data-salles" label="Salles" />
+                  <SubmenuItem id="data-amenagements" label="Aménagements" />
+                  <SubmenuItem id="data-specialties" label="Spécialités de Terminale" />
+                </div>
+              )}
+            </div>
 
             <Section label="2. Planifier" />
             <MenuItem id="organization" label="Répartition dans les salles" icon={Puzzle} />
-            <MenuItem id="moteur-surveillance" label="Surveillances : génération" icon={Calendar} />
-            <MenuItem id="planning-rooms" label="Surveillances : grille par salle" icon={Calendar} />
-            <MenuItem id="planning-profs" label="Surveillances : vue par enseignant" icon={Users} />
+            <div>
+              <SubmenuHeader label="Surveillances" icon={Calendar} menuKey="planning" />
+              {openSubmenus.planning && (
+                <div className={cn("mt-1 space-y-1 ml-1 border-l-2", isMidnight ? "border-slate-800" : "border-slate-100")}>
+                  <SubmenuItem id="moteur-surveillance" label="Générer les surveillances" />
+                  <SubmenuItem id="planning-rooms" label="Vue par salle" />
+                  <SubmenuItem id="planning-profs" label="Vue par enseignant" />
+                </div>
+              )}
+            </div>
             <MenuItem id="oraux" label="Oraux : stage, EAF, DNB" icon={Zap} />
           </>
         )}
