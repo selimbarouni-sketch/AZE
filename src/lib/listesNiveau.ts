@@ -136,11 +136,11 @@ export function exportEmargements(db: DB, niveau: Niveau, filename: string): num
   return doc.getNumberOfPages();
 }
 
-/** Document des étiquettes de table d'un niveau : une carte par élève et par épreuve, 8 par page (2 × 4). */
-export function buildEtiquettes(db: DB, niveau: Niveau): { doc: jsPDF; count: number } | null {
-  const items = candidatures(db, niveau).sort((a, b) =>
-    a.exam.date.localeCompare(b.exam.date) || cmpText(a.subject, b.subject) || cmpText(nomOf(a.student), nomOf(b.student)));
-  if (!items.length) return null;
+/** Une étiquette de table : date de l'épreuve, candidat, classe, épreuve (ou spécialité). */
+export interface EtiquetteLigne { date: string; prenom: string; nom: string; classe: string; epreuve: string; salle?: string }
+
+/** Document des étiquettes de table : une carte par ligne, 8 par page (2 × 4), cartes en pointillés. */
+export function etiquettesDocument(lignes: EtiquetteLigne[], logo?: string): jsPDF {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const W = doc.internal.pageSize.getWidth();
   const M = 10, GAP = 4;
@@ -154,7 +154,7 @@ export function buildEtiquettes(db: DB, niveau: Niveau): { doc: jsPDF; count: nu
     return s;
   };
 
-  items.forEach((c, k) => {
+  lignes.forEach((l, k) => {
     const pos = k % 8;
     if (k > 0 && pos === 0) doc.addPage();
     const x = M + (pos % 2) * (cardW + GAP);
@@ -165,26 +165,39 @@ export function buildEtiquettes(db: DB, niveau: Niveau): { doc: jsPDF; count: nu
     doc.setLineDashPattern([], 0);
     const cx = x + cardW / 2;
     // Logo (s'il est configuré), date de l'épreuve, nom, classe, épreuve ou spécialité
-    drawImageFit(doc, db.config.logo, { x: cx - 12, y: y + 3, w: 24, h: 6 }, 'center');
+    drawImageFit(doc, logo, { x: cx - 37, y: y + 3, w: 74, h: 11 }, 'center');
     doc.setFont('helvetica', 'bold'); doc.setTextColor(...GREY);
-    fit(longDate(c.exam.date).toUpperCase(), cardW - 10, 7.5);
-    doc.text(longDate(c.exam.date).toUpperCase(), cx, y + 13, { align: 'center' });
-    const name = `${c.student.prenom || ''} ${(c.student.nom || '').toUpperCase()}`.trim();
+    fit(l.date.toUpperCase(), cardW - 10, 7.5);
+    doc.text(l.date.toUpperCase(), cx, y + 19, { align: 'center' });
+    const name = `${l.prenom} ${l.nom.toUpperCase()}`.trim();
     doc.setTextColor(...NAVY);
     fit(name, cardW - 10, 15, 8);
-    doc.text(name, cx, y + 25, { align: 'center' });
+    doc.text(name, cx, y + 30, { align: 'center' });
     doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...GREY);
-    doc.text(`CLASSE : ${c.student.classe || '—'}`, cx, y + 33, { align: 'center' });
+    doc.text(`CLASSE : ${l.classe || '—'}` + (l.salle ? `   ·   SALLE ${l.salle}` : ''), cx, y + 37, { align: 'center' });
     doc.setFillColor(...TINT);
-    doc.roundedRect(x + 8, y + 39, cardW - 16, 13, 2, 2, 'F');
+    doc.roundedRect(x + 8, y + 42, cardW - 16, 13, 2, 2, 'F');
     doc.setTextColor(...NAVY);
-    const subject = c.subject || c.exam.name.toUpperCase();
+    const subject = l.epreuve.toUpperCase();
     fit(subject, cardW - 22, 9.5, 6);
-    doc.text(subject, cx, y + 47, { align: 'center' });
+    doc.text(subject, cx, y + 50, { align: 'center' });
   });
 
-  return { doc, count: items.length };
+  return doc;
 }
+
+/** Étiquettes de table d'un niveau, triées par date, épreuve puis nom. */
+export function buildEtiquettes(db: DB, niveau: Niveau): { doc: jsPDF; count: number } | null {
+  const items = candidatures(db, niveau).sort((a, b) =>
+    a.exam.date.localeCompare(b.exam.date) || cmpText(a.subject, b.subject) || cmpText(nomOf(a.student), nomOf(b.student)));
+  if (!items.length) return null;
+  const lignes: EtiquetteLigne[] = items.map(c => ({
+    date: longDate(c.exam.date), prenom: c.student.prenom || '', nom: c.student.nom || '',
+    classe: c.student.classe || '', epreuve: c.subject || c.exam.name, salle: c.room,
+  }));
+  return { doc: etiquettesDocument(lignes, db.config.logo), count: items.length };
+}
+
 
 export function exportEtiquettes(db: DB, niveau: Niveau, filename: string): number {
   const built = buildEtiquettes(db, niveau);
