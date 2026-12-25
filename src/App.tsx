@@ -290,7 +290,7 @@ export default function App() {
     switch (activeSection) {
       case 'dashboard': return <Dashboard db={db} updateDb={updateDb} go={setActiveSection} />;
       case 'admin-expert': return user.role === 'admin' ? <AdminExpert db={db} go={setActiveSection} /> : <Dashboard db={db} updateDb={updateDb} go={setActiveSection} />;
-      case 'effectifs-epreuves': return <ExamCounts db={db} />;
+      case 'effectifs-epreuves': return user.role === 'admin' ? <ExamCounts db={db} /> : <Dashboard db={db} updateDb={updateDb} go={setActiveSection} />;
       case 'aujourdhui': return <Today db={db} updateDb={updateDb} go={setActiveSection} />;
       case 'sessions': return <Sessions db={db} updateDb={updateDb} />;
       case 'publication': return <PublicationControl db={db} updateDb={updateDb} go={setActiveSection} />;
