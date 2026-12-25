@@ -165,7 +165,7 @@ export function SpecialtyTLE({ db, updateDb }: SectionProps) {
                  onClick={autoAssign}
                  className="px-4 py-2 bg-white text-indigo-600 rounded-lg text-[10px] font-black uppercase tracking-widest shadow-sm hover:bg-slate-50 transition-all active:scale-95"
                >
-                 Auto S1/S2
+                 Combiner (moins de sujets)
                </button>
              </div>
              <div className="relative">

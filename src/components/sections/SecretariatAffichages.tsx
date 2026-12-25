@@ -10,6 +10,7 @@ import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { NIVEAUX, NIVEAU_LABELS, Niveau } from '../../domain/enrollment';
 import { exportEmargements, exportEtiquettes } from '../../lib/listesNiveau';
+import { buildSpeCounts, buildSpeEmargement, buildSpeRoomRecap } from '../../lib/specialites';
 
 interface SectionProps {
   db: DB;
@@ -47,209 +48,10 @@ export function SecretariatAffichages({ db }: SectionProps) {
     }
   };
 
-  const generateEmergementSpecialites = () => {
-    if (db.exams.length === 0) {
-      alert("Erreur : Aucune épreuve configurée.");
-      return;
-    }
-    const hasDistribution = roomsInUse(db.distribution, db.distributionParEpreuve).size > 0;
-    if (!hasDistribution) {
-      alert("Erreur : La répartition des élèves par salle n'a pas été effectuée.");
-      return;
-    }
-    if (!db.students.some(s => getLevelRank(s.classe) === 30)) {
-      alert("Information : Ce document est spécifique aux Terminales (Spécialités). Aucun élève de Terminale n'est présent.");
-      return;
-    }
-
-    const doc = new jsPDF({ orientation: 'portrait', format: 'a4' });
-    const pageWidth = doc.internal.pageSize.getWidth();
-    const pageHeight = doc.internal.pageSize.getHeight();
-
-    let pageAdded = false;
-    const dates = Array.from(new Set(db.exams.map(e => e.date))).sort();
-
-    db.exams.forEach((exam, eIdx) => {
-        // Répartition propre à l'épreuve si elle en a une, sinon salles habituelles
-        const dist = distributionFor(db.students, db.distribution, db.distributionParEpreuve, exam);
-      if (examFilter !== 'ALL' && exam.name !== examFilter) return;
-
-      const dayIdx = dates.indexOf(exam.date);
-      const activeRooms = Object.keys(dist).filter(rName => dist[rName]?.length > 0);
-      
-      activeRooms.forEach((roomName) => {
-        const room = db.rooms.find(r => r.nom === roomName) || { nom: roomName, isTT: false } as any;
-        
-        let studentsInRoom = [...(dist[roomName] || [])].filter(s => getLevelRank(s.classe) === 30);
-        if (classFilter !== 'ALL') {
-          studentsInRoom = studentsInRoom.filter(s => s.classe === classFilter);
-        }
-
-        const getStudentSpec = (s: any) => {
-            const choice = s.specialtyChoice?.[exam.name] || 
-                           Object.entries(s.specialtyChoice || {}).find(([k]) => k.toLowerCase() === exam.name.toLowerCase())?.[1];
-            if (choice) return choice;
-            if (exam.specialty) return exam.specialty;
-            if (dayIdx === 0 && s.specialty1) return s.specialty1;
-            if (dayIdx === 1 && s.specialty2) return s.specialty2;
-            return s.specialty || s.mef || "-";
-        };
-
-        // Filter students for THIS exam if exam filter is on
-        const rawRelevant = studentsInRoom.filter(student => {
-            if (examFilter === 'ALL') return true;
-            if (getLevelRank(student.classe) < 30) return true;
-            
-            const spec = getStudentSpec(student);
-            if (exam.specialty && spec.toUpperCase() !== exam.specialty.toUpperCase()) return false;
-            if (student.specialtyChoice?.[exam.name]) return true;
-            return true;
-        });
-
-        // --- SHUFFLING FOR DAILY VARIETY ---
-        const sessionSeed = `${exam.date}_${exam.name}_${roomName}`;
-        const relevantStudents = shuffleArray(rawRelevant, sessionSeed);
-
-        if (relevantStudents.length === 0) return;
-
-        doc.addPage();
-        pageAdded = true;
-
-        // 1. Header Logos (Centered)
-        if (db.config.logo) {
-          const logoWidth = 100;
-          const logoHeight = 15;
-          try {
-            drawImageFit(doc, db.config.logo, { x: (pageWidth - logoWidth) / 2, y: 10, w: logoWidth, h: logoHeight }, 'center', 'top');
-          } catch (e) {
-            try { drawImageFit(doc, db.config.logo, { x: (pageWidth - logoWidth) / 2, y: 10, w: logoWidth, h: logoHeight }, 'center', 'top'); } catch (e2) {}
-          }
-        }
-
-        // 2. Main Title Box
-        doc.setDrawColor(0);
-        doc.setLineWidth(0.5);
-        
-        doc.setFillColor(245, 245, 245);
-        doc.rect(15, 35, pageWidth - 30, 12, 'F');
-        doc.rect(15, 35, pageWidth - 30, 12, 'D');
-        doc.setFontSize(16);
-        doc.setFont("helvetica", "bold");
-        doc.text(`LISTE D'ÉMARGEMENT PAR SPÉCIALITÉ`, pageWidth / 2, 43, { align: 'center' });
-
-        doc.rect(15, 47, pageWidth - 30, 10, 'D');
-        doc.setFontSize(12);
-        doc.text(`${db.config.examType} ${db.config.year} - ${exam.name}`, pageWidth / 2, 53, { align: 'center' });
-
-        // Room and Date row
-        doc.setFillColor(255, 230, 150); 
-        doc.rect(15, 57, 40, 12, 'F');
-        doc.rect(15, 57, 40, 12, 'D');
-        doc.setFontSize(14);
-        doc.text("SALLE", 35, 65, { align: 'center' });
-
-        doc.rect(55, 57, 60, 12, 'D');
-        doc.setFontSize(18);
-        doc.text(room.nom, 85, 66, { align: 'center' });
-
-        doc.rect(115, 57, pageWidth - 130, 12, 'D');
-        doc.setFontSize(10);
-        doc.text(`Date : ${new Date(exam.date).toLocaleDateString('fr-FR')}`, 120, 62);
-        doc.text(`Horaire : ${exam.time} (Std) / ${exam.timeTT} (TT)`, 120, 67);
-
-        // 3. Table of Students
-        const tableBody: any[] = relevantStudents.map(s => [
-            `${s.nom.toUpperCase()} ${s.prenom}`,
-            s.tt ?'OUI' : 'NON',
-            "", // Empty for signature
-            getLevelRank(s.classe) === 30 ? getStudentSpec(s).toUpperCase() : "-"
-        ]);
-
-        autoTable(doc, {
-            startY: 75,
-            head: [['NOM ET PRÉNOM DU CANDIDAT', 'AMÉN.', 'SIGNATURE', 'AFFECTATION DES SPÉCIALITÉS']],
-            body: tableBody,
-            theme: 'grid',
-            headStyles: { 
-                fillColor: [40, 40, 40], 
-                textColor: 255, 
-                fontStyle: 'bold', 
-                halign: 'center',
-                fontSize: 9
-            },
-            styles: { 
-                fontSize: 10, 
-                cellPadding: 6, 
-                lineColor: [0, 0, 0], 
-                lineWidth: 0.3,
-                valign: 'middle'
-            },
-            columnStyles: {
-                0: { cellWidth: 75 }, 
-                1: { cellWidth: 15, fontSize: 8, halign: 'center' },
-                2: { cellWidth: 55 }, 
-                3: { cellWidth: 35, halign: 'center', fontStyle: 'bold', fillColor: [240, 255, 240] } 
-            },
-            margin: { left: 15, right: 15 },
-            didParseCell: (data) => {
-                if (data.section === 'body' && data.column.index === 3) {
-                    const rowIndex = data.row.index;
-                    const specialty = tableBody[rowIndex][3];
-                    const count = tableBody.filter(row => row[3] === specialty).length;
-                    const firstIndex = tableBody.findIndex(row => row[3] === specialty);
-
-                    if (rowIndex === firstIndex) {
-                        data.cell.rowSpan = count;
-                    } else {
-                        data.cell.text = [];
-                    }
-                }
-            }
-        });
-
-        // 4. Professor Signature Block
-        const finalTableY = (doc as any).lastAutoTable.finalY;
-        const footerY = Math.max(finalTableY + 10, pageHeight - 60);
-
-        if (footerY < pageHeight - 20) {
-            autoTable(doc, {
-                startY: footerY,
-                head: [['Professeurs surveillants', 'Émargement']],
-                body: [['', ''], ['', '']],
-                theme: 'grid',
-                headStyles: { fillColor: [230, 230, 230], textColor: 0, halign: 'center' },
-                styles: { cellPadding: 8, lineColor: [0, 0, 0], lineWidth: 0.5 },
-                margin: { left: 15 },
-                tableWidth: 90
-            });
-
-            // Visa du Chef
-            if (!db.config.hideVisa) {
-                const printDate = db.config.printDate || new Date().toLocaleDateString('fr-FR');
-                const visaLabel = db.config.visaLabel || `${db.config.director.civ.toUpperCase()} :`;
-                const visaX = pageWidth - 70;
-                doc.setFontSize(8);
-                doc.setFont("helvetica", "normal");
-                doc.text(`Fait à ${db.config.city || "Djerba"}, le ${printDate}`, visaX + 20, footerY, { align: 'center' });
-                
-                doc.setFontSize(10);
-                doc.setFont("helvetica", "bold");
-                doc.text(visaLabel, visaX, footerY + 5);
-                if (db.config.signatureImage) {
-                    try { drawImageFit(doc, db.config.signatureImage, { x: visaX - 5, y: footerY + 8, w: 40, h: 20 }, 'left', 'top'); } catch(e){}
-                }
-                doc.text(db.config.director.name, visaX + 20, footerY + 35, { align: 'center' });
-            }
-        }
-      });
-    });
-
-    if (pageAdded) {
-        doc.deletePage(1);
-        doc.save(`Emargement_Specialites_${db.config.year}.pdf`);
-    } else {
-        alert("Aucune donnée disponible pour générer ce document. Vérifiez vos filtres (Classe / Matière) et assurez-vous que les élèves sont répartis.");
-    }
+  const generateSpe = (build: (d: typeof db) => ReturnType<typeof buildSpeEmargement>, name: string) => {
+    const doc = build(db);
+    if (!doc) { alert("Aucune épreuve de spécialité avec des candidats. Vérifiez « Épreuves et horaires » et « Spécialités de Terminale »."); return; }
+    doc.save(`${name}_${db.config.year}.pdf`);
   };
 
   const generateEtiquettesSalles = () => {
@@ -1346,22 +1148,20 @@ export function SecretariatAffichages({ db }: SectionProps) {
                 </button>
             </div>
 
-            {/* Emargement Spécialités */}
+            {/* Spécialités de Terminale */}
             <div className="p-8 bg-slate-50 rounded-[2.5rem] border border-slate-100 flex flex-col items-center text-center">
                 <div className="p-4 bg-white rounded-full shadow-sm text-amber-500 mb-6">
                     <LayoutGrid size={32} />
                 </div>
-                <h4 className="font-black text-slate-800 uppercase tracking-tighter text-lg mb-2">Émargement Spé</h4>
-                <p className="text-sm text-slate-500 mb-8 max-w-xs">
-                    Format Bac Blanc : Listes avec regroupement par spécialités (EDS) et colonnes larges.
-                </p>
-                <button 
-                  onClick={generateEmergementSpecialites}
-                  className="w-full flex items-center justify-center gap-3 py-4 bg-amber-600 text-white rounded-2xl font-black uppercase tracking-widest text-[10px] hover:bg-amber-700 transition-all shadow-lg shadow-amber-100 active:scale-95"
-                >
-                    <Printer size={16} />
-                    Imprimer Émargement Spé
-                </button>
+                <h4 className="font-black text-slate-800 uppercase tracking-tighter text-lg mb-2">Spécialités Terminale</h4>
+                <p className="text-sm text-slate-500 mb-8 max-w-xs">Émargement, nombre de sujets à imprimer et récapitulatif par salle.</p>
+                <div className="w-full space-y-2">
+                  {([['Émargement par spécialité', buildSpeEmargement, 'Emargement_Specialites'], ['Sujets à imprimer', buildSpeCounts, 'Sujets_Specialites'], ['Récap salle × spécialité', buildSpeRoomRecap, 'Recap_Salle_Specialite']] as const).map(([title, build, file]) => (
+                    <button key={file} onClick={() => generateSpe(build, file)} className="w-full flex items-center justify-center gap-3 py-3 bg-amber-600 text-white rounded-2xl font-black uppercase tracking-widest text-[10px] hover:bg-amber-700">
+                      <Printer size={16} />{title}
+                    </button>
+                  ))}
+                </div>
             </div>
 
             {/* Recap Effectifs */}

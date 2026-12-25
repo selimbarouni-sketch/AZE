@@ -74,7 +74,13 @@ export function buildEmargements(db: DB, niveau: Niveau): jsPDF | null {
     groups.get(k)!.push(c);
   });
 
-  [...groups.values()].forEach((list, i) => {
+  // Au-delà de MAX_LIGNES, la salle continue sur une page suivante (même en-tête, numérotation suivie) ;
+  // la hauteur des lignes s'adapte pour laisser la place du visa au-dessus du pied de page.
+  const MAX_LIGNES = 22;
+  const pages = [...groups.values()].flatMap(all => Array.from({ length: Math.ceil(all.length / MAX_LIGNES) },
+    (_, p) => ({ list: all.slice(p * MAX_LIGNES, (p + 1) * MAX_LIGNES), first: p * MAX_LIGNES, total: all.length })));
+
+  pages.forEach(({ list, first, total }, i) => {
     if (i > 0) doc.addPage();
     const { exam, room } = list[0];
     // En-tête : logo à gauche, établissement et année à droite
@@ -94,30 +100,30 @@ export function buildEmargements(db: DB, niveau: Niveau): jsPDF | null {
     doc.setFontSize(13);
     doc.text(roomTitle(room), W / 2, 55, { align: 'center' });
 
-    const rows = list.map((c, n) => [String(n + 1), nomOf(c.student), c.student.classe || '', c.subject, '', '']);
+    const rows = list.map((c, n) => [String(first + n + 1), nomOf(c.student), c.student.classe || '', c.subject, '', '']);
     autoTable(doc, {
       startY: 63,
-      margin: { left: M, right: M, bottom: 22 },
+      margin: { left: M, right: M, bottom: 36 },
       head: [['N°', 'NOM ET PRÉNOM', 'CLASSE', specHeader, 'ÉMARGEMENT AU DÉBUT', 'ÉMARGEMENT À LA FIN']],
       body: rows,
       theme: 'grid',
-      styles: { font: 'helvetica', fontSize: 8.5, cellPadding: 1, textColor: INK, lineColor: [190, 200, 210], lineWidth: 0.2, minCellHeight: 5.8, valign: 'middle' },
+      styles: { font: 'helvetica', fontSize: 8.5, cellPadding: 0.6, textColor: INK, lineColor: [190, 200, 210], lineWidth: 0.2, minCellHeight: Math.min(5.8, 102 / list.length), valign: 'middle' },
       headStyles: { fillColor: NAVY, textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 7.5, halign: 'center', minCellHeight: 7 },
       alternateRowStyles: { fillColor: [247, 249, 252] },
       columnStyles: { 0: { halign: 'center', cellWidth: 12 }, 1: { cellWidth: 80 }, 2: { halign: 'center', cellWidth: 22 }, 3: { cellWidth: 62 }, 4: { cellWidth: 45 }, 5: { cellWidth: 45 } },
     });
     // Visa du chef d'établissement
     const endY = (doc as any).lastAutoTable?.finalY ?? 63;
-    const sy = endY + 6;
+    const sy = endY + 5;
     doc.setTextColor(...INK); doc.setFont('helvetica', 'normal'); doc.setFontSize(9);
     doc.text(db.config.headTitle || 'Le Chef d’Établissement', W - M, sy, { align: 'right' });
     if (db.config.director?.name) { doc.setFont('helvetica', 'bold'); doc.text(db.config.director.name, W - M, sy + 4.5, { align: 'right' }); }
-    drawImageFit(doc, db.config.signatureImage, { x: W - M - 30, y: sy + 5.5, w: 30, h: 12 }, 'right', 'top');
+    drawImageFit(doc, db.config.signatureImage, { x: W - M - 30, y: sy + 5.5, w: 30, h: 11 }, 'right', 'top');
     // Pied de page
     doc.setDrawColor(196, 200, 205); doc.setLineWidth(0.2); doc.line(M, H - 12, W - M, H - 12);
     doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(...GREY);
     doc.text([school, `Examens blancs ${NIVEAU_LABELS[niveau]}`, db.session?.label].filter(Boolean).join(' · '), M, H - 8);
-    doc.text(`${roomTitle(room)} · ${list.length} candidat(s)`, W - M, H - 8, { align: 'right' });
+    doc.text(`${roomTitle(room)} · ${total} candidat(s)`, W - M, H - 8, { align: 'right' });
   });
 
   return doc;

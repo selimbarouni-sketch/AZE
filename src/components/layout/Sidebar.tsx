@@ -24,9 +24,7 @@ import {
   AlertOctagon,
   BookOpen,
   UserCog,
-  LogOut,
-  Palette,
-  CalendarDays
+  LogOut
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { STATUS_LABELS } from '../../domain/store';
@@ -44,13 +42,11 @@ interface SidebarProps {
   sessionStatus?: SessionStatus;
   currentUser?: string;
   roleLabel?: string;
-  simple?: boolean;
-  onToggleSimple?: () => void;
   isUserAdmin?: boolean;
   onLogout?: () => void;
 }
 
-export function Sidebar({ activeSection, setActiveSection, examType, year, logo, theme, isAdmin = true, sessionLabel, sessionStatus, currentUser, roleLabel, simple = false, onToggleSimple, isUserAdmin = false, onLogout }: SidebarProps) {
+export function Sidebar({ activeSection, setActiveSection, examType, year, logo, theme, isAdmin = true, sessionLabel, sessionStatus, currentUser, roleLabel, isUserAdmin = false, onLogout }: SidebarProps) {
   const [openSubmenus, setOpenSubmenus] = useState<Record<string, boolean>>({
     data: false,
     planning: false,
@@ -147,42 +143,10 @@ export function Sidebar({ activeSection, setActiveSection, examType, year, logo,
         </div>
       </div>
 
-      {simple ? (
-      <nav className="flex-1 px-4 py-2 space-y-0.5 pb-6" aria-label="Navigation principale">
-        <MenuItem id="dashboard" label="Tableau de bord" icon={LayoutDashboard} />
-        <MenuItem id="aujourdhui" label="Aujourd'hui" icon={CalendarDays} />
-        <Section label="Les étapes" />
-        <MenuItem id="sessions" label="1. Session" icon={Layers} />
-        {isAdmin && (
-          <>
-            <MenuItem id="import" label="2. Importer élèves et professeurs" icon={Box} />
-            <MenuItem id="data-salles" label="3. Salles" icon={School} />
-            <MenuItem id="epreuves" label="4. Épreuves et horaires" icon={Settings} />
-            <MenuItem id="organization" label="5. Répartir dans les salles" icon={Puzzle} />
-            <MenuItem id="moteur-surveillance" label="6. Surveillances" icon={Calendar} />
-            <MenuItem id="oraux" label="7. Oraux (stage, EAF, DNB)" icon={Zap} />
-          </>
-        )}
-        <MenuItem id="convoc-eleves" label="8. Documents" icon={Mail} />
-        {['convoc-eleves', 'convoc-profs', 'sec-affichages'].includes(activeSection) && (
-          <div className={cn("ml-1 border-l-2", isMidnight ? "border-slate-800" : "border-slate-100")}>
-            <SubmenuItem id="convoc-eleves" label="Convocations élèves" />
-            <SubmenuItem id="convoc-profs" label="Convocations surveillants" />
-            <SubmenuItem id="sec-affichages" label="Documents du secrétariat" />
-          </div>
-        )}
-        <MenuItem id="publication" label="9. Contrôler et publier" icon={ClipboardCheck} />
-        <Section label="Aide" />
-        <MenuItem id="apparence" label="Apparence (thème)" icon={Palette} />
-        <MenuItem id="guide" label="Guide pas à pas" icon={BookOpen} />
-        <MenuItem id="comptes" label={isUserAdmin ? 'Comptes utilisateurs' : 'Mon compte'} icon={UserCog} />
-      </nav>
-      ) : (
       <nav className="flex-1 px-4 py-2 space-y-0.5 pb-10" aria-label="Navigation principale">
         {/* Une entrée par fonction, rangées dans l'ordre du travail. */}
         <Section label="Pilotage" />
         <MenuItem id="dashboard" label="Tableau de bord" icon={LayoutDashboard} />
-        <MenuItem id="aujourdhui" label="Aujourd'hui" icon={CalendarDays} />
         <MenuItem id="sessions" label="Sessions d'examen" icon={Layers} />
         <MenuItem id="publication" label="Contrôle & publication" icon={ClipboardCheck} />
         <MenuItem id="historique" label="Versions & journal" icon={HistoryIcon} />
@@ -205,7 +169,6 @@ export function Sidebar({ activeSection, setActiveSection, examType, year, logo,
             <MenuItem id="planning-rooms" label="Surveillances : grille par salle" icon={Calendar} />
             <MenuItem id="planning-profs" label="Surveillances : vue par enseignant" icon={Users} />
             <MenuItem id="oraux" label="Oraux : stage, EAF, DNB" icon={Zap} />
-            <MenuItem id="sec-oral-config" label="Ancien module d'oraux" icon={Zap} />
           </>
         )}
 
@@ -230,20 +193,10 @@ export function Sidebar({ activeSection, setActiveSection, examType, year, logo,
         </div>
 
         <Section label="Aide" />
-        <MenuItem id="apparence" label="Apparence (thème)" icon={Palette} />
         <MenuItem id="guide" label="Guide pas à pas" icon={BookOpen} />
         <MenuItem id="comptes" label={isUserAdmin ? 'Comptes utilisateurs' : 'Mon compte'} icon={UserCog} />
       </nav>
-      )}
 
-      {onToggleSimple && (
-        <div className="px-4 pb-4">
-          <button onClick={onToggleSimple} className={cn("w-full text-xs font-bold py-2 rounded-xl border transition-colors", isMidnight ? "border-slate-700 text-slate-300 hover:bg-slate-800" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>
-            {simple ? 'Afficher tous les menus' : 'Revenir au mode simple'}
-          </button>
-        </div>
-      )}
-      
       <div className={cn(
           "p-6 border-t",
           isMidnight ? "border-slate-800" : "border-slate-100"
