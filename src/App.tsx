@@ -28,6 +28,7 @@ import { ResultsSimul } from './components/sections/ResultsSimul';
 import { OralExams } from './components/sections/OralExams';
 
 import { Dashboard } from './components/pilotage/Dashboard';
+import { AdminExpert } from './components/pilotage/AdminExpert';
 import { ExamCounts } from './components/pilotage/ExamCounts';
 import { Sessions } from './components/pilotage/Sessions';
 import { PublicationControl } from './components/pilotage/PublicationControl';
@@ -151,6 +152,18 @@ export default function App() {
   const [activeSection, setActiveSectionRaw] = useState('dashboard');
   const [menuOpen, setMenuOpen] = useState(false);
   const setActiveSection = (id: string) => { setActiveSectionRaw(id); setMenuOpen(false); };
+  // Raccourci discret du mode expert : accès réel réservé au rôle admin.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.ctrlKey && event.shiftKey && event.key.toLowerCase() === 'e' && user.role === 'admin') {
+        event.preventDefault();
+        setActiveSectionRaw('admin-expert');
+      }
+      if (event.key === 'Escape' && activeSection === 'admin-expert') setActiveSectionRaw('dashboard');
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [user.role, activeSection]);
   const [lastUnsavedTime, setLastUnsavedTime] = useState<number | null>(null);
 
   // Sauvegarde automatique dans le dossier examen\Sauvegardes (si connecté), 15 s après la dernière modification
@@ -276,6 +289,7 @@ export default function App() {
   const renderContent = () => {
     switch (activeSection) {
       case 'dashboard': return <Dashboard db={db} updateDb={updateDb} go={setActiveSection} />;
+      case 'admin-expert': return user.role === 'admin' ? <AdminExpert db={db} go={setActiveSection} /> : <Dashboard db={db} updateDb={updateDb} go={setActiveSection} />;
       case 'effectifs-epreuves': return <ExamCounts db={db} />;
       case 'aujourdhui': return <Today db={db} updateDb={updateDb} go={setActiveSection} />;
       case 'sessions': return <Sessions db={db} updateDb={updateDb} />;
