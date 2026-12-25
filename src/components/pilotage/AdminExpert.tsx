@@ -1,5 +1,5 @@
 import React from 'react';
-import { Activity, ClipboardCheck, FileText, LayoutGrid, ListChecks, LockKeyhole, RotateCcw, Users } from 'lucide-react';
+import { Activity, ClipboardCheck, FileText, LayoutGrid, ListChecks, LockKeyhole, Users } from 'lucide-react';
 import type { DB } from '../../types';
 
 type Props = { db: DB; go: (section: string) => void };
