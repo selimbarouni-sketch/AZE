@@ -93,9 +93,9 @@ export function buildSpeEmargement(db: DB): jsPDF | null {
   pages.forEach((list, i) => {
     if (i) doc.addPage();
     list.sort((a, b) => cmp(a.subject, b.subject) || cmp(nomOf(a.student), nomOf(b.student)));
-    header(doc, db, "LISTE D'ÉMARGEMENT PAR SPÉCIALITÉ", `${examTitle(list[0].exam)} · Salle ${list[0].room}`);
     autoTable(doc, {
-      ...STYLE, startY: 34,
+      ...STYLE, startY: 34, margin: { top: 34, bottom: 14 }, rowPageBreak: 'avoid',
+      didDrawPage: () => header(doc, db, "LISTE D'ÉMARGEMENT PAR SPÉCIALITÉ", `${examTitle(list[0].exam)} · Salle ${list[0].room}`),
       head: [['N°', 'Nom et prénom', 'Classe', 'Spécialité', 'T.-T.', 'Signature']],
       body: list.map((r, n) => [String(n + 1), nomOf(r.student), r.student.classe, r.subject, isTT(r.student) ? 'Oui' : '', '']),
       columnStyles: { 0: { cellWidth: 10 }, 1: { cellWidth: 55 }, 2: { cellWidth: 18 }, 3: { cellWidth: 45 }, 4: { cellWidth: 12 } },
