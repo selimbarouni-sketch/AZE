@@ -28,6 +28,7 @@ import { ResultsSimul } from './components/sections/ResultsSimul';
 import { OralExams } from './components/sections/OralExams';
 
 import { Dashboard } from './components/pilotage/Dashboard';
+import { ExamCounts } from './components/pilotage/ExamCounts';
 import { Sessions } from './components/pilotage/Sessions';
 import { PublicationControl } from './components/pilotage/PublicationControl';
 import { History } from './components/pilotage/History';
@@ -275,6 +276,7 @@ export default function App() {
   const renderContent = () => {
     switch (activeSection) {
       case 'dashboard': return <Dashboard db={db} updateDb={updateDb} go={setActiveSection} />;
+      case 'effectifs-epreuves': return <ExamCounts db={db} />;
       case 'aujourdhui': return <Today db={db} updateDb={updateDb} go={setActiveSection} />;
       case 'sessions': return <Sessions db={db} updateDb={updateDb} />;
       case 'publication': return <PublicationControl db={db} updateDb={updateDb} go={setActiveSection} />;
