@@ -22,5 +22,9 @@ describe('Documents de spécialité', () => {
     const [r] = speRoomRecap(rows);
     expect(r.foot).toEqual(['TOTAL', '3', '2', '5']);
   });
+  it('ignore « CNED » saisi comme spécialité', () => {
+    const s = { ...tle[0], specialty1: 'CNED' };
+    expect(speRows({ ...db, students: [s] })).toHaveLength(0);
+  });
   it('une page par salle', () => expect(buildSpeEmargement(db)!.getNumberOfPages()).toBe(3));
 });
