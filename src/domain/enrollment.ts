@@ -60,6 +60,8 @@ export const normClasse = (c?: string): string => (c || '').toUpperCase().replac
 export const classesOf = (students: Student[]): string[] =>
   [...new Set(students.map(s => (s.classe || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr', { numeric: true }));
 
+export const isCned = (specialty?: string): boolean => (specialty || '').trim().toUpperCase() === 'CNED';
+
 /** L'élève passe-t-il cette épreuve ? */
 export function takesExam(student: Student, exam: Exam): boolean {
   if (exam.id && student.dispenses?.includes(exam.id)) return false;
@@ -86,7 +88,8 @@ export function takesExam(student: Student, exam: Exam): boolean {
   if (cat === 'DNB' && /^dict[ée]e\b/i.test(exam.name.trim())) return false;
   // Spécialité choisie pour cette épreuve (une spécialité suivie au CNED ne se passe pas en salle)
   const chosen = student.specialtyChoice?.[exam.name];
-  if (level === 30 && chosen) return !(student.cnedSpecialties || []).includes(chosen);
+  // « CNED » saisi à la place d'une spécialité vaut aussi : rien à passer en salle
+  if (level === 30 && chosen) return !isCned(chosen) && !(student.cnedSpecialties || []).includes(chosen);
   // « Spécialité 1 / 2 » : chaque candidat compose dans sa propre spécialité. Dès que les jours sont
   // affectés, il ne passe que les épreuves qui lui ont été attribuées (une seule spécialité, ou une
   // spécialité suivie au CNED, ne donne qu'un jour d'épreuve).

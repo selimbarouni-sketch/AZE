@@ -38,7 +38,7 @@ export function planSpecialtyDays(candidates: SpecialtyCandidate[]): SpecialtyPl
   // Libellé d'origine par clé (le premier rencontré) et liste des clés
   const raw = new Map<string, string>();
   const pairs = [...candidates].sort((x, y) => x.id.localeCompare(y.id)).map(c => {
-    const list = [c.a, c.b].map(v => (v || '').trim()).filter(Boolean);
+    const list = [c.a, c.b].map(v => (v || '').trim()).filter(v => v && v.toUpperCase() !== 'CNED');
     const keys = [...new Set(list.map(v => { const k = specialtyKey(v); if (!raw.has(k)) raw.set(k, v); return k; }))];
     return { id: c.id, keys };
   });

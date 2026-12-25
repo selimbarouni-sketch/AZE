@@ -6,7 +6,7 @@
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { DB, Exam, Student } from '../types';
-import { distributionFor, isTT, levelOf, takesExam } from '../domain/enrollment';
+import { distributionFor, isCned, isTT, levelOf, takesExam } from '../domain/enrollment';
 import { studentSpecialtyFor } from '../domain/disciplines';
 import { longDate } from './officialDocs';
 
@@ -33,7 +33,7 @@ export function speRows(db: DB): SpeRow[] {
     db.students.forEach(student => {
       if (levelOf(student.classe) !== 'Tle' || !takesExam(student, exam)) return;
       const spec = studentSpecialtyFor(student, exam);
-      if (!spec || (student.cnedSpecialties || []).includes(spec)) return;
+      if (!spec || isCned(spec) || (student.cnedSpecialties || []).includes(spec)) return;
       out.push({ exam, room: rooms.get(student.id) || NON_PLACE, student, subject: label(spec) });
     });
   });
