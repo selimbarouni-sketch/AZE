@@ -155,8 +155,7 @@ export function ExamCounts({ db }: Props) {
                     <td className="px-3 py-2">{c.classe}</td><td className="px-3 py-2 text-right tabular-nums">{c.count}</td><td className="px-3 py-2 text-right font-semibold tabular-nums">{c.count}</td>
                   </tr>
                 ))
-                : [<tr key={row.exam.id || row.exam.name} className="border-t border-slate-100 text-slate-500"><td className="px-3 py-2">{dateLabel(row.exam.date)}</td><td className="px-3 py-2">{row.exam.time || '—'}</td><td className="px-3 py-2 font-semibold">{row.exam.name}</td><td className="px-3 py-2">{row.exam.category || 'Autre'}</td><td className="px-3 py-2">—</td><td className="px-3 py-2 text-right">0</td><td className="px-3 py-2 text-right">0</td></tr>])
-              )}
+                : [<tr key={row.exam.id || row.exam.name} className="border-t border-slate-100 text-slate-500"><td className="px-3 py-2">{dateLabel(row.exam.date)}</td><td className="px-3 py-2">{row.exam.time || '—'}</td><td className="px-3 py-2 font-semibold">{row.exam.name}</td><td className="px-3 py-2">{row.exam.category || 'Autre'}</td><td className="px-3 py-2">—</td><td className="px-3 py-2 text-right">0</td><td className="px-3 py-2 text-right">0</td></tr>])}
               {filtered.length === 0 && <tr><td colSpan={7} className="px-4 py-10 text-center text-slate-500">Aucune épreuve ne correspond aux filtres.</td></tr>}
             </tbody>
           </table>
