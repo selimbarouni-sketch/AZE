@@ -603,8 +603,8 @@ export function SecretariatAffichages({ db }: SectionProps) {
             const explicit = studentSpecialtyFor(s, exam);
             if (explicit) return explicit;
             const examName = String(exam.name || '').toLowerCase();
-            if (/spécialité\\s*1|spé\\s*1/.test(examName)) return s.specialty1 || s.specialty || "";
-            if (/spécialité\\s*2|spé\\s*2/.test(examName)) return s.specialty2 || "";
+            if (/spécialité\s*1|spé\s*1/.test(examName)) return s.specialty1 || s.specialty || "";
+            if (/spécialité\s*2|spé\s*2/.test(examName)) return s.specialty2 || "";
             if (exam.specialty) return exam.specialty;
             const choices = [s.specialty1, s.specialty2, s.specialty].filter(Boolean);
             return choices.find((spec: string) => examName.includes(String(spec).toLowerCase())) || "";
