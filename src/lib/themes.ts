@@ -7,7 +7,7 @@
  */
 import type { CSSProperties } from 'react';
 
-export type ThemeId = 'classique' | 'institutionnel' | 'ocean' | 'tricolore' | 'djerba' | 'emeraude' | 'sable' | 'lagon' | 'graphite' | 'nuit' | 'contraste';
+export type ThemeId = 'classique' | 'institutionnel' | 'ocean' | 'tricolore' | 'djerba' | 'emeraude' | 'sable' | 'lagon' | 'graphite' | 'eduka' | 'nuit' | 'contraste';
 
 export interface ThemeDef {
   id: ThemeId;
@@ -35,6 +35,7 @@ export const THEMES: ThemeDef[] = [
   { id: 'sable', label: 'Sable', accent: '#e8682a', side: '#1c1a17', sideDark: true, bg: '#f6f3ec', surface: '#fffdf8', surface2: '#f3efe6', text: '#2b2620', muted: '#7a7166', border: '#e7e0d2', dark: false },
   { id: 'lagon', label: 'Lagon', accent: '#087e8b', side: '#073b4c', sideDark: true, bg: '#eaf6f6', surface: '#ffffff', surface2: '#dff0ef', text: '#12343a', muted: '#58777b', border: '#c9e1e0', dark: false },
   { id: 'graphite', label: 'Graphite', accent: '#8b9bb4', side: '#202936', sideDark: true, bg: '#eef1f5', surface: '#ffffff', surface2: '#e3e8ef', text: '#202a38', muted: '#667386', border: '#d4dce6', dark: false },
+  { id: 'eduka', label: 'Eduka', accent: '#20b8b0', side: '#10243a', sideDark: true, bg: '#f3f6fa', surface: '#ffffff', surface2: '#eaf0f6', text: '#172b40', muted: '#687b8e', border: '#dce5ee', dark: false },
   { id: 'nuit', label: 'Nuit', accent: '#4f9be3', side: '#070a1c', sideDark: true, bg: '#0b0e22', surface: '#141a33', surface2: '#1b2242', text: '#e7eaf6', muted: '#9aa3c2', border: '#2a3358', dark: true },
   { id: 'contraste', label: 'Contraste', accent: '#facc15', side: '#000000', sideDark: true, bg: '#000000', surface: '#0a0a0a', surface2: '#161616', text: '#ffffff', muted: '#d4d4d4', border: '#7a7a7a', dark: true },
 ];

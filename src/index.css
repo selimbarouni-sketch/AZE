@@ -176,3 +176,49 @@ body:has(.app-theme) { background: var(--t-bg); }
   .app-theme main > .mobile-content { padding-left: 10px; padding-right: 10px; }
   .mobile-nav-item { font-size: 9px; }
 }
+
+
+/* Interface EXAMCONTROL — inspiration logiciel de gestion scolaire : hiérarchie claire,
+   navigation structurée, cartes aérées et actions immédiatement repérables. */
+.app-theme.theme-eduka { --t-accent: #20b8b0; }
+.app-theme aside {
+  width: 17rem;
+  box-shadow: 4px 0 22px rgba(16, 36, 58, .045);
+}
+.app-theme aside nav { padding-left: 12px; padding-right: 12px; }
+.app-theme aside nav button { border-radius: 10px; }
+.app-theme.side-dark aside { color: #e8f0f7; }
+.app-theme.side-dark aside .text-slate-100,
+.app-theme.side-dark aside .text-slate-200 { color: #f4f8fc !important; }
+.app-theme main > .mobile-content { scroll-behavior: smooth; }
+.app-theme main > .mobile-content h1 { color: var(--t-text); letter-spacing: -.025em; }
+.app-theme main > .mobile-content h2,
+.app-theme main > .mobile-content h3 { letter-spacing: -.015em; }
+.app-theme main > .mobile-content .bg-white.rounded-2xl,
+.app-theme main > .mobile-content .bg-white.rounded-3xl,
+.app-theme main > .mobile-content .bg-white.rounded-xl {
+  border-color: var(--t-border);
+  box-shadow: 0 3px 14px rgba(25, 48, 72, .045);
+}
+.app-theme main > .mobile-content button {
+  transition: background-color .16s ease, border-color .16s ease, color .16s ease, box-shadow .16s ease;
+}
+.app-theme main > .mobile-content button:focus-visible,
+.app-theme aside button:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--t-accent) 45%, transparent);
+  outline-offset: 2px;
+}
+.app-theme.theme-eduka .bg-indigo-600,
+.app-theme.theme-eduka .bg-indigo-700 { background-color: #1769aa !important; }
+.app-theme.theme-eduka .text-indigo-600,
+.app-theme.theme-eduka .text-indigo-700 { color: #1769aa !important; }
+.app-theme.theme-eduka .border-indigo-600 { border-color: #20b8b0 !important; }
+@media (min-width: 768px) {
+  .app-theme main > .mobile-content { padding: 28px 34px 36px; }
+  .app-theme aside { width: 17rem; }
+}
+@media (max-width: 767px) {
+  .app-theme aside { width: min(86vw, 320px); }
+  .app-theme main > .mobile-content .bg-white.rounded-2xl,
+  .app-theme main > .mobile-content .bg-white.rounded-3xl { padding: 16px; }
+}
