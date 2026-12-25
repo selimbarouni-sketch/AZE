@@ -346,6 +346,133 @@ export function proceVerbaux(db: DB, filter: PvFilter, filename: string) {
   return true;
 }
 
+
+/* ------------------------------------------------ listes d'émargement regroupées par journée et par salle */
+
+export function listesEmargementParSalle(db: DB, filename: string) {
+  const idx = roomIndex(db.distribution, db.distributionParEpreuve);
+  type Ligne = { student: Student; specialty: string; exam: Exam };
+  const groups = new Map<string, { date: string; room: string; rows: Ligne[] }>();
+  const missing: string[] = [];
+  const seen = new Set<string>();
+
+  // La salle provient exclusivement de l'affectation enregistrée pour l'épreuve.
+  db.exams.forEach(exam => {
+    db.students.forEach(student => {
+      if (!candidateWindows(student, exam).length) return;
+      const room = seatFor(student.id, exam, idx);
+      if (!room) {
+        missing.push(`${student.nom} ${student.prenom} — ${exam.name} — ${longDate(exam.date)}`);
+        return;
+      }
+      const duplicateKey = `${exam.id || exam.name + exam.date}::${student.id}::${room}`;
+      if (seen.has(duplicateKey)) return;
+      seen.add(duplicateKey);
+      const key = `${exam.date}::${room}`;
+      if (!groups.has(key)) groups.set(key, { date: exam.date, room, rows: [] });
+      groups.get(key)!.rows.push({
+        student,
+        exam,
+        specialty: studentSpecialtyFor(student, exam) || exam.specialty || exam.discipline || exam.name,
+      });
+    });
+  });
+
+  if (missing.length) {
+    alert(`Génération annulée : ${missing.length} candidat(s) inscrit(s) n'ont pas d'affectation de salle enregistrée.\n\n${missing.slice(0, 12).join('\n')}${missing.length > 12 ? '\n…' : ''}\n\nCorrigez la répartition dans l'application avant de générer le PDF.`);
+    return false;
+  }
+  if (!groups.size) {
+    alert("Aucun candidat affecté à une salle pour les épreuves de cette session.");
+    return false;
+  }
+
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  const w = doc.internal.pageSize.getWidth();
+  const h = doc.internal.pageSize.getHeight();
+  const margin = 13;
+  const navy: RGB = [28, 52, 84];
+  const pale: RGB = [235, 241, 248];
+  const grey: RGB = [105, 113, 122];
+  const ordered = [...groups.values()].sort((a, b) =>
+    a.date.localeCompare(b.date) || a.room.localeCompare(b.room, 'fr', { numeric: true })
+  );
+
+  ordered.forEach((group, pageIndex) => {
+    if (pageIndex) doc.addPage();
+    drawImageFit(doc, db.config.logo, { x: margin, y: 8, w: 38, h: 15 }, 'left');
+    doc.setTextColor(...navy);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(12);
+    doc.text(db.config.schoolName || 'LFI Victor Hugo – Djerba', w - margin, 14, { align: 'right' });
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9);
+    doc.setTextColor(...grey);
+    doc.text(`Année scolaire ${db.config.year}`, w - margin, 20, { align: 'right' });
+
+    doc.setTextColor(...navy);
+    doc.setFont('times', 'bold');
+    doc.setFontSize(17);
+    doc.text("LISTE D'ÉMARGEMENT DES CANDIDATS", w / 2, 37, { align: 'center' });
+    doc.setFont('times', 'bold');
+    doc.setFontSize(12);
+    doc.text(longDate(group.date).toLocaleUpperCase(), w / 2, 45, { align: 'center' });
+    doc.setFontSize(16);
+    doc.text(`SALLE ${group.room}`, w / 2, 56, { align: 'center' });
+
+    const rows = [...group.rows].sort((a, b) =>
+      a.student.nom.localeCompare(b.student.nom, 'fr', { sensitivity: 'base' }) ||
+      a.student.prenom.localeCompare(b.student.prenom, 'fr', { sensitivity: 'base' }) ||
+      a.specialty.localeCompare(b.specialty, 'fr')
+    );
+    autoTable(doc, {
+      startY: 64,
+      margin: { left: margin, right: margin, bottom: 29 },
+      head: [['N°', 'NOM ET PRÉNOM', 'CLASSE', 'SPÉCIALITÉ', 'ÉMARGEMENT AU DÉBUT', 'ÉMARGEMENT À LA FIN']],
+      body: rows.map((r, i) => [
+        String(i + 1),
+        `${r.student.nom.toUpperCase()} ${r.student.prenom}`,
+        r.student.classe,
+        r.specialty,
+        '',
+        '',
+      ]),
+      theme: 'grid',
+      headStyles: { fillColor: navy, textColor: 255, fontStyle: 'bold', halign: 'center', fontSize: 8 },
+      styles: { font: 'helvetica', fontSize: 9, cellPadding: 3, textColor: [35, 39, 43], lineColor: [190, 199, 209], lineWidth: 0.15, minCellHeight: 8, valign: 'middle' },
+      alternateRowStyles: { fillColor: pale },
+      columnStyles: {
+        0: { cellWidth: 12, halign: 'center' },
+        1: { cellWidth: 62, fontStyle: 'bold' },
+        2: { cellWidth: 22, halign: 'center' },
+        3: { cellWidth: 43 },
+        4: { cellWidth: 'auto' },
+        5: { cellWidth: 'auto' },
+      },
+      didDrawPage: () => {
+        doc.setTextColor(...grey);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8);
+        doc.text(`LFI Victor Hugo · ${db.session?.label || db.config.examType}`, margin, h - 8);
+        doc.text(`SALLE ${group.room} · ${rows.length} candidat(s) · Page ${doc.getNumberOfPages()}/${ordered.length}`, w - margin, h - 8, { align: 'right' });
+      },
+    });
+
+    const finalY = (doc as any).lastAutoTable.finalY;
+    const signatureY = Math.max(finalY + 8, h - 27);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9);
+    doc.setTextColor(...navy);
+    doc.text(db.config.headTitle || 'Le Chef d’Établissement', w - margin - 48, signatureY, { align: 'center' });
+    doc.setFont('helvetica', 'normal');
+    doc.text(db.config.director?.name || 'M. SOULARD', w - margin - 48, signatureY + 5, { align: 'center' });
+  });
+
+  const safe = filename.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9._-]+/g, '_');
+  doc.save(safe);
+  return true;
+}
+
 /* ------------------------------------------------------------- oral de stage (3e) */
 
 const stageOf = (db: DB) => db.orals?.stage;
