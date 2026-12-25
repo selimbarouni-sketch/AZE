@@ -2,9 +2,6 @@ import React, { useState } from 'react';
 import { 
   Settings,
   Users,
-  School,
-  GraduationCap,
-  Accessibility,
   Puzzle,
   Calendar,
   Mail,
@@ -14,7 +11,6 @@ import {
   ChevronDown,
   ChevronRight,
   ShieldCheck,
-  FileText,
   LayoutDashboard,
   Layers,
   ClipboardCheck,
