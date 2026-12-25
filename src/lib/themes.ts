@@ -1,5 +1,5 @@
 /**
- * Thèmes de l'interface (Classique, Tricolore, Djerba, Émeraude, Sable, Nuit, Contraste)
+ * Thèmes de l'interface (Classique, Institutionnel, Océan, Tricolore, Djerba, Émeraude, Sable, Nuit, Contraste)
  * et couleur d'accent. Appliqués par variables CSS sur le conteneur de l'application :
  * les nuances « indigo » de Tailwind (couleur d'accent de tous les écrans) sont redéfinies
  * à partir de l'accent choisi, et les fonds / textes / bordures suivent le thème.
@@ -7,7 +7,7 @@
  */
 import type { CSSProperties } from 'react';
 
-export type ThemeId = 'classique' | 'tricolore' | 'djerba' | 'emeraude' | 'sable' | 'nuit' | 'contraste';
+export type ThemeId = 'classique' | 'institutionnel' | 'ocean' | 'tricolore' | 'djerba' | 'emeraude' | 'sable' | 'nuit' | 'contraste';
 
 export interface ThemeDef {
   id: ThemeId;
@@ -26,7 +26,9 @@ export interface ThemeDef {
 }
 
 export const THEMES: ThemeDef[] = [
-  { id: 'classique', label: 'Classique', accent: '#6d28d9', side: '#ffffff', sideDark: false, bg: '#f6f7f9', surface: '#ffffff', surface2: '#f4f5f8', text: '#1f2330', muted: '#6b7280', border: '#e4e6ec', dark: false },
+  { id: 'classique', label: 'Classique', accent: '#315b8a', side: '#ffffff', sideDark: false, bg: '#f5f7fa', surface: '#ffffff', surface2: '#edf1f6', text: '#202b38', muted: '#687789', border: '#dce3eb', dark: false },
+  { id: 'institutionnel', label: 'Institutionnel', accent: '#174a73', side: '#102f4a', sideDark: true, bg: '#f2f5f8', surface: '#ffffff', surface2: '#e9eff4', text: '#1b2d3d', muted: '#66798a', border: '#d5e0e8', dark: false },
+  { id: 'ocean', label: 'Océan', accent: '#087f8c', side: '#123b4a', sideDark: true, bg: '#f0f7f8', surface: '#ffffff', surface2: '#e4f0f2', text: '#18343b', muted: '#617a80', border: '#d1e2e5', dark: false },
   { id: 'tricolore', label: 'Tricolore', accent: '#d62839', side: '#25168c', sideDark: true, bg: '#f5f6fb', surface: '#ffffff', surface2: '#f1f2f9', text: '#1d1b3a', muted: '#646482', border: '#e2e3ef', dark: false },
   { id: 'djerba', label: 'Djerba', accent: '#2a8c94', side: '#1d535c', sideDark: true, bg: '#f5f0e6', surface: '#fffdf8', surface2: '#f3ede1', text: '#23332f', muted: '#6c7570', border: '#e6dfcf', dark: false },
   { id: 'emeraude', label: 'Émeraude', accent: '#0f9a6b', side: '#1f2a36', sideDark: true, bg: '#f2f6f4', surface: '#ffffff', surface2: '#eef4f1', text: '#1b2a24', muted: '#647069', border: '#dde7e2', dark: false },
