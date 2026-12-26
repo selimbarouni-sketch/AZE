@@ -169,7 +169,7 @@ export interface Room {
   accessible?: boolean;
   contraintes?: string;
   /** Niveaux autorisés dans la salle (choix de l'établissement). Vide = tous. */
-  niveaux?: ('3e' | '1re' | 'Tle')[];
+  niveaux?: ('3e' | '2nde' | '1re' | 'Tle')[];
 }
 
 export interface Teacher {
