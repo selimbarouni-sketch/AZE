@@ -307,7 +307,35 @@ export function proceVerbaux(db: DB, filter: PvFilter, filename: string) {
       });
       y = (c.doc as any).lastAutoTable.finalY + 7;
 
-      // Observations et visa de la direction côte à côte
+      // Observations et visa de la direction côte à côte.
+      y = (c.doc as any).lastAutoTable.finalY + 8;
+      if (y > c.h - 38) {
+        c.doc.addPage();
+        header(c, title, sub);
+        y = 58;
+      }
+      const visaX = c.w - M - 64;
+      const visaW = 64;
+      c.doc.setDrawColor(...RULE);
+      c.doc.setLineWidth(0.2);
+      c.doc.line(M, y, c.w - M, y);
+      c.doc.setFont('helvetica', 'bold');
+      c.doc.setFontSize(8);
+      c.doc.setTextColor(...GREY);
+      c.doc.text('OBSERVATIONS', M, y + 5);
+      c.doc.line(M, y + 9, visaX - 5, y + 9);
+      c.doc.line(M, y + 17, visaX - 5, y + 17);
+      c.doc.setTextColor(...NAVY);
+      c.doc.text(db.config.headTitle || 'Le Chef d’Établissement', visaX + visaW / 2, y + 5, { align: 'center' });
+      if (db.config.signatureImage) {
+        drawImageFit(c.doc, db.config.signatureImage, { x: visaX + 10, y: y + 7, w: 44, h: 14 }, 'center', 'middle');
+      } else {
+        c.doc.line(visaX + 8, y + 19, visaX + visaW - 8, y + 19);
+      }
+      c.doc.setFont('helvetica', 'normal');
+      c.doc.setFontSize(8);
+      c.doc.text(db.config.director?.name || 'M. SOULARD', visaX + visaW / 2, y + 25, { align: 'center' });
+      c.doc.setTextColor(...INK);
 
     });
   });
@@ -397,7 +425,7 @@ export function listesEmargementParSalle(db: DB, filename: string) {
     );
     autoTable(doc, {
       startY: 64,
-      margin: { left: margin, right: margin, bottom: 38 },
+      margin: { left: margin, right: margin, bottom: 29 },
       head: [['N°', 'NOM ET PRÉNOM', 'CLASSE', 'SPÉCIALITÉ', 'ÉMARGEMENT AU DÉBUT', 'ÉMARGEMENT À LA FIN']],
       body: rows.map((r, i) => [
         String(i + 1),
@@ -428,23 +456,14 @@ export function listesEmargementParSalle(db: DB, filename: string) {
       },
     });
 
-    // Le visa du chef est réservé dans le bas de chaque feuille d'émargement.
-    // La signature manuscrite configurée dans l'établissement est imprimée si elle existe.
-    const signatureX = w - margin - 58;
-    const signatureTop = h - 31;
-    doc.setDrawColor(...grey);
-    doc.setLineWidth(0.2);
-    doc.line(signatureX, signatureTop - 2, w - margin, signatureTop - 2);
+    const finalY = (doc as any).lastAutoTable.finalY;
+    const signatureY = Math.max(finalY + 8, h - 27);
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8);
+    doc.setFontSize(9);
     doc.setTextColor(...navy);
-    doc.text(db.config.headTitle || 'Le Chef d’Établissement', signatureX + 29, signatureTop + 2, { align: 'center' });
-    if (db.config.signatureImage) {
-      drawImageFit(doc, db.config.signatureImage, { x: signatureX + 7, y: signatureTop + 3, w: 44, h: 12 }, 'center', 'middle');
-    }
+    doc.text(db.config.headTitle || 'Le Chef d’Établissement', w - margin - 48, signatureY, { align: 'center' });
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8);
-    doc.text(db.config.director?.name || 'M. SOULARD', signatureX + 29, h - 12, { align: 'center' });
+    doc.text(db.config.director?.name || 'M. SOULARD', w - margin - 48, signatureY + 5, { align: 'center' });
   });
 
   const safe = filename.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9._-]+/g, '_');
