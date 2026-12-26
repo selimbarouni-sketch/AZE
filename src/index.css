@@ -222,3 +222,31 @@ body:has(.app-theme) { background: var(--t-bg); }
   .app-theme main > .mobile-content .bg-white.rounded-2xl,
   .app-theme main > .mobile-content .bg-white.rounded-3xl { padding: 16px; }
 }
+
+/* Expérience mobile : écran compact, commandes tactiles et navigation toujours accessible. */
+@media (max-width: 767px) {
+  .app-theme { height: 100dvh; }
+  .app-theme main { min-width: 0; width: 100%; }
+  .app-theme main > .mobile-content { padding: 12px 12px calc(88px + env(safe-area-inset-bottom)); }
+  .app-theme main > .mobile-content h1 { font-size: 1.35rem; line-height: 1.25; }
+  .app-theme main > .mobile-content h2 { font-size: 1.15rem; }
+  .app-theme main > .mobile-content h3 { font-size: 1rem; }
+  .app-theme main > .mobile-content button,
+  .app-theme main > .mobile-content select,
+  .app-theme main > .mobile-content input { min-height: 42px; }
+  .app-theme main > .mobile-content .grid { gap: 10px; }
+  .app-theme main > .mobile-content .p-8 { padding: 14px; }
+  .app-theme main > .mobile-content .rounded-\[2\.5rem\] { border-radius: 14px; }
+  .app-theme main > .mobile-content table { min-width: 560px; font-size: 12px; }
+  .app-theme main > .mobile-content th,
+  .app-theme main > .mobile-content td { padding: 9px 8px; }
+  .app-theme main > .mobile-content .overflow-auto,
+  .app-theme main > .mobile-content .overflow-x-auto { max-width: 100%; overscroll-behavior-x: contain; }
+  .mobile-bottom-nav { min-height: 66px; padding-bottom: calc(7px + env(safe-area-inset-bottom)); }
+  .mobile-nav-item { min-height: 50px; font-size: 10px; }
+}
+@media (max-width: 390px) {
+  .app-theme main > .mobile-content { padding-left: 9px; padding-right: 9px; }
+  .app-theme main > .mobile-content .grid-cols-2 { grid-template-columns: minmax(0, 1fr); }
+  .mobile-nav-item span { font-size: 9px; }
+}
