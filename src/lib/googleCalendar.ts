@@ -28,7 +28,7 @@ const plusMinutes = (hhmm: string, minutes: number) => {
 };
 
 /** Événements stables par épreuve/salle, avec un événement distinct pour la dictée. */
-export function buildAgendaEvents(exams: Exam[], plan: DayExam[], sessionLabel: string): AgendaEvent[] {
+export function buildAgendaEvents(exams: Exam[], plan: DayExam[], sessionLabel: string, sessionIdentity = sessionLabel): AgendaEvent[] {
   const out: AgendaEvent[] = [];
   for (const item of plan) {
     const exam = exams[item.examIdx];
@@ -38,8 +38,8 @@ export function buildAgendaEvents(exams: Exam[], plan: DayExam[], sessionLabel: 
       const roomName = room.room;
       const roomTag = roomName === 'À affecter' ? '' : ` · Salle ${roomName}`;
       const surveillants = room.surveillants.length ? room.surveillants.join(', ') : 'À confirmer';
-      const sessionKey = stableId(`session:${sessionLabel}`);
-      const id = `${sessionLabel}|${exam.id || item.examIdx}|${roomName}|exam`;
+      const sessionKey = stableId(`session:${sessionIdentity}`);
+      const id = `${sessionIdentity}|${exam.id || item.examIdx}|${roomName}|exam`;
       out.push({
         id: stableId(id), sessionKey, summary: `${exam.name}${roomTag}`,
         description: `Session : ${sessionLabel}\nÉpreuve : ${exam.name}\nSalle : ${roomName}\nCandidats : ${room.students.length || item.candidates}\nSurveillants : ${surveillants}\nGénéré par EXAMCONTROL.`,
@@ -52,7 +52,7 @@ export function buildAgendaEvents(exams: Exam[], plan: DayExam[], sessionLabel: 
         const duration = exam.dictee.minutes ?? 20;
         const start = plusMinutes(exam.time, after);
         out.push({
-          id: stableId(`${sessionLabel}|${exam.id || item.examIdx}|${roomName}|dictee`), sessionKey,
+          id: stableId(`${sessionIdentity}|${exam.id || item.examIdx}|${roomName}|dictee`), sessionKey,
           summary: `Dictée – ${exam.name} · Salle ${roomName}`,
           description: `Session : ${sessionLabel}\nDictée intégrée à l'épreuve : ${exam.name}\nSalle : ${roomName}\nSurveillants : ${surveillants}\nRappel spécifique généré par EXAMCONTROL.`,
           date: exam.date, start, end: plusMinutes(start, duration), room: roomName, kind: 'dictee',
