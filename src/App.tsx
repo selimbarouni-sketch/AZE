@@ -160,7 +160,6 @@ export default function App() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [user.role, activeSection]);
-  const [lastUnsavedTime, setLastUnsavedTime] = useState<number | null>(null);
 
 
 
