@@ -67,6 +67,30 @@ describe('Indisponibilités saisies dans l\'application', () => {
 
 import { getLevelRank } from '../src/lib/utils';
 import { levelOf } from '../src/domain/enrollment';
+import { NIVEAUX, roomsForLevel } from '../src/domain/distribution';
+import { room as makeRoom } from './fixtures';
+
+describe('Quatre niveaux pris en charge par les règles de salles', () => {
+  it('reconnaît la Seconde comme niveau distinct dans le paramétrage', () => {
+    expect(levelOf('2A')).toBe('2nde');
+    expect(levelOf('Seconde B')).toBe('2nde');
+    expect(NIVEAUX).toEqual(['3e', '2nde', '1re', 'Tle']);
+  });
+
+  it('filtre les salles autorisées pour chacun des quatre niveaux', () => {
+    const rooms = [
+      makeRoom('R3', 30, { niveaux: ['3e'] }),
+      makeRoom('R2', 30, { niveaux: ['2nde'] }),
+      makeRoom('R1', 30, { niveaux: ['1re'] }),
+      makeRoom('RT', 30, { niveaux: ['Tle'] }),
+    ];
+    expect(roomsForLevel(rooms, levelOf('3A')) .map(r => r.nom)).toEqual(['R3']);
+    expect(roomsForLevel(rooms, levelOf('2A')).map(r => r.nom)).toEqual(['R2']);
+    expect(roomsForLevel(rooms, levelOf('1G1')).map(r => r.nom)).toEqual(['R1']);
+    expect(roomsForLevel(rooms, levelOf('TG1')).map(r => r.nom)).toEqual(['RT']);
+  });
+});
+
 
 describe('Noms de classe libres (Seconde, 5ième…)', () => {
   it.each([
