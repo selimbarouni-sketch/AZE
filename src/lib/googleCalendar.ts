@@ -92,7 +92,7 @@ export async function requestGoogleAccessToken(clientId: string): Promise<string
       callback: (response: any) => response?.access_token ? resolve(response.access_token) : reject(new Error(response?.error_description || 'Autorisation Google refusée.')),
       error_callback: (error: any) => reject(new Error(error?.message || 'Connexion Google interrompue.')),
     });
-    client.requestAccessToken({ prompt: 'consent' });
+    client.requestAccessToken({ prompt: '' });
   });
 }
 
@@ -131,6 +131,7 @@ export async function syncGoogleCalendar(token: string, events: AgendaEvent[]) {
       start: { dateTime: `${event.date}T${event.start}:00`, timeZone: 'Africa/Tunis' },
       end: { dateTime: `${event.date}T${event.end}:00`, timeZone: 'Africa/Tunis' },
       extendedProperties: { private: { app: 'EXAMCONTROL', examcontrolId: event.id, kind: event.kind } },
+      reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: event.kind === 'dictee' ? 5 : 10 }] },
     };
     if (byId.has(event.id)) {
       await googleRequest(token, `/calendars/primary/events/${event.id}`, { method: 'PUT', body: JSON.stringify(payload) });
