@@ -66,8 +66,8 @@ describe('Indisponibilités saisies dans l\'application', () => {
 });
 
 import { getLevelRank } from '../src/lib/utils';
-import { levelOf } from '../src/domain/enrollment';
-import { NIVEAUX, roomsForLevel } from '../src/domain/distribution';
+import { NIVEAUX, levelOf } from '../src/domain/enrollment';
+import { roomsForLevel } from '../src/domain/distribution';
 import { room as makeRoom } from './fixtures';
 
 describe('Quatre niveaux pris en charge par les règles de salles', () => {
