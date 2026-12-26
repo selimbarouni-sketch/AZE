@@ -586,19 +586,7 @@ export function SecretariatAffichages({ db }: SectionProps) {
                 doc.setDrawColor(accentColor[0], accentColor[1], accentColor[2]); doc.setLineWidth(0.5);
                 doc.line(halfWidth + 60, pageHeight - 35, halfWidth + 140, pageHeight - 35);
 
-                // Signature Chef
-                if (!db.config.hideVisa) {
-                    const visaX = pageWidth - 60;
-                    doc.setFontSize(12);
-                    doc.setFont("helvetica", "bold");
-                    doc.setTextColor(accentColor[0], accentColor[1], accentColor[2]);
-                    doc.text(db.config.director.civ, visaX, pageHeight - 45, { align: 'center' });
-                    doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
-                    if (db.config.signatureImage) {
-                        try { drawImageFit(doc, db.config.signatureImage, { x: visaX - 25, y: pageHeight - 40, w: 50, h: 20 }, 'left', 'top'); } catch(e){}
-                    }
-                    doc.text(db.config.director.name, visaX, pageHeight - 15, { align: 'center' });
-                }
+
 
             });
         });
@@ -607,85 +595,6 @@ export function SecretariatAffichages({ db }: SectionProps) {
         doc.save(`PV_SALLES_A3_STYLED_${db.config.examType}.pdf`);
     };
 
-  const generateEtiquettesSession = (cat: 'DNB' | 'BAC' | 'EAF' | 'ALL' = 'ALL') => {
-    const hasDistribution = roomsInUse(db.distribution, db.distributionParEpreuve).size > 0;
-    if (!hasDistribution) {
-      alert("Erreur : Aucune répartition d'élèves. Veuillez d'abord effectuer la répartition.");
-      return;
-    }
-
-    const doc = new jsPDF({ orientation: 'portrait', format: 'a4' });
-    const pageWidth = doc.internal.pageSize.getWidth();
-    const pageHeight = doc.internal.pageSize.getHeight();
-    const cols = 2; const rows = 4;
-    const labelWidth = pageWidth / cols;
-    const labelHeight = pageHeight / rows;
-
-    let currentLabel = 0;
-    let pageAdded = false;
-
-    db.rooms.filter(r => db.distribution[r.nom]?.length > 0).forEach((room) => {
-        if (roomFilter !== 'ALL' && room.nom !== roomFilter) return;
-
-        let students = [...(db.distribution[room.nom] || [])].sort((a, b) => a.nom.localeCompare(b.nom));
-        
-        // Filter by category
-        if (cat !== 'ALL') {
-            students = students.filter(s => {
-                const rank = getLevelRank(s.classe);
-                if (cat === 'DNB') return rank === 10;
-                if (cat === 'EAF') return rank === 20;
-                if (cat === 'BAC') return rank === 30;
-                return true;
-            });
-        }
-
-        if (classFilter !== 'ALL') students = students.filter(s => s.classe === classFilter);
-
-        students.forEach((student) => {
-            if (currentLabel % (cols * rows) === 0) {
-                doc.addPage();
-                pageAdded = true;
-            }
-
-            const colIdx = currentLabel % cols;
-            const rowIdx = Math.floor(currentLabel / cols) % rows;
-            const x = colIdx * labelWidth;
-            const y = rowIdx * labelHeight;
-
-            doc.setDrawColor(200); doc.setLineWidth(0.1);
-            doc.rect(x + 5, y + 5, labelWidth - 10, labelHeight - 10);
-
-            if (db.config.logo) {
-                try { drawImageFit(doc, db.config.logo, { x: x + 10, y: y + 10, w: 35, h: 6 }, 'left', 'top'); } catch(e){}
-            }
-            doc.setFontSize(8); doc.text(db.config.schoolName, x + labelWidth - 10, y + 15, { align: 'right' });
-
-            doc.setFontSize(14); doc.setFont("helvetica", "bold");
-            doc.text(student.nom.toUpperCase(), x + labelWidth/2, y + labelHeight/2 - 5, { align: 'center' });
-            doc.text(student.prenom, x + labelWidth/2, y + labelHeight/2 + 3, { align: 'center' });
-
-            doc.setFontSize(10); doc.setFont("helvetica", "normal");
-            doc.text(`Classe : ${student.classe}`, x + labelWidth/2, y + labelHeight/2 + 12, { align: 'center' });
-
-            doc.setFontSize(9); doc.setFont("helvetica", "bold");
-            doc.setTextColor(79, 70, 229);
-            const specStr = [student.specialty1, student.specialty2].filter(Boolean).join(' / ') || student.specialty || "-";
-            doc.text(specStr, x + labelWidth/2, y + labelHeight/2 + 20, { align: 'center' });
-            doc.setTextColor(0);
-
-            doc.setFontSize(10); doc.text(`SALLE : ${room.nom}`, x + labelWidth/2, y + labelHeight - 15, { align: 'center' });
-            currentLabel++;
-        });
-    });
-
-    if (pageAdded) {
-        doc.deletePage(1);
-        doc.save(`Etiquettes_Globales_${cat}_${db.config.year}.pdf`);
-    } else {
-        alert("Aucun élève trouvé pour cette sélection.");
-    }
-  };
 
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-300">
@@ -772,6 +681,14 @@ export function SecretariatAffichages({ db }: SectionProps) {
             </div>
 
             {/* Recap Effectifs */}
+            {/* Effectifs par matière */}
+            <div className="p-6 bg-white rounded-2xl border border-slate-200 flex flex-col items-center text-center">
+                <div className="p-3 bg-emerald-50 rounded-xl text-emerald-700 mb-4"><BarChart3 size={28} /></div>
+                <h4 className="font-bold text-slate-800 text-base mb-2">Effectifs par matière</h4>
+                <p className="text-sm text-slate-500 mb-5 max-w-xs">Nombre de candidats par épreuve, salle et classe, avec le total et les tiers-temps.</p>
+                <button onClick={generateStatsSalles} className="w-full flex items-center justify-center gap-2 py-3 bg-emerald-700 text-white rounded-xl font-bold text-sm hover:bg-emerald-800"><Printer size={16} /> Imprimer le récapitulatif</button>
+            </div>
+
             {/* Listes Affichage */}
             <div className="p-8 bg-slate-50 rounded-[2.5rem] border border-slate-100 flex flex-col items-center text-center">
                 <div className="p-4 bg-white rounded-full shadow-sm text-indigo-500 mb-6">
