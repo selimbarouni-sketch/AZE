@@ -217,7 +217,7 @@ export function distributeCandidates(
 
   // 2. Ordre : élèves sans salle séparée d'abord (ils remplissent les salles du niveau),
   //    puis élèves à aménagements séparés dans les salles restantes (aménagées en priorité)
-  const rank = (s: Student) => ({ '3e': 1, '1re': 2, Tle: 3 } as Record<string, number>)[level(s) || ''] || 9;
+  const rank = (s: Student) => ({ '3e': 1, '2nde': 2, '1re': 3, Tle: 4 } as Record<string, number>)[level(s) || ''] || 9;
   const bySpe = (s: Student) => opts.groupBySpecialty && level(s) === 'Tle' && !wantsPap(s);
   const byClass = (a: Student, b: Student) => opts.noClassMixing ? a.classe.localeCompare(b.classe, 'fr', { numeric: true }) : 0;
   const toPlace = candidats
