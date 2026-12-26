@@ -10,7 +10,7 @@ import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { NIVEAUX, NIVEAU_LABELS, Niveau } from '../../domain/enrollment';
 import { exportEmargements, exportEtiquettes } from '../../lib/listesNiveau';
-import { buildSpeCounts, buildSpeEmargement, buildSpeRoomRecap } from '../../lib/specialites';
+import { buildSpeCounts, buildSpeEmargement, buildSpeRoomRecap, buildExamEffectifs } from '../../lib/specialites';
 import { studentSpecialtyFor } from '../../domain/disciplines';
 
 interface SectionProps {
@@ -216,73 +216,9 @@ export function SecretariatAffichages({ db }: SectionProps) {
   };
 
   const generateStatsSalles = () => {
-      const hasDistribution = roomsInUse(db.distribution, db.distributionParEpreuve).size > 0;
-      if (!hasDistribution) {
-          alert("Erreur : Aucune donnée de répartition disponible pour générer la synthèse des effectifs.");
-          return;
-      }
-
-      const doc = new jsPDF({ orientation: 'portrait', format: 'a4' });
-      const pageWidth = doc.internal.pageSize.getWidth();
-
-      if (db.config.logo) {
-          const logoWidth = 100;
-          const logoHeight = 15;
-          try { 
-              drawImageFit(doc, db.config.logo, { x: (pageWidth - logoWidth) / 2, y: 10, w: logoWidth, h: logoHeight }, 'center', 'top'); 
-          } catch(e){
-              try { drawImageFit(doc, db.config.logo, { x: (pageWidth - logoWidth) / 2, y: 10, w: logoWidth, h: logoHeight }, 'center', 'top'); } catch(e2){}
-          }
-      }
-
-      doc.setFontSize(22);
-      doc.setFont("helvetica", "bold");
-      doc.text("Récapitulatif des Effectifs par Salle", pageWidth / 2, 45, { align: 'center' });
-
-      doc.setFontSize(12);
-      doc.setFont("helvetica", "normal");
-      doc.text(`Établissement : ${db.config.schoolName}`, 20, 75);
-      doc.text(`Examen : ${db.config.examType}   Session : ${db.config.year}`, 20, 83);
-
-      const tableData = db.rooms.filter(r => db.distribution[r.nom]?.length > 0).map(room => {
-          const students = db.distribution[room.nom] || [];
-          const ttCount = students.filter(s => s.tt).length;
-          const stdCount = students.length - ttCount;
-          return [room.nom, stdCount, ttCount, students.length];
-      });
-
-      const totalStudents = Object.values(db.distribution).flat().length;
-
-      autoTable(doc, {
-          startY: 95,
-          head: [['Nom de la Salle', 'Élèves Standards', 'Tiers-Temps', 'Total Salle']],
-          body: tableData,
-          theme: 'grid',
-          headStyles: { fillColor: [31, 41, 55], halign: 'center' },
-          styles: { halign: 'center' },
-          foot: [['TOTAL GÉNÉRAL', '', '', totalStudents]],
-          footStyles: { fillColor: [239, 68, 68], textColor: 255, fontStyle: 'bold' }
-      });
-
-      const finalY = (doc as any).lastAutoTable.finalY + 20;
-      const printDate = db.config.printDate || new Date().toLocaleDateString('fr-FR');
-      doc.setFontSize(10);
-      doc.setFont("helvetica", "normal");
-      doc.text(`Fait à ${db.config.city || "Djerba"}, le ${printDate}`, 20, finalY);
-
-      // Signature Chef
-      if (!db.config.hideVisa) {
-        const visaLabel = db.config.visaLabel || db.config.director.civ;
-        const visaX = pageWidth - 60;
-        doc.setFont("helvetica", "bold");
-        doc.text(visaLabel, visaX, finalY);
-        if (db.config.signatureImage) {
-            try { drawImageFit(doc, db.config.signatureImage, { x: visaX - 10, y: finalY + 5, w: 40, h: 20 }, 'left', 'top'); } catch(e){}
-        }
-        doc.text(db.config.director.name, visaX + 10, finalY + 30, { align: 'center' });
-      }
-
-      doc.save(`Recapitulatif_Effectifs_${db.config.examType}.pdf`);
+    const doc = buildExamEffectifs(db);
+    if (!doc) { alert("Aucune épreuve avec des candidats à récapituler."); return; }
+    doc.save(`Recapitulatif_Effectifs_${db.session?.label || db.config.examType}.pdf`);
   };
 
   const generateDailySurvRecapByRoom = () => {
@@ -509,70 +445,6 @@ export function SecretariatAffichages({ db }: SectionProps) {
     doc.save(`Plans_de_Salle_${db.config.examType}.pdf`);
   };
 
-  const generatePochettesMatieres = () => {
-    const hasDistribution = roomsInUse(db.distribution, db.distributionParEpreuve).size > 0;
-    if (!hasDistribution) {
-        alert("Erreur : Aucune répartition d'élèves. Impossible de générer les pochettes matières.");
-        return;
-    }
-
-    const doc = new jsPDF({ orientation: 'landscape', format: 'a3' });
-    const pageWidth = doc.internal.pageSize.getWidth();
-    const pageHeight = doc.internal.pageSize.getHeight();
-
-    db.exams.forEach((exam) => {
-        // Répartition propre à l'épreuve si elle en a une, sinon salles habituelles
-        const dist = distributionFor(db.students, db.distribution, db.distributionParEpreuve, exam);
-        db.rooms.filter(r => dist[r.nom]?.length > 0).forEach((room) => {
-            const rawStudents = (dist[room.nom] || []).filter(s => {
-                const rank = getLevelRank(s.classe);
-                if (rank === 10 && exam.category !== 'DNB') return false;
-                if (rank === 20 && exam.category !== 'EAF') return false;
-                if (rank === 30 && exam.category !== 'BAC') return false;
-                return true;
-            });
-
-            if (rawStudents.length === 0) return;
-
-            doc.addPage();
-            
-            // RECTO (Front of A3) - Right side
-            doc.setFontSize(24); doc.setFont("helvetica", "bold");
-            doc.text("POCHETTE SUJETS / COPIES", pageWidth * 0.75, 40, { align: 'center' });
-            
-            doc.setFontSize(14);
-            doc.text(`${db.config.schoolName}`, pageWidth * 0.75, 60, { align: 'center' });
-            doc.setFontSize(40);
-            doc.text(`SALLE ${room.nom}`, pageWidth * 0.75, 100, { align: 'center' });
-            doc.setFontSize(26);
-            doc.text(`${exam.name}`, pageWidth * 0.75, 120, { align: 'center' });
-            
-            doc.setFontSize(12);
-            doc.text(`Effectif attendu : ${rawStudents.length}`, pageWidth * 0.75, 140, { align: 'center' });
-
-            // VERSO (represented alongside or on another page if needed, but here simple A3 split)
-            doc.line(pageWidth / 2, 0, pageWidth / 2, pageHeight); // Fold line
-        });
-    });
-    doc.deletePage(1);
-    doc.save(`Pochettes_Matieres_${db.config.examType}.pdf`);
-  };
-
-  const generateLotsCopies = () => {
-    const doc = new jsPDF();
-    const pageWidth = doc.internal.pageSize.getWidth();
-    autoTable(doc, {
-        startY: 50,
-        head: [['Lot ID', 'Copies', 'Statut']],
-        body: Object.entries(db.corrections?.lots || {}).map(([subj, lots]: [string, any[]]) => [
-            subj,
-            lots.reduce((acc, l) => acc + (l.copies?.length || 0), 0),
-            "Prêt"
-        ]),
-        theme: 'grid'
-    });
-    doc.save(`Lots_Copies_${db.config.examType}.pdf`);
-  };
 
   const generatePVSallesA3 = () => {
         if (db.exams.length === 0) {
@@ -1081,42 +953,6 @@ export function SecretariatAffichages({ db }: SectionProps) {
                 </button>
             </div>
 
-            {/* Pochettes Matières */}
-            <div className="p-8 bg-slate-50 rounded-[2.5rem] border border-slate-100 flex flex-col items-center text-center">
-                <div className="p-4 bg-white rounded-full shadow-sm text-amber-500 mb-6">
-                    <BookOpen size={32} />
-                </div>
-                <h4 className="font-black text-slate-800 uppercase tracking-tighter text-lg mb-2">Pochettes Sujets</h4>
-                <p className="text-sm text-slate-500 mb-8 max-w-xs">
-                    Documents pour les enveloppes de sujets et retour de copies par salle.
-                </p>
-                <button 
-                  onClick={generatePochettesMatieres}
-                  className="w-full flex items-center justify-center gap-3 py-4 bg-amber-600 text-white rounded-2xl font-black uppercase tracking-widest text-[10px] hover:bg-amber-700 transition-all shadow-lg shadow-amber-100 active:scale-95"
-                >
-                    <BookOpen size={16} />
-                    Générer Pochettes
-                </button>
-            </div>
-
-            {/* Lots Correction */}
-            <div className="p-8 bg-slate-50 rounded-[2.5rem] border border-slate-100 flex flex-col items-center text-center">
-                <div className="p-4 bg-white rounded-full shadow-sm text-emerald-500 mb-6 font-black">
-                    <FileText size={32} />
-                </div>
-                <h4 className="font-black text-slate-800 uppercase tracking-tighter text-lg mb-2">Lots de Copies</h4>
-                <p className="text-sm text-slate-500 mb-8 max-w-xs">
-                    Feuilles de route pour la distribution des copies aux correcteurs.
-                </p>
-                <button 
-                  onClick={generateLotsCopies}
-                  className="w-full flex items-center justify-center gap-3 py-4 bg-emerald-700 text-white rounded-2xl font-black uppercase tracking-widest text-[10px] hover:bg-emerald-800 transition-all shadow-lg shadow-emerald-100 active:scale-95"
-                >
-                    <ClipboardCheck size={16} />
-                    Générer Bordereaux
-                </button>
-            </div>
-
             {/* Spécialités de Terminale */}
             <div className="p-8 bg-slate-50 rounded-[2.5rem] border border-slate-100 flex flex-col items-center text-center">
                 <div className="p-4 bg-white rounded-full shadow-sm text-amber-500 mb-6">
@@ -1138,9 +974,9 @@ export function SecretariatAffichages({ db }: SectionProps) {
                 <div className="p-4 bg-white rounded-full shadow-sm text-emerald-500 mb-6">
                     <BarChart3 size={32} />
                 </div>
-                <h4 className="font-black text-slate-800 uppercase tracking-tighter text-lg mb-2">Synthèse Salles</h4>
+                <h4 className="font-black text-slate-800 uppercase tracking-tighter text-lg mb-2">Effectifs par matière</h4>
                 <p className="text-sm text-slate-500 mb-8 max-w-xs">
-                    Récapitulatif des effectifs par salle (Standards / Tiers-Temps / Total).
+                    Effectifs par matière et épreuve, ventilés par salle et par classe, avec le total et les tiers-temps.
                 </p>
                 <button 
                   onClick={generateStatsSalles}
