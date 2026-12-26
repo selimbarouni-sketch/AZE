@@ -74,6 +74,8 @@ export interface Config {
   classesSeparees?: boolean;
   /** Nombre minimal de surveillants par salle (règle de l'établissement). */
   minSurvParSalle?: number;
+  /** Seuil d'alerte non bloquant au-delà du nombre de surveillants par salle (2 par défaut). */
+  maxSurvParSalle?: number;
 }
 
 export interface Slot {
