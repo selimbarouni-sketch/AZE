@@ -13,7 +13,6 @@ export function SignaturePanel({ db, updateDb, readOnly }: { db: DB; updateDb: (
   const last = useRef<{ x: number; y: number } | null>(null);
   const drawn = useRef(false);
   const cfg = db.config;
-  const enabled = cfg.signAllDocs !== false;
 
   const setConfig = (patch: Partial<DB['config']>, what: string) =>
     updateDb(prev => withAudit({ ...prev, config: { ...prev.config, ...patch } }, what));
