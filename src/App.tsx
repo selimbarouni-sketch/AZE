@@ -198,8 +198,7 @@ export default function App() {
         }
       };
     });
-    if (lastUnsavedTime === null) setLastUnsavedTime(Date.now());
-  }, [lastUnsavedTime]);
+  }, []);
 
   useEffect(() => {
     setDb(prev => withAudit(withUser(prev), 'Connexion', `${user.email} (${ROLE_LABELS[user.role]})`));
