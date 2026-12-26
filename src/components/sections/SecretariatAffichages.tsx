@@ -2,12 +2,14 @@ import { drawImageFit } from '../../lib/pdfImage';
 import React from 'react';
 import { DB } from '../../types';
 import { roomActiveFor, roomsInUse } from '../../domain/examDistribution';
+import { contextFromDb } from '../../domain/context';
+import { buildNeeds } from '../../domain/surveillance';
 import { listesAffichage, longDate, proceVerbaux, listesEmargementParSalle } from '../../lib/officialDocs';
 import { LayoutGrid, Printer, Users, ClipboardCheck, BarChart3, FileText, Calendar } from 'lucide-react';
 import { getLevelRank, getComputedSlots, toMin, addMinutes, shuffleArray, cn } from '../../lib/utils';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { NIVEAUX, NIVEAU_LABELS, Niveau, distributionFor } from '../../domain/enrollment';
+import { NIVEAUX, NIVEAU_LABELS, Niveau, distributionFor, takesExam, examWindows, overlaps } from '../../domain/enrollment';
 import { exportEmargements, exportEtiquettes } from '../../lib/listesNiveau';
 import { buildSpeCounts, buildSpeEmargement, buildSpeRoomRecap, buildExamEffectifs } from '../../lib/specialites';
 import { studentSpecialtyFor } from '../../domain/disciplines';
@@ -82,119 +84,60 @@ export function SecretariatAffichages({ db }: SectionProps) {
   };
 
   const generateDailySurvRecapByRoom = () => {
-      if (Object.keys(db.planning).length === 0) {
-          alert("Erreur : Le planning de surveillance est vide. Veuillez affecter des professeurs aux épreuves dans l'onglet 'Planning Surveillants'.");
-          return;
-      }
-
-      const doc = new jsPDF({ orientation: 'landscape' });
+      const ctx = contextFromDb(db);
+      const needs = buildNeeds(ctx, ctx);
+      const dates = Array.from(new Set(db.exams.map(e => e.date).filter(Boolean))).sort();
+      const doc = new jsPDF({ orientation: 'landscape', format: 'a4' });
       const pageWidth = doc.internal.pageSize.getWidth();
-      const pageHeight = doc.internal.pageSize.getHeight();
+      const inUse = roomsInUse(db.distribution, db.distributionParEpreuve);
+      let pageCount = 0;
 
-      const dates = Array.from(new Set(db.exams.map(e => e.date))).sort();
-
-      dates.forEach((date, dIdx) => {
-          if (dIdx > 0) doc.addPage();
-
-          if (db.config.logo) {
-              const logoWidth = 100; const logoHeight = 15;
-              try { drawImageFit(doc, db.config.logo, { x: (pageWidth - logoWidth) / 2, y: 10, w: logoWidth, h: logoHeight }, 'center', 'top'); } catch(e){
-                try { drawImageFit(doc, db.config.logo, { x: (pageWidth - logoWidth) / 2, y: 10, w: logoWidth, h: logoHeight }, 'center', 'top'); } catch(e2){}
-              }
-          }
-
-          doc.setFontSize(22);
-          doc.setFont("helvetica", "bold");
-          doc.text("RÉCAPITULATIF JOURNALIER DES SURVEILLANTS PAR SALLE", pageWidth / 2, 45, { align: 'center' });
-          const dateStr = new Date(date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase();
-          doc.setFontSize(14);
-          doc.text(dateStr, pageWidth / 2, 75, { align: 'center' });
-
-          const dailyExamsIdx = db.exams.map((e, i) => e.date === date ? i : -1).filter(i => i !== -1);
-          const tableData: any[] = [];
-
-          // Group by Room
-          const inUse = roomsInUse(db.distribution, db.distributionParEpreuve);
-          db.rooms.filter(r => inUse.has(r.nom)).forEach(room => {
-              const roomRows: any[] = [];
-
-              dailyExamsIdx.forEach(eIdx => {
-                  const exam = db.exams[eIdx];
-                  if (!roomActiveFor(exam, room, db.distributionParEpreuve)) return;
-                  const studentsInRoom = distributionFor(db.students, db.distribution, db.distributionParEpreuve, exam)[room.nom] || [];
-                  const slots = getComputedSlots(exam, room.isTT ? 'tt' : 'std');
-
-                  slots.forEach(slot => {
-                      const key = `${eIdx}_${room.nom}_${room.isTT ? 'tt' : 'std'}_${slot.originalIdx}`;
-                      const surv = db.planning[key];
-                      const personnels: string[] = [];
-                      
-                      if (surv) personnels.push(`[SURV] ${surv.toUpperCase()}`);
-
-                      // Check for répétiteurs in this room for this exam
-                      studentsInRoom.forEach(student => {
-                          if (!student.profRepetiteur) return;
-                          
-                          const studentLevel = getLevelRank(student.classe);
-                          const exCat = (exam.category || "").toUpperCase();
-                          let takesExam = false;
-
-                          if (studentLevel === 10 && exCat === 'DNB') takesExam = true;
-                          if (studentLevel === 20 && exCat === 'EAF') takesExam = true;
-                          if (studentLevel === 30 && exCat === 'BAC') {
-                              if (!exam.specialty) takesExam = true;
-                              else if (student.specialty1 === exam.specialty || student.specialty2 === exam.specialty) takesExam = true;
-                          }
-
-                          if (takesExam) {
-                              personnels.push(`[ASSISTANT] ${student.profRepetiteur.toUpperCase()} (pour ${student.nom})`);
-                          }
-                      });
-
-                      if (personnels.length > 0) {
-                          roomRows.push({
-                              exam: exam.name,
-                              slot: `${slot.start} - ${slot.end}`,
-                              personnels: personnels.join('\n')
-                          });
-                      }
-                  });
+      dates.forEach(date => {
+          const rows: string[][] = [];
+          db.rooms.filter(room => inUse.has(room.nom)).sort((a, b) => a.nom.localeCompare(b.nom, 'fr', { numeric: true })).forEach(room => {
+              db.exams.filter(exam => exam.date === date && roomActiveFor(exam, room, db.distributionParEpreuve)).forEach(exam => {
+                  const candidates = distributionFor(db.students, db.distribution, db.distributionParEpreuve, exam)[room.nom] || [];
+                  if (!candidates.some(student => takesExam(student, exam))) return;
+                  const windows = [...examWindows(exam, 'std'), ...examWindows(exam, 'tt')];
+                  const assigned = [...new Set(needs
+                      .filter(need => need.room === room.nom && windows.some(window => overlaps(window, need)))
+                      .map(need => ctx.planning[need.key])
+                      .filter((name): name is string => !!name))];
+                  rows.push([
+                      room.nom,
+                      exam.name,
+                      exam.time || windows.map(w => w.start).map(m => `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}`).join(', '),
+                      assigned.length ? assigned.join('\n') : 'AFFECTATION À COMPLÉTER'
+                  ]);
               });
-
-              if (roomRows.length > 0) {
-                  roomRows.forEach((row, idx) => {
-                      tableData.push([
-                          idx === 0 ? room.nom : "",
-                          row.exam,
-                          row.slot,
-                          row.personnels
-                      ]);
-                  });
-              }
           });
-
+          if (!rows.length) return;
+          if (pageCount > 0) doc.addPage();
+          pageCount++;
+          doc.setFont('helvetica', 'bold'); doc.setFontSize(17);
+          doc.text('RÉCAPITULATIF JOURNALIER DES SURVEILLANTS PAR SALLE', pageWidth / 2, 18, { align: 'center' });
+          doc.setFont('helvetica', 'normal'); doc.setFontSize(11);
+          const dateLabel = new Date(`${date}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+          doc.text(dateLabel.toLocaleUpperCase('fr-FR'), pageWidth / 2, 26, { align: 'center' });
+          if (db.config.logo) {
+              try { drawImageFit(doc, db.config.logo, { x: 14, y: 8, w: 35, h: 13 }, 'left', 'top'); } catch { /* logo facultatif */ }
+          }
           autoTable(doc, {
-              startY: 85,
-              head: [['Salle', 'Épreuve', 'Créneau', 'Personnels (Surveillants & Assistants)']],
-              body: tableData,
+              startY: 34,
+              head: [['Salle', 'Épreuve', 'Horaire', 'Surveillant(s) affecté(s)']],
+              body: rows,
               theme: 'grid',
               headStyles: { fillColor: [31, 41, 55], halign: 'center' },
-              styles: { fontSize: 8, cellPadding: 4, overflow: 'linebreak', valign: 'middle' },
-              columnStyles: { 
-                  0: { cellWidth: 35, fontStyle: 'bold', halign: 'center' },
-                  1: { cellWidth: 50 },
-                  2: { cellWidth: 35, halign: 'center' },
-                  3: { cellWidth: 120 }
-              }
+              styles: { fontSize: 9, cellPadding: 3, overflow: 'linebreak', valign: 'middle' },
+              columnStyles: { 0: { cellWidth: 28, fontStyle: 'bold', halign: 'center' }, 1: { cellWidth: 58 }, 2: { cellWidth: 30, halign: 'center' }, 3: { cellWidth: 'auto' } }
           });
-          
-          doc.setFontSize(8); doc.setTextColor(150);
-          doc.text(`Généré le ${new Date().toLocaleDateString('fr-FR')} - Page ${doc.getNumberOfPages()}`, 15, pageHeight - 10);
       });
-
+      if (!pageCount) {
+          alert("Aucune affectation de surveillance exploitable pour les dates et salles de cette session. Vérifiez le planning et les répartitions par épreuve.");
+          return;
+      }
       doc.save(`Recap_Journalier_Surveillants_Par_Salle_${db.config.examType}.pdf`);
   };
-
 
 
   const generateSeatingPlans = () => {
@@ -313,18 +256,9 @@ export function SecretariatAffichages({ db }: SectionProps) {
             db.rooms.filter(r => dist[r.nom]?.length > 0).forEach((room) => {
                 if (roomFilter !== 'ALL' && room.nom !== roomFilter) return;
 
-                let students = [...(dist[room.nom] || [])].filter(s => {
-                    const rank = getLevelRank(s.classe);
-                    if (exam.category === 'BAC' && rank !== 30) return false;
-                    if (exam.category === 'EAF' && rank !== 20) return false;
-                    if (exam.category === 'DNB' && rank !== 10) return false;
-
-                    if (rank === 30 && exam.specialty) {
-                        const spec = getResSpec(s, exam);
-                        if (spec && spec.toUpperCase() !== exam.specialty.toUpperCase()) return false;
-                    }
-                    return true;
-                });
+                // La liste de la salle est filtrée sur l'inscription réelle à CETTE épreuve.
+                // Ne jamais filtrer sur exam.specialty seul : les choix de spécialité peuvent être individuels.
+                let students = [...(dist[room.nom] || [])].filter(student => takesExam(student, exam));
 
                 if (classFilter !== 'ALL') {
                     students = students.filter(s => s.classe === classFilter);
