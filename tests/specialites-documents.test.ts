@@ -1,7 +1,7 @@
 // Documents de spécialité : mêmes élèves dans l'émargement, les effectifs et le récapitulatif.
 import { describe, expect, it } from 'vitest';
 import { classOf, exam } from './fixtures';
-import { NON_PLACE, buildSpeEmargement, speCounts, speRoomRecap, speRows, suggestedSpeRoomRecap, sujetsParSalle } from '../src/lib/specialites';
+import { NON_PLACE, buildSpeEmargement, speCounts, speRoomRecap, speRows, suggestedSpeRoomRecap, sujetsParSalle, buildSpeRoomRecap, buildSujetsParSalle } from '../src/lib/specialites';
 import { room } from './fixtures';
 
 const tle = classOf('T A', 6, 1, i => ({ specialty1: i % 2 ? 'SES' : 'Mathématiques', specialty2: 'NSI', ...(i === 5 ? { cnedSpecialties: ['SES'] } : {}) }));
@@ -69,6 +69,9 @@ describe('Organisation intelligente des spécialités', () => {
       .toEqual([['001', 'MATHEMATIQUES', 17], ['001', 'SES', 10], ['002', 'SVT', 8]]);
     expect(subjects.filter(r => r.exam.date === '2027-01-12').map(r => [r.room, r.subject, r.total]))
       .toEqual([['001', 'MATHEMATIQUES', 7], ['001', 'PC', 11], ['002', 'HGGSP', 5], ['002', 'NSI', 13]]);
+    // Deux dates avec des tableaux courts tiennent sur une seule page paysage.
+    expect(buildSpeRoomRecap(db)!.getNumberOfPages()).toBe(1);
+    expect(buildSujetsParSalle(db, subjects)!.getNumberOfPages()).toBe(1);
   });
 
   it('compte les sujets par salle pour 3e, 2nde, 1re et Terminale', () => {
