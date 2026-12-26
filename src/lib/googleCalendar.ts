@@ -17,7 +17,7 @@ export interface AgendaEvent {
 const stableId = (value: string) => {
   let h = 2166136261;
   for (let i = 0; i < value.length; i++) { h ^= value.charCodeAt(i); h = Math.imul(h, 16777619); }
-  return `examcontrol${(h >>> 0).toString(16).padStart(8, '0')}`;
+  return `agenda${(h >>> 0).toString(16).padStart(8, '0')}`;
 };
 
 const plusMinutes = (hhmm: string, minutes: number) => {
