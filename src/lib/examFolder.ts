@@ -186,7 +186,7 @@ function download(blob: Blob, filename: string) {
  */
 export async function saveFile(blob: Blob, filename: string, sub: Subfolder = folderFor(filename)): Promise<string | null> {
   if (await writeTo(sub, filename, blob)) {
-    const path = safeName(filename);
+    const path = `${sub}/${safeName(filename)}`;
     setState({ lastFile: path, error: undefined });
     return path;
   }
