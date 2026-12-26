@@ -476,16 +476,16 @@ describe('12. Contrôle avant publication', () => {
 });
 
 describe('Thèmes de l\'interface', () => {
-  it('12 thèmes, anciennes valeurs reprises, accent appliqué aux nuances', async () => {
+  it('4 thèmes, anciennes valeurs reprises, accent appliqué aux nuances', async () => {
     const { THEMES, themeOf, themeStyle, accentScale, onAccent } = await import('../src/lib/themes');
-    expect(THEMES.map(t => t.label)).toEqual(['Classique', 'Institutionnel', 'Océan', 'Tricolore', 'Djerba', 'Émeraude', 'Sable', 'Lagon', 'Graphite', 'Eduka', 'Nuit', 'Contraste']);
+    expect(THEMES.map(t => t.label)).toEqual(['W3Schools', 'Eduka', 'Canva', 'Sombre']);
     expect(themeOf('midnight').id).toBe('nuit');
-    expect(themeOf('sepia').id).toBe('sable');
-    expect(themeOf(undefined).id).toBe('classique');
+    expect(themeOf('sepia').id).toBe('canva');
+    expect(themeOf(undefined).id).toBe('w3schools');
     expect(accentScale('#e0334f')[600]).toBe('#e0334f');
-    expect((themeStyle('sable') as any)['--color-indigo-600']).toBe('#e8682a');
-    expect((themeStyle('sable', '#0f9a6b') as any)['--color-indigo-600']).toBe('#0f9a6b');
-    expect(onAccent('#facc15')).toBe('#111111'); // texte foncé sur l'accent jaune (Contraste)
+    expect((themeStyle('canva') as any)['--color-indigo-600']).toBe('#7657e8');
+    expect((themeStyle('canva', '#0f9a6b') as any)['--color-indigo-600']).toBe('#0f9a6b');
+    expect(onAccent('#facc15')).toBe('#111111');
     expect(onAccent('#25168c')).toBe('#ffffff');
   });
 });
