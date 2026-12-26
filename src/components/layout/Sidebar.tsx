@@ -4,6 +4,7 @@ import {
   Users,
   Puzzle,
   Calendar,
+  CalendarClock,
   Mail,
   Box,
   BarChart,
@@ -138,6 +139,8 @@ export function Sidebar({ activeSection, setActiveSection, examType, year, logo,
         {/* Une entrée par fonction, rangées dans l'ordre du travail. */}
         <Section label="Pilotage" />
         <MenuItem id="dashboard" label="Tableau de bord" icon={LayoutDashboard} />
+        <MenuItem id="agenda" label="Agenda des examens" icon={CalendarClock} />
+        <MenuItem id="aujourdhui" label="Aujourd’hui" icon={Calendar} />
         <MenuItem id="sessions" label="Sessions d'examen" icon={Layers} />
         <MenuItem id="publication" label="Contrôle & publication" icon={ClipboardCheck} />
         <MenuItem id="historique" label="Versions & journal" icon={HistoryIcon} />
