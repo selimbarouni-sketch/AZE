@@ -54,11 +54,7 @@ export function SignaturePanel({ db, updateDb, readOnly }: { db: DB; updateDb: (
         </div>
         <div className="flex-1 min-w-[14rem] space-y-2">
           <p className="font-bold text-slate-800 flex items-center gap-2"><PenLine size={16} />Signature du chef d'établissement</p>
-          <p className="text-xs text-slate-500">{cfg.headTitle || cfg.director?.civ || 'Le chef d\'établissement'}{cfg.director?.name ? ` – ${cfg.director.name}` : ' (nom à renseigner dans « Établissement & documents »)'}</p>
-          <label className="flex items-center gap-2">
-            <input type="checkbox" disabled={readOnly || !cfg.signatureImage} checked={enabled && !!cfg.signatureImage} onChange={e => setConfig({ signAllDocs: e.target.checked }, e.target.checked ? 'Signature sur chaque document activée' : 'Signature sur chaque document désactivée')} />
-            Apposer la signature sur chaque document généré
-          </label>
+          <p className="text-xs text-slate-500">La signature est apposée automatiquement sur les PDF générés. Le nom du chef n'est pas imprimé dans l'en-tête.</p>
           <div className="flex flex-wrap gap-2">
             <label className={'inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 font-bold text-slate-700 hover:bg-slate-50 ' + (readOnly ? 'opacity-40 pointer-events-none' : 'cursor-pointer')}>
               <Upload size={14} />Importer une image
@@ -80,7 +76,7 @@ export function SignaturePanel({ db, updateDb, readOnly }: { db: DB; updateDb: (
           </div>
         </div>
       )}
-      <p className="mt-2 text-xs text-slate-500">Image conseillée : signature sur fond blanc ou transparent (PNG). Les documents qui ont déjà un emplacement de signature l'utilisent ; les autres la reçoivent en bas à droite de la dernière page (sauf étiquettes et plans de salle).</p>
+      <p className="mt-2 text-xs text-slate-500">Image conseillée : signature sur fond blanc ou transparent (PNG). La signature est apposée automatiquement sur les documents PDF générés. Le nom du chef n'est pas imprimé.</p>
     </section>
   );
 }
