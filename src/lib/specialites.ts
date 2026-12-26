@@ -160,10 +160,12 @@ export function sujetsParSalle(db: DB): SujetSalleRow[] {
     db.students.forEach(student => {
       if (!takesExam(student, exam)) return;
       const level = levelOf(student.classe) || student.classe || 'Niveau non renseigné';
+      const specialty = level === 'Tle' ? studentSpecialtyFor(student, exam) : undefined;
+      if (level === 'Tle' && exam.specialtySlot &&
+          (!specialty || isCned(specialty) || (student.cnedSpecialties || []).includes(specialty))) return;
       const proposedRoom = level === 'Tle' && exam.specialtySlot
         ? specialtyAssignments.get(`${examKey(exam)}|${student.id}`) : undefined;
       const room = proposedRoom || roomById.get(student.id) || NON_PLACE;
-      const specialty = level === 'Tle' ? studentSpecialtyFor(student, exam) : undefined;
       const subject = label(specialty || exam.specialty || exam.discipline || exam.name || 'Épreuve');
       const id = [examKey(exam), room, level, subject].join('|');
       const row = counts.get(id) || { id, exam, room, level, subject, total: 0, tt: 0 };
