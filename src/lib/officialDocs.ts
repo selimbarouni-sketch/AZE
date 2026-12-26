@@ -96,21 +96,6 @@ function label(c: Ctx, text: string, x: number, y: number) {
   c.doc.setTextColor(...INK);
 }
 
-/** Bloc signature de la direction (image de signature si elle est configurée). */
-  const { doc, db, w } = c;
-  const x = right ? w - M - 70 : M;
-  doc.setTextColor(...INK);
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5);
-  doc.text(`Fait à ${db.config.city || '…'}, le ${db.config.printDate ? longDate(db.config.printDate).replace(/^\w+ /, '') : today()}`, x, y);
-  doc.setFont('helvetica', 'bold');
-  doc.text(db.config.headTitle || db.config.director?.civ || 'Le chef d\'établissement', x, y + 6);
-  doc.setFont('helvetica', 'normal');
-  if (db.config.director?.name) doc.text(db.config.director.name, x, y + 11);
-  if (db.config.signatureImage) {
-    drawImageFit(doc, db.config.signatureImage, { x, y: y + 13, w: 34, h: 17 }, 'left', 'top');
-  }
-}
-
 const tableStyle = {
   theme: 'plain' as const,
   styles: { font: 'helvetica', fontSize: 9.5, cellPadding: { top: 2.2, bottom: 2.2, left: 2, right: 2 }, textColor: INK, lineColor: RULE, lineWidth: { bottom: 0.15 } },
