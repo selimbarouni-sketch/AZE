@@ -1,7 +1,7 @@
 /**
  * Dossier « examen » sur le poste (ex. C:\examen) : chaque fichier généré est rangé
- * automatiquement dans son sous-dossier, et les données sont sauvegardées en continu
- * dans « Sauvegardes ».
+ * dans les sous-dossiers déjà présents, et les données sont sauvegardées dans « sauvegardes ».
+ * Aucun dossier n'est créé, renommé ou déplacé par l'application.
  *
  * Utilise l'API d'accès aux fichiers du navigateur (Chrome, Edge). Le navigateur ne laisse
  * pas une page web écrire où elle veut : l'utilisateur choisit le dossier une fois, le
@@ -11,7 +11,7 @@
 import { jsPDF } from 'jspdf';
 import { stampSignature } from './signature';
 
-/** Sous-dossiers créés automatiquement dans le dossier « examen ». */
+/** Noms des sous-dossiers historiques déjà présents dans le dossier choisi. */
 export const SUBFOLDERS = {
   convocProfs: 'convocationsprofs',
   convocEleves: 'Convocationeleves',
@@ -95,10 +95,6 @@ const perm = async (h: PermHandle, ask: boolean): Promise<PermissionState> => {
   return fn ? fn.call(h, { mode: 'readwrite' }) : 'granted';
 };
 
-async function createSubfolders(dir: FileSystemDirectoryHandle) {
-  // Recrée l'arborescence historique dans le dossier racine choisi, sans créer de dossier "examen".
-  await Promise.all(Object.values(SUBFOLDERS).map(name => dir.getDirectoryHandle(name, { create: true })));
-}
 
 /** Au démarrage : retrouve le dossier mémorisé (l'autorisation peut devoir être redonnée d'un clic). */
 export async function initExamFolder(): Promise<FolderState> {
@@ -109,7 +105,6 @@ export async function initExamFolder(): Promise<FolderState> {
     root = h;
     const p = await perm(h as PermHandle, false);
     setState({ status: p === 'granted' ? 'ready' : 'needs-permission', name: h.name, error: undefined });
-    if (p === 'granted') await createSubfolders(h).catch(() => undefined);
   } catch (e) {
     setState({ status: 'none', error: (e as Error).message });
   }
@@ -118,14 +113,13 @@ export async function initExamFolder(): Promise<FolderState> {
 
 /**
  * Choix du dossier de destination (clic utilisateur obligatoire). Le dossier sélectionné
- * est utilisé comme racine ; les sous-dossiers historiques y sont recréés automatiquement.
+ * est utilisé comme racine ; seuls les sous-dossiers déjà existants seront utilisés.
  */
 export async function chooseExamFolder(): Promise<FolderState> {
   if (!isSupported()) { setState({ status: 'unsupported' }); return state; }
   try {
     const picked: FileSystemDirectoryHandle = await (window as any).showDirectoryPicker({ id: 'examen', mode: 'readwrite' });
     root = picked;
-    await createSubfolders(picked);
     await idbSet(KEY, picked);
     setState({ status: 'ready', name: picked.name, error: undefined });
   } catch (e) {
@@ -139,7 +133,7 @@ export async function reconnectExamFolder(): Promise<FolderState> {
   if (!root) return chooseExamFolder();
   try {
     const p = await perm(root as PermHandle, true);
-    if (p === 'granted') { await createSubfolders(root); setState({ status: 'ready', error: undefined }); }
+    if (p === 'granted') setState({ status: 'ready', error: undefined });
     else setState({ status: 'needs-permission' });
   } catch (e) {
     setState({ error: (e as Error).message });
@@ -159,7 +153,7 @@ const safeName = (n: string) => n.replace(/[<>:"/\\|?*\u0000-\u001f]+/g, '_').tr
 async function writeTo(sub: Subfolder, filename: string, data: Blob): Promise<boolean> {
   if (!root || state.status !== 'ready') return false;
   try {
-    const directory = await root.getDirectoryHandle(sub, { create: true });
+    const directory = await root.getDirectoryHandle(sub);
     const file = await directory.getFileHandle(safeName(filename), { create: true });
     const w = await (file as any).createWritable();
     await w.write(data);
@@ -199,7 +193,7 @@ export async function saveFile(blob: Blob, filename: string, sub: Subfolder = fo
 const stamp = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 /**
- * Écrit les sauvegardes dans « sauvegardes ». Sans dossier connecté, ne fait rien.
+ * Écrit exclusivement dans le dossier « sauvegardes » déjà existant. Sans dossier connecté ou dossier présent, ne crée rien.
  */
 export async function autoBackup(data: unknown): Promise<boolean> {
   if (state.status !== 'ready') return false;
