@@ -43,6 +43,7 @@ export function ExamAgenda({ db }: PageProps) {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [lastSync, setLastSync] = useState<string | null>(null);
+  const [googleToken, setGoogleToken] = useState<string | null>(null);
   const fired = useRef<Set<string>>(new Set());
   const allEvents = useMemo(() => dates.flatMap(d => buildAgendaEvents(ctx.exams, dayPlan(ctx, d), ctx.name)), [ctx, dates]);
   const dayEvents = useMemo(() => allEvents.filter(e => e.date === date), [allEvents, date]);
@@ -72,7 +73,9 @@ export function ExamAgenda({ db }: PageProps) {
         for (const point of checkpoints) {
           const key = `${event.id}:${point.key}:${today}`;
           if (current === point.at && !fired.current.has(key)) {
-            fired.current.add(key); sound(point.frequency);
+            fired.current.add(key);
+            const soundKey = `sound:${point.key}:${point.at}:${today}`;
+            if (!fired.current.has(soundKey)) { fired.current.add(soundKey); sound(point.frequency); }
             if (alerts.notification && 'Notification' in window && Notification.permission === 'granted') new Notification(point.title, { body: `${event.summary} · ${event.room ? 'Salle ' + event.room : ''}` });
           }
         }
@@ -93,16 +96,29 @@ export function ExamAgenda({ db }: PageProps) {
     setMessage('Alertes activées sur cet appareil. Gardez EXAMCONTROL ouvert pour les signaux sonores.');
   };
 
+  useEffect(() => {
+    if (!googleToken) return;
+    let cancelled = false;
+    setBusy(true);
+    syncGoogleCalendar(googleToken, allEvents).then(result => {
+      if (cancelled) return;
+      setLastSync(new Date().toLocaleString('fr-FR'));
+      setMessage(`Synchronisation automatique terminée : ${result.created} créé(s), ${result.updated} mis à jour, ${result.deleted} retiré(s).`);
+    }).catch(error => {
+      if (!cancelled) setMessage(error instanceof Error ? error.message : 'Échec de la synchronisation Google Agenda.');
+    }).finally(() => { if (!cancelled) setBusy(false); });
+    return () => { cancelled = true; };
+  }, [googleToken, allEvents]);
+
   const syncCalendar = async () => {
-    setBusy(true); setMessage('');
+    setBusy(true); setMessage('Connexion à Google Agenda…');
     try {
       const token = await requestGoogleAccessToken(clientId);
-      const result = await syncGoogleCalendar(token, allEvents);
-      setLastSync(new Date().toLocaleString('fr-FR'));
-      setMessage(`Synchronisation terminée : ${result.created} créé(s), ${result.updated} mis à jour, ${result.deleted} retiré(s).`);
+      setGoogleToken(token);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Échec de la synchronisation Google Agenda.');
-    } finally { setBusy(false); }
+      setMessage(error instanceof Error ? error.message : 'Échec de la connexion Google Agenda.');
+      setBusy(false);
+    }
   };
 
   const todayCount = dayEvents.filter(e => e.kind === 'exam').length;
@@ -143,7 +159,7 @@ export function ExamAgenda({ db }: PageProps) {
       </div>
 
       <Card title="Synchronisation Google Agenda">
-        <p className="text-sm text-slate-600 mb-3">EXAMCONTROL crée un événement par épreuve et par salle, avec les surveillants dans la description. Les dictées sont ajoutées comme événements distincts. Les événements gérés par EXAMCONTROL sont mis à jour ou supprimés lors d'une nouvelle synchronisation, sans toucher aux événements personnels.</p>
+        <p className="text-sm text-slate-600 mb-3">EXAMCONTROL crée un événement par épreuve et par salle, avec les surveillants dans la description. Les dictées sont ajoutées comme événements distincts. Après la connexion, les modifications sont synchronisées automatiquement tant que la page reste ouverte et que le jeton Google est valide. Les événements gérés par EXAMCONTROL sont mis à jour ou supprimés, sans toucher aux événements personnels.</p>
         <Field label="Client ID OAuth Google" hint="À créer dans Google Cloud Console : activer Google Calendar API, créer un ID client OAuth de type application Web et autoriser le domaine examenvh.vercel.app.">
           <input className={inputCls} value={clientId} onChange={e => setClientId(e.target.value)} placeholder="xxxx.apps.googleusercontent.com" />
         </Field>
