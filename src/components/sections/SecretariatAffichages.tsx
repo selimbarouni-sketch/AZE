@@ -1,10 +1,8 @@
-import { drawImageFit } from '../../lib/pdfImage';
 import React from 'react';
 import { DB } from '../../types';
-import { distributionFor } from '../../domain/enrollment';
 import { roomActiveFor, roomsInUse } from '../../domain/examDistribution';
 import { listesAffichage, longDate, proceVerbaux, listesEmargementParSalle } from '../../lib/officialDocs';
-import { LayoutGrid, Printer, Users, ClipboardCheck, BarChart3, FileText, Calendar, BookOpen } from 'lucide-react';
+import { LayoutGrid, Printer, Users, ClipboardCheck, BarChart3, FileText, Calendar } from 'lucide-react';
 import { getLevelRank, getComputedSlots, toMin, addMinutes, shuffleArray, cn } from '../../lib/utils';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -59,146 +57,7 @@ export function SecretariatAffichages({ db }: SectionProps) {
     doc.save(`${name}_${db.config.year}.pdf`);
   };
 
-  const generateEtiquettesSalles = () => {
-    const hasDistribution = roomsInUse(db.distribution, db.distributionParEpreuve).size > 0;
-    if (!hasDistribution) {
-      alert("Erreur : Aucune répartition d'élèves trouvée. Veuillez d'abord effectuer la répartition dans l'onglet 'Répartition'.");
-      return;
-    }
 
-    const doc = new jsPDF({ orientation: 'portrait', format: 'a4' });
-    const pageWidth = doc.internal.pageSize.getWidth();
-    const pageHeight = doc.internal.pageSize.getHeight();
-
-    // Configuration des étiquettes (ex: 2 colonnes x 4 lignes = 8 par page)
-    const cols = 2;
-    const rows = 4;
-    const labelWidth = pageWidth / cols;
-    const labelHeight = pageHeight / rows;
-
-    db.exams.forEach((exam) => {
-        // Répartition propre à l'épreuve si elle en a une, sinon salles habituelles
-        const dist = distributionFor(db.students, db.distribution, db.distributionParEpreuve, exam);
-        if (examFilter !== 'ALL' && exam.name !== examFilter) return;
-
-        const activeRooms = Object.keys(dist).filter(rName => dist[rName]?.length > 0);
-        
-        activeRooms.forEach((roomName) => {
-            if (roomFilter !== 'ALL' && roomName !== roomFilter) return;
-            
-            let students = [...(dist[roomName] || [])].sort((a, b) => a.nom.localeCompare(b.nom));
-            
-            if (classFilter !== 'ALL') {
-                students = students.filter(s => s.classe === classFilter);
-            }
-
-            // If an exam filter is set, we must check if students in this room are actually taking this exam
-            // especially for specialty exams where only some students from a generic class might be present.
-            if (examFilter !== 'ALL') {
-                students = students.filter(student => {
-                    if (getLevelRank(student.classe) === 30) {
-                        const choice = student.specialtyChoice?.[exam.name] || 
-                                       Object.entries(student.specialtyChoice || {}).find(([k]) => k.toLowerCase() === exam.name.toLowerCase())?.[1];
-                        if (choice) return true;
-                        
-                        // Fallback session-based check
-                        const dates = Array.from(new Set(db.exams.map(e => e.date))).sort();
-                        const dayIdx = dates.indexOf(exam.date);
-                        const expectedSpec = exam.specialty?.toUpperCase();
-                        if (!expectedSpec) return true; // if exam has no specific specialty set, we keep everyone
-
-                        const sSpec = (dayIdx === 0 ? student.specialty1 : (dayIdx === 1 ? student.specialty2 : student.specialty))?.toUpperCase();
-                        return sSpec === expectedSpec;
-                    }
-                    return true; // For other levels, we assume they take all exams
-                });
-            }
-
-            if (students.length === 0) return;
-
-            let currentLabel = 0;
-            students.forEach((student) => {
-                if (currentLabel % (cols * rows) === 0) {
-                    doc.addPage();
-                }
-
-                const colIdx = currentLabel % cols;
-                const rowIdx = Math.floor(currentLabel / cols) % rows;
-                const x = colIdx * labelWidth;
-                const y = rowIdx * labelHeight;
-
-                // Border for cutting
-                doc.setDrawColor(220);
-                doc.setLineWidth(0.1);
-                doc.rect(x, y, labelWidth, labelHeight);
-
-                // Logo small
-                if (db.config.logo) {
-                    try {
-                        drawImageFit(doc, db.config.logo, { x: x + 5, y: y + 5, w: 40, h: 6 }, 'left', 'top');
-                    } catch (e) {}
-                }
-
-                // School Name
-                doc.setFontSize(8);
-                doc.setFont("helvetica", "normal");
-                doc.text(db.config.schoolName, x + labelWidth - 5, y + 10, { align: 'right' });
-
-                // Student Info
-                doc.setFontSize(14);
-                doc.setFont("helvetica", "bold");
-                doc.text(student.nom.toUpperCase(), x + labelWidth / 2, y + labelHeight / 2 - 8, { align: 'center' });
-                doc.text(student.prenom, x + labelWidth / 2, y + labelHeight / 2, { align: 'center' });
-
-                doc.setFontSize(10);
-                doc.setFont("helvetica", "normal");
-                const studentLabel = getLevelRank(student.classe) === 30 ? `Terminale (${student.classe})` : `Classe : ${student.classe}`;
-                doc.text(studentLabel, x + labelWidth / 2, y + labelHeight / 2 + 10, { align: 'center' });
-
-                // Specialty
-                let spec = student.specialty || "";
-                if (getLevelRank(student.classe) === 30) {
-                    const dates = Array.from(new Set(db.exams.map(e => e.date))).sort();
-                    const dayIdx = dates.indexOf(exam.date);
-                    const choice = student.specialtyChoice?.[exam.name] || 
-                                   Object.entries(student.specialtyChoice || {}).find(([k]) => k.toLowerCase() === exam.name.toLowerCase())?.[1];
-                    if (choice) {
-                        spec = choice;
-                    } else if (exam.specialty) {
-                        spec = exam.specialty;
-                    } else if (dayIdx === 0) {
-                        spec = student.specialty1 || "";
-                    } else if (dayIdx === 1) {
-                        spec = student.specialty2 || "";
-                    } else {
-                        spec = student.specialty || "";
-                    }
-                }
-                
-                if (spec) {
-                    doc.setFont("helvetica", "bold");
-                    doc.setFontSize(11);
-                    doc.text(spec, x + labelWidth / 2, y + labelHeight / 2 + 18, { align: 'center' });
-                }
-
-                // Room info bottom
-                doc.setFontSize(8);
-                doc.setFont("helvetica", "normal");
-                doc.text(`Salle : ${roomName} - ${exam.name}`, x + labelWidth / 2, y + labelHeight - 8, { align: 'center' });
-
-                currentLabel++;
-            });
-        });
-    });
-
-    const pageCount = doc.internal.pages.length;
-    if (pageCount > 1) {
-        doc.deletePage(1);
-        doc.save(`Etiquettes_Salles_${db.config.year}.pdf`);
-    } else {
-        alert("Aucune donnée disponible pour générer ce document.");
-    }
-  };
 
   /** Listes de portes : une page par jour, par épreuve et par salle (src/lib/officialDocs.ts). */
   const generateCorridorLists = () => {
@@ -335,46 +194,7 @@ export function SecretariatAffichages({ db }: SectionProps) {
       doc.save(`Recap_Journalier_Surveillants_Par_Salle_${db.config.examType}.pdf`);
   };
 
-  const generatePochetteOrga = () => {
-    const doc = new jsPDF({ orientation: 'portrait', format: 'a4' });
-    const pageWidth = doc.internal.pageSize.getWidth();
-    const pageHeight = doc.internal.pageSize.getHeight();
 
-    // PAGE 1: TITLE & LOGISTICS
-    doc.setLineWidth(1.5);
-    doc.setDrawColor(51, 65, 85);
-    doc.rect(10, 10, pageWidth - 20, pageHeight - 20);
-
-    if (db.config.logo) {
-        const logoWidth = 80; const logoHeight = 12;
-        try { drawImageFit(doc, db.config.logo, { x: (pageWidth - logoWidth) / 2, y: 15, w: logoWidth, h: logoHeight }, 'center', 'top'); } catch(e){
-            try { drawImageFit(doc, db.config.logo, { x: (pageWidth - logoWidth) / 2, y: 15, w: logoWidth, h: logoHeight }, 'center', 'top'); } catch(e2){}
-        }
-    }
-
-    doc.setFontSize(28); doc.setFont("helvetica", "bold");
-    doc.text("POCHETTE D'ORGANISATION", pageWidth / 2, 45, { align: 'center' });
-    doc.setFontSize(18);
-    doc.text(db.config.schoolName, pageWidth / 2, 80, { align: 'center' });
-    doc.text(`${db.config.examType} - Session ${db.config.year}`, pageWidth / 2, 90, { align: 'center' });
-
-    const body = [
-        ["Effectif Total Élèves", db.students.length.toString()],
-        ["Nombre de Salles", db.rooms.length.toString()],
-        ["Ratio Surveillants / Salle", db.config.nbSurv.toString()],
-        ["Date de génération", new Date().toLocaleDateString('fr-FR')]
-    ];
-
-    autoTable(doc, {
-        startY: 105,
-        head: [['Indicateur de pilotage', 'Valeur']],
-        body: body,
-        theme: 'striped',
-        headStyles: { fillColor: [31, 41, 55], fontSize: 11 },
-        styles: { fontSize: 10, cellPadding: 6 }
-    });
-    doc.save(`Pochette_Organisation_${db.config.examType}.pdf`);
-  };
 
   const generateSeatingPlans = () => {
     const hasDistribution = roomsInUse(db.distribution, db.distributionParEpreuve).size > 0;
@@ -881,24 +701,6 @@ export function SecretariatAffichages({ db }: SectionProps) {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {/* Pochette Orga */}
-            <div className="p-8 bg-slate-50 rounded-[2.5rem] border border-slate-100 flex flex-col items-center text-center">
-                <div className="p-4 bg-white rounded-full shadow-sm text-indigo-500 mb-6">
-                    <BookOpen size={32} />
-                </div>
-                <h4 className="font-black text-slate-800 uppercase tracking-tighter text-lg mb-2">Pochette Orga</h4>
-                <p className="text-sm text-slate-500 mb-8 max-w-xs">
-                    Dossier complet d'organisation : effectifs, indicateurs de pilotage et synthèse globale.
-                </p>
-                <button 
-                  onClick={generatePochetteOrga}
-                  className="w-full flex items-center justify-center gap-3 py-4 bg-indigo-600 text-white rounded-2xl font-black uppercase tracking-widest text-[10px] hover:bg-indigo-700 transition-all shadow-lg shadow-indigo-100 active:scale-95"
-                >
-                    <FileText size={16} />
-                    Pochette Organisation
-                </button>
-            </div>
-
             {/* PV Salles A3 */}
             <div className="p-8 bg-slate-50 rounded-[2.5rem] border border-slate-100 flex flex-col items-center text-center border-t-4 border-t-rose-500">
                 <div className="p-4 bg-white rounded-full shadow-sm text-rose-500 mb-6 font-black scale-125">
@@ -970,115 +772,6 @@ export function SecretariatAffichages({ db }: SectionProps) {
             </div>
 
             {/* Recap Effectifs */}
-            <div className="p-8 bg-slate-50 rounded-[2.5rem] border border-slate-100 flex flex-col items-center text-center">
-                <div className="p-4 bg-white rounded-full shadow-sm text-emerald-500 mb-6">
-                    <BarChart3 size={32} />
-                </div>
-                <h4 className="font-black text-slate-800 uppercase tracking-tighter text-lg mb-2">Effectifs par matière</h4>
-                <p className="text-sm text-slate-500 mb-8 max-w-xs">
-                    Effectifs par matière et épreuve, ventilés par salle et par classe, avec le total et les tiers-temps.
-                </p>
-                <button 
-                  onClick={generateStatsSalles}
-                  className="w-full flex items-center justify-center gap-3 py-4 bg-emerald-600 text-white rounded-2xl font-black uppercase tracking-widest text-[10px] hover:bg-emerald-700 transition-all shadow-lg shadow-emerald-100 active:scale-95"
-                >
-                    <Printer size={16} />
-                    Imprimer Synthèse
-                </button>
-            </div>
-
-            <div className="p-8 bg-slate-50 rounded-[2.5rem] border border-slate-100 flex flex-col items-center text-center">
-                <div className="p-4 bg-white rounded-full shadow-sm text-sky-500 mb-6">
-                    <Users size={32} />
-                </div>
-                <h4 className="font-black text-slate-800 uppercase tracking-tighter text-lg mb-2">Étiquettes Tables</h4>
-                
-                <div className="grid grid-cols-1 gap-4 mb-4 w-full px-4">
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 text-left">Classe</label>
-                      <select 
-                        value={classFilter}
-                        onChange={(e) => setClassFilter(e.target.value)}
-                        className="w-full bg-white border border-slate-200 rounded-xl py-2 px-3 text-xs font-bold focus:ring-2 focus:ring-sky-500 outline-none"
-                      >
-                        <option value="ALL">TOUTES</option>
-                        {classes.map(c => (
-                          <option key={c} value={c}>{c}</option>
-                        ))}
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 text-left">Matière</label>
-                      <select 
-                        value={examFilter}
-                        onChange={(e) => setExamFilter(e.target.value)}
-                        className="w-full bg-white border border-slate-200 rounded-xl py-2 px-3 text-xs font-bold focus:ring-2 focus:ring-sky-500 outline-none"
-                      >
-                        <option value="ALL">TOUTES</option>
-                        {examNames.map(ex => (
-                          <option key={ex} value={ex}>{ex}</option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-                  <div>
-                    <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 text-left">Salle d'examen</label>
-                    <select 
-                      value={roomFilter}
-                      onChange={(e) => setRoomFilter(e.target.value)}
-                      className="w-full bg-white border border-slate-200 rounded-xl py-2 px-3 text-xs font-bold focus:ring-2 focus:ring-sky-500 outline-none"
-                    >
-                      <option value="ALL">TOUTES LES SALLES</option>
-                      {rooms.map(r => (
-                        <option key={r} value={r}>{r}</option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                <p className="text-sm text-slate-500 mb-8 max-w-xs">
-                    Étiquettes individuelles par élève (Nom, Classe, Spécialité) pour placement sur les tables.
-                </p>
-                
-                <div className="flex flex-col gap-3 w-full">
-                  <button 
-                     onClick={generateEtiquettesSalles}
-                     className="w-full flex items-center justify-center gap-3 py-4 bg-sky-600 text-white rounded-2xl font-black uppercase tracking-widest text-[9px] hover:bg-sky-700 transition-all shadow-lg shadow-sky-100 active:scale-95"
-                  >
-                      <Printer size={16} />
-                      Étiquettes par Matière
-                  </button>
-
-                  <div className="grid grid-cols-2 gap-2">
-                    <button 
-                       onClick={() => generateEtiquettesSession('DNB')}
-                       className="flex items-center justify-center gap-2 py-3 bg-indigo-50 text-indigo-700 rounded-xl font-bold uppercase tracking-widest text-[8px] hover:bg-indigo-100 transition-all"
-                    >
-                        DNB
-                    </button>
-                    <button 
-                       onClick={() => generateEtiquettesSession('BAC')}
-                       className="flex items-center justify-center gap-2 py-3 bg-rose-50 text-rose-700 rounded-xl font-bold uppercase tracking-widest text-[8px] hover:bg-rose-100 transition-all"
-                    >
-                        BAC
-                    </button>
-                    <button 
-                       onClick={() => generateEtiquettesSession('EAF')}
-                       className="flex items-center justify-center gap-2 py-3 bg-amber-50 text-amber-700 rounded-xl font-bold uppercase tracking-widest text-[8px] hover:bg-amber-100 transition-all"
-                    >
-                        EAF
-                    </button>
-                    <button 
-                       onClick={() => generateEtiquettesSession('ALL')}
-                       className="flex items-center justify-center gap-2 py-3 bg-slate-100 text-slate-700 rounded-xl font-bold uppercase tracking-widest text-[8px] hover:bg-slate-200 transition-all"
-                    >
-                        TOUT
-                    </button>
-                  </div>
-                </div>
-            </div>
-
             {/* Listes Affichage */}
             <div className="p-8 bg-slate-50 rounded-[2.5rem] border border-slate-100 flex flex-col items-center text-center">
                 <div className="p-4 bg-white rounded-full shadow-sm text-indigo-500 mb-6">
