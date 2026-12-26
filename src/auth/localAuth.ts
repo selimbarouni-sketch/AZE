@@ -41,7 +41,7 @@ export class LocalAuth implements AuthProvider {
 
   constructor(
     private store: KeyValueStore = localStorage,
-    private session: KeyValueStore = sessionStorage,
+    private session: KeyValueStore = localStorage,
     private iterations = 210_000,
     private now: () => number = () => Date.now(),
   ) {}
