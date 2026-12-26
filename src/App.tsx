@@ -236,11 +236,28 @@ export default function App() {
     window.addEventListener('online', up); window.addEventListener('offline', down);
     return () => { window.removeEventListener('beforeinstallprompt', onPrompt); window.removeEventListener('online', up); window.removeEventListener('offline', down); };
   }, []);
+  const [isInstalled, setIsInstalled] = useState(() =>
+    typeof window !== 'undefined' && (window.matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone === true)
+  );
+  const isIosDevice = typeof navigator !== 'undefined' && /iphone|ipad|ipod/i.test(navigator.userAgent);
+  useEffect(() => {
+    const onInstalled = () => setIsInstalled(true);
+    window.addEventListener('appinstalled', onInstalled);
+    return () => window.removeEventListener('appinstalled', onInstalled);
+  }, []);
   const install = async () => {
-    if (!installPrompt) return;
-    installPrompt.prompt();
-    await installPrompt.userChoice.catch(() => null);
-    setInstallPrompt(null);
+    if (installPrompt) {
+      installPrompt.prompt();
+      const choice = await installPrompt.userChoice.catch(() => null);
+      if (choice?.outcome === 'accepted') setIsInstalled(true);
+      setInstallPrompt(null);
+      return;
+    }
+    if (isIosDevice) {
+      alert("Pour installer EXAMCONTROL sur iPhone/iPad :\n1. Ouvrez cette page dans Safari.\n2. Touchez le bouton Partager.\n3. Choisissez « Sur l’écran d’accueil », puis Ajouter.");
+      return;
+    }
+    alert("Pour installer EXAMCONTROL : ouvrez le menu de votre navigateur puis choisissez « Installer l’application » ou « Ajouter à l’écran d’accueil ».");
   };
 
   const handleLogout = () => {
@@ -362,6 +379,11 @@ export default function App() {
             {menuOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
           <span className="font-bold text-sm truncate flex-1">{db.session?.label || db.uiState.activeDataset}</span>
+          {!isInstalled && (
+            <button type="button" onClick={install} className="shrink-0 inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-2 text-xs font-bold text-indigo-800" aria-label="Installer EXAMCONTROL sur le téléphone">
+              <Download size={15} /> Installer
+            </button>
+          )}
           <CloudSyncChip sync={sync} compact />
         </div>
         {sync.enabled && <div className="hidden lg:flex justify-end px-8 pt-3 -mb-2 no-print"><CloudSyncChip sync={sync} /></div>}
