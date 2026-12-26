@@ -32,7 +32,7 @@ const sound = (frequency = 880) => {
 export function ExamAgenda({ db }: PageProps) {
   const ctx = useMemo(() => contextFromDb(db), [db]);
   const dates = useMemo(() => examDates(ctx), [ctx]);
-  const [date, setDate] = useState(localToday());
+  const [date, setDate] = useState(() => dates.find(d => d === localToday()) || dates.find(d => d > localToday()) || dates[dates.length - 1] || localToday());
   const [roomFilter, setRoomFilter] = useState('all');
   const [examFilter, setExamFilter] = useState('all');
   const [teacherFilter, setTeacherFilter] = useState('');
@@ -63,11 +63,11 @@ export function ExamAgenda({ db }: PageProps) {
     const tick = () => {
       const now = new Date();
       const today = localToday();
-      if (date !== today) return;
+      const todayEvents = allEvents.filter(e => e.date === today);
       const current = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-      for (const event of dayEvents) {
+      for (const event of todayEvents) {
         const checkpoints = [
-          { at: event.kind === 'dictee' ? event.start : (() => { const [h,m] = event.start.split(':').map(Number); const t = h*60+m-alerts.lead; return `${String(Math.floor(t/60)).padStart(2,'0')}:${String((t%60+60)%60).padStart(2,'0')}`; })(), key: 'reminder', title: event.kind === 'dictee' ? 'Dictée bientôt' : 'Épreuve bientôt', frequency: 660 },
+          { at: (() => { const [h,m] = event.start.split(':').map(Number); const t = h*60+m-alerts.lead; return `${String(Math.floor(t/60)).padStart(2,'0')}:${String((t%60+60)%60).padStart(2,'0')}`; })(), key: 'reminder', title: event.kind === 'dictee' ? 'Dictée bientôt' : 'Épreuve bientôt', frequency: 660 },
           { at: event.start, key: 'start', title: event.kind === 'dictee' ? 'Début de la dictée' : 'Début de l’épreuve', frequency: 880 },
           { at: event.end, key: 'end', title: event.kind === 'dictee' ? 'Fin de la dictée' : 'Fin de l’épreuve', frequency: 520 },
         ];
@@ -83,7 +83,7 @@ export function ExamAgenda({ db }: PageProps) {
     tick();
     const timer = window.setInterval(tick, 15000);
     return () => window.clearInterval(timer);
-  }, [alerts, date, dayEvents]);
+  }, [alerts, allEvents]);
 
   const enableAlerts = async () => {
     if (alerts.notification && 'Notification' in window && Notification.permission === 'default') {
