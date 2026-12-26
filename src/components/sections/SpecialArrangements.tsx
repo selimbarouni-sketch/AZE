@@ -10,6 +10,9 @@ interface SectionProps {
 
 export function SpecialArrangements({ db, updateDb }: SectionProps) {
   const [searchTerm, setSearchTerm] = useState("");
+  const [classFilter, setClassFilter] = useState("ALL");
+  const [arrangementFilter, setArrangementFilter] = useState("ALL");
+  const [presenceFilter, setPresenceFilter] = useState("ALL");
   const [newLabelCode, setNewLabelCode] = useState("");
   const [newLabelName, setNewLabelName] = useState("");
   const [newLabelColor, setNewLabelColor] = useState("#3498db");
@@ -70,10 +73,14 @@ export function SpecialArrangements({ db, updateDb }: SectionProps) {
     }));
   };
 
-  const filteredStudents = db.students.filter(s => 
-    s.nom.toLowerCase().includes(searchTerm.toLowerCase()) || 
-    s.prenom.toLowerCase().includes(searchTerm.toLowerCase())
-  ).sort((a,b) => a.nom.localeCompare(b.nom));
+  const filteredStudents = db.students.filter(s => {
+    const matchesSearch = s.nom.toLowerCase().includes(searchTerm.toLowerCase()) || s.prenom.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesClass = classFilter === "ALL" || s.classe === classFilter;
+    const labels = s.labels || [];
+    const matchesArrangement = arrangementFilter === "ALL" || (arrangementFilter === "NONE" ? labels.length === 0 : labels.includes(arrangementFilter));
+    const matchesPresence = presenceFilter === "ALL" || (presenceFilter === "TT" ? !!s.tt || labels.includes("TTEMPS") : presenceFilter === "PAP" ? labels.includes("PAP") : presenceFilter === "AMENAGE" ? labels.length > 0 : labels.length === 0);
+    return matchesSearch && matchesClass && matchesArrangement && matchesPresence;
+  }).sort((a,b) => a.nom.localeCompare(b.nom));
   return (
     <div className="flex flex-col lg:flex-row gap-8 animate-in fade-in slide-in-from-bottom-4 duration-300">
       {/* Sidebar: Labels and Filter */}
@@ -167,6 +174,25 @@ export function SpecialArrangements({ db, updateDb }: SectionProps) {
               className="w-full pl-12 pr-6 py-4 bg-slate-50 border-none rounded-2xl focus:ring-2 focus:ring-indigo-500/20 outline-none text-[10px] font-black uppercase tracking-widest placeholder:text-slate-200 transition-all"
             />
           </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-3">
+            <select aria-label="Filtrer par classe" value={classFilter} onChange={e => setClassFilter(e.target.value)} className="w-full min-w-0 px-3 py-3 bg-white border border-slate-200 rounded-xl text-sm font-semibold">
+              <option value="ALL">Toutes les classes</option>
+              {[...new Set(db.students.map(s => s.classe).filter(Boolean))].sort().map(c => <option key={c} value={c}>{c}</option>)}
+            </select>
+            <select aria-label="Filtrer par aménagement" value={arrangementFilter} onChange={e => setArrangementFilter(e.target.value)} className="w-full min-w-0 px-3 py-3 bg-white border border-slate-200 rounded-xl text-sm font-semibold">
+              <option value="ALL">Tous les aménagements</option>
+              {(db.config.labels || []).map(l => <option key={l.id} value={l.code}>{l.code} — {l.name}</option>)}
+              <option value="NONE">Sans aménagement</option>
+            </select>
+            <select aria-label="Filtrer par profil" value={presenceFilter} onChange={e => setPresenceFilter(e.target.value)} className="w-full min-w-0 px-3 py-3 bg-white border border-slate-200 rounded-xl text-sm font-semibold">
+              <option value="ALL">Tous les profils</option>
+              <option value="TT">Tiers-temps</option>
+              <option value="PAP">PAP</option>
+              <option value="AMENAGE">Avec aménagement</option>
+              <option value="NONE">Sans aménagement</option>
+            </select>
+          </div>
+          <p className="mt-3 text-xs font-semibold text-slate-500">{filteredStudents.length} élève(s) affiché(s) sur {db.students.length}</p>
         </div>
 
         <div className="flex-grow overflow-auto">

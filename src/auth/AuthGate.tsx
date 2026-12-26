@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import React, { createContext, useContext, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Lock, LogIn, ShieldCheck, KeyRound } from 'lucide-react';
 import { AppUser, AuthProvider, checkPassword } from './types';
 import { createAuth } from './index';
@@ -12,9 +12,6 @@ export function useAuth(): AuthCtx {
   if (!c) throw new Error('AuthGate manquant');
   return c;
 }
-
-/** Déconnexion automatique après une période sans activité. */
-const IDLE_MS = 60 * 60 * 1000;
 
 const input = 'w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500';
 const button = 'w-full inline-flex justify-center items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50';
@@ -220,7 +217,6 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AppUser | null | undefined>(undefined);
   const [fatal, setFatal] = useState<string | null>(null);
   const [code, setCode] = useState<string | null>(null);
-  const last = useRef(Date.now());
 
   useEffect(() => {
     let unsub = () => {};
@@ -232,15 +228,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
     return () => unsub();
   }, []);
 
-  // Déconnexion après une heure sans activité
-  useEffect(() => {
-    if (!auth || !user) return;
-    const bump = () => { last.current = Date.now(); };
-    const events = ['mousedown', 'keydown', 'touchstart', 'scroll'];
-    events.forEach(ev => window.addEventListener(ev, bump, { passive: true }));
-    const t = setInterval(() => { if (Date.now() - last.current > IDLE_MS) auth.logout(); }, 60_000);
-    return () => { events.forEach(ev => window.removeEventListener(ev, bump)); clearInterval(t); };
-  }, [auth, user]);
+
 
   if (fatal) return <Shell title="Erreur" subtitle={fatal} icon={Lock}><p className="text-sm">Vérifiez la connexion internet puis rechargez la page.</p></Shell>;
   if (!auth || setup === null || user === undefined) return <div className="min-h-screen flex items-center justify-center text-slate-500 text-sm">Chargement…</div>;

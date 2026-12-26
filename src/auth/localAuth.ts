@@ -1,6 +1,6 @@
 /**
  * Comptes locaux (sans serveur) : mots de passe dérivés par PBKDF2-SHA-256 (jamais
- * stockés en clair), verrouillage après 5 échecs, session limitée à l'onglet.
+ * stockés en clair), verrouillage après 5 échecs, session persistante jusqu'à la déconnexion volontaire.
  * Protège l'accès à l'application sur un poste partagé ; ne remplace pas un serveur
  * (une personne ayant accès aux outils du navigateur peut lire les données locales).
  */
@@ -41,7 +41,7 @@ export class LocalAuth implements AuthProvider {
 
   constructor(
     private store: KeyValueStore = localStorage,
-    private session: KeyValueStore = sessionStorage,
+    private session: KeyValueStore = localStorage,
     private iterations = 210_000,
     private now: () => number = () => Date.now(),
   ) {}
