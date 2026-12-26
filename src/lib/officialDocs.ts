@@ -397,7 +397,7 @@ export function listesEmargementParSalle(db: DB, filename: string) {
     );
     autoTable(doc, {
       startY: 64,
-      margin: { left: margin, right: margin, bottom: 29 },
+      margin: { left: margin, right: margin, bottom: 38 },
       head: [['N°', 'NOM ET PRÉNOM', 'CLASSE', 'SPÉCIALITÉ', 'ÉMARGEMENT AU DÉBUT', 'ÉMARGEMENT À LA FIN']],
       body: rows.map((r, i) => [
         String(i + 1),
@@ -428,14 +428,23 @@ export function listesEmargementParSalle(db: DB, filename: string) {
       },
     });
 
-    const finalY = (doc as any).lastAutoTable.finalY;
-    const signatureY = Math.max(finalY + 8, h - 27);
+    // Le visa du chef est réservé dans le bas de chaque feuille d'émargement.
+    // La signature manuscrite configurée dans l'établissement est imprimée si elle existe.
+    const signatureX = w - margin - 58;
+    const signatureTop = h - 31;
+    doc.setDrawColor(...grey);
+    doc.setLineWidth(0.2);
+    doc.line(signatureX, signatureTop - 2, w - margin, signatureTop - 2);
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(9);
+    doc.setFontSize(8);
     doc.setTextColor(...navy);
-    doc.text(db.config.headTitle || 'Le Chef d’Établissement', w - margin - 48, signatureY, { align: 'center' });
+    doc.text(db.config.headTitle || 'Le Chef d’Établissement', signatureX + 29, signatureTop + 2, { align: 'center' });
+    if (db.config.signatureImage) {
+      drawImageFit(doc, db.config.signatureImage, { x: signatureX + 7, y: signatureTop + 3, w: 44, h: 12 }, 'center', 'middle');
+    }
     doc.setFont('helvetica', 'normal');
-    doc.text(db.config.director?.name || 'M. SOULARD', w - margin - 48, signatureY + 5, { align: 'center' });
+    doc.setFontSize(8);
+    doc.text(db.config.director?.name || 'M. SOULARD', signatureX + 29, h - 12, { align: 'center' });
   });
 
   const safe = filename.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9._-]+/g, '_');
