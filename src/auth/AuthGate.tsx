@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import React, { createContext, useContext, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Lock, LogIn, ShieldCheck, KeyRound } from 'lucide-react';
 import { AppUser, AuthProvider, checkPassword } from './types';
 import { createAuth } from './index';
@@ -217,7 +217,6 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AppUser | null | undefined>(undefined);
   const [fatal, setFatal] = useState<string | null>(null);
   const [code, setCode] = useState<string | null>(null);
-  const last = useRef(Date.now());
 
   useEffect(() => {
     let unsub = () => {};
