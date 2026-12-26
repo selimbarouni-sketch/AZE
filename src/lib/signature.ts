@@ -20,7 +20,9 @@ export function markSigned(doc: any, dataUrl?: string) {
 
 /** Documents sur lesquels un bloc ajouté gênerait la mise en page (planches d'étiquettes, plans de salle). */
 /** Ajoute le bloc de signature sur la dernière page si le document n'en a pas. Rend vrai si ajouté. */
-export function stampSignature(doc: any, _filename = ''): boolean {
+export function stampSignature(doc: any, filename = ''): boolean {
+  // Les planches d'étiquettes et les plans de salle ne sont pas des documents officiels à viser.
+  if (/etiquettes|étiquettes|plans?_de_salle|plan_salle/i.test(filename)) return false;
   if (!source.enabled || !source.image || doc.__signed) return false;
   const n = doc.getNumberOfPages();
   doc.setPage(n);
