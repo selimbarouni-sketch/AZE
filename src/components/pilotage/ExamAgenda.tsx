@@ -46,7 +46,8 @@ export function ExamAgenda({ db }: PageProps) {
   const [lastSync, setLastSync] = useState<string | null>(null);
   const [googleToken, setGoogleToken] = useState<string | null>(null);
   const fired = useRef<Set<string>>(new Set());
-  const allEvents = useMemo(() => dates.flatMap(d => buildAgendaEvents(ctx.exams, dayPlan(ctx, d), ctx.name)), [ctx, dates]);
+  const sessionIdentity = `${ctx.name}|${db.session?.year || db.config.year || ''}`;
+  const allEvents = useMemo(() => dates.flatMap(d => buildAgendaEvents(ctx.exams, dayPlan(ctx, d), ctx.name, sessionIdentity)), [ctx, dates, sessionIdentity]);
   const dayEvents = useMemo(() => allEvents.filter(e => e.date === date), [allEvents, date]);
   const filtered = useMemo(() => dayEvents.filter(e =>
     (roomFilter === 'all' || e.room === roomFilter) &&
@@ -105,7 +106,7 @@ export function ExamAgenda({ db }: PageProps) {
     if (!googleToken) return;
     let cancelled = false;
     setBusy(true);
-    syncGoogleCalendar(googleToken, allEvents, ctx.name).then(result => {
+    syncGoogleCalendar(googleToken, allEvents, sessionIdentity).then(result => {
       if (cancelled) return;
       setLastSync(new Date().toLocaleString('fr-FR'));
       setMessage(`Synchronisation automatique terminée : ${result.created} créé(s), ${result.updated} mis à jour, ${result.deleted} retiré(s).`);
@@ -113,7 +114,7 @@ export function ExamAgenda({ db }: PageProps) {
       if (!cancelled) setMessage(error instanceof Error ? error.message : 'Échec de la synchronisation Google Agenda.');
     }).finally(() => { if (!cancelled) setBusy(false); });
     return () => { cancelled = true; };
-  }, [googleToken, allEvents]);
+  }, [googleToken, allEvents, sessionIdentity]);
 
   const syncCalendar = async () => {
     setBusy(true); setMessage('Connexion à Google Agenda…');
