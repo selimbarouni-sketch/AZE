@@ -97,7 +97,6 @@ function label(c: Ctx, text: string, x: number, y: number) {
 }
 
 /** Bloc signature de la direction (image de signature si elle est configurée). */
-function directorSignature(c: Ctx, y: number, right = true) {
   const { doc, db, w } = c;
   const x = right ? w - M - 70 : M;
   doc.setTextColor(...INK);
