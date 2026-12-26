@@ -139,14 +139,135 @@ export function buildSpeCounts(db: DB): jsPDF | null {
   return doc;
 }
 
+export interface SujetSalleRow {
+  id: string;
+  exam: Exam;
+  room: string;
+  level: string;
+  subject: string;
+  total: number;
+  tt: number;
+}
+
+/** Comptage des sujets par épreuve, salle, niveau et discipline pour tous les niveaux. */
+export function sujetsParSalle(db: DB): SujetSalleRow[] {
+  const counts = new Map<string, SujetSalleRow>();
+  const specialtyAssignments = suggestedSpeAssignments(db);
+  [...db.exams].filter(e => e.date).sort((a, b) => cmp(a.date, b.date) || cmp(a.time || '', b.time || '')).forEach(exam => {
+    const roomById = new Map<string, string>();
+    Object.entries(distributionFor(db.students, db.distribution, db.distributionParEpreuve, exam))
+      .forEach(([room, list]) => (list || []).forEach(s => { if (!roomById.has(s.id)) roomById.set(s.id, room); }));
+    db.students.forEach(student => {
+      if (!takesExam(student, exam)) return;
+      const level = levelOf(student.classe) || student.classe || 'Niveau non renseigné';
+      const specialty = level === 'Tle' ? studentSpecialtyFor(student, exam) : undefined;
+      if (level === 'Tle' && exam.specialtySlot &&
+          (!specialty || isCned(specialty) || (student.cnedSpecialties || []).includes(specialty))) return;
+      const proposedRoom = level === 'Tle' && exam.specialtySlot
+        ? specialtyAssignments.get(`${examKey(exam)}|${student.id}`) : undefined;
+      const room = proposedRoom || roomById.get(student.id) || NON_PLACE;
+      const subject = label(specialty || exam.specialty || exam.discipline || exam.name || 'Épreuve');
+      const id = [examKey(exam), room, level, subject].join('|');
+      const row = counts.get(id) || { id, exam, room, level, subject, total: 0, tt: 0 };
+      row.total++;
+      if (isTT(student)) row.tt++;
+      counts.set(id, row);
+    });
+  });
+  return [...counts.values()].sort((a, b) =>
+    cmp(a.exam.date, b.exam.date) || cmp(a.exam.time || '', b.exam.time || '') ||
+    cmp(a.room, b.room) || cmp(a.level, b.level) || cmp(a.subject, b.subject));
+}
+
+/**
+ * Proposition d'organisation des spécialités : conserve chaque groupe de spécialité entier,
+ * respecte l'ordre d'apparition des spécialités et regroupe deux spécialités successives par salle.
+ * Cette règle reproduit une organisation lisible et limite les changements de salle.
+ * La capacité est contrôlée ; une alerte est ajoutée si une paire dépasse la capacité disponible.
+ */
+/** Affectations proposées des candidats de spécialité : deux spécialités successives par salle. */
+export function suggestedSpeAssignments(db: DB): Map<string, string> {
+  const assignments = new Map<string, string>();
+  const byExam = [...group(speRows(db), r => examKey(r.exam)).values()];
+  byExam.forEach(list => {
+    const subjects = [...new Set(list.map(r => r.subject))];
+    const occupied = [...new Set(list.map(r => r.room).filter(r => r !== NON_PLACE))].sort(cmp);
+    const eligible = (db.rooms || []).filter(r => !r.isSpecial && (!r.niveaux?.length || r.niveaux.includes('Tle')))
+      .map(r => r.nom).filter(Boolean).sort(cmp);
+    // Utilise les salles existantes autorisées pour la Terminale, même si l'ancienne répartition
+    // avait concentré tous les candidats dans une seule salle.
+    const rooms = eligible.length ? eligible : occupied;
+    if (!rooms.length) return;
+    subjects.forEach((subject, index) => {
+      const room = rooms[Math.floor(index / 2)] || rooms[rooms.length - 1];
+      list.filter(r => r.subject === subject).forEach(r => assignments.set(`${examKey(r.exam)}|${r.student.id}`, room));
+    });
+  });
+  return assignments;
+}
+
+/**
+ * Proposition d'organisation des spécialités : conserve chaque groupe entier et regroupe
+ * deux spécialités successives par salle. Les salles existantes et autorisées Terminale
+ * sont utilisées dans l'ordre naturel ; la capacité est contrôlée et les dépassements signalés.
+ */
+export function suggestedSpeRoomRecap(db: DB) {
+  const assignments = suggestedSpeAssignments(db);
+  return [...group(speRows(db), r => examKey(r.exam)).values()].map(list => {
+    const subjects = [...new Set(list.map(r => r.subject))];
+    const capacity = new Map((db.rooms || []).map(r => [r.nom, r.capacite]));
+    const allocations = new Map<string, SpeRow[]>();
+    const warnings: string[] = [];
+    list.forEach(r => {
+      const room = assignments.get(`${examKey(r.exam)}|${r.student.id}`);
+      if (!room) { warnings.push(`${nomOf(r.student)} : aucune salle proposée.`); return; }
+      if (!allocations.has(room)) allocations.set(room, []);
+      allocations.get(room)!.push(r);
+    });
+    const body = [...allocations.entries()].sort(([a], [b]) => cmp(a, b)).map(([room, assigned]) => {
+      const line = [room, ...subjects.map(s => String(assigned.filter(r => r.subject === s).length || '')), String(assigned.length)];
+      const cap = capacity.get(room);
+      if (cap && assigned.length > cap) warnings.push(`Salle ${room} : ${assigned.length} candidats proposés pour une capacité de ${cap}.`);
+      return line;
+    });
+    const line = (name: string, l: SpeRow[]) => [name, ...subjects.map(s => String(l.filter(r => r.subject === s).length || '')), String(l.length)];
+    return { exam: list[0].exam, head: ['Salle', ...subjects, 'Total'], body, foot: line('TOTAL', list), warnings };
+  });
+}
+
+/** Tableau de validation des quantités de sujets par salle, tous niveaux confondus. */
+export function buildSujetsParSalle(db: DB, rows = sujetsParSalle(db)): jsPDF | null {
+  if (!rows.length) return null;
+  const doc = new jsPDF({ format: 'a4', orientation: 'landscape' });
+  const byExam = [...group(rows, r => examKey(r.exam)).values()];
+  byExam.forEach((list, i) => {
+    if (i) doc.addPage();
+    header(doc, db, 'QUANTITÉ DE SUJETS À PRÉPARER PAR SALLE',
+      examTitle(list[0].exam) + ' · ' + [...new Set(list.map(r => r.level))].join(' / '));
+    autoTable(doc, {
+      ...STYLE, startY: 34,
+      head: [['Salle', 'Niveau', 'Matière / spécialité', 'Nombre de sujets', 'Dont tiers-temps']],
+      body: list.map(r => [r.room, r.level, r.subject, String(r.total), String(r.tt)]),
+      foot: [['TOTAL', '', '', String(list.reduce((n, r) => n + r.total, 0)), String(list.reduce((n, r) => n + r.tt, 0))]],
+    });
+  });
+  return doc;
+}
+
 export function buildSpeRoomRecap(db: DB): jsPDF | null {
-  const data = speRoomRecap(speRows(db));
+  const data = suggestedSpeRoomRecap(db);
   if (!data.length) return null;
   const doc = new jsPDF({ format: 'a4', orientation: 'landscape' });
   data.forEach((d, i) => {
     if (i) doc.addPage();
     header(doc, db, 'RÉCAPITULATIF PAR SALLE ET SPÉCIALITÉ', examTitle(d.exam));
     autoTable(doc, { ...STYLE, startY: 34, head: [d.head], body: d.body, foot: [d.foot] });
+    if (d.warnings.length) {
+      const y = (doc as any).lastAutoTable.finalY + 8;
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(180, 65, 45);
+      d.warnings.forEach((warning, index) => doc.text(warning, 14, y + index * 5));
+      doc.setTextColor(0, 0, 0);
+    }
   });
   return doc;
 }

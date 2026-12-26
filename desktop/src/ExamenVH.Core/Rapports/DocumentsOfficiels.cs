@@ -116,18 +116,18 @@ public static partial class DocumentsOfficiels
         return g.MeasureString(texte, f).Width * 25.4 / 72;
     }
 
-    private static Section Page(Document doc, ContexteDocuments d, string titre, string? sousTitre, bool paysage = false)
+    private static Section Page(Document doc, ContexteDocuments d, string titre, string? sousTitre, bool paysage = false, bool afficherChefEntete = true)
     {
         var s = Pdf.Section(doc, paysage, false, 53, 20, M);
         s.PageSetup.HeaderDistance = Unit.FromMillimeter(10);
         s.PageSetup.FooterDistance = Unit.FromMillimeter(7);
-        EnTete(s, d, titre, sousTitre);
+        EnTete(s, d, titre, sousTitre, afficherChefEntete);
         Pied(s, d);
         return s;
     }
 
     /// <summary>En-tête de l'établissement, identique sur toutes les pages (header).</summary>
-    private static void EnTete(Section s, ContexteDocuments d, string titre, string? sousTitre)
+    private static void EnTete(Section s, ContexteDocuments d, string titre, string? sousTitre, bool afficherChef = true)
     {
         var e = d.Etablissement;
         var larg = Pdf.Largeur(s).Millimeter;
@@ -158,7 +158,7 @@ public static partial class DocumentsOfficiels
         dr.Format.Font.Color = Gris;
         dr.AddText(d.LibelleSession);
         dr.AddLineBreak();
-        if (!string.IsNullOrEmpty(e.NomChef))
+        if (afficherChef && !string.IsNullOrEmpty(e.NomChef))
             dr.AddText($"{(string.IsNullOrEmpty(e.TitreChef) ? e.CiviliteChef : e.TitreChef)} : {e.NomChef}".Trim());
         // Double filet
         var f1 = s.Headers.Primary.AddParagraph();
@@ -366,7 +366,7 @@ public static partial class DocumentsOfficiels
             var lignes = Convocations.Eleve(d.Vue, el);
             if (lignes.Count == 0) continue;
             n++;
-            var s = Page(doc, d, "Convocation", d.LibelleSession);
+            var s = Page(doc, d, "Convocation", d.LibelleSession, afficherChefEntete: false);
             string? note = Inscriptions.EstTT(el) ? "Temps majoré d'un tiers : les horaires ci-dessous en tiennent compte."
                 : Inscriptions.EstAmenage(el) ? "Aménagements accordés : la salle et les conditions en tiennent compte." : null;
             Encadre(s, [
@@ -404,7 +404,7 @@ public static partial class DocumentsOfficiels
             var lignes = Convocations.Enseignant(d.Contexte, Surveillance.NomEnseignant(t));
             if (lignes.Count == 0) continue;
             n++;
-            var s = Page(doc, d, titre, d.LibelleSession);
+            var s = Page(doc, d, titre, d.LibelleSession, afficherChefEntete: false);
             Encadre(s, [
                 ("Destinataire", $"{t.Civ} {t.Nom.ToUpper(FrC)} {t.Prenom}", Police(14, true, true), null),
                 ("Discipline", string.IsNullOrEmpty(t.Matiere) ? "—" : t.Matiere, Police(10.5), 55),

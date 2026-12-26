@@ -27,7 +27,7 @@ export function ExamFolderBanner() {
     return (
       <div className="mb-4 p-3 rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-900 text-sm flex flex-wrap items-center gap-3 no-print">
         <FolderOpen size={18} />
-        <span className="flex-1">Choisissez votre dossier de destination dans « Établissement & documents » : les PDF et sauvegardes seront rangés dans leurs sous-dossiers habituels.</span>
+        <span className="flex-1">Choisissez votre dossier de destination dans « Établissement & documents » : les PDF et sauvegardes seront enregistrés dans les sous-dossiers déjà présents. Aucun dossier ne sera créé.</span>
         <button onClick={() => void chooseExamFolder()} className="px-3 py-1.5 rounded-lg bg-indigo-600 text-white font-bold hover:bg-indigo-700">Choisir le dossier</button>
         <button onClick={() => { setDismissed(true); try { sessionStorage.setItem(DISMISS_KEY, '1'); } catch { /* */ } }} className="text-indigo-700 hover:underline">Plus tard</button>
       </div>
@@ -47,7 +47,7 @@ export function ExamFolderPanel() {
             : s.status === 'needs-permission' ? <span className="text-amber-700">{s.name} (accès à autoriser)</span>
             : s.status === 'unsupported' ? <span className="text-slate-500">non disponible dans ce navigateur</span>
             : <span className="text-slate-500">non choisi</span>}</p>
-          {s.status === 'ready' && <p className="text-xs text-slate-500">PDF et sauvegardes rangés dans les sous-dossiers habituels de ce dossier. {s.lastBackup ? `Dernière sauvegarde : ${s.lastBackup}.` : ''}{s.lastFile ? ` Dernier fichier : ${s.lastFile}` : ''}</p>}
+          {s.status === 'ready' && <p className="text-xs text-slate-500">PDF et sauvegardes rangés dans les dossiers déjà présents. La sauvegarde automatique utilise « sauvegardes ». {s.lastBackup ? `Dernière sauvegarde : ${s.lastBackup}.` : ''}{s.lastFile ? ` Dernier fichier : ${s.lastFile}` : ''}</p>}
           {s.status === 'unsupported' && <p className="text-xs text-slate-500">Chrome ou Edge permet l'enregistrement direct. Avec un navigateur non compatible, les fichiers sont téléchargés.</p>}
         </div>
         {s.status === 'needs-permission' && <button onClick={() => void reconnectExamFolder()} className="px-3 py-2 rounded-xl bg-amber-600 text-white font-bold">Autoriser l'accès</button>}
@@ -55,7 +55,7 @@ export function ExamFolderPanel() {
         {(s.status === 'ready' || s.status === 'needs-permission') && <button onClick={() => { if (confirm('Déconnecter ce dossier ? Les fichiers déjà enregistrés seront conservés.')) void forgetExamFolder(); }} className="px-3 py-2 rounded-xl text-slate-500 hover:bg-slate-100">Déconnecter</button>}
       </div>
       {s.error && <p role="alert" className="mt-2 text-xs text-rose-700">{s.error}</p>}
-      <p className="mt-2 text-xs text-slate-500">Les sous-dossiers habituels (Convocationeleves, convocationsprofs, documents, imports, plannings, resultats et sauvegardes) sont créés dans le dossier sélectionné. Les fichiers de même nom sont remplacés par leur nouvelle version. Si un fichier porte déjà le même nom, il est remplacé par sa nouvelle version.</p>
+      <p className="mt-2 text-xs text-slate-500">Les sous-dossiers existants (Convocationeleves, convocationsprofs, documents, imports, plannings, resultats et sauvegardes) sont utilisés tels quels : aucun dossier n'est créé, renommé ou déplacé. Les fichiers de même nom sont remplacés par leur nouvelle version. Si un fichier porte déjà le même nom, il est remplacé par sa nouvelle version.</p>
     </section>
   );
 }

@@ -11,7 +11,7 @@ import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { NIVEAUX, NIVEAU_LABELS, Niveau, distributionFor, takesExam, examWindows, overlaps } from '../../domain/enrollment';
 import { exportEmargements, exportEtiquettes } from '../../lib/listesNiveau';
-import { buildSpeCounts, buildSpeEmargement, buildSpeRoomRecap, buildExamEffectifs } from '../../lib/specialites';
+import { buildSpeEmargement, buildSpeRoomRecap, buildExamEffectifs, buildSujetsParSalle, sujetsParSalle, SujetSalleRow } from '../../lib/specialites';
 import { studentSpecialtyFor } from '../../domain/disciplines';
 
 interface SectionProps {
@@ -26,6 +26,8 @@ export function SecretariatAffichages({ db }: SectionProps) {
   const [dayFilter, setDayFilter] = React.useState<string>('ALL');
   const [listExam, setListExam] = React.useState<string>('ALL');
   const [listRoom, setListRoom] = React.useState<string>('ALL');
+  const [sujetRows, setSujetRows] = React.useState<SujetSalleRow[] | null>(null);
+  const [sujetsValides, setSujetsValides] = React.useState<Set<string>>(new Set());
 
   const classes = Array.from(new Set(db.students.map(s => s.classe).filter(Boolean))).sort();
   const examNames = Array.from(new Set(db.exams.map(e => e.name).filter(Boolean))).sort();
@@ -52,6 +54,39 @@ export function SecretariatAffichages({ db }: SectionProps) {
     if (!exportEtiquettes(db, n, `Etiquettes_${NIVEAU_LABELS[n]}_${db.config.year}.pdf`)) {
       alert(`Aucun candidat de niveau ${NIVEAU_LABELS[n]} dans les épreuves de cette session.`);
     }
+  };
+
+  const preparerTableauSujets = () => {
+    const rows = sujetsParSalle(db);
+    if (!rows.length) { alert("Aucune épreuve avec des candidats affectés ou à affecter."); return; }
+    setSujetRows(rows);
+    setSujetsValides(new Set());
+  };
+
+  const validerSujet = (id: string, checked: boolean) => {
+    setSujetsValides(previous => {
+      const next = new Set(previous);
+      if (checked) next.add(id); else next.delete(id);
+      return next;
+    });
+  };
+
+  const imprimerTableauSujets = () => {
+    if (!sujetRows?.length) return;
+    const latest = sujetsParSalle(db);
+    if (JSON.stringify(latest.map(r => [r.id, r.total, r.tt])) !== JSON.stringify(sujetRows.map(r => [r.id, r.total, r.tt]))) {
+      alert("Les données des candidats ou des salles ont changé. Recrée le tableau avant de le valider.");
+      setSujetRows(latest);
+      setSujetsValides(new Set());
+      return;
+    }
+    if (sujetRows.some(r => !sujetsValides.has(r.id))) {
+      alert("Valide chaque ligne du tableau avant de produire le PDF.");
+      return;
+    }
+    const doc = buildSujetsParSalle(db, sujetRows);
+    if (!doc) { alert("Aucun sujet à préparer."); return; }
+    doc.save(`Sujets_Specialites_${db.config.year}.pdf`);
   };
 
   const generateSpe = (build: (d: typeof db) => ReturnType<typeof buildSpeEmargement>, name: string) => {
@@ -604,16 +639,56 @@ export function SecretariatAffichages({ db }: SectionProps) {
                 <div className="p-4 bg-white rounded-full shadow-sm text-amber-500 mb-6">
                     <LayoutGrid size={32} />
                 </div>
-                <h4 className="font-black text-slate-800 uppercase tracking-tighter text-lg mb-2">Spécialités Terminale</h4>
-                <p className="text-sm text-slate-500 mb-8 max-w-xs">Émargement, nombre de sujets à imprimer et récapitulatif par salle.</p>
+                <h4 className="font-black text-slate-800 uppercase tracking-tighter text-lg mb-2">Spécialités et sujets par salle</h4>
+                <p className="text-sm text-slate-500 mb-8 max-w-xs">Proposition de regroupement des spécialités de Terminale et tableau des quantités de sujets pour le DNB, la 2nde, la 1re et la Terminale.</p>
                 <div className="w-full space-y-2">
-                  {([['Émargement par spécialité', buildSpeEmargement, 'Emargement_Specialites'], ['Sujets à imprimer', buildSpeCounts, 'Sujets_Specialites'], ['Récap salle × spécialité', buildSpeRoomRecap, 'Recap_Salle_Specialite']] as const).map(([title, build, file]) => (
-                    <button key={file} onClick={() => generateSpe(build, file)} className="w-full flex items-center justify-center gap-3 py-3 bg-amber-600 text-white rounded-2xl font-black uppercase tracking-widest text-[10px] hover:bg-amber-700">
-                      <Printer size={16} />{title}
-                    </button>
-                  ))}
+                  <button onClick={() => generateSpe(buildSpeEmargement, 'Emargement_Specialites')} className="w-full flex items-center justify-center gap-3 py-3 bg-amber-600 text-white rounded-2xl font-black uppercase tracking-widest text-[10px] hover:bg-amber-700">
+                    <Printer size={16} />Émargement par spécialité
+                  </button>
+                  <button onClick={() => generateSpe(buildSpeRoomRecap, 'Recap_Salle_Specialite')} className="w-full flex items-center justify-center gap-3 py-3 bg-amber-600 text-white rounded-2xl font-black uppercase tracking-widest text-[10px] hover:bg-amber-700">
+                    <Printer size={16} />Récap intelligent salle × spécialité
+                  </button>
+                  <button onClick={preparerTableauSujets} className="w-full flex items-center justify-center gap-3 py-3 bg-slate-800 text-white rounded-2xl font-black uppercase tracking-widest text-[10px] hover:bg-slate-900">
+                    <ClipboardCheck size={16} />Préparer et valider les sujets par salle
+                  </button>
                 </div>
             </div>
+
+            {sujetRows && (
+              <div className="col-span-full bg-white border border-amber-200 rounded-2xl p-5 shadow-sm">
+                <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                  <div>
+                    <h4 className="font-black text-slate-800 uppercase tracking-tight">Validation des sujets à préparer</h4>
+                    <p className="text-xs text-slate-500 mt-1">Vérifie chaque quantité par épreuve, niveau, matière et salle. Le PDF reste bloqué tant que toutes les lignes ne sont pas validées.</p>
+                  </div>
+                  <div className="text-xs font-bold text-slate-600">{sujetsValides.size} / {sujetRows.length} lignes validées</div>
+                </div>
+                <div className="max-h-[28rem] overflow-auto border border-slate-200 rounded-xl">
+                  <table className="w-full text-xs">
+                    <thead className="sticky top-0 bg-slate-100 text-slate-600">
+                      <tr>
+                        <th className="p-2 text-left">Date / Épreuve</th><th className="p-2">Niveau</th><th className="p-2">Salle</th>
+                        <th className="p-2 text-left">Matière / spécialité</th><th className="p-2">Sujets</th><th className="p-2">Dont TT</th><th className="p-2">Valider</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {sujetRows.map(row => (
+                        <tr key={row.id} className="border-t border-slate-100 hover:bg-slate-50">
+                          <td className="p-2"><div className="font-bold">{longDate(row.exam.date)}</div><div className="text-slate-500">{row.exam.name}</div></td>
+                          <td className="p-2 text-center">{row.level}</td><td className="p-2 text-center font-bold">{row.room}</td>
+                          <td className="p-2">{row.subject}</td><td className="p-2 text-center font-black">{row.total}</td><td className="p-2 text-center">{row.tt}</td>
+                          <td className="p-2 text-center"><input aria-label={`Valider ${row.exam.name}, ${row.level}, salle ${row.room}, ${row.subject}`} type="checkbox" checked={sujetsValides.has(row.id)} onChange={e => validerSujet(row.id, e.target.checked)} className="h-4 w-4 accent-emerald-600" /></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="flex flex-wrap justify-end gap-2 mt-4">
+                  <button onClick={() => { setSujetRows(null); setSujetsValides(new Set()); }} className="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 text-xs font-bold">Fermer</button>
+                  <button disabled={sujetsValides.size !== sujetRows.length} onClick={imprimerTableauSujets} className="px-4 py-2 rounded-xl bg-emerald-700 text-white text-xs font-black disabled:opacity-40 disabled:cursor-not-allowed"><Printer size={14} className="inline mr-2" />Valider et produire le PDF</button>
+                </div>
+              </div>
+            )}
 
             {/* Recap Effectifs */}
             {/* Effectifs par matière */}
