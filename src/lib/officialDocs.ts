@@ -307,7 +307,35 @@ export function proceVerbaux(db: DB, filter: PvFilter, filename: string) {
       });
       y = (c.doc as any).lastAutoTable.finalY + 7;
 
-      // Observations et visa de la direction côte à côte
+      // Observations et visa de la direction côte à côte.
+      y = (c.doc as any).lastAutoTable.finalY + 8;
+      if (y > c.h - 38) {
+        c.doc.addPage();
+        header(c, title, sub);
+        y = 58;
+      }
+      const visaX = c.w - M - 64;
+      const visaW = 64;
+      c.doc.setDrawColor(...RULE);
+      c.doc.setLineWidth(0.2);
+      c.doc.line(M, y, c.w - M, y);
+      c.doc.setFont('helvetica', 'bold');
+      c.doc.setFontSize(8);
+      c.doc.setTextColor(...GREY);
+      c.doc.text('OBSERVATIONS', M, y + 5);
+      c.doc.line(M, y + 9, visaX - 5, y + 9);
+      c.doc.line(M, y + 17, visaX - 5, y + 17);
+      c.doc.setTextColor(...NAVY);
+      c.doc.text(db.config.headTitle || 'Le Chef d’Établissement', visaX + visaW / 2, y + 5, { align: 'center' });
+      if (db.config.signatureImage) {
+        drawImageFit(c.doc, db.config.signatureImage, { x: visaX + 10, y: y + 7, w: 44, h: 14 }, 'center', 'middle');
+      } else {
+        c.doc.line(visaX + 8, y + 19, visaX + visaW - 8, y + 19);
+      }
+      c.doc.setFont('helvetica', 'normal');
+      c.doc.setFontSize(8);
+      c.doc.text(db.config.director?.name || 'M. SOULARD', visaX + visaW / 2, y + 25, { align: 'center' });
+      c.doc.setTextColor(...INK);
 
     });
   });

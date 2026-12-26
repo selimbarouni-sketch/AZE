@@ -282,9 +282,13 @@ export function buildSujetsParSalle(db: DB, rows = sujetsParSalle(db)): jsPDF | 
   return doc;
 }
 
+/** Récapitulatif salle × spécialité pour TOUS les niveaux (3e, 2nde, 1re et Tle).
+ * Les candidats de Terminale en spécialité utilisent la proposition de regroupement ;
+ * les autres niveaux conservent leur salle issue de la répartition de l'épreuve.
+ */
 export function buildSpeRoomRecap(db: DB): jsPDF | null {
-  const data = suggestedSpeRoomRecap(db);
-  if (!data.length) return null;
+  const rows = sujetsParSalle(db);
+  if (!rows.length) return null;
   const doc = new jsPDF({ format: 'a4', orientation: 'landscape' });
   const H = doc.internal.pageSize.getHeight();
   const pageTitle = 'RÉCAPITULATIF PAR SALLE ET SPÉCIALITÉ';
@@ -292,9 +296,10 @@ export function buildSpeRoomRecap(db: DB): jsPDF | null {
   const drawPage = () => header(doc, db, pageTitle, pageSubtitle);
   drawPage();
   let y = 36;
-  data.forEach(d => {
-    const estimated = 13 + (d.body.length + 2) * 8 + d.warnings.length * 5;
-    if (y + estimated > H - 16) {
+  const byExam = [...group(rows, r => examKey(r.exam)).values()];
+  byExam.forEach(list => {
+    const totalHeight = 15 + list.length * 7 + 12;
+    if (y + totalHeight > H - 14) {
       doc.addPage();
       drawPage();
       y = 36;
@@ -302,29 +307,19 @@ export function buildSpeRoomRecap(db: DB): jsPDF | null {
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(9);
     doc.setTextColor(28, 52, 84);
-    doc.text(examTitle(d.exam), 14, y);
+    doc.text(examTitle(list[0].exam), 14, y);
     y += 3;
     autoTable(doc, {
-      ...STYLE, startY: y,
+      ...STYLE,
+      startY: y,
       margin: { top: 36, bottom: 16 },
-      head: [d.head], body: d.body, foot: [d.foot],
-      styles: { ...STYLE.styles, fontSize: 9, cellPadding: 1.5 },
+      head: [['Salle', 'Niveau', 'Matière / spécialité', 'Nombre de sujets', 'Dont tiers-temps']],
+      body: list.map(r => [r.room, r.level, r.subject, String(r.total), String(r.tt)]),
+      foot: [['TOTAL', '', '', String(list.reduce((n, r) => n + r.total, 0)), String(list.reduce((n, r) => n + r.tt, 0))]],
+      styles: { ...STYLE.styles, fontSize: 8.5, cellPadding: 1.5 },
       didDrawPage: drawPage,
     });
-    y = (doc as any).lastAutoTable.finalY + 5;
-    if (d.warnings.length) {
-      if (y + d.warnings.length * 5 > H - 16) {
-        doc.addPage();
-        drawPage();
-        y = 36;
-      }
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(8);
-      doc.setTextColor(180, 65, 45);
-      d.warnings.forEach((warning, index) => doc.text(warning, 14, y + index * 4));
-      doc.setTextColor(0, 0, 0);
-      y += d.warnings.length * 4 + 5;
-    }
+    y = (doc as any).lastAutoTable.finalY + 7;
   });
   const pages = doc.getNumberOfPages();
   for (let i = 1; i <= pages; i++) {

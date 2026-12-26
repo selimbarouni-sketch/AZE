@@ -74,6 +74,25 @@ describe('Organisation intelligente des spécialités', () => {
     expect(buildSujetsParSalle(db, subjects)!.getNumberOfPages()).toBe(1);
   });
 
+  it('inclut les quatre niveaux dans le récapitulatif salle × spécialité', () => {
+    const students = [
+      ...classOf('3A', 2),
+      ...classOf('2A', 3),
+      ...classOf('1A', 4),
+      ...classOf('T A', 5, 0, () => ({ specialty1: 'Mathématiques' })),
+    ];
+    const exams = [
+      exam('Français DNB', '2027-01-10', '08:00', 120, 'DNB', { classes: ['3A'], discipline: 'Français' }),
+      exam('Mathématiques 2nde', '2027-01-10', '08:00', 120, 'BLANC', { classes: ['2A'], discipline: 'Mathématiques' }),
+      exam('Français EAF', '2027-01-10', '08:00', 120, 'EAF', { classes: ['1A'], discipline: 'Français' }),
+      exam('Spécialité 1', '2027-01-10', '08:00', 120, 'BAC', { classes: ['T A'], specialtySlot: 1 }),
+    ];
+    const dbAll = { ...db, students, exams, rooms: [room('001', 30)], distribution: { '001': students } } as any;
+    const pdf = buildSpeRoomRecap(dbAll);
+    expect(pdf).not.toBeNull();
+    expect(sujetsParSalle(dbAll).map(r => r.level).sort()).toEqual(['1re', '2nde', '3e', 'Tle'].sort());
+  });
+
   it('compte les sujets par salle pour 3e, 2nde, 1re et Terminale', () => {
     const students = [
       ...classOf('3A', 2),
