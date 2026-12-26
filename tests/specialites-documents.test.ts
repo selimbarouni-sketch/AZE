@@ -52,7 +52,7 @@ describe('Organisation intelligente des spécialités', () => {
         exam('Spécialité 2', '2027-01-12', '08:00', 240, 'BAC', { specialtySlot: 2 }),
       ],
       rooms: [room('001', 30), room('002', 20)],
-      distribution: { '001': all.slice(0, 25), '002': all.slice(25) },
+      distribution: { '001': [...day1.slice(0, 27), ...day2.slice(0, 18)], '002': [...day1.slice(27), ...day2.slice(18)] },
       config: { schoolName: 'LFI', year: '2026-2027' },
     } as any;
     const [monday, tuesday] = suggestedSpeRoomRecap(db);
