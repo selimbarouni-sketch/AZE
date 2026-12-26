@@ -61,7 +61,7 @@ function header(c: Ctx, title: string, subtitle?: string) {
   doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(...GREY);
   doc.text([db.config.city, `Année scolaire ${db.config.year}`].filter(Boolean).join(' · '), x, 22);
   doc.text(db.session?.label || db.uiState.activeDataset, w - M, 16, { align: 'right' });
-  doc.text(db.config.director?.name ? `${db.config.headTitle || db.config.director.civ || ''} : ${db.config.director.name}`.trim() : '', w - M, 22, { align: 'right' });
+
   doc.setDrawColor(...NAVY); doc.setLineWidth(0.5); doc.line(M, 28, w - M, 28);
   doc.setLineWidth(0.15); doc.line(M, 29.2, w - M, 29.2);
   doc.setTextColor(...INK);
@@ -163,7 +163,6 @@ export function convocationsEleves(db: DB, students: Student[], filename: string
     if (y > c.h - 95) { c.doc.addPage(); header(c, 'Convocation', db.session?.label); y = 58; }
     label(c, 'Consignes', M, y);
     y = renderRichText(c.doc, info, M, y + 6, c.w - 2 * M, { baseFontSize: 9, baseColor: '#212529' });
-    directorSignature(c, Math.max(y + 8, c.h - 62));
   });
   if (first) { alert('Aucun candidat convoqué pour cette sélection.'); return false; }
   finish(c, filename);
@@ -209,7 +208,6 @@ export function convocationsSurveillants(db: DB, filename: string) {
     label(c, 'Consignes de surveillance', M, y);
     y = renderRichText(c.doc, info, M, y + 6, c.w - 2 * M, { baseFontSize: 9, baseColor: '#212529' });
     y = renderRichText(c.doc, foot, M, y + 3, c.w - 2 * M, { baseFontSize: 8.5, baseColor: '#6e757d' });
-    directorSignature(c, Math.max(y + 6, c.h - 62));
   });
   if (first) { alert('Aucun enseignant n\'a de mission dans cette session.'); return false; }
   finish(c, filename);
@@ -326,19 +324,7 @@ export function proceVerbaux(db: DB, filter: PvFilter, filename: string) {
       y = (c.doc as any).lastAutoTable.finalY + 7;
 
       // Observations et visa de la direction côte à côte
-      const boxW = (c.w - 2 * M - 6) / 2;
-      c.doc.setDrawColor(...RULE); c.doc.setLineWidth(0.2);
-      c.doc.rect(M, y, boxW, 40); c.doc.rect(M + boxW + 6, y, boxW, 40);
-      label(c, 'Observations, incidents, départs anticipés', M + 3, y + 5);
-      label(c, 'Visa de la direction', M + boxW + 9, y + 5);
-      c.doc.setFont('helvetica', 'normal'); c.doc.setFontSize(9);
-      c.doc.text(`${db.config.headTitle || db.config.director?.civ || 'Le chef d\'établissement'}${db.config.director?.name ? ` – ${db.config.director.name}` : ''}`, M + boxW + 9, y + 11);
-      c.doc.setTextColor(...GREY); c.doc.setFontSize(8);
-      c.doc.text('Date et signature', M + boxW + 9, y + 36);
-      c.doc.setTextColor(...INK);
-      if (db.config.signatureImage) {
-        drawImageFit(c.doc, db.config.signatureImage, { x: M + boxW + 9, y: y + 14, w: 30, h: 15 }, 'left', 'top');
-      }
+
     });
   });
   if (!count) { alert('Aucun candidat n\'est affecté à une salle pour cette sélection. Faites d\'abord la répartition.'); return false; }
@@ -540,7 +526,6 @@ export function listesAffichage(db: DB, filter: DisplayFilter, filename: string)
       },
     });
     const finalY = (doc as any).lastAutoTable.finalY;
-    if (finalY < c.h - 50) directorSignature(c, Math.max(finalY + 6, c.h - 44));
   });
   if (!pageCount) { alert("Aucun candidat placé pour cette sélection : faites d'abord la répartition dans les salles."); return false; }
   finish(c, filename);
@@ -579,7 +564,6 @@ export function convocationsOralStageEleves(db: DB, filename: string, ids?: stri
         body: [[longDate(p.date), `${p.start.replace(':', ' h ')} – ${p.end.replace(':', ' h ')}`, p.room, s.intitule || '—']],
         columnStyles: { 0: { cellWidth: 50 }, 1: { cellWidth: 36 }, 2: { cellWidth: 20, fontStyle: 'bold' } },
       });
-      directorSignature(c, Math.max((c.doc as any).lastAutoTable.finalY + 20, c.h - 62));
     });
   if (first) { alert('Aucun élève n\'a de passage à l\'oral de stage.'); return false; }
   finish(c, filename);
@@ -625,7 +609,6 @@ export function convocationsOralStageJures(db: DB, filename: string) {
       columnStyles: { 0: { cellWidth: 32 }, 1: { cellWidth: 22 }, 2: { cellWidth: 14, fontStyle: 'bold' } },
       didDrawPage: () => header(c, title, db.session?.label || db.uiState.activeDataset),
     });
-    directorSignature(c, Math.max((c.doc as any).lastAutoTable.finalY + 14, c.h - 62));
   });
   if (first) { alert('Aucun juré n\'est affecté à l\'oral de stage.'); return false; }
   finish(c, filename);
