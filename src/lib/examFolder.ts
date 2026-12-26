@@ -216,9 +216,23 @@ export function installPdfRouting() {
   // jsPDF applique ses « plugins » (jsPDF.API) par-dessus ses méthodes internes à chaque création de document
   (jsPDF as any).API.save = function (this: any, filename?: string, options?: { returnPromise?: boolean }) {
     const name = filename || 'generated.pdf';
-    try { stampSignature(this, name); } catch { /* signature illisible : document enregistré sans */ }
-    const done = saveFile(this.output('blob'), name.toLowerCase().endsWith('.pdf') ? name : `${name}.pdf`);
-    if (options?.returnPromise) return done;
+    const pdfName = name.toLowerCase().endsWith('.pdf') ? name : `${name}.pdf`;
+    try { stampSignature(this, pdfName); } catch { /* signature illisible : document enregistré sans */ }
+    const blob = this.output('blob') as Blob;
+
+    // Ouvre immédiatement l'aperçu dans un nouvel onglet pendant le clic utilisateur.
+    // Sur mobile, le lecteur PDF natif du navigateur permet de zoomer et de partager le document.
+    let previewOpened = false;
+    try {
+      const previewUrl = URL.createObjectURL(blob);
+      const preview = window.open(previewUrl, '_blank', 'noopener,noreferrer');
+      previewOpened = !!preview;
+      window.setTimeout(() => URL.revokeObjectURL(previewUrl), 10 * 60 * 1000);
+    } catch { /* certains navigateurs bloquent les fenêtres secondaires */ }
+
+    // Conserve en parallèle l'enregistrement dans le dossier choisi ou le téléchargement classique.
+    const done = saveFile(blob, pdfName);
+    if (options?.returnPromise) return done.then(path => ({ path, previewOpened }));
     return this;
   };
 }
