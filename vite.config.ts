@@ -14,7 +14,7 @@ export default defineConfig(() => {
       // premier chargement ; les mises à jour s'installent automatiquement au chargement suivant.
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['icon.svg'],
+        includeAssets: ['icon.svg', 'apple-touch-icon.png'],
         manifest: {
           name: 'Gestion des examens – LFI Victor Hugo',
           short_name: 'Examens',
@@ -26,7 +26,9 @@ export default defineConfig(() => {
           background_color: '#f6f7f8',
           theme_color: '#1f3a5f',
           icons: [
-            {src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any'},
+            {src: 'icon-192.png', sizes: '192x192', type: 'image/png'},
+            {src: 'icon-512.png', sizes: '512x512', type: 'image/png'},
+            {src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable'},
           ],
         },
         workbox: {
