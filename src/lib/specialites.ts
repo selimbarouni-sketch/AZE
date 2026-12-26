@@ -152,6 +152,7 @@ export interface SujetSalleRow {
 /** Comptage des sujets par épreuve, salle, niveau et discipline pour tous les niveaux. */
 export function sujetsParSalle(db: DB): SujetSalleRow[] {
   const counts = new Map<string, SujetSalleRow>();
+  const specialtyAssignments = suggestedSpeAssignments(db);
   [...db.exams].filter(e => e.date).sort((a, b) => cmp(a.date, b.date) || cmp(a.time || '', b.time || '')).forEach(exam => {
     const roomById = new Map<string, string>();
     Object.entries(distributionFor(db.students, db.distribution, db.distributionParEpreuve, exam))
@@ -159,7 +160,9 @@ export function sujetsParSalle(db: DB): SujetSalleRow[] {
     db.students.forEach(student => {
       if (!takesExam(student, exam)) return;
       const level = levelOf(student.classe) || student.classe || 'Niveau non renseigné';
-      const room = roomById.get(student.id) || NON_PLACE;
+      const proposedRoom = level === 'Tle' && exam.specialtySlot
+        ? specialtyAssignments.get(`${examKey(exam)}|${student.id}`) : undefined;
+      const room = proposedRoom || roomById.get(student.id) || NON_PLACE;
       const specialty = level === 'Tle' ? studentSpecialtyFor(student, exam) : undefined;
       const subject = label(specialty || exam.specialty || exam.discipline || exam.name || 'Épreuve');
       const id = [examKey(exam), room, level, subject].join('|');
@@ -180,37 +183,53 @@ export function sujetsParSalle(db: DB): SujetSalleRow[] {
  * Cette règle reproduit une organisation lisible et limite les changements de salle.
  * La capacité est contrôlée ; une alerte est ajoutée si une paire dépasse la capacité disponible.
  */
-export function suggestedSpeRoomRecap(db: DB) {
-  return [...group(speRows(db), r => examKey(r.exam)).values()].map(list => {
+/** Affectations proposées des candidats de spécialité : deux spécialités successives par salle. */
+export function suggestedSpeAssignments(db: DB): Map<string, string> {
+  const assignments = new Map<string, string>();
+  const byExam = [...group(speRows(db), r => examKey(r.exam)).values()];
+  byExam.forEach(list => {
     const subjects = [...new Set(list.map(r => r.subject))];
-    const candidates = list[0].exam;
     const occupied = [...new Set(list.map(r => r.room).filter(r => r !== NON_PLACE))].sort(cmp);
     const eligible = (db.rooms || []).filter(r => !r.isSpecial && (!r.niveaux?.length || r.niveaux.includes('Tle')))
       .map(r => r.nom).filter(Boolean).sort(cmp);
-    const rooms = occupied.length ? occupied : eligible;
+    // Utilise les salles existantes autorisées pour la Terminale, même si l'ancienne répartition
+    // avait concentré tous les candidats dans une seule salle.
+    const rooms = eligible.length ? eligible : occupied;
+    if (!rooms.length) return;
+    subjects.forEach((subject, index) => {
+      const room = rooms[Math.floor(index / 2)] || rooms[rooms.length - 1];
+      list.filter(r => r.subject === subject).forEach(r => assignments.set(`${examKey(r.exam)}|${r.student.id}`, room));
+    });
+  });
+  return assignments;
+}
+
+/**
+ * Proposition d'organisation des spécialités : conserve chaque groupe entier et regroupe
+ * deux spécialités successives par salle. Les salles existantes et autorisées Terminale
+ * sont utilisées dans l'ordre naturel ; la capacité est contrôlée et les dépassements signalés.
+ */
+export function suggestedSpeRoomRecap(db: DB) {
+  const assignments = suggestedSpeAssignments(db);
+  return [...group(speRows(db), r => examKey(r.exam)).values()].map(list => {
+    const subjects = [...new Set(list.map(r => r.subject))];
     const capacity = new Map((db.rooms || []).map(r => [r.nom, r.capacite]));
     const allocations = new Map<string, SpeRow[]>();
     const warnings: string[] = [];
-    if (!rooms.length) warnings.push('Aucune salle disponible : les spécialités restent non affectées.');
-    subjects.forEach((subject, index) => {
-      const pairIndex = Math.floor(index / 2);
-      const preferred = rooms[pairIndex] || rooms[rooms.length - 1];
-      if (!preferred) return;
-      const groupRows = list.filter(r => r.subject === subject);
-      if (!allocations.has(preferred)) allocations.set(preferred, []);
-      allocations.get(preferred)!.push(...groupRows);
+    list.forEach(r => {
+      const room = assignments.get(`${examKey(r.exam)}|${r.student.id}`);
+      if (!room) { warnings.push(`${nomOf(r.student)} : aucune salle proposée.`); return; }
+      if (!allocations.has(room)) allocations.set(room, []);
+      allocations.get(room)!.push(r);
     });
-    const body = [...allocations.entries()].map(([room, assigned]) => {
+    const body = [...allocations.entries()].sort(([a], [b]) => cmp(a, b)).map(([room, assigned]) => {
       const line = [room, ...subjects.map(s => String(assigned.filter(r => r.subject === s).length || '')), String(assigned.length)];
       const cap = capacity.get(room);
       if (cap && assigned.length > cap) warnings.push(`Salle ${room} : ${assigned.length} candidats proposés pour une capacité de ${cap}.`);
       return line;
     });
-    const placed = [...allocations.values()].flat().length;
-    const missing = list.length - placed;
-    if (missing > 0) warnings.push(`${missing} candidat(s) non affecté(s) à une salle.`);
     const line = (name: string, l: SpeRow[]) => [name, ...subjects.map(s => String(l.filter(r => r.subject === s).length || '')), String(l.length)];
-    return { exam: candidates, head: ['Salle', ...subjects, 'Total'], body, foot: line('TOTAL', list), warnings };
+    return { exam: list[0].exam, head: ['Salle', ...subjects, 'Total'], body, foot: line('TOTAL', list), warnings };
   });
 }
 
