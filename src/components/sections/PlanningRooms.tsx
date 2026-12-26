@@ -1110,7 +1110,7 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
 
            <div className="flex flex-col gap-2">
               <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Filtrer par épreuve</span>
-              <select value={selectedExamFilter} onChange={e => setSelectedExamFilter(e.target.value)}
+              <select value={selectedExamFilter} onChange={e => { setSelectedExamFilter(e.target.value); if (e.target.value !== "ALL") setShowAllDays(true); }}
                 className="bg-white border border-slate-200 rounded-xl py-2 px-3 text-[10px] font-black uppercase tracking-widest focus:ring-2 focus:ring-indigo-500 outline-none shadow-sm">
                 <option value="ALL">Toutes les épreuves</option>
                 {db.exams.map((exam, i) => <option key={i} value={String(i)}>{exam.name} — {new Date(exam.date).toLocaleDateString('fr-FR')} ({exam.category || 'Autre'})</option>)}
