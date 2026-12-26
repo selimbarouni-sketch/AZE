@@ -26,5 +26,5 @@ describe('Documents de spécialité', () => {
     const s = { ...tle[0], specialty1: 'CNED' };
     expect(speRows({ ...db, students: [s] })).toHaveLength(0);
   });
-  it('une page par salle', () => expect(buildSpeEmargement(db)!.getNumberOfPages()).toBe(3));
+  it('une page par salle effectivement occupée', () => expect(buildSpeEmargement(db)!.getNumberOfPages()).toBe(2));
 });
