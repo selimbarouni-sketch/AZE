@@ -20,7 +20,7 @@ Le flux utilisé est Google Identity Services (OAuth 2.0 côté navigateur). Auc
 - Fuseau horaire des événements : `Africa/Tunis`.
 - Rappel Google Agenda : 10 minutes avant une épreuve, 5 minutes avant une dictée.
 - Identifiant Google stable dérivé de l'identifiant d'épreuve et de la salle : une nouvelle synchronisation met à jour l'événement au lieu d'en créer un doublon.
-- Les événements obsolètes portant la propriété privée `app=EXAMCONTROL` sont supprimés dans la plage de dates synchronisée. Les événements personnels non gérés par EXAMCONTROL ne sont pas touchés.
+- Les événements obsolètes portant les propriétés privées `app=EXAMCONTROL` et `sessionKey=<session>` sont supprimés uniquement pour la session synchronisée. Les événements d'autres sessions et les événements personnels ne sont pas touchés. Les événements personnels non gérés par EXAMCONTROL ne sont pas touchés.
 
 ## Limites des alertes locales
 
