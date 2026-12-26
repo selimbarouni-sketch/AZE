@@ -42,9 +42,9 @@ export function buildAgendaEvents(exams: Exam[], plan: DayExam[], sessionLabel: 
       const id = `${sessionIdentity}|${exam.id || item.examIdx}|${roomName}|exam`;
       out.push({
         id: stableId(id), sessionKey, summary: `${exam.name}${roomTag}`,
-        description: `Session : ${sessionLabel}\nÉpreuve : ${exam.name}\nSalle : ${roomName}\nCandidats : ${room.students.length || item.candidates}\nSurveillants : ${surveillants}\nGénéré par EXAMCONTROL.`,
-        date: exam.date, start: `${String(Math.floor(item.start / 60)).padStart(2, '0')}:${String(item.start % 60).padStart(2, '0')}`,
-        end: `${String(Math.floor(item.end / 60)).padStart(2, '0')}:${String(item.end % 60).padStart(2, '0')}`,
+        description: `Session : ${sessionLabel}\nÉpreuve : ${exam.name}\nSalle : ${roomName}\nCandidats : ${roomName === 'À affecter' ? item.candidates : room.students.length}\nSurveillants : ${surveillants}\nGénéré par EXAMCONTROL.`,
+        date: exam.date, start: `${String(Math.floor(room.start / 60)).padStart(2, '0')}:${String(room.start % 60).padStart(2, '0')}`,
+        end: `${String(Math.floor(room.end / 60)).padStart(2, '0')}:${String(room.end % 60).padStart(2, '0')}`,
         room: roomName, kind: 'exam',
       });
       if (exam.dictee && roomName !== 'À affecter') {
