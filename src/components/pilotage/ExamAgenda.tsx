@@ -32,6 +32,7 @@ export function ExamAgenda({ db }: PageProps) {
   const ctx = useMemo(() => contextFromDb(db), [db]);
   const dates = useMemo(() => examDates(ctx), [ctx]);
   const [date, setDate] = useState(() => dates.find(d => d === localToday()) || dates.find(d => d > localToday()) || dates[dates.length - 1] || localToday());
+  const [followToday, setFollowToday] = useState(true);
   const [roomFilter, setRoomFilter] = useState('all');
   const [examFilter, setExamFilter] = useState('all');
   const [teacherFilter, setTeacherFilter] = useState('');
@@ -53,6 +54,10 @@ export function ExamAgenda({ db }: PageProps) {
     (!teacherFilter || e.description.toLowerCase().includes(teacherFilter.toLowerCase()))
   ), [dayEvents, roomFilter, examFilter, teacherFilter]);
   const rooms = [...new Set(dayEvents.map(e => e.room).filter(Boolean))].sort((a, b) => a!.localeCompare(b!, 'fr', { numeric: true }));
+
+  useEffect(() => {
+    if (followToday) setDate(dates.find(d => d === localToday()) || dates.find(d => d > localToday()) || dates[dates.length - 1] || localToday());
+  }, [dates, followToday]);
 
   useEffect(() => { localStorage.setItem(CLIENT_ID_KEY, clientId); }, [clientId]);
   useEffect(() => { localStorage.setItem(ALERT_KEY, JSON.stringify(alerts)); }, [alerts]);
@@ -100,7 +105,7 @@ export function ExamAgenda({ db }: PageProps) {
     if (!googleToken) return;
     let cancelled = false;
     setBusy(true);
-    syncGoogleCalendar(googleToken, allEvents).then(result => {
+    syncGoogleCalendar(googleToken, allEvents, ctx.name).then(result => {
       if (cancelled) return;
       setLastSync(new Date().toLocaleString('fr-FR'));
       setMessage(`Synchronisation automatique terminée : ${result.created} créé(s), ${result.updated} mis à jour, ${result.deleted} retiré(s).`);
@@ -133,15 +138,15 @@ export function ExamAgenda({ db }: PageProps) {
         <Stat label="Date sélectionnée" value={frDate(date)} />
       </div>
 
-      <Card title="Vue de la journée" actions={<Button variant="secondary" onClick={() => setDate(localToday())}><CalendarDays size={15}/>Aujourd'hui</Button>}>
+      <Card title="Vue de la journée" actions={<Button variant="secondary" onClick={() => { setFollowToday(true); setDate(dates.find(d => d === localToday()) || dates.find(d => d > localToday()) || localToday()); }}><CalendarDays size={15}/>Aujourd'hui</Button>}>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Field label="Date"><input type="date" className={inputCls} value={date} onChange={e => setDate(e.target.value)} /></Field>
+          <Field label="Date"><input type="date" className={inputCls} value={date} onChange={e => { setFollowToday(false); setDate(e.target.value); }} /></Field>
           <Field label="Salle"><select className={inputCls} value={roomFilter} onChange={e => setRoomFilter(e.target.value)}><option value="all">Toutes les salles</option>{rooms.map(r => <option key={r} value={r!}>{r}</option>)}</select></Field>
           <Field label="Épreuve"><select className={inputCls} value={examFilter} onChange={e => setExamFilter(e.target.value)}><option value="all">Toutes les épreuves</option>{[...new Set(dayEvents.map(e => e.summary))].map(e => <option key={e} value={e}>{e}</option>)}</select></Field>
           <Field label="Surveillant"><input className={inputCls} value={teacherFilter} onChange={e => setTeacherFilter(e.target.value)} placeholder="Nom du surveillant" /></Field>
         </div>
         <div className="flex flex-wrap gap-2 mt-3">
-          {dates.map(d => <button key={d} onClick={() => setDate(d)} className={`rounded-xl border px-3 py-2 text-xs font-bold ${date === d ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-600 border-slate-200'}`}>{new Date(`${d}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'short', day: '2-digit', month: 'short' })}</button>)}
+          {dates.map(d => <button key={d} onClick={() => { setFollowToday(false); setDate(d); }} className={`rounded-xl border px-3 py-2 text-xs font-bold ${date === d ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-600 border-slate-200'}`}>{new Date(`${d}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'short', day: '2-digit', month: 'short' })}</button>)}
         </div>
       </Card>
 
