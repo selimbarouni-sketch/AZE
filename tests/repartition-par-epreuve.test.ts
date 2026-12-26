@@ -166,9 +166,11 @@ describe('Explications quand personne ne compose', () => {
     const secondes = [...classOf('2ndA', 15), ...classOf('2nd B', 15)];
     const fr = exam('Français', '2027-01-12', '08:00', 120, 'BLANC', { id: 'frb', classes: ['2ndA', '2ndB'] });
     expect(examCandidates(secondes, fr)).toHaveLength(30);
-    const r = distributeCandidates(secondes, rooms, [fr], {});
+    // Aucune salle n'est désignée par niveau dans ce scénario : toutes sont disponibles pour la Seconde.
+    const secondRooms = rooms.filter(r => r.nom !== 'Salle polyvalente');
+    const r = distributeCandidates(secondes, secondRooms, [fr], {});
     expect(r.unplaced).toHaveLength(0);
     expect(r.placedCount).toBe(30);
-    expect(distributeExam(secondes, rooms, fr, { rooms: ['001', '002'] }).placedCount).toBe(30);
+    expect(distributeExam(secondes, secondRooms, fr, { rooms: ['001', '002'] }).placedCount).toBe(30);
   });
 });
