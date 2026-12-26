@@ -53,8 +53,7 @@ import { migrateDb, pickDataset, withAudit, emptyDataset, ROLE_LABELS, can } fro
 import { Save, FileInput, Menu, X, Home, CalendarDays, MapPinned, FileText, MoreHorizontal } from 'lucide-react';
 import { SUBFOLDERS, autoBackup, saveFile } from './lib/examFolder';
 import { setSignatureSource } from './lib/signature';
-import { SignaturePanel } from './components/pilotage/SignaturePanel';
-import { ExamFolderPanel, ExamFolderBanner } from './components/pilotage/ExamFolderPanel';
+import { ExamFolderBanner } from './components/pilotage/ExamFolderPanel';
 
 const STORAGE_KEY = 'OrgaExamCollege_State_v2'; // Changed key to force clean state if needed, or I can migrate
 
@@ -390,7 +389,7 @@ export default function App() {
           
           {/* Footer actions for saving/loading projects */}
           <div className="mt-12 pt-8 border-t border-slate-200 no-print">
-            <div className="mb-4 grid gap-4 xl:grid-cols-2 items-start"><ExamFolderPanel />{can(user.role, 'modifier') && <SignaturePanel db={db} updateDb={updateDb} />}{user.role === 'admin' && <CloudSetupPanel />}</div>
+            <div className="mb-4 grid gap-4 xl:grid-cols-2 items-start">{user.role === 'admin' && <CloudSetupPanel />}</div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-2xl">
               <button 
                 onClick={handleGlobalSave}
