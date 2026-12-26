@@ -112,3 +112,30 @@ describe('Noms de classe libres (Seconde, 5ième…)', () => {
     expect(takesExam(student('Seconde B'), blanc)).toBe(false);
   });
 });
+
+
+describe('Recette intégrée des quatre niveaux (3e, 2nde, 1re, Terminale)', () => {
+  it('répartit chaque niveau dans ses salles dédiées lors d’épreuves blanches simultanées', () => {
+    const classes = ['3A', '2A', '1G1', 'TG1'];
+    const learners = classes.map(classe => student(classe));
+    const exams = classes.map((classe, i) =>
+      exam(`Épreuve blanche ${classe}`, '2027-01-12', '08:30', 120, 'BLANC', { id: `blanc-${i}`, classes: [classe] })
+    );
+    const levels = ['3e', '2nde', '1re', 'Tle'] as const;
+    const rooms = levels.map((niveau, i) => room(`SALLE-${niveau}`, 30, { niveaux: [niveau] }));
+
+    const result = distributeCandidates(learners, rooms, exams, {}, {}, {
+      mode: 'reconstruire',
+      separateLevels: true,
+    });
+
+    expect(result.unplaced).toHaveLength(0);
+    expect(result.placedCount).toBe(4);
+    expect(Object.fromEntries(Object.entries(result.distribution).map(([name, list]) => [name, list.map(s => s.classe)]))).toEqual({
+      'SALLE-3e': ['3A'],
+      'SALLE-2nde': ['2A'],
+      'SALLE-1re': ['1G1'],
+      'SALLE-Tle': ['TG1'],
+    });
+  });
+});
