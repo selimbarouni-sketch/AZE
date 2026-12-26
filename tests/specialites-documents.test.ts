@@ -1,7 +1,8 @@
 // Documents de spécialité : mêmes élèves dans l'émargement, les effectifs et le récapitulatif.
 import { describe, expect, it } from 'vitest';
 import { classOf, exam } from './fixtures';
-import { NON_PLACE, buildSpeEmargement, speCounts, speRoomRecap, speRows } from '../src/lib/specialites';
+import { NON_PLACE, buildSpeEmargement, speCounts, speRoomRecap, speRows, suggestedSpeRoomRecap, sujetsParSalle } from '../src/lib/specialites';
+import { room } from './fixtures';
 
 const tle = classOf('T A', 6, 1, i => ({ specialty1: i % 2 ? 'SES' : 'Mathématiques', specialty2: 'NSI', ...(i === 5 ? { cnedSpecialties: ['SES'] } : {}) }));
 const db = {
@@ -27,4 +28,65 @@ describe('Documents de spécialité', () => {
     expect(speRows({ ...db, students: [s] })).toHaveLength(0);
   });
   it('une page par salle effectivement occupée', () => expect(buildSpeEmargement(db)!.getNumberOfPages()).toBe(2));
+});
+
+
+describe('Organisation intelligente des spécialités', () => {
+  it('regroupe deux spécialités successives par salle selon les effectifs de référence', () => {
+    const day1 = [
+      ...classOf('T A', 17, 0, () => ({ specialty1: 'Mathématiques' })),
+      ...classOf('T A', 10, 0, () => ({ specialty1: 'SES' })),
+      ...classOf('T A', 8, 0, () => ({ specialty1: 'SVT' })),
+    ];
+    const day2 = [
+      ...classOf('T A', 7, 0, () => ({ specialty2: 'Mathématiques' })),
+      ...classOf('T A', 11, 0, () => ({ specialty2: 'PC' })),
+      ...classOf('T A', 5, 0, () => ({ specialty2: 'HGGSP' })),
+      ...classOf('T A', 13, 0, () => ({ specialty2: 'NSI' })),
+    ];
+    const all = [...day1, ...day2];
+    const db = {
+      students: all,
+      exams: [
+        exam('Spécialité 1', '2027-01-11', '08:00', 240, 'BAC', { specialtySlot: 1 }),
+        exam('Spécialité 2', '2027-01-12', '08:00', 240, 'BAC', { specialtySlot: 2 }),
+      ],
+      rooms: [room('001', 30), room('002', 20)],
+      distribution: { '001': all.slice(0, 25), '002': all.slice(25) },
+      config: { schoolName: 'LFI', year: '2026-2027' },
+    } as any;
+    const [monday, tuesday] = suggestedSpeRoomRecap(db);
+    expect(monday.body).toEqual([
+      ['001', '17', '10', ''],
+      ['002', '', '8', '8'],
+    ]);
+    expect(tuesday.body).toEqual([
+      ['001', '7', '11', '', '', '18'],
+      ['002', '', '', '5', '13', '18'],
+    ]);
+  });
+
+  it('compte les sujets par salle pour 3e, 2nde, 1re et Terminale', () => {
+    const students = [
+      ...classOf('3A', 2),
+      ...classOf('2A', 3),
+      ...classOf('1A', 4),
+      ...classOf('T A', 5, 0, () => ({ specialty1: 'Mathématiques' })),
+    ];
+    const exams = [
+      exam('Français DNB', '2027-01-10', '08:00', 120, 'DNB', { classes: ['3A'], discipline: 'Français' }),
+      exam('Mathématiques 2nde', '2027-01-10', '08:00', 120, 'BLANC', { classes: ['2A'], discipline: 'Mathématiques' }),
+      exam('Français EAF', '2027-01-10', '08:00', 120, 'EAF', { classes: ['1A'], discipline: 'Français' }),
+      exam('Spécialité 1', '2027-01-10', '08:00', 120, 'BAC', { classes: ['T A'], specialtySlot: 1 }),
+    ];
+    const all = students;
+    const db = {
+      students, exams, rooms: [room('001', 30)],
+      distribution: { '001': all },
+      config: { schoolName: 'LFI', year: '2026-2027' },
+    } as any;
+    const rows = sujetsParSalle(db);
+    expect(new Set(rows.map(r => r.level))).toEqual(new Set(['3e', '2nde', '1re', 'Tle']));
+    expect(rows.reduce((n, r) => n + r.total, 0)).toBe(14);
+  });
 });
