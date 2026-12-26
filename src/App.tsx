@@ -50,7 +50,7 @@ import { DB, ExamDataset } from './types';
 import { DEFAULT_LABELS, cn } from './lib/utils';
 import { themeOf, themeStyle } from './lib/themes';
 import { migrateDb, pickDataset, withAudit, emptyDataset, ROLE_LABELS, can } from './domain/store';
-import { Save, FileInput, Menu, X, Home, CalendarDays, MapPinned, FileText, MoreHorizontal } from 'lucide-react';
+import { Save, FileInput, Menu, X, Home, CalendarDays, MapPinned, FileText, MoreHorizontal, Download } from 'lucide-react';
 import { SUBFOLDERS, autoBackup, saveFile } from './lib/examFolder';
 import { setSignatureSource } from './lib/signature';
 import { ExamFolderBanner } from './components/pilotage/ExamFolderPanel';
