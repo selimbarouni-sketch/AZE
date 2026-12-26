@@ -94,7 +94,7 @@ describe('Quatre niveaux pris en charge par les règles de salles', () => {
 
 describe('Noms de classe libres (Seconde, 5ième…)', () => {
   it.each([
-    ['Seconde A', 15, null], ['2nde B', 15, null], ['2A', 15, null],
+    ['Seconde A', 15, '2nde'], ['2nde B', 15, '2nde'], ['2A', 15, '2nde'],
     ['5ième', 6, null], ['5ème B', 6, null], ['Cinquième 2', 6, null], ['Quatrième', 8, null], ['Sixième A', 4, null],
     ['Troisième A', 10, '3e'], ['3ème B', 10, '3e'], ['3A', 10, '3e'],
     ['Première G1', 20, '1re'], ['1G3', 20, '1re'],
