@@ -55,7 +55,6 @@ export function ExamFolderPanel() {
         {(s.status === 'ready' || s.status === 'needs-permission') && <button onClick={() => { if (confirm('Déconnecter ce dossier ? Les fichiers déjà enregistrés seront conservés.')) void forgetExamFolder(); }} className="px-3 py-2 rounded-xl text-slate-500 hover:bg-slate-100">Déconnecter</button>}
       </div>
       {s.error && <p role="alert" className="mt-2 text-xs text-rose-700">{s.error}</p>}
-      {s.error && <p className="mt-2 text-xs text-rose-700">{s.error}</p>}
       <p className="mt-2 text-xs text-slate-500">Les sous-dossiers existants (Convocationeleves, convocationsprofs, documents, imports, plannings, resultats et sauvegardes) sont utilisés tels quels : aucun dossier n'est créé, renommé ou déplacé. Les fichiers de même nom sont remplacés par leur nouvelle version. Si un fichier porte déjà le même nom, il est remplacé par sa nouvelle version.</p>
     </section>
   );
