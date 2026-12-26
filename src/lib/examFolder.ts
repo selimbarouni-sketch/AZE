@@ -23,8 +23,6 @@ export const SUBFOLDERS = {
 } as const;
 export type Subfolder = typeof SUBFOLDERS[keyof typeof SUBFOLDERS];
 
-const ROOT_NAME = 'examen';
-
 const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 /** Sous-dossier d'un fichier d'après son nom. */
