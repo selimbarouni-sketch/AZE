@@ -38,6 +38,8 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
   const [teacherSearch, setTeacherSearch] = useState('');
   const [catFilter, setCatFilter] = useState<'ALL' | 'DNB' | 'EAF' | 'BAC'>('ALL');
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [selectedExamFilter, setSelectedExamFilter] = useState('ALL');
+  const [selectedRoomFilter, setSelectedRoomFilter] = useState('ALL');
 
   const toTime = (m: number) => {
     const h = Math.floor(m / 60) % 24;
@@ -183,8 +185,11 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
     if (catFilter !== 'ALL') {
       base = base.filter(e => (e.category || "").toUpperCase().includes(catFilter));
     }
+    if (selectedExamFilter !== 'ALL') {
+      base = base.filter(e => String(e.originalIdx) === selectedExamFilter);
+    }
     return base;
-  }, [db.exams, showAllDays, firstDay, catFilter, selectedDate]);
+  }, [db.exams, showAllDays, firstDay, catFilter, selectedDate, selectedExamFilter]);
 
   const generatePDF = (format: 'a4' | 'a3' = 'a4', allDays: boolean = false) => {
     const doc = new jsPDF({ orientation: 'landscape', format: format });
@@ -199,9 +204,11 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
       return 4;
     };
 
-    const examsToExport = (allDays 
-      ? db.exams.map((e, i) => ({ ...e, originalIdx: i })) 
-      : filteredExams).sort((a, b) => {
+    const sourceExams = allDays ? db.exams.map((e, i) => ({ ...e, originalIdx: i })) : filteredExams;
+    const examsToExport = sourceExams.filter(e =>
+      (catFilter === 'ALL' || (e.category || '').toUpperCase().includes(catFilter)) &&
+      (selectedExamFilter === 'ALL' || String((e as any).originalIdx) === selectedExamFilter)
+    ).sort((a, b) => {
         const rA = getGradeRank(a.category || "");
         const rB = getGradeRank(b.category || "");
         if (rA !== rB) return rA - rB;
@@ -265,7 +272,7 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
       currentY += 12;
 
       const tableHead = [['Salle / Poste', ...gridCols.map(c => `${c.start}\n${c.end}`)]];
-      const tableBody = sortedRooms.filter(r => roomActiveFor(exam, r, db.distributionParEpreuve)).map(room => {
+      const tableBody = sortedRooms.filter(r => roomActiveFor(exam, r, db.distributionParEpreuve) && (selectedRoomFilter === 'ALL' || r.nom === selectedRoomFilter)).map(room => {
         const isRoomTT = room.isTT;
         const roomSlots = isRoomTT ? slotsTT : slotsStd;
         const roomType = isRoomTT ? 'tt' : 'std';
@@ -1099,6 +1106,24 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
               </select>
            </div>
 
+
+           <div className="flex flex-col gap-2">
+              <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Filtrer par épreuve</span>
+              <select value={selectedExamFilter} onChange={e => setSelectedExamFilter(e.target.value)}
+                className="bg-white border border-slate-200 rounded-xl py-2 px-3 text-[10px] font-black uppercase tracking-widest focus:ring-2 focus:ring-indigo-500 outline-none shadow-sm">
+                <option value="ALL">Toutes les épreuves</option>
+                {db.exams.map((exam, i) => <option key={i} value={String(i)}>{exam.name} — {new Date(exam.date).toLocaleDateString('fr-FR')} ({exam.category || 'Autre'})</option>)}
+              </select>
+           </div>
+           <div className="flex flex-col gap-2">
+              <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Filtrer par salle</span>
+              <select value={selectedRoomFilter} onChange={e => setSelectedRoomFilter(e.target.value)}
+                className="bg-white border border-slate-200 rounded-xl py-2 px-3 text-[10px] font-black uppercase tracking-widest focus:ring-2 focus:ring-indigo-500 outline-none shadow-sm">
+                <option value="ALL">Toutes les salles</option>
+                {sortedRooms.map(room => <option key={room.id} value={room.nom}>{room.nom}</option>)}
+              </select>
+           </div>
+
            <div className="flex flex-col gap-2">
               <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Affichage Chronologique</span>
               <div className="flex items-center bg-slate-50 rounded-2xl p-1.5 border border-slate-100 shadow-inner w-fit">
@@ -1360,7 +1385,7 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {sortedRooms.map(room => {
+                  {sortedRooms.filter(room => selectedRoomFilter === 'ALL' || room.nom === selectedRoomFilter).map(room => {
                     const isRoomTT = room.isTT;
                     const roomSlots = isRoomTT ? slotsTT : slotsStd;
                     const roomType = isRoomTT ? 'tt' : 'std';
