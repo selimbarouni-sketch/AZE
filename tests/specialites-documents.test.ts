@@ -52,7 +52,7 @@ describe('Organisation intelligente des spécialités', () => {
         exam('Spécialité 2', '2027-01-12', '08:00', 240, 'BAC', { specialtySlot: 2 }),
       ],
       rooms: [room('001', 30), room('002', 20)],
-      distribution: { '001': [...day1.slice(0, 27), ...day2.slice(0, 18)], '002': [...day1.slice(27), ...day2.slice(18)] },
+      distribution: { '001': all },
       config: { schoolName: 'LFI', year: '2026-2027' },
     } as any;
     const [monday, tuesday] = suggestedSpeRoomRecap(db);
@@ -64,6 +64,11 @@ describe('Organisation intelligente des spécialités', () => {
       ['001', '7', '11', '', '', '18'],
       ['002', '', '', '5', '13', '18'],
     ]);
+    const subjects = sujetsParSalle(db);
+    expect(subjects.filter(r => r.exam.date === '2027-01-11').map(r => [r.room, r.subject, r.total]))
+      .toEqual([['001', 'MATHEMATIQUES', 17], ['001', 'SES', 10], ['002', 'SVT', 8]]);
+    expect(subjects.filter(r => r.exam.date === '2027-01-12').map(r => [r.room, r.subject, r.total]))
+      .toEqual([['001', 'MATHEMATIQUES', 7], ['001', 'PC', 11], ['002', 'HGGSP', 5], ['002', 'NSI', 13]]);
   });
 
   it('compte les sujets par salle pour 3e, 2nde, 1re et Terminale', () => {
