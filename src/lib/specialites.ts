@@ -239,18 +239,46 @@ export function suggestedSpeRoomRecap(db: DB) {
 export function buildSujetsParSalle(db: DB, rows = sujetsParSalle(db)): jsPDF | null {
   if (!rows.length) return null;
   const doc = new jsPDF({ format: 'a4', orientation: 'landscape' });
+  const H = doc.internal.pageSize.getHeight();
+  const pageTitle = 'QUANTITÉ DE SUJETS À PRÉPARER PAR SALLE';
+  const pageSubtitle = db.session?.label || `Année scolaire ${db.config.year || ''}`;
+  const drawPage = () => header(doc, db, pageTitle, pageSubtitle);
+  drawPage();
+  let y = 36;
   const byExam = [...group(rows, r => examKey(r.exam)).values()];
-  byExam.forEach((list, i) => {
-    if (i) doc.addPage();
-    header(doc, db, 'QUANTITÉ DE SUJETS À PRÉPARER PAR SALLE',
-      examTitle(list[0].exam) + ' · ' + [...new Set(list.map(r => r.level))].join(' / '));
+  byExam.forEach(list => {
+    const estimated = 12 + list.length * 7 + 10;
+    if (y + estimated > H - 16) {
+      doc.addPage();
+      drawPage();
+      y = 36;
+    }
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9);
+    doc.setTextColor(28, 52, 84);
+    const title = examTitle(list[0].exam);
+    doc.text(title, 14, y);
+    y += 3;
     autoTable(doc, {
-      ...STYLE, startY: 34,
+      ...STYLE, startY: y,
+      margin: { top: 36, bottom: 16 },
       head: [['Salle', 'Niveau', 'Matière / spécialité', 'Nombre de sujets', 'Dont tiers-temps']],
       body: list.map(r => [r.room, r.level, r.subject, String(r.total), String(r.tt)]),
       foot: [['TOTAL', '', '', String(list.reduce((n, r) => n + r.total, 0)), String(list.reduce((n, r) => n + r.tt, 0))]],
+      styles: { ...STYLE.styles, fontSize: 8.5, cellPadding: 1.5 },
+      didDrawPage: drawPage,
     });
+    y = (doc as any).lastAutoTable.finalY + 7;
   });
+  const pages = doc.getNumberOfPages();
+  for (let i = 1; i <= pages; i++) {
+    doc.setPage(i);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    doc.setTextColor(110, 117, 125);
+    doc.text(`EXAMENVH · ${db.config.year || ''}`, 14, H - 6);
+    doc.text(`Page ${i} / ${pages}`, doc.internal.pageSize.getWidth() - 14, H - 6, { align: 'right' });
+  }
   return doc;
 }
 
@@ -258,17 +286,55 @@ export function buildSpeRoomRecap(db: DB): jsPDF | null {
   const data = suggestedSpeRoomRecap(db);
   if (!data.length) return null;
   const doc = new jsPDF({ format: 'a4', orientation: 'landscape' });
-  data.forEach((d, i) => {
-    if (i) doc.addPage();
-    header(doc, db, 'RÉCAPITULATIF PAR SALLE ET SPÉCIALITÉ', examTitle(d.exam));
-    autoTable(doc, { ...STYLE, startY: 34, head: [d.head], body: d.body, foot: [d.foot] });
+  const H = doc.internal.pageSize.getHeight();
+  const pageTitle = 'RÉCAPITULATIF PAR SALLE ET SPÉCIALITÉ';
+  const pageSubtitle = db.session?.label || `Année scolaire ${db.config.year || ''}`;
+  const drawPage = () => header(doc, db, pageTitle, pageSubtitle);
+  drawPage();
+  let y = 36;
+  data.forEach(d => {
+    const estimated = 13 + (d.body.length + 2) * 8 + d.warnings.length * 5;
+    if (y + estimated > H - 16) {
+      doc.addPage();
+      drawPage();
+      y = 36;
+    }
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9);
+    doc.setTextColor(28, 52, 84);
+    doc.text(examTitle(d.exam), 14, y);
+    y += 3;
+    autoTable(doc, {
+      ...STYLE, startY: y,
+      margin: { top: 36, bottom: 16 },
+      head: [d.head], body: d.body, foot: [d.foot],
+      styles: { ...STYLE.styles, fontSize: 9, cellPadding: 1.5 },
+      didDrawPage: drawPage,
+    });
+    y = (doc as any).lastAutoTable.finalY + 5;
     if (d.warnings.length) {
-      const y = (doc as any).lastAutoTable.finalY + 8;
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(180, 65, 45);
-      d.warnings.forEach((warning, index) => doc.text(warning, 14, y + index * 5));
+      if (y + d.warnings.length * 5 > H - 16) {
+        doc.addPage();
+        drawPage();
+        y = 36;
+      }
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8);
+      doc.setTextColor(180, 65, 45);
+      d.warnings.forEach((warning, index) => doc.text(warning, 14, y + index * 4));
       doc.setTextColor(0, 0, 0);
+      y += d.warnings.length * 4 + 5;
     }
   });
+  const pages = doc.getNumberOfPages();
+  for (let i = 1; i <= pages; i++) {
+    doc.setPage(i);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    doc.setTextColor(110, 117, 125);
+    doc.text(`EXAMENVH · ${db.config.year || ''}`, 14, H - 6);
+    doc.text(`Page ${i} / ${pages}`, doc.internal.pageSize.getWidth() - 14, H - 6, { align: 'right' });
+  }
   return doc;
 }
 
