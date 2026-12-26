@@ -57,8 +57,8 @@ describe('Organisation intelligente des spécialités', () => {
     } as any;
     const [monday, tuesday] = suggestedSpeRoomRecap(db);
     expect(monday.body).toEqual([
-      ['001', '17', '10', ''],
-      ['002', '', '8', '8'],
+      ['001', '17', '10', '', '27'],
+      ['002', '', '', '8', '8'],
     ]);
     expect(tuesday.body).toEqual([
       ['001', '7', '11', '', '', '18'],
