@@ -48,5 +48,7 @@ describe('agenda des examens', () => {
     const second = buildAgendaEvents([exam], plan, 'Brevet blanc');
     expect(first.map(e => e.id)).toEqual(second.map(e => e.id));
     expect(first.every(e => /^[a-v0-9]+$/.test(e.id))).toBe(true);
+    const nextSession = buildAgendaEvents([exam], plan, 'Brevet blanc', 'Brevet blanc|2028');
+    expect(nextSession[0].id).not.toBe(first[0].id);
   });
 });
