@@ -57,7 +57,7 @@ export function RoomLevels({ db, updateDb, locked }: Props) {
       </p>
 
       {stats.length > 0 && (
-        <div className="grid sm:grid-cols-3 gap-3">
+        <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-3">
           {stats.map(x => {
             const short = x.n - (x.separe ? x.amen : 0) > x.places;
             return (

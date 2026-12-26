@@ -66,11 +66,35 @@ describe('Indisponibilités saisies dans l\'application', () => {
 });
 
 import { getLevelRank } from '../src/lib/utils';
-import { levelOf } from '../src/domain/enrollment';
+import { NIVEAUX, levelOf } from '../src/domain/enrollment';
+import { roomsForLevel } from '../src/domain/distribution';
+import { room as makeRoom } from './fixtures';
+
+describe('Quatre niveaux pris en charge par les règles de salles', () => {
+  it('reconnaît la Seconde comme niveau distinct dans le paramétrage', () => {
+    expect(levelOf('2A')).toBe('2nde');
+    expect(levelOf('Seconde B')).toBe('2nde');
+    expect(NIVEAUX).toEqual(['3e', '2nde', '1re', 'Tle']);
+  });
+
+  it('filtre les salles autorisées pour chacun des quatre niveaux', () => {
+    const rooms = [
+      makeRoom('R3', 30, { niveaux: ['3e'] }),
+      makeRoom('R2', 30, { niveaux: ['2nde'] }),
+      makeRoom('R1', 30, { niveaux: ['1re'] }),
+      makeRoom('RT', 30, { niveaux: ['Tle'] }),
+    ];
+    expect(roomsForLevel(rooms, levelOf('3A')) .map(r => r.nom)).toEqual(['R3']);
+    expect(roomsForLevel(rooms, levelOf('2A')).map(r => r.nom)).toEqual(['R2']);
+    expect(roomsForLevel(rooms, levelOf('1G1')).map(r => r.nom)).toEqual(['R1']);
+    expect(roomsForLevel(rooms, levelOf('TG1')).map(r => r.nom)).toEqual(['RT']);
+  });
+});
+
 
 describe('Noms de classe libres (Seconde, 5ième…)', () => {
   it.each([
-    ['Seconde A', 15, null], ['2nde B', 15, null], ['2A', 15, null],
+    ['Seconde A', 15, '2nde'], ['2nde B', 15, '2nde'], ['2A', 15, '2nde'],
     ['5ième', 6, null], ['5ème B', 6, null], ['Cinquième 2', 6, null], ['Quatrième', 8, null], ['Sixième A', 4, null],
     ['Troisième A', 10, '3e'], ['3ème B', 10, '3e'], ['3A', 10, '3e'],
     ['Première G1', 20, '1re'], ['1G3', 20, '1re'],
@@ -86,5 +110,32 @@ describe('Noms de classe libres (Seconde, 5ième…)', () => {
     expect(takesExam(student('seconde a'), blanc)).toBe(true);
     expect(takesExam(student('5ième'), blanc)).toBe(true);
     expect(takesExam(student('Seconde B'), blanc)).toBe(false);
+  });
+});
+
+
+describe('Recette intégrée des quatre niveaux (3e, 2nde, 1re, Terminale)', () => {
+  it('répartit chaque niveau dans ses salles dédiées lors d’épreuves blanches simultanées', () => {
+    const classes = ['3A', '2A', '1G1', 'TG1'];
+    const learners = classes.map(classe => student(classe));
+    const exams = classes.map((classe, i) =>
+      exam(`Épreuve blanche ${classe}`, '2027-01-12', '08:30', 120, 'BLANC', { id: `blanc-${i}`, classes: [classe] })
+    );
+    const levels = ['3e', '2nde', '1re', 'Tle'] as const;
+    const rooms = levels.map((niveau, i) => room(`SALLE-${niveau}`, 30, { niveaux: [niveau] }));
+
+    const result = distributeCandidates(learners, rooms, exams, {}, {}, {
+      mode: 'reconstruire',
+      separateLevels: true,
+    });
+
+    expect(result.unplaced).toHaveLength(0);
+    expect(result.placedCount).toBe(4);
+    expect(Object.fromEntries(Object.entries(result.distribution).map(([name, list]) => [name, list.map(s => s.classe)]))).toEqual({
+      'SALLE-3e': ['3A'],
+      'SALLE-2nde': ['2A'],
+      'SALLE-1re': ['1G1'],
+      'SALLE-Tle': ['TG1'],
+    });
   });
 });

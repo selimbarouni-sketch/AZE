@@ -34,13 +34,13 @@ export function overlaps(a: { date: string; start: number; end: number }, b: { d
 
 export const isTT = (s: Student) => !!(s.tt || s.tiersTemps);
 
-export type Niveau = '3e' | '1re' | 'Tle';
-export const NIVEAUX: Niveau[] = ['3e', '1re', 'Tle'];
-export const NIVEAU_LABELS: Record<Niveau, string> = { '3e': '3e', '1re': '1re', Tle: 'Terminale' };
+export type Niveau = '3e' | '2nde' | '1re' | 'Tle';
+export const NIVEAUX: Niveau[] = ['3e', '2nde', '1re', 'Tle'];
+export const NIVEAU_LABELS: Record<Niveau, string> = { '3e': '3e', '2nde': '2nde', '1re': '1re', Tle: 'Terminale' };
 
 export function levelOf(classe: string): Niveau | null {
   const r = getLevelRank(classe);
-  return r === 10 ? '3e' : r === 20 ? '1re' : r === 30 ? 'Tle' : null;
+  return r === 10 ? '3e' : r === 15 ? '2nde' : r === 20 ? '1re' : r === 30 ? 'Tle' : null;
 }
 
 /** Aménagements qui justifient une salle séparée (PAP, PPS, tiers-temps, aides humaines ou matérielles). */

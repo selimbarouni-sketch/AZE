@@ -152,6 +152,16 @@ export function runChecks(ctx: PlanningContext, session?: SessionMeta): CheckGro
     under.push(`${ctx.exams[Number(examIdx)]?.name} – salle ${room} : ${count} surveillant(s) prévu(s), ${minSurv} exigés`);
   });
   push('surveillants-min', `Au moins ${minSurv} surveillants par salle`, 'bloquant', [...new Set(under)]);
+
+  const maxSurv = ctx.config.maxSurvParSalle ?? 2;
+  const over: string[] = [];
+  fewSurv.forEach((count, k) => {
+    if (count <= maxSurv) return;
+    const [examIdx, room] = k.split('|');
+    over.push(`${ctx.exams[Number(examIdx)]?.name} – salle ${room} : ${count} postes de surveillance configurés (seuil d'alerte : ${maxSurv})`);
+  });
+  push('surveillants-max', `Vérifier les salles avec plus de ${maxSurv} surveillants`, 'avertissement', [...new Set(over)]);
+
   const needsByKey = new Map(needs.map(n => [n.key, n]));
   push('couverture', 'Toutes les salles ont leurs surveillants', 'bloquant',
     needs.filter(n => !n.volant && !ctx.planning[n.key]).map(n => `${n.examName} – salle ${n.room}${n.type === 'tt' ? ' (TT)' : ''} le ${n.date} ${fmtMin(n.start)}-${fmtMin(n.end)} : poste ${n.post + 1} vacant`));

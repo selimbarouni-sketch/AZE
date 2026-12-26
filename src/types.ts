@@ -74,6 +74,8 @@ export interface Config {
   classesSeparees?: boolean;
   /** Nombre minimal de surveillants par salle (règle de l'établissement). */
   minSurvParSalle?: number;
+  /** Seuil d'alerte non bloquant au-delà du nombre de surveillants par salle (2 par défaut). */
+  maxSurvParSalle?: number;
 }
 
 export interface Slot {
@@ -169,7 +171,7 @@ export interface Room {
   accessible?: boolean;
   contraintes?: string;
   /** Niveaux autorisés dans la salle (choix de l'établissement). Vide = tous. */
-  niveaux?: ('3e' | '1re' | 'Tle')[];
+  niveaux?: ('3e' | '2nde' | '1re' | 'Tle')[];
 }
 
 export interface Teacher {

@@ -186,7 +186,7 @@ export function buildExamEffectifs(db: DB): jsPDF | null {
     const rows = [...grouped.values()].sort((a, b) => cmp(a.subject, b.subject) || cmp(a.level, b.level));
     const total = rows.reduce((n, row) => n + row.count, 0);
     const tt = rows.reduce((n, row) => n + row.tt, 0);
-    header(doc, 'RÉCAPITULATIF DES EFFECTIFS PAR MATIÈRE ET NIVEAU', longDate(date));
+    header(doc, db, 'RÉCAPITULATIF DES EFFECTIFS PAR MATIÈRE ET NIVEAU', longDate(date));
     autoTable(doc, {
       ...STYLE, startY: 34,
       head: [['Matière / Épreuve', 'Niveau', "Nombre d'élèves", 'Dont tiers-temps']],
