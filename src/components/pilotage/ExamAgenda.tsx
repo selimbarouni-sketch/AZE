@@ -1,10 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { BellRing, CalendarClock, CalendarDays, CheckCircle2, CloudUpload, Filter, RefreshCw, Volume2, VolumeX } from 'lucide-react';
-import { Page, Card, Badge, Button, Field, inputCls, Stat, frDate, hours } from './ui';
+import { BellRing, CalendarClock, CalendarDays, CheckCircle2, CloudUpload, RefreshCw, Volume2, VolumeX } from 'lucide-react';
+import { Page, Card, Badge, Button, Field, inputCls, Stat, frDate } from './ui';
 import type { PageProps } from './ui';
 import { contextFromDb } from '../../domain/context';
 import { dayPlan, examDates } from '../../domain/dayPlan';
-import { fmtMin } from '../../domain/enrollment';
 import { buildAgendaEvents, requestGoogleAccessToken, syncGoogleCalendar } from '../../lib/googleCalendar';
 
 const CLIENT_ID_KEY = 'EXAMCONTROL_GOOGLE_CLIENT_ID';
@@ -45,7 +44,6 @@ export function ExamAgenda({ db }: PageProps) {
   const [busy, setBusy] = useState(false);
   const [lastSync, setLastSync] = useState<string | null>(null);
   const fired = useRef<Set<string>>(new Set());
-  const plan = useMemo(() => dayPlan(ctx, date), [ctx, date]);
   const allEvents = useMemo(() => dates.flatMap(d => buildAgendaEvents(ctx.exams, dayPlan(ctx, d), ctx.name)), [ctx, dates]);
   const dayEvents = useMemo(() => allEvents.filter(e => e.date === date), [allEvents, date]);
   const filtered = useMemo(() => dayEvents.filter(e =>
