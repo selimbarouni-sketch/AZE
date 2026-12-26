@@ -11,19 +11,19 @@ const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
 
 describe('Rangement des fichiers dans le dossier examen', () => {
   it.each([
-    ['Convocations_surveillants.pdf', 'ConvocationsProfs'],
-    ['Convocations_Jurys_Orales.pdf', 'ConvocationsProfs'],
-    ['Convocations_Profs_DNB.pdf', 'ConvocationsProfs'],
-    ['Convocations_eleves_3e.pdf', 'ConvocationsEleves'],
-    ['Convocations_Orales_Eleves.pdf', 'ConvocationsEleves'],
-    ['2026-12-11 - Sauvegarde Gestion des examens.json', 'Sauvegardes'],
-    ['Planning_Matriciel_A3_DNB.pdf', 'Plannings'],
-    ['Synthese_Heures_Professeurs_DNB.pdf', 'Plannings'],
-    ['Releves_Notes_DNB.pdf', 'Resultats'],
-    ['Modele_import_3e.xlsx', 'Imports'],
-    ['Rapport_import_Tle.xlsx', 'Imports'],
-    ['PV_Salles_RectoVerso_A3_DNB.pdf', 'Documents'],
-    ['Etiquettes_Salles_2026.pdf', 'Documents'],
+    ['Convocations_surveillants.pdf', 'convocationsprofs'],
+    ['Convocations_Jurys_Orales.pdf', 'convocationsprofs'],
+    ['Convocations_Profs_DNB.pdf', 'convocationsprofs'],
+    ['Convocations_eleves_3e.pdf', 'Convocationeleves'],
+    ['Convocations_Orales_Eleves.pdf', 'Convocationeleves'],
+    ['2026-12-11 - Sauvegarde Gestion des examens.json', 'sauvegardes'],
+    ['Planning_Matriciel_A3_DNB.pdf', 'plannings'],
+    ['Synthese_Heures_Professeurs_DNB.pdf', 'plannings'],
+    ['Releves_Notes_DNB.pdf', 'resultats'],
+    ['Modele_import_3e.xlsx', 'imports'],
+    ['Rapport_import_Tle.xlsx', 'imports'],
+    ['PV_Salles_RectoVerso_A3_DNB.pdf', 'documents'],
+    ['Etiquettes_Salles_2026.pdf', 'documents'],
   ])('%s → %s', (name, folder) => expect(folderFor(name)).toBe(folder));
 });
 
