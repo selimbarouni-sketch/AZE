@@ -183,8 +183,8 @@ export default function App() {
   // Signature intégrée dans les PDF de publication, sans afficher le nom dans l'en-tête.
   useEffect(() => {
     const c = db.config;
-    setSignatureSource({ image: c.signatureImage || undefined, title: 'Visa du chef d\'établissement', name: undefined, enabled: c.signAllDocs !== false && !!c.signatureImage });
-  }, [db.config.signatureImage, db.config.signAllDocs]);
+    setSignatureSource({ image: c.signatureImage || undefined, title: 'Visa du chef d\'établissement', name: undefined, enabled: !!c.signatureImage });
+  }, [db.config.signatureImage]);
 
   // Auto-save to localStorage
   useEffect(() => {
