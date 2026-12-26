@@ -5,6 +5,7 @@ export const GOOGLE_CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.e
 
 export interface AgendaEvent {
   id: string;
+  sessionKey: string;
   summary: string;
   description: string;
   date: string;
@@ -37,9 +38,10 @@ export function buildAgendaEvents(exams: Exam[], plan: DayExam[], sessionLabel: 
       const roomName = room.room;
       const roomTag = roomName === 'À affecter' ? '' : ` · Salle ${roomName}`;
       const surveillants = room.surveillants.length ? room.surveillants.join(', ') : 'À confirmer';
-      const id = `${exam.id || item.examIdx}|${roomName}|exam`;
+      const sessionKey = stableId(`session:${sessionLabel}`);
+      const id = `${sessionLabel}|${exam.id || item.examIdx}|${roomName}|exam`;
       out.push({
-        id: stableId(id), summary: `${exam.name}${roomTag}`,
+        id: stableId(id), sessionKey, summary: `${exam.name}${roomTag}`,
         description: `Session : ${sessionLabel}\nÉpreuve : ${exam.name}\nSalle : ${roomName}\nCandidats : ${room.students.length || item.candidates}\nSurveillants : ${surveillants}\nGénéré par EXAMCONTROL.`,
         date: exam.date, start: `${String(Math.floor(item.start / 60)).padStart(2, '0')}:${String(item.start % 60).padStart(2, '0')}`,
         end: `${String(Math.floor(item.end / 60)).padStart(2, '0')}:${String(item.end % 60).padStart(2, '0')}`,
@@ -50,7 +52,7 @@ export function buildAgendaEvents(exams: Exam[], plan: DayExam[], sessionLabel: 
         const duration = exam.dictee.minutes ?? 20;
         const start = plusMinutes(exam.time, after);
         out.push({
-          id: stableId(`${exam.id || item.examIdx}|${roomName}|dictee`),
+          id: stableId(`${sessionLabel}|${exam.id || item.examIdx}|${roomName}|dictee`), sessionKey,
           summary: `Dictée – ${exam.name} · Salle ${roomName}`,
           description: `Session : ${sessionLabel}\nDictée intégrée à l'épreuve : ${exam.name}\nSalle : ${roomName}\nSurveillants : ${surveillants}\nRappel spécifique généré par EXAMCONTROL.`,
           date: exam.date, start, end: plusMinutes(start, duration), room: roomName, kind: 'dictee',
@@ -109,15 +111,11 @@ async function googleRequest(token: string, path: string, init: RequestInit = {}
   return response.status === 204 ? null : response.json();
 }
 
-export async function syncGoogleCalendar(token: string, events: AgendaEvent[]) {
-  const dates = events.map(e => e.date).sort();
-  if (!dates.length) return { created: 0, updated: 0, deleted: 0 };
-  const timeMin = `${dates[0]}T00:00:00+01:00`;
-  const last = dates[dates.length - 1];
-  const [y, m, d] = last.split('-').map(Number);
-  const next = new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10);
-  const timeMax = `${next}T00:00:00+01:00`;
-  const params = new URLSearchParams({ timeMin, timeMax, singleEvents: 'true', maxResults: '2500', 'privateExtendedProperty': 'app=EXAMCONTROL' });
+export async function syncGoogleCalendar(token: string, events: AgendaEvent[], sessionLabel: string) {
+  const sessionKey = stableId(`session:${sessionLabel}`);
+  const params = new URLSearchParams({ singleEvents: 'true', maxResults: '2500' });
+  params.append('privateExtendedProperty', 'app=EXAMCONTROL');
+  params.append('privateExtendedProperty', `sessionKey=${sessionKey}`);
   const existing = await googleRequest(token, `/calendars/primary/events?${params.toString()}`);
   const byId = new Map<string, any>((existing.items || []).map((e: any) => [e.id, e]));
   let created = 0, updated = 0, deleted = 0;
@@ -130,7 +128,7 @@ export async function syncGoogleCalendar(token: string, events: AgendaEvent[]) {
       location: event.room ? `Salle ${event.room}` : '',
       start: { dateTime: `${event.date}T${event.start}:00`, timeZone: 'Africa/Tunis' },
       end: { dateTime: `${event.date}T${event.end}:00`, timeZone: 'Africa/Tunis' },
-      extendedProperties: { private: { app: 'EXAMCONTROL', examcontrolId: event.id, kind: event.kind } },
+      extendedProperties: { private: { app: 'EXAMCONTROL', examcontrolId: event.id, kind: event.kind, sessionKey } },
       reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: event.kind === 'dictee' ? 5 : 10 }] },
     };
     if (byId.has(event.id)) {
