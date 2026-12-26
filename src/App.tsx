@@ -166,7 +166,7 @@ export default function App() {
 
 
 
-  // Sauvegarde automatique dans le dossier choisi, sans sous-dossiers.
+  // Sauvegarde automatique dans le sous-dossier historique « sauvegardes ».
   useEffect(() => {
     const timer = window.setTimeout(() => { void autoBackup(db); }, 15000);
     return () => window.clearTimeout(timer);
@@ -179,10 +179,10 @@ export default function App() {
     return () => document.removeEventListener('visibilitychange', flush);
   }, []);
 
-  // Signature intégrée dans les PDF de publication, sans afficher le nom dans l'en-tête.
+  // Signature intégrée dans tous les PDF officiels, sans afficher le nom dans l'en-tête.
   useEffect(() => {
     const c = db.config;
-    setSignatureSource({ image: c.signatureImage || undefined, title: 'Visa du chef d\'établissement', name: undefined, enabled: !!c.signatureImage });
+    setSignatureSource({ image: c.signatureImage || undefined, title: 'Visa du chef d\'établissement', name: undefined, enabled: c.signAllDocs !== false && !!c.signatureImage });
   }, [db.config.signatureImage]);
 
   // Auto-save to localStorage
