@@ -89,7 +89,7 @@ export function buildSpeEmargement(db: DB): jsPDF | null {
   const rows = speRows(db).filter(r => r.room !== NON_PLACE);
   if (!rows.length) return null;
   const slotOf = (e: Exam): 1 | 2 => e.specialtySlot === 2 || e.name.toLocaleLowerCase('fr').includes('2') ? 2 : 1;
-  const pages = [...group(rows, r => `${r.exam.date}|${slotOf(r.exam)}|${r.room}`).values()]
+  const pages = [...group(rows, r => `${examKey(r.exam)}|${r.room}`).values()]
     .sort((a, b) => cmp(a[0].exam.date, b[0].exam.date) || slotOf(a[0].exam) - slotOf(b[0].exam) || cmp(a[0].room, b[0].room));
   const doc = new jsPDF({ format: 'a4', orientation: 'portrait' });
   pages.forEach((list, i) => {
@@ -155,33 +155,45 @@ export function buildSpeRoomRecap(db: DB): jsPDF | null {
 /** Effectifs de chaque épreuve, détaillés par salle et par classe. */
 export function buildExamEffectifs(db: DB): jsPDF | null {
   const exams = [...db.exams].filter(e => e.date).sort((a, b) => cmp(a.date, b.date) || cmp(a.time || '', b.time || '') || cmp(a.name, b.name));
-  const pages = exams.map(exam => {
-    const byRoom = distributionFor(db.students, db.distribution, db.distributionParEpreuve, exam);
-    const roomOf = new Map<string, string>();
-    Object.entries(byRoom).forEach(([room, students]) => (students || []).forEach(s => roomOf.set(s.id, room)));
-    const candidates = db.students.filter(s => takesExam(s, exam));
-    if (!candidates.length) return null;
-    const buckets = group(candidates, s => `${roomOf.get(s.id) || NON_PLACE}|${s.classe || 'Classe non renseignée'}`);
-    const rows = [...buckets.entries()].map(([key, students]) => {
-      const [room, classe] = key.split('|');
-      return { room, classe, count: students.length, tt: students.filter(isTT).length };
-    }).sort((a, b) => cmp(a.room, b.room) || cmp(a.classe, b.classe));
-    return { exam, rows, total: candidates.length, tt: candidates.filter(isTT).length };
-  }).filter((x): x is NonNullable<typeof x> => !!x);
-  if (!pages.length) return null;
+  const byDate = new Map<string, { subject: string; level: string; count: number; tt: number }[]>();
+  exams.forEach(exam => {
+    const subject = exam.discipline || exam.name;
+    const byLevel = new Map<string, Student[]>();
+    db.students.filter(student => takesExam(student, exam)).forEach(student => {
+      const level = levelOf(student.classe) || student.classe || 'Niveau non renseigné';
+      if (!byLevel.has(level)) byLevel.set(level, []);
+      byLevel.get(level)!.push(student);
+    });
+    if (!byDate.has(exam.date)) byDate.set(exam.date, []);
+    byLevel.forEach((students, level) => {
+      byDate.get(exam.date)!.push({
+        subject, level, count: students.length, tt: students.filter(isTT).length,
+      });
+    });
+  });
+  const entries = [...byDate.entries()].filter(([, rows]) => rows.length);
+  if (!entries.length) return null;
   const doc = new jsPDF({ format: 'a4', orientation: 'landscape' });
-  pages.forEach((page, i) => {
-    if (i) doc.addPage();
-    const subject = page.exam.discipline || page.exam.name;
-    header(doc, db, 'RÉCAPITULATIF DES EFFECTIFS PAR MATIÈRE', `${subject} · ${longDate(page.exam.date)} · ${page.exam.time || ''}`);
+  entries.forEach(([date, rawRows], pageIndex) => {
+    if (pageIndex) doc.addPage();
+    const grouped = new Map<string, { subject: string; level: string; count: number; tt: number }>();
+    rawRows.forEach(row => {
+      const key = `${label(row.subject)}|${row.level}`;
+      const old = grouped.get(key);
+      if (old) { old.count += row.count; old.tt += row.tt; }
+      else grouped.set(key, { ...row });
+    });
+    const rows = [...grouped.values()].sort((a, b) => cmp(a.subject, b.subject) || cmp(a.level, b.level));
+    const total = rows.reduce((n, row) => n + row.count, 0);
+    const tt = rows.reduce((n, row) => n + row.tt, 0);
+    header(doc, 'RÉCAPITULATIF DES EFFECTIFS PAR MATIÈRE ET NIVEAU', longDate(date));
     autoTable(doc, {
-      ...STYLE, startY: 36,
-      head: [['Matière / Épreuve', 'Salle', 'Classe', "Nombre d'élèves", 'Dont tiers-temps']],
-      body: page.rows.map(r => [subject, r.room, r.classe, String(r.count), String(r.tt)]),
-      foot: [['TOTAL ÉPREUVE', '', '', String(page.total), String(page.tt)]],
-      styles: { fontSize: 9, valign: 'middle' },
-      headStyles: { fillColor: [28, 52, 84], halign: 'center' },
-      columnStyles: { 0: { cellWidth: 72 }, 1: { cellWidth: 35 }, 2: { cellWidth: 35 }, 3: { cellWidth: 42, halign: 'center' }, 4: { cellWidth: 42, halign: 'center' } },
+      ...STYLE, startY: 34,
+      head: [['Matière / Épreuve', 'Niveau', "Nombre d'élèves", 'Dont tiers-temps']],
+      body: rows.map(row => [row.subject, row.level, String(row.count), String(row.tt)]),
+      foot: [['TOTAL JOURNÉE', '', String(total), String(tt)]],
+      styles: { fontSize: 9, valign: 'middle', cellPadding: 2 },
+      columnStyles: { 0: { cellWidth: 105 }, 1: { cellWidth: 48 }, 2: { cellWidth: 48, halign: 'center' }, 3: { cellWidth: 48, halign: 'center' } },
     });
   });
   return doc;
