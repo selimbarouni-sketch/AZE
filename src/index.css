@@ -250,3 +250,40 @@ body:has(.app-theme) { background: var(--t-bg); }
   .app-theme main > .mobile-content .grid-cols-2 { grid-template-columns: minmax(0, 1fr); }
   .mobile-nav-item span { font-size: 9px; }
 }
+
+
+/* Ajustements finaux téléphone : confort tactile, largeur maîtrisée et navigation persistante. */
+@media (max-width: 767px) {
+  html, body, #root { overscroll-behavior: none; }
+  .app-theme main { overflow: hidden; }
+  .app-theme main > .mobile-content {
+    overflow-x: hidden;
+    overflow-y: auto;
+    padding-bottom: calc(94px + env(safe-area-inset-bottom));
+  }
+  .app-theme main > .mobile-content button,
+  .app-theme main > .mobile-content a[role="button"],
+  .mobile-bottom-nav button { min-height: 44px; }
+  .app-theme main > .mobile-content input,
+  .app-theme main > .mobile-content select,
+  .app-theme main > .mobile-content textarea {
+    min-height: 44px;
+    font-size: 16px;
+  }
+  .app-theme main > .mobile-content .overflow-x-auto,
+  .app-theme main > .mobile-content .overflow-auto {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .app-theme main > .mobile-content img,
+  .app-theme main > .mobile-content canvas,
+  .app-theme main > .mobile-content svg { max-width: 100%; }
+  .app-theme main > .mobile-content pre,
+  .app-theme main > .mobile-content code { overflow-wrap: anywhere; }
+  .app-theme main > .mobile-content .grid.grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 360px) {
+  .app-theme main > .mobile-content .grid.grid-cols-2 { grid-template-columns: minmax(0, 1fr); }
+  .app-theme main > .mobile-content { padding-left: 8px; padding-right: 8px; }
+}
