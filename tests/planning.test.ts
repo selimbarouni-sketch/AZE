@@ -19,6 +19,31 @@ function dnbSession() {
   return { students, rooms, exams, dist };
 }
 
+
+describe('Effectif de surveillance par salle', () => {
+  it('signale quatre postes dans une salle sans bloquer les autres contrôles', () => {
+    const candidates = classOf('3A', 12);
+    const examHG = exam('Histoire-Géographie-EMC', '2027-01-11', '08:30', 120, 'DNB');
+    const salle105 = room('105', 30, { nbSurv: 4 });
+    const distribution = { '105': candidates };
+    const c = ctx({
+      students: candidates,
+      rooms: [salle105],
+      exams: [examHG],
+      distribution,
+      teachers: teachers(4),
+      config: config({ nbSurv: 2, maxSurvParSalle: 2 }),
+    });
+    const needs = buildNeeds(c, c);
+    expect(needs.filter(n => n.room === '105' && !n.volant)).toHaveLength(4);
+    const checks = runChecks(c);
+    expect(group(checks, 'surveillants-max').severity).toBe('avertissement');
+    expect(group(checks, 'surveillants-max').issues).toEqual([
+      'Histoire-Géographie-EMC – salle 105 : 4 postes de surveillance configurés (seuil d\'alerte : 2)',
+    ]);
+  });
+});
+
 describe('Niveau de classe', () => {
   it('lit le niveau en tête du nom de classe (1G3 est une 1ère, TG3 une Terminale)', () => {
     expect(getLevelRank('1G3')).toBe(20);
