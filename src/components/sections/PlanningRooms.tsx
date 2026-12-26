@@ -589,7 +589,7 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
       const pageWidth = doc.internal.pageSize.getWidth();
       const pageHeight = doc.internal.pageSize.getHeight();
 
-      db.rooms.filter(r => r.isSpecial || roomsInUse(db.distribution, db.distributionParEpreuve).has(r.nom)).forEach((room, rIdx) => {
+      db.rooms.filter(r => (r.isSpecial || roomsInUse(db.distribution, db.distributionParEpreuve).has(r.nom)) && (selectedRoomFilter === 'ALL' || r.nom === selectedRoomFilter)).forEach((room, rIdx) => {
           doc.addPage();
           
           if (db.config.logo) {
@@ -609,7 +609,8 @@ export function PlanningRooms({ db, updateDb }: SectionProps) {
           const type = room.isTT ? 'tt' : 'std';
           const tableData: any[] = [];
 
-          db.exams.forEach((exam, eIdx) => {
+          filteredExams.forEach((exam) => {
+              const eIdx = (exam as any).originalIdx;
               // Salle imposée ou répartition propre à l'épreuve
               if (!roomActiveFor(exam, room, db.distributionParEpreuve)) return;
 
