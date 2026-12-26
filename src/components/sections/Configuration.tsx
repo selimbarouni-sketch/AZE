@@ -4,6 +4,8 @@ import { Palette, Settings, Save, Clock, Scissors, Plus, Trash2, Download, Check
 import { cn } from '../../lib/utils';
 import { ACCENTS, THEMES, themeOf } from '../../lib/themes';
 import ReactQuill from 'react-quill-new';
+import { ExamFolderPanel } from '../pilotage/ExamFolderPanel';
+import { SignaturePanel } from '../pilotage/SignaturePanel';
 
 interface SectionProps {
   db: DB;
@@ -59,6 +61,11 @@ export function Configuration({ db, updateDb, focus }: SectionProps & { focus?: 
       <div className="p-4 rounded-2xl border border-sky-200 bg-sky-50 text-sm text-sky-900">
         La sauvegarde et la restauration du projet se font avec les boutons en bas de chaque page.
         Les données de test se suppriment dans <strong>Sessions d'examen &gt; Données de test</strong>.
+      </div>
+
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+        <ExamFolderPanel />
+        <SignaturePanel db={db} updateDb={updateDb} />
       </div>
 
       <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-100">

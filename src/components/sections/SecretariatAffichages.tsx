@@ -1,3 +1,4 @@
+import { drawImageFit } from '../../lib/pdfImage';
 import React from 'react';
 import { DB } from '../../types';
 import { roomActiveFor, roomsInUse } from '../../domain/examDistribution';
@@ -6,7 +7,7 @@ import { LayoutGrid, Printer, Users, ClipboardCheck, BarChart3, FileText, Calend
 import { getLevelRank, getComputedSlots, toMin, addMinutes, shuffleArray, cn } from '../../lib/utils';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { NIVEAUX, NIVEAU_LABELS, Niveau } from '../../domain/enrollment';
+import { NIVEAUX, NIVEAU_LABELS, Niveau, distributionFor } from '../../domain/enrollment';
 import { exportEmargements, exportEtiquettes } from '../../lib/listesNiveau';
 import { buildSpeCounts, buildSpeEmargement, buildSpeRoomRecap, buildExamEffectifs } from '../../lib/specialites';
 import { studentSpecialtyFor } from '../../domain/disciplines';

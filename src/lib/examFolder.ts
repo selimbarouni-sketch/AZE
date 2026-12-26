@@ -23,8 +23,6 @@ export const SUBFOLDERS = {
 } as const;
 export type Subfolder = typeof SUBFOLDERS[keyof typeof SUBFOLDERS];
 
-const ROOT_NAME = 'examen';
-
 const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 /** Sous-dossier d'un fichier d'après son nom. */
@@ -97,9 +95,7 @@ const perm = async (h: PermHandle, ask: boolean): Promise<PermissionState> => {
   return fn ? fn.call(h, { mode: 'readwrite' }) : 'granted';
 };
 
-async function createSubfolders(dir: FileSystemDirectoryHandle) {
-  for (const name of Object.values(SUBFOLDERS)) await dir.getDirectoryHandle(name, { create: true });
-}
+async function createSubfolders(_dir: FileSystemDirectoryHandle) { /* Aucun sous-dossier : tout reste à la racine choisie. */ }
 
 /** Au démarrage : retrouve le dossier mémorisé (l'autorisation peut devoir être redonnée d'un clic). */
 export async function initExamFolder(): Promise<FolderState> {
@@ -118,18 +114,16 @@ export async function initExamFolder(): Promise<FolderState> {
 }
 
 /**
- * Choix du dossier (clic de l'utilisateur obligatoire). Si le dossier choisi ne s'appelle pas
- * « examen », un dossier « examen » est créé dedans. Les sous-dossiers sont créés aussitôt.
+ * Choix du dossier de destination (clic utilisateur obligatoire). Le dossier sélectionné
+ * est utilisé directement : aucun dossier examen ni sous-dossier supplémentaire n'est créé.
  */
 export async function chooseExamFolder(): Promise<FolderState> {
   if (!isSupported()) { setState({ status: 'unsupported' }); return state; }
   try {
     const picked: FileSystemDirectoryHandle = await (window as any).showDirectoryPicker({ id: 'examen', mode: 'readwrite' });
-    const dir = picked.name.toLowerCase() === ROOT_NAME ? picked : await picked.getDirectoryHandle(ROOT_NAME, { create: true });
-    await createSubfolders(dir);
-    root = dir;
-    await idbSet(KEY, dir);
-    setState({ status: 'ready', name: picked.name.toLowerCase() === ROOT_NAME ? dir.name : [picked.name, dir.name].filter(Boolean).join("\\"), error: undefined });
+    root = picked;
+    await idbSet(KEY, picked);
+    setState({ status: 'ready', name: picked.name, error: undefined });
   } catch (e) {
     if ((e as Error).name !== 'AbortError') setState({ error: (e as Error).message });
   }
@@ -158,11 +152,10 @@ export async function forgetExamFolder(): Promise<void> {
 /** Caractères interdits dans un nom de fichier Windows. */
 const safeName = (n: string) => n.replace(/[<>:"/\\|?*\u0000-\u001f]+/g, '_').trim() || 'fichier';
 
-async function writeTo(sub: Subfolder, filename: string, data: Blob): Promise<boolean> {
+async function writeTo(_sub: Subfolder, filename: string, data: Blob): Promise<boolean> {
   if (!root || state.status !== 'ready') return false;
   try {
-    const dir = await root.getDirectoryHandle(sub, { create: true });
-    const file = await dir.getFileHandle(safeName(filename), { create: true });
+    const file = await root.getFileHandle(safeName(filename), { create: true });
     const w = await (file as any).createWritable();
     await w.write(data);
     await w.close();
@@ -170,7 +163,7 @@ async function writeTo(sub: Subfolder, filename: string, data: Blob): Promise<bo
   } catch (e) {
     // Autorisation retirée, dossier supprimé ou déplacé : retour au téléchargement
     const p = await perm(root as PermHandle, false).catch(() => 'denied' as PermissionState);
-    setState({ status: p === 'granted' ? 'ready' : 'needs-permission', error: `Écriture impossible dans ${sub}\\${filename} : ${(e as Error).message}` });
+    setState({ status: p === 'granted' ? 'ready' : 'needs-permission', error: `Écriture impossible pour ${filename} : ${(e as Error).message}` });
     return false;
   }
 }
@@ -184,12 +177,11 @@ function download(blob: Blob, filename: string) {
 }
 
 /**
- * Enregistre un fichier : dans son sous-dossier du dossier « examen » s'il est connecté,
- * sinon téléchargement classique. Rend le chemin écrit (ou null si téléchargé).
+ * Enregistre directement dans le dossier choisi, sans créer de sous-dossier ; sinon téléchargement classique.
  */
 export async function saveFile(blob: Blob, filename: string, sub: Subfolder = folderFor(filename)): Promise<string | null> {
   if (await writeTo(sub, filename, blob)) {
-    const path = `${sub}\\${safeName(filename)}`;
+    const path = safeName(filename);
     setState({ lastFile: path, error: undefined });
     return path;
   }
@@ -202,9 +194,7 @@ export async function saveFile(blob: Blob, filename: string, sub: Subfolder = fo
 const stamp = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 /**
- * Écrit les données dans « Sauvegardes » : « sauvegarde-auto.json » (toujours la dernière
- * version) et une copie du jour « AAAA-MM-JJ - Sauvegarde automatique.json » (un fichier par
- * jour, pour pouvoir revenir en arrière). Sans dossier connecté, ne fait rien.
+ * Écrit les sauvegardes directement à la racine du dossier choisi. Sans dossier connecté, ne fait rien.
  */
 export async function autoBackup(data: unknown): Promise<boolean> {
   if (state.status !== 'ready') return false;
@@ -219,8 +209,7 @@ export async function autoBackup(data: unknown): Promise<boolean> {
 
 let installed = false;
 /**
- * `doc.save(nom)` de jsPDF passe désormais par `saveFile` : chaque PDF généré par l'application
- * est rangé dans son sous-dossier (ou téléchargé si aucun dossier n'est connecté).
+ * `doc.save(nom)` passe par `saveFile` : chaque PDF est enregistré dans le dossier choisi.
  */
 export function installPdfRouting() {
   if (installed) return;

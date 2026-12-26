@@ -3,7 +3,7 @@
  *
  * Les documents qui ont déjà leur propre bloc de signature (convocations, procès-verbaux…)
  * sont repérés (`markSigned`) et ne sont pas signés deux fois. Les autres reçoivent, à
- * l'enregistrement, un bloc « titre / nom / signature » en bas à droite de la dernière page.
+ * l'enregistrement, un bloc « visa / image de signature » en bas à droite de la dernière page.
  */
 import { drawImageFit } from './pdfImage';
 
@@ -19,11 +19,9 @@ export function markSigned(doc: any, dataUrl?: string) {
 }
 
 /** Documents sur lesquels un bloc ajouté gênerait la mise en page (planches d'étiquettes, plans de salle). */
-const SKIP = /etiquette|plans?_de_salle|lots_copies/i;
-
 /** Ajoute le bloc de signature sur la dernière page si le document n'en a pas. Rend vrai si ajouté. */
-export function stampSignature(doc: any, filename = ''): boolean {
-  if (!source.enabled || !source.image || doc.__signed || SKIP.test(filename.normalize('NFD').replace(/[̀-ͯ]/g, ''))) return false;
+export function stampSignature(doc: any, _filename = ''): boolean {
+  if (!source.enabled || !source.image || doc.__signed) return false;
   const n = doc.getNumberOfPages();
   doc.setPage(n);
   const w = doc.internal.pageSize.getWidth();
@@ -38,10 +36,8 @@ export function stampSignature(doc: any, filename = ''): boolean {
   const prevColor = doc.getTextColor();
   doc.setTextColor(30, 41, 59);
   doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5);
-  doc.text(source.title || 'Le chef d\'établissement', x, top + 3);
-  doc.setFont('helvetica', 'normal');
-  if (source.name) doc.text(source.name, x, top + 7.5);
-  drawImageFit(doc, source.image, { x, y: top + 9, w: 44, h: 19 }, 'left', 'top');
+  doc.text(source.title || 'Visa du chef d\'établissement', x, top + 4);
+  drawImageFit(doc, source.image, { x, y: top + 7, w: 44, h: 20 }, 'left', 'top');
   doc.setFontSize(prevSize);
   doc.setTextColor(prevColor);
   doc.__signed = true;

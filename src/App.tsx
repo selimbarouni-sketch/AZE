@@ -51,6 +51,9 @@ import { DEFAULT_LABELS, cn } from './lib/utils';
 import { themeOf, themeStyle } from './lib/themes';
 import { migrateDb, pickDataset, withAudit, emptyDataset, ROLE_LABELS, can } from './domain/store';
 import { Save, FileInput, Menu, X, Home, CalendarDays, MapPinned, FileText, MoreHorizontal } from 'lucide-react';
+import { SUBFOLDERS, autoBackup, saveFile } from './lib/examFolder';
+import { setSignatureSource } from './lib/signature';
+import { ExamFolderBanner } from './components/pilotage/ExamFolderPanel';
 
 const STORAGE_KEY = 'OrgaExamCollege_State_v2'; // Changed key to force clean state if needed, or I can migrate
 
@@ -163,6 +166,25 @@ export default function App() {
 
 
 
+  // Sauvegarde automatique dans le dossier choisi, sans sous-dossiers.
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void autoBackup(db); }, 15000);
+    return () => window.clearTimeout(timer);
+  }, [db]);
+  const dbRef = useRef(db);
+  dbRef.current = db;
+  useEffect(() => {
+    const flush = () => { if (document.visibilityState === 'hidden') void autoBackup(dbRef.current); };
+    document.addEventListener('visibilitychange', flush);
+    return () => document.removeEventListener('visibilitychange', flush);
+  }, []);
+
+  // Signature intégrée dans les PDF de publication, sans afficher le nom dans l'en-tête.
+  useEffect(() => {
+    const c = db.config;
+    setSignatureSource({ image: c.signatureImage || undefined, title: 'Visa du chef d\'établissement', name: undefined, enabled: !!c.signatureImage });
+  }, [db.config.signatureImage]);
+
   // Auto-save to localStorage
   useEffect(() => {
     try {
@@ -231,10 +253,9 @@ export default function App() {
     const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     const filename = `${dateStr} - Sauvegarde Gestion des examens.json`;
     const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url; link.download = filename; link.click();
-    URL.revokeObjectURL(url);
+    void saveFile(blob, filename, SUBFOLDERS.sauvegardes).then(path => {
+      if (path) alert(`Projet enregistré dans le dossier choisi : ${path}`);
+    });
   };
 
   const handleLoadFile = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -363,6 +384,7 @@ export default function App() {
               <ul className="list-disc ml-5 mt-2">{migrationNotes.map((n, i) => <li key={i}>{n}</li>)}</ul>
             </div>
           )}
+          <ExamFolderBanner />
           {renderContent()}
           
           {/* Footer actions for saving/loading projects */}
