@@ -11,6 +11,7 @@ import { candidateWindows, fmtHHMM, roomIndex, seatFor, timeToMinSafe } from './
 import { teacherDuties } from './surveillance';
 import { ORAL_LABELS, groupedDuties, oralDuties, studentOralPassages } from './oralDuties';
 import { parseKey } from './planningKeys';
+import { studentSpecialtyFor } from './disciplines';
 
 export interface Fingerprints { students: Record<string, string>; teachers: Record<string, string> }
 
@@ -29,10 +30,14 @@ export function studentConvocation(ctx: PlanningContext, student: Student): Conv
   const rooms = roomIndex(ctx.distribution, ctx.distributionParEpreuve);
   const lines: ConvocationLine[] = [];
   ctx.exams.forEach(exam => {
-    candidateWindows(student, exam).forEach(w => lines.push({
-      epreuve: exam.name, date: w.date, debut: fmtHHMM(w.start), fin: fmtHHMM(w.end),
-      salle: seatFor(student.id, exam, rooms) || 'À définir',
-    }));
+    candidateWindows(student, exam).forEach(w => {
+      const specialty = exam.specialtySlot ? studentSpecialtyFor(student, exam) : undefined;
+      lines.push({
+        epreuve: specialty ? `${exam.name} — ${specialty}` : exam.name,
+        date: w.date, debut: fmtHHMM(w.start), fin: fmtHHMM(w.end),
+        salle: seatFor(student.id, exam, rooms) || 'À définir',
+      });
+    });
   });
   (ctx.oralConfig?.juries || []).forEach(j => j.slots.forEach(s => {
     if (s.studentId === student.id) {

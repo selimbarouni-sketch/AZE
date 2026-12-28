@@ -26,9 +26,24 @@ describe('Spécialités des Terminales', () => {
     expect(takesExam(s, spe2)).toBe(true);
   });
 
-  it('même choisie à la main, une spécialité suivie au CNED reste hors salle', () => {
-    const s = student('Tle A', { specialty1: 'SES', specialty2: 'NSI', cnedSpecialties: ['SES'], specialtyChoice: { 'Spécialité 1': 'SES' } });
+  it('les colonnes de choix priment sur une ancienne affectation manuelle par épreuve', () => {
+    const s = student('Tle A', {
+      specialty1: 'PC', specialty2: 'MATHS',
+      specialtyChoice1: 'MATHS', specialtyChoice2: 'NSI',
+      specialtyChoice: { 'Spécialité 1': 'PC', 'Spécialité 2': 'MATHS' },
+    });
+    expect(takesExam(s, spe1)).toBe(true);
+    expect(takesExam(s, spe2)).toBe(true);
+  });
+
+  it('un choix CNED reste exclu même si une ancienne affectation manuelle indique une matière en salle', () => {
+    const s = student('Tle A', {
+      specialty1: 'MATHS', specialty2: 'NSI',
+      specialtyChoice1: 'CNED', specialtyChoice2: 'NSI',
+      specialtyChoice: { 'Spécialité 1': 'MATHS', 'Spécialité 2': 'NSI' },
+    });
     expect(takesExam(s, spe1)).toBe(false);
+    expect(takesExam(s, spe2)).toBe(true);
   });
 });
 

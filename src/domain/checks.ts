@@ -9,7 +9,7 @@ import { candidateWindows, fmtMin, isAmenage, levelOf, Niveau, NIVEAU_LABELS, ov
 import { DEFAULT_PAP_THRESHOLD, Occ, roomsForLevel, sessionOccupancy } from './distribution';
 import { availabilityRule, buildNeeds, disciplineConflict, externalBusy, keyWindow, needDisciplines, weekdayOf } from './surveillance';
 import { ORAL_LABELS, OralDuty, creneauLabel, dnbJuryKey, eafPassageTimes, oralDuties, sameName, studentOralPassages } from './oralDuties';
-import { isFrenchTeacher, teachesLanguage } from './disciplines';
+import { isFrenchTeacher, studentSpecialtyFor, teachesLanguage } from './disciplines';
 import { dnbCandidates, eafCandidates, langueOf } from './oralsExam';
 import { oralCandidates } from './orals';
 import { computeFingerprints, obsoleteConvocations } from './versions';
@@ -212,12 +212,20 @@ export function runChecks(ctx: PlanningContext, session?: SessionMeta): CheckGro
   push('discipline', 'Aucun professeur ne surveille une épreuve de sa propre discipline', 'bloquant', ownDiscipline);
   push('regles', 'Règles d\'établissement (pauses, maximum de surveillances)', 'avertissement', rules);
 
-  // 7 bis. Spécialités de Terminale renseignées quand les épreuves « Spécialité 1/2 » existent
+  // 7 bis. Les choix affectés aux jours 1/2 sont la référence (pas les spécialités simplement suivies).
   const speSlots = [...new Set(ctx.exams.map(e => e.specialtySlot).filter(Boolean))] as (1 | 2)[];
   if (speSlots.length) {
-    push('specialites', 'Chaque élève de Terminale a ses spécialités renseignées', 'bloquant',
-      ctx.students.filter(s => levelOf(s.classe) === 'Tle').filter(s => speSlots.some(n => !(n === 1 ? s.specialty1 : s.specialty2)))
-        .map(s => `${s.nom} ${s.prenom} (${s.classe}) : spécialité ${speSlots.filter(n => !(n === 1 ? s.specialty1 : s.specialty2)).join(' et ')} manquante`));
+    const terminales = ctx.students.filter(s => levelOf(s.classe) === 'Tle');
+    const hasImportedDayChoices = terminales.some(s => s.specialtyChoice1 || s.specialtyChoice2);
+    const missingChoices = terminales.flatMap(s => {
+      const missing = speSlots.filter(n => {
+        if (hasImportedDayChoices) return !(n === 1 ? s.specialtyChoice1 : s.specialtyChoice2);
+        const exam = ctx.exams.find(e => e.specialtySlot === n);
+        return !exam || !studentSpecialtyFor(s, exam);
+      });
+      return missing.length ? [`${s.nom} ${s.prenom} (${s.classe}) : choix de spécialité ${missing.join(' et ')} manquant(s)`] : [];
+    });
+    push('specialites', 'Chaque élève de Terminale a ses choix de spécialité renseignés', 'bloquant', missingChoices);
   }
 
   // 8 bis. Oraux par examen
