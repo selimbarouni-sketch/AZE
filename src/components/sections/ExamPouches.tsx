@@ -28,7 +28,7 @@ const fmtDate = (value?: string) => {
 };
 const safeName = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase();
 
-function buildPouches(db: DB): Pouch[] {
+function buildPouches(db: DB): { pouches: Pouch[]; missingSpecialtyAssignments: number } {
   const result: Pouch[] = [];
   const context = contextFromDb(db);
   const needs = buildNeeds(context, context);
@@ -43,6 +43,7 @@ function buildPouches(db: DB): Pouch[] {
   // candidateWindows + roomIndex + seatFor. La pochette est ensuite séparée par spécialité.
   const roomLookup = roomIndex(db.distribution || {}, db.distributionParEpreuve);
   const specialtyExamIndexes = new Set<number>();
+  let missingSpecialtyAssignments = 0;
   const specialtyGroups = new Map<string, { exam: Exam; examIndex: number; room: string; specialty: string; students: Student[] }>();
   (db.exams || []).forEach((exam, examIndex) => {
     const isSpecialtyExam = !!exam.specialtySlot || (db.students || []).some(student =>
@@ -53,7 +54,7 @@ function buildPouches(db: DB): Pouch[] {
     (db.students || []).forEach(student => {
       if (levelOf(student.classe) !== 'Tle' || !candidateWindows(student, exam).length) return;
       const room = seatFor(student.id, exam, roomLookup);
-      if (!room) return;
+      if (!room) { missingSpecialtyAssignments++; return; }
       const specialty = studentSpecialtyFor(student, exam) || exam.specialty || exam.discipline || exam.name;
       const normalized = specialty.trim().toUpperCase();
       if (!normalized || normalized === 'CNED' || (student.cnedSpecialties || []).some(value => value.trim().toUpperCase() === normalized)) return;
@@ -86,12 +87,13 @@ function buildPouches(db: DB): Pouch[] {
       });
     });
   });
-  return result.sort((a, b) =>
+  const pouches = result.sort((a, b) =>
     (a.exam.date || '').localeCompare(b.exam.date || '') ||
     a.room.localeCompare(b.room, 'fr', { numeric: true }) ||
     (a.specialty || '').localeCompare(b.specialty || '', 'fr') ||
     (a.exam.time || '').localeCompare(b.exam.time || '') ||
     a.exam.name.localeCompare(b.exam.name, 'fr'));
+  return { pouches, missingSpecialtyAssignments };
 }
 
 async function logoAsPng(dataUrl?: string): Promise<string | undefined> {
@@ -220,7 +222,8 @@ export function ExamPouches({ db }: Props) {
   const [savedDesign,setSavedDesign] = React.useState(true);
   React.useEffect(()=>{ setSavedDesign(false); },[design]);
   const saveDesign=()=>{ try { localStorage.setItem(DESIGN_KEY,JSON.stringify(design)); setSavedDesign(true); } catch { setSavedDesign(false); } };
-  const pouches = React.useMemo(()=>buildPouches(db),[db]);
+  const pouchBuild = React.useMemo(()=>buildPouches(db),[db]);
+  const pouches = pouchBuild.pouches;
   const dates = [...new Set(pouches.map(p=>p.exam.date).filter(Boolean))].sort();
   const exams = [...new Set(pouches.map(p=>p.exam.name))].sort((a,b)=>a.localeCompare(b,'fr'));
   const rooms = [...new Set(pouches.map(p=>p.room))].sort((a,b)=>a.localeCompare(b,'fr',{numeric:true}));
@@ -232,6 +235,10 @@ export function ExamPouches({ db }: Props) {
   const updateDesign = (patch:Partial<Design>)=>setDesign(prev=>({...prev,...patch}));
   const exportPdf = async (items:Pouch[]) => {
     if(!items.length) return;
+    if(items.some(p => !!p.specialty) && pouchBuild.missingSpecialtyAssignments > 0) {
+      alert(`Génération annulée : ${pouchBuild.missingSpecialtyAssignments} candidat(s) de Terminale à une épreuve de spécialité n'ont pas de salle affectée. Corrigez la répartition avant de générer les pochettes.`);
+      return;
+    }
     const pdf = new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
     const logo = design.showLogo ? await logoAsPng(db.config.logo) : undefined;
     items.forEach((p,i)=>{ if(i) pdf.addPage(); drawPouch(pdf,p,db,design,quantity(p),logo); });
@@ -250,6 +257,7 @@ export function ExamPouches({ db }: Props) {
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       {[['Pochettes',pouches.length],['Élèves inscrits',pouches.reduce((n,p)=>n+p.count,0)],['Salles concernées',rooms.length],['Quantités modifiées',Object.keys(copies).filter(k=>copies[k]!==pouches.find(p=>p.key===k)?.count).length]].map(([label,value])=><div key={String(label)} className="rounded-xl border border-slate-200 bg-white p-4"><div className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</div><div className="mt-1 text-2xl font-black text-slate-900">{value}</div></div>)}
     </div>
+    {pouchBuild.missingSpecialtyAssignments > 0 && <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900">Attention : {pouchBuild.missingSpecialtyAssignments} candidat(s) de Terminale en spécialité ne sont affectés à aucune salle. L’export des pochettes de spécialité est bloqué jusqu’à correction de la répartition.</div>}
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(360px,0.9fr)]">
       <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="mb-4 flex items-center gap-2"><SlidersHorizontal size={17}/><h2 className="font-bold text-slate-900">Liste des pochettes</h2></div>
