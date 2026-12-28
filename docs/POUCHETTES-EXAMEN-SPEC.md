@@ -65,3 +65,61 @@ Les candidats sont déterminés à partir des affectations propres à l'épreuve
 
 ## Décision utilisateur
 Quantité de sujets calculée automatiquement à partir de l'effectif, avec possibilité de modification manuelle avant impression.
+
+
+## Maquette officielle demandée par l'établissement
+
+La pochette imprimée doit suivre la structure du modèle transmis par l'utilisateur, en français, avec le logo réel de l'établissement (`db.config.logo`) en haut de page.
+
+### En-tête
+- À gauche : logo de l'établissement, puis « DIRECTION PÉDAGOGIQUE • SECRÉTARIAT D'EXAMEN » et « POCHETTE D'EXAMEN ».
+- À droite : « SESSION » et le libellé de session (ex. « JANVIER 2027 »).
+
+### 1. IDENTIFICATION DE L'ÉPREUVE
+Champs imprimés :
+- ÉPREUVE / MATIÈRE
+- DATE avec cases à cocher pour les dates des épreuves de la session (pour janvier 2027 : 11/01/2027 et 12/01/2027)
+- NIVEAU / CLASSE(S)
+- HORAIRE avec cases à cocher pour les horaires proposés (8h00, 8h30) et une zone « Autre »
+- SALLE D'EXAMEN
+- DURÉE en heures et minutes
+
+Les informations connues (matière, date, classes, salle, horaire et durée) sont préremplies depuis l'épreuve et la salle ; les zones restent lisibles et peuvent être complétées à la main si nécessaire.
+
+### 2. EFFECTIFS & CONTRÔLE DES COPIES
+Tableau avec quatre données distinctes :
+- INSCRITS : effectif calculé des candidats affectés à cette salle et inscrits à l'épreuve.
+- PRÉSENTS : case / zone à renseigner manuellement après l'épreuve.
+- ABSENTS : case / zone à renseigner manuellement après l'épreuve.
+- COPIES RENDUES : case / zone à renseigner manuellement après l'épreuve.
+
+Prévoir ensuite une zone manuscrite large : « Noms et prénoms des élèves absents (ou incidents éventuels) ».
+
+Le nombre de sujets à placer dans l'enveloppe est une donnée de préparation distincte, calculée automatiquement à partir des inscrits et modifiable manuellement dans l'interface avant impression. Ne pas confondre cette quantité avec « copies rendues », qui est renseignée après l'épreuve.
+
+### 3. ÉQUIPE DE SURVEILLANCE
+Deux lignes minimum :
+- Surveillant 1 : nom et prénom + émargement / signature.
+- Surveillant 2 : nom et prénom + émargement / signature.
+
+### 4. SUIVI DE LA CORRECTION & REMISE
+Champs :
+- NOM DU CORRECTEUR
+- DATE & SIGNATURE DE RETRAIT
+- DATE LIMITE DE REMISE DES RAPPORTS : 15/01/2027 pour la session de janvier 2027
+- DATE & SIGNATURE DE RETOUR DES COPIES
+- OBSERVATIONS DU SECRÉTARIAT
+
+### Contenu vérifié de la pochette
+Cases à cocher :
+- Sujets restants
+- Copies corrigées
+- Feuille d'émargement
+- Rapport (si incident)
+
+### Règles de mise en page
+- Une pochette par page A4 portrait, prête à imprimer et à glisser dans / coller sur une enveloppe.
+- Reproduire les quatre rubriques et leurs tableaux avec des bordures nettes, des intitulés en gras et des zones manuscrites suffisamment grandes.
+- Le logo provient exclusivement de la configuration de l'établissement ; ne pas utiliser de logo générique ni un faux logo.
+- Les champs calculés sont préremplis, les champs de suivi après épreuve restent vierges.
+- La session, les dates et la date limite de remise sont configurables / issues de la session lorsque possible ; ne pas figer janvier 2027 pour les sessions ultérieures.
