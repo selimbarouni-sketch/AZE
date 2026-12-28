@@ -123,3 +123,47 @@ Cases à cocher :
 - Le logo provient exclusivement de la configuration de l'établissement ; ne pas utiliser de logo générique ni un faux logo.
 - Les champs calculés sont préremplis, les champs de suivi après épreuve restent vierges.
 - La session, les dates et la date limite de remise sont configurables / issues de la session lorsque possible ; ne pas figer janvier 2027 pour les sessions ultérieures.
+
+
+## Thèmes professionnels et personnalisation
+
+Le module doit proposer un éditeur de mise en page accessible depuis la rubrique « Pochettes d'examen », sans imposer un modèle unique.
+
+### Thèmes prêts à l'emploi
+Proposer au minimum les thèmes suivants, avec un rendu cohérent à l'écran et à l'impression :
+- **Institutionnel bleu marine** : bleu profond, accents bleu clair, tableaux structurés.
+- **Classique noir et blanc** : sobre, économique en encre, contraste élevé.
+- **Bleu-gris professionnel** : palette discrète, séparateurs fins et zones de saisie nettes.
+- **Bordeaux institutionnel** : accents bordeaux et gris clair, sans surcharge décorative.
+
+Le modèle officiel transmis par l'établissement doit être disponible comme thème de départ / modèle de référence.
+
+### Éditeur de personnalisation
+Permettre à l'utilisateur de modifier :
+- le logo (par défaut, reprendre le logo officiel enregistré dans `db.config.logo`, avec possibilité de choisir un autre logo pour le document si les droits et le stockage le permettent) ;
+- les couleurs principales, secondaires, du texte, des bordures et des bandeaux ;
+- la police parmi des polices lisibles et compatibles PDF, ainsi que la taille des titres, sous-titres et textes ;
+- l'épaisseur et le style des bordures, l'espacement, les marges et l'alignement ;
+- l'ordre, l'affichage et les intitulés des rubriques et champs ;
+- les textes d'en-tête et de pied de page ;
+- les zones manuscrites (hauteur des lignes, largeur des colonnes et espace de signature).
+
+Ne pas permettre de supprimer par inadvertance les informations administratives essentielles : matière, date, salle, inscrits, présents, absents, copies rendues, surveillants et suivi de remise doivent rester disponibles. Les champs facultatifs peuvent être masqués ou réordonnés.
+
+### Aperçu, sauvegarde et impression
+- Afficher un aperçu A4 fidèle au PDF, avec bascule entre aperçu écran et aperçu impression.
+- Actualiser l'aperçu immédiatement après chaque modification.
+- Permettre de revenir aux paramètres du thème sélectionné et de réinitialiser le modèle officiel.
+- Permettre d'enregistrer plusieurs modèles personnalisés avec un nom (ex. « Session janvier », « Modèle brevet », « Modèle bac »).
+- Conserver le dernier thème et modèle choisi entre les sessions, avec possibilité de choisir un modèle différent pour chaque session.
+- Enregistrer les préférences de présentation sans modifier les données d'examen, les effectifs ou les affectations.
+- Exporter et imprimer le PDF avec exactement les mêmes couleurs, polices, dimensions, tableaux et champs que l'aperçu.
+- Prévoir une option « Économie d'encre » qui force un rendu blanc, noir et gris sans aplats colorés.
+- Sur téléphone, adapter l'éditeur en panneaux simples ; conserver un aperçu lisible et un bouton d'impression/export clairement accessible.
+
+### Critères d'acceptation complémentaires
+9. L'utilisateur peut choisir un thème professionnel et voir immédiatement son effet dans l'aperçu.
+10. Les réglages de couleurs, polices, bordures, marges, en-têtes et champs sont personnalisables.
+11. Plusieurs modèles personnalisés peuvent être enregistrés, renommés, sélectionnés et réinitialisés.
+12. Le PDF correspond visuellement à l'aperçu et reste correctement imprimable en A4.
+13. Le thème et les réglages de présentation ne modifient jamais les données métier de la session.
