@@ -47,6 +47,8 @@ export function SpecialtyTLE({ db, updateDb }: SectionProps) {
   const roomLookup = roomIndex(db.distribution, db.distributionParEpreuve);
   const choiceFor = (student: typeof terminales[number], exam: typeof specialtyExams[number]) =>
     studentSpecialtyFor(student, exam) || '';
+  const getExamChoice = (student: typeof terminales[number], exam: typeof bacExams[number]) =>
+    exam.specialtySlot ? studentSpecialtyFor(student, exam) || '' : student.specialtyChoice?.[exam.name] || '';
   const summarizeDay = (exam?: typeof specialtyExams[number]) => {
     if (!exam) return [];
     const counts = new Map<string, number>();
@@ -155,7 +157,7 @@ export function SpecialtyTLE({ db, updateDb }: SectionProps) {
             s.specialty2 || ""
         ];
         bacExams.forEach(exam => {
-            row.push(s.specialtyChoice?.[exam.name] || "");
+            row.push(getExamChoice(s, exam));
         });
         return row.join(";"); // Semi-colon for European Excel compatibility
     });
@@ -280,7 +282,7 @@ export function SpecialtyTLE({ db, updateDb }: SectionProps) {
                 <tbody className="divide-y divide-slate-50">
                   {filteredStudents.map(student => {
                     const attendus = Math.min(salleSpecialties(student).length, bacExams.length);
-                    const isComplete = bacExams.filter(e => student.specialtyChoice?.[e.name]).length >= attendus;
+                    const isComplete = bacExams.filter(e => getExamChoice(student, e)).length >= attendus;
                     const cned = student.cnedSpecialties || [];
                     const roomName = getStudentRoom(student.id);
                     return (
@@ -318,7 +320,8 @@ export function SpecialtyTLE({ db, updateDb }: SectionProps) {
                         {bacExams.map(exam => (
                           <td key={exam.name} className="py-4 px-4 border-l border-slate-50">
                             <select 
-                              value={student.specialtyChoice?.[exam.name] || ""}
+                              value={getExamChoice(student, exam)}
+                              disabled={!!(student.specialtyChoice1 || student.specialtyChoice2)}
                               onChange={(e) => handleChoice(student.id, exam.name, e.target.value)}
                               className={cn(
                                 "w-full py-2 px-3 rounded-xl text-xs font-bold border-2 transition-all appearance-none cursor-pointer text-center whitespace-nowrap overflow-hidden text-ellipsis",
