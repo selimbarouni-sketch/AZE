@@ -49,14 +49,14 @@ function drawPouch(pdf: jsPDF, pouch: Pouch, db: DB, design: Design, copies: num
   const textColor = (hex: string) => pdf.setTextColor(...rgb(hex));
   const line = (x1:number,y1:number,x2:number,y2:number) => pdf.line(x1,y1,x2,y2);
   const box = (x:number,y:number,w:number,h:number, label:string, value:string, opts:{shade?:boolean; valueSize?:number}={}) => {
-    fill(opts.shade ? palette.pale : '#FFFFFF'); stroke('#CBD5E1'); pdf.setLineWidth(0.25); pdf.roundedRect(x,y,w,h,1.5,1.5,'FD');
-    textColor(muted); pdf.setFont(design.font,'bold'); pdf.setFontSize(7); pdf.text(label.toUpperCase(),x+3,y+5);
-    textColor(ink); pdf.setFont(design.font,'bold'); pdf.setFontSize(opts.valueSize || 10);
-    const lines = pdf.splitTextToSize(value || ' ', w-6); pdf.text(lines.slice(0,2),x+3,y+11);
+    fill(opts.shade ? palette.pale : '#FFFFFF'); stroke('#CBD5E1'); pdf.setLineWidth(0.25); pdf.roundedRect(x,y,w,h,1.2,1.2,'FD');
+    textColor(muted); pdf.setFont(design.font,'bold'); pdf.setFontSize(6.5); pdf.text(label.toUpperCase(),x+3,y+4);
+    textColor(ink); pdf.setFont(design.font,'bold'); pdf.setFontSize(opts.valueSize || 9);
+    const lines = pdf.splitTextToSize(value || ' ', w-6); pdf.text(lines.slice(0,2),x+3,y+9);
   };
   const section = (y:number, n:string, title:string) => {
-    fill(palette.color); pdf.roundedRect(margin,y,right-margin,7,1.2,1.2,'F');
-    textColor('#FFFFFF'); pdf.setFont(design.font,'bold'); pdf.setFontSize(9); pdf.text(n + '  ' + title.toUpperCase(),margin+3,y+4.8);
+    fill(palette.color); pdf.roundedRect(margin,y,right-margin,6,1,1,'F');
+    textColor('#FFFFFF'); pdf.setFont(design.font,'bold'); pdf.setFontSize(8); pdf.text(n + '  ' + title.toUpperCase(),margin+3,y+4.2);
   };
   let y = 10;
   // En-tête institutionnel avec logo réel configuré dans l'application.
@@ -74,50 +74,50 @@ function drawPouch(pdf: jsPDF, pouch: Pouch, db: DB, design: Design, copies: num
   textColor(palette.color); pdf.setFont(design.font,'bold'); pdf.setFontSize(7); pdf.text('SESSION',174,y+6,{align:'center'});
   textColor(ink); pdf.setFontSize(10); pdf.text((db.session?.label || db.config.examType || 'Session').toUpperCase().slice(0,22),174,y+12,{align:'center'});
   pdf.setFont(design.font,'normal'); pdf.setFontSize(7); pdf.text(db.session?.year || db.config.year || '',174,y+17,{align:'center'});
-  y += 27;
+  y += 24;
 
-  section(y,'1.','Identification de l’épreuve'); y += 10;
-  box(margin,y,108,17,'Épreuve / matière',pouch.exam.name + (pouch.exam.specialty ? ' • '+pouch.exam.specialty : ''),{valueSize:10});
-  box(124,y,73,17,'Date',fmtDate(pouch.exam.date)); y += 20;
-  box(margin,y,108,17,'Niveau / classe(s)',pouch.classes.join(', ') || 'À compléter');
-  box(124,y,73,17,'Horaire',pouch.exam.time || 'À compléter'); y += 20;
-  box(margin,y,108,17,'Salle d’examen',pouch.room,{shade:true,valueSize:12});
+  section(y,'1.','Identification de l’épreuve'); y += 8;
+  box(margin,y,108,14,'Épreuve / matière',pouch.exam.name + (pouch.exam.specialty ? ' • '+pouch.exam.specialty : ''),{valueSize:10});
+  box(124,y,73,14,'Date',fmtDate(pouch.exam.date)); y += 16;
+  box(margin,y,108,14,'Niveau / classe(s)',pouch.classes.join(', ') || 'À compléter');
+  box(124,y,73,14,'Horaire',pouch.exam.time || 'À compléter'); y += 16;
+  box(margin,y,108,14,'Salle d’examen',pouch.room,{shade:true,valueSize:12});
   const duration = Number(pouch.exam.durStd || 0);
-  box(124,y,73,17,'Durée',duration ? `${Math.floor(duration/60)} h ${String(duration%60).padStart(2,'0')} min` : 'À compléter'); y += 23;
+  box(124,y,73,14,'Durée',duration ? `${Math.floor(duration/60)} h ${String(duration%60).padStart(2,'0')} min` : 'À compléter'); y += 18;
 
-  section(y,'2.','Effectifs & contrôle des copies'); y += 10;
+  section(y,'2.','Effectifs & contrôle des copies'); y += 8;
   const gap=3, w=(right-margin-gap*3)/4;
-  box(margin,y,w,19,'Inscrits',String(pouch.count),{shade:true,valueSize:16});
-  box(margin+w+gap,y,w,19,'Présents','____________',{valueSize:12});
-  box(margin+(w+gap)*2,y,w,19,'Absents','____________',{valueSize:12});
-  box(margin+(w+gap)*3,y,w,19,'Copies rendues','____________',{valueSize:11}); y += 23;
-  fill('#FFFFFF'); stroke('#CBD5E1'); pdf.roundedRect(margin,y,right-margin,22,1.5,1.5,'FD');
+  box(margin,y,w,15,'Inscrits',String(pouch.count),{shade:true,valueSize:16});
+  box(margin+w+gap,y,w,15,'Présents','____________',{valueSize:12});
+  box(margin+(w+gap)*2,y,w,15,'Absents','____________',{valueSize:12});
+  box(margin+(w+gap)*3,y,w,15,'Copies rendues','____________',{valueSize:11}); y += 17;
+  fill('#FFFFFF'); stroke('#CBD5E1'); pdf.roundedRect(margin,y,right-margin,18,1.2,1.2,'FD');
   textColor(ink); pdf.setFont(design.font,'bold'); pdf.setFontSize(7.5); pdf.text('NOMS ET PRÉNOMS DES ÉLÈVES ABSENTS (OU INCIDENTS ÉVENTUELS) :',margin+3,y+5);
-  y += 27;
+  y += 20;
 
-  section(y,'3.','Équipe de surveillance'); y += 10;
+  section(y,'3.','Équipe de surveillance'); y += 8;
   const col=(right-margin)/2;
-  box(margin,y,col,20,'Nom & prénom du surveillant 1','',{}); box(margin+col,y,col,20,'Émargement / signature','',{}); y+=22;
-  box(margin,y,col,20,'Nom & prénom du surveillant 2','',{}); box(margin+col,y,col,20,'Émargement / signature','',{}); y+=25;
+  box(margin,y,col,15,'Nom & prénom du surveillant 1','',{}); box(margin+col,y,col,15,'Émargement / signature','',{}); y+=17;
+  box(margin,y,col,15,'Nom & prénom du surveillant 2','',{}); box(margin+col,y,col,15,'Émargement / signature','',{}); y+=19;
 
-  section(y,'4.','Suivi de la correction & remise'); y+=10;
-  box(margin,y,88,18,'Nom du correcteur',''); box(104,y,93,18,'Date & signature de retrait',''); y+=21;
-  box(margin,y,88,18,'Date limite de remise des rapports',design.deadline); box(104,y,93,18,'Date & signature de retour des copies',''); y+=21;
-  box(margin,y,184,16,'Observations du secrétariat',''); y+=20;
+  section(y,'4.','Suivi de la correction & remise'); y+=8;
+  box(margin,y,88,14,'Nom du correcteur',''); box(104,y,93,14,'Date & signature de retrait',''); y+=16;
+  box(margin,y,88,14,'Date limite de remise des rapports',design.deadline); box(104,y,93,14,'Date & signature de retour des copies',''); y+=16;
+  box(margin,y,184,13,'Observations du secrétariat',''); y+=16;
 
-  textColor(palette.dark); pdf.setFont(design.font,'bold'); pdf.setFontSize(8); pdf.text('CONTENU VÉRIFIÉ DE LA POCHETTE :',margin,y); y+=7;
+  textColor(palette.dark); pdf.setFont(design.font,'bold'); pdf.setFontSize(8); pdf.text('CONTENU VÉRIFIÉ DE LA POCHETTE :',margin,y); y+=5;
   pdf.setFont(design.font,'normal'); pdf.setFontSize(8);
   ['Sujets restants','Copies corrigées','Feuille d’émargement','Rapport (si incident)'].forEach((label,i)=>{
     const x = margin + (i%2)*91, yy=y+Math.floor(i/2)*7;
     stroke('#475569'); pdf.rect(x,yy-3,3.5,3.5); textColor(ink); pdf.text(label,x+6,yy);
   });
-  y += 17;
-  fill(palette.pale); stroke(palette.color); pdf.roundedRect(margin,y,184,16,2,2,'FD');
-  textColor(palette.dark); pdf.setFont(design.font,'bold'); pdf.setFontSize(8); pdf.text('QUANTITÉ À PLACER DANS L’ENVELOPPE',margin+4,y+6);
-  pdf.setFontSize(15); pdf.text(String(copies),right-5,y+11,{align:'right'});
+  y += 13;
+  fill(palette.pale); stroke(palette.color); pdf.roundedRect(margin,y,184,13,1.5,1.5,'FD');
+  textColor(palette.dark); pdf.setFont(design.font,'bold'); pdf.setFontSize(8); pdf.text('QUANTITÉ À PLACER DANS L’ENVELOPPE',margin+4,y+5);
+  pdf.setFontSize(13); pdf.text(String(copies),right-5,y+9,{align:'right'});
   if (design.showFooter) {
     textColor(muted); pdf.setFont(design.font,'normal'); pdf.setFontSize(7);
-    pdf.text(`${db.config.city ? db.config.city + ' • ' : ''}${db.config.schoolName || 'EXAMCONTROL'}  |  Document de suivi interne`,105,287,{align:'center'});
+    pdf.text(`${db.config.city ? db.config.city + ' • ' : ''}${db.config.schoolName || 'EXAMCONTROL'}  |  Document de suivi interne`,105,294,{align:'center'});
   }
 }
 
