@@ -53,11 +53,12 @@ function buildPouches(db: DB): { pouches: Pouch[]; missingSpecialtyAssignments: 
     specialtyExamIndexes.add(examIndex);
     (db.students || []).forEach(student => {
       if (levelOf(student.classe) !== 'Tle' || !candidateWindows(student, exam).length) return;
-      const room = seatFor(student.id, exam, roomLookup);
-      if (!room) { missingSpecialtyAssignments++; return; }
-      const specialty = studentSpecialtyFor(student, exam) || exam.specialty || exam.discipline || exam.name;
+      const specialty = studentSpecialtyFor(student, exam) || exam.specialty || exam.discipline;
+      if (!specialty) { missingSpecialtyAssignments++; return; }
       const normalized = specialty.trim().toUpperCase();
       if (!normalized || normalized === 'CNED' || (student.cnedSpecialties || []).some(value => value.trim().toUpperCase() === normalized)) return;
+      const room = seatFor(student.id, exam, roomLookup);
+      if (!room) { missingSpecialtyAssignments++; return; }
       const key = [examIndex, room, normalized].join('::');
       if (!specialtyGroups.has(key)) specialtyGroups.set(key, { exam, examIndex, room, specialty: normalized, students: [] });
       const group = specialtyGroups.get(key)!;
