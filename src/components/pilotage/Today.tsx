@@ -21,12 +21,14 @@ export function Today({ db, updateDb, go }: PageProps) {
   const [day, setDay] = useState<string | null>(null);
   const current = day && dates.includes(day) ? day : defaultDay(dates, localToday());
   const plan = useMemo(() => (current ? dayPlan(ctx, current) : []), [ctx, current]);
+  const plansByDate = useMemo(() => new Map(dates.map(date => [date, dayPlan(ctx, date)])), [ctx, dates]);
   const [q, setQ] = useState('');
   const [open, setOpen] = useState<string | null>(null);
   const [f, setF] = useState({ type: 'incident' as Incident['type'], who: '', examIdx: '', description: '' });
   const editable = can(db.uiState.currentRole, 'modifier');
   const incidents = (db.incidents || []).filter(i => i.date === current);
   const absent = (sid: string, ei: number) => incidents.some(i => i.type === 'absence' && i.studentId === sid && i.examIdx === ei);
+  const absentOn = (sid: string, ei: number, date: string) => (db.incidents || []).some(i => i.date === date && i.type === 'absence' && i.studentId === sid && i.examIdx === ei);
 
   const record = (inc: Omit<Incident, 'id' | 'createdAt' | 'createdBy' | 'date'>) => {
     const full: Incident = { ...inc, id: newId(), date: current!, createdAt: new Date().toISOString(), createdBy: db.uiState.currentUser || '?' };
@@ -35,8 +37,11 @@ export function Today({ db, updateDb, go }: PageProps) {
 
   const pos = current ? dates.indexOf(current) : -1;
   const matches = q.trim().length >= 2
-    ? db.students.filter(s => `${s.nom} ${s.prenom} ${s.classe}`.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 8)
+    ? db.students.filter(s => (s.nom + ' ' + s.prenom + ' ' + s.classe).toLowerCase().includes(q.trim().toLowerCase())).slice(0, 12)
     : [];
+  const studentAssignments = (studentId: string) => dates.flatMap(date =>
+    studentDay(plansByDate.get(date) || [], studentId).map(where => ({ date, ...where }))
+  );
 
   if (!current) {
     return (
@@ -68,13 +73,20 @@ export function Today({ db, updateDb, go }: PageProps) {
         {matches.length > 0 && (
           <ul className="mt-3 divide-y divide-slate-100">
             {matches.map(s => {
-              const where = studentDay(plan, s.id);
+              const where = studentAssignments(s.id);
               return (
-                <li key={s.id} className="py-2 text-sm">
-                  <div className="font-semibold">{s.nom} {s.prenom} <span className="text-slate-500 font-normal">({s.classe})</span>{(s.tt || s.tiersTemps) && <span className="ml-2"><Badge tone="info">Tiers temps</Badge></span>}</div>
-                  {where.length === 0 ? <div className="text-slate-500">Pas d'épreuve ce jour.</div> : where.map(w => (
-                    <div key={w.exam.examIdx} className="text-slate-700">{w.exam.name} : <strong>salle {w.room.room}</strong>, {fmtMin(w.exam.start)}{absent(s.id, w.exam.examIdx) && <span className="ml-2"><Badge tone="warn">Absent</Badge></span>}</div>
-                  ))}
+                <li key={s.id} className="py-3 text-sm">
+                  <div className="font-bold text-slate-900">{s.nom} {s.prenom} <span className="text-slate-500 font-normal">({s.classe})</span>{(s.tt || s.tiersTemps) && <span className="ml-2"><Badge tone="info">Tiers temps</Badge></span>}</div>
+                  {where.length === 0 ? <div className="text-slate-500 mt-1">Aucune affectation en salle trouvée dans cette session.</div> : <div className="mt-2 space-y-2">
+                    {where.map(w => (
+                      <div key={w.date + '-' + w.exam.examIdx + '-' + w.room.room} className="rounded-xl bg-slate-50 border border-slate-100 p-3">
+                        <div className="font-semibold text-indigo-800">{w.exam.name}</div>
+                        <div className="text-slate-600 mt-1">{new Date(w.date + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</div>
+                        <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-slate-700"><span><strong>Salle {w.room.room}</strong></span><span>{fmtMin(w.room.start)} – {fmtMin(w.room.end)}</span></div>
+                        {absentOn(s.id, w.exam.examIdx, w.date) && <div className="mt-1"><Badge tone="warn">Absent signalé</Badge></div>}
+                      </div>
+                    ))}
+                  </div>}
                 </li>
               );
             })}
