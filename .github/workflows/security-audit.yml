@@ -1,0 +1,60 @@
+name: Audit de sécurité des dépendances
+
+on:
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-audit-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    name: npm audit — diagnostic
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+      - name: Installer Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Installer les dépendances verrouillées
+        run: npm ci
+      - name: Analyser les vulnérabilités npm
+        shell: bash
+        run: |
+          npm audit --json > npm-audit.json || true
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const report = JSON.parse(fs.readFileSync('npm-audit.json', 'utf8'));
+          const counts = report.metadata?.vulnerabilities || {};
+          const lines = [
+            '# Rapport npm audit',
+            '',
+            '| Niveau | Nombre |',
+            '|---|---:|',
+            ...['critical','high','moderate','low','info'].map(k => `| ${k} | ${counts[k] ?? 0} |`),
+            '',
+            '## Dépendances signalées',
+            '',
+            ...Object.entries(report.vulnerabilities || {}).map(([name, v]) =>
+              `- **${name}** — ${v.severity}; direct : ${v.isDirect ? 'oui' : 'non'}; versions affectées : ${(v.range || 'non précisé')}; correction disponible : ${v.fixAvailable ? JSON.stringify(v.fixAvailable) : 'non indiquée'}`
+            )
+          ];
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n');
+          console.log(JSON.stringify({ counts, packages: Object.keys(report.vulnerabilities || {}) }, null, 2));
+          NODE
+      - name: Archiver le rapport détaillé
+        uses: actions/upload-artifact@v4
+        with:
+          name: npm-audit-report
+          path: npm-audit.json
+          retention-days: 14
