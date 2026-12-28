@@ -215,8 +215,11 @@ export function runChecks(ctx: PlanningContext, session?: SessionMeta): CheckGro
   // 7 bis. Les choix affectés aux jours 1/2 sont la référence (pas les spécialités simplement suivies).
   const speSlots = [...new Set(ctx.exams.map(e => e.specialtySlot).filter(Boolean))] as (1 | 2)[];
   if (speSlots.length) {
-    const missingChoices = ctx.students.filter(s => levelOf(s.classe) === 'Tle').flatMap(s => {
+    const terminales = ctx.students.filter(s => levelOf(s.classe) === 'Tle');
+    const hasImportedDayChoices = terminales.some(s => s.specialtyChoice1 || s.specialtyChoice2);
+    const missingChoices = terminales.flatMap(s => {
       const missing = speSlots.filter(n => {
+        if (hasImportedDayChoices) return !(n === 1 ? s.specialtyChoice1 : s.specialtyChoice2);
         const exam = ctx.exams.find(e => e.specialtySlot === n);
         return !exam || !studentSpecialtyFor(s, exam);
       });

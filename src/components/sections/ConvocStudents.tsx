@@ -777,8 +777,8 @@ export function ConvocStudents({ db, updateDb, go }: SectionProps) {
                                     <div key={e.name} className="flex flex-col gap-1">
                                         <label className="text-[9px] font-bold text-slate-400 uppercase tracking-tighter">{e.name} ({new Date(e.date).toLocaleDateString()})</label>
                                         <select 
-                                            value={studentSpecialtyFor(s, e) || s.specialtyChoice?.[e.name] || ""}
-                                            disabled={Boolean(e.specialtySlot === 1 ? s.specialtyChoice1 : e.specialtySlot === 2 ? s.specialtyChoice2 : false)}
+                                            value={studentSpecialtyFor(s, e) || ""}
+                                            disabled={Boolean(s.specialtyChoice1 || s.specialtyChoice2)}
                                             onChange={(ev) => updateDb(prev => ({
                                                 ...prev,
                                                 students: prev.students.map(std => std.id === s.id ? {

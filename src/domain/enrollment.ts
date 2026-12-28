@@ -90,7 +90,11 @@ export function takesExam(student: Student, exam: Exam): boolean {
   // Une spécialité CNED ne génère jamais de candidat en salle.
   const chosen = student.specialtyChoice?.[exam.name];
   if (level === 30 && exam.specialtySlot) {
-    const selected = studentSpecialtyFor(student, exam);
+    const hasImportedChoices = !!(student.specialtyChoice1 || student.specialtyChoice2);
+    const hasManualExamChoices = Object.values(student.specialtyChoice || {}).some(Boolean);
+    const selected = hasImportedChoices ? studentSpecialtyFor(student, exam)
+      : hasManualExamChoices ? chosen
+      : studentSpecialtyFor(student, exam);
     return !!selected && !isCned(selected) && !(student.cnedSpecialties || []).some(v => v.trim().toUpperCase() === selected.trim().toUpperCase());
   }
   if (level === 30 && chosen) return !isCned(chosen) && !(student.cnedSpecialties || []).some(v => v.trim().toUpperCase() === chosen.trim().toUpperCase());
