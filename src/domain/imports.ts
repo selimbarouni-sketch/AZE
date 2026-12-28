@@ -22,8 +22,10 @@ export const FIELDS: Record<Entity, FieldDef[]> = {
     { field: 'dateNaissance', label: 'Né(e) le', synonyms: ['ne e le', 'ne le', 'nee le', 'date de naissance', 'naissance', 'date naissance', 'ne e'], help: 'JJ/MM/AAAA' },
     { field: 'classe', label: 'Classe', synonyms: ['classe', 'division', 'classe eleve', 'groupe classe'], required: true },
     { field: 'pap', label: 'PAP (oui/non)', synonyms: ['pap', 'pap oui non', 'pap pps', 'plan d accompagnement personnalise'], help: 'oui / non' },
-    { field: 'specialty1', label: 'Spécialité 1', synonyms: ['specialite 1', 'spe 1', 'specialite1', 'enseignement de specialite 1', 'spe1'], tleOnly: true },
-    { field: 'specialty2', label: 'Spécialité 2', synonyms: ['specialite 2', 'spe 2', 'specialite2', 'enseignement de specialite 2', 'spe2'], tleOnly: true },
+    { field: 'specialty1', label: 'Spécialité 1 (suivie)', synonyms: ['specialite 1', 'spe 1', 'specialite1', 'enseignement de specialite 1', 'spe1'], tleOnly: true },
+    { field: 'specialty2', label: 'Spécialité 2 (suivie)', synonyms: ['specialite 2', 'spe 2', 'specialite2', 'enseignement de specialite 2', 'spe2'], tleOnly: true },
+    { field: 'specialtyChoice1', label: 'Choix Spécialité 1', synonyms: ['choix specialite 1', 'choix spe 1', 'choix specialite1', 'choix spe1'], tleOnly: true },
+    { field: 'specialtyChoice2', label: 'Choix Spécialité 2', synonyms: ['choix specialite 2', 'choix spe 2', 'choix specialite2', 'choix spe2'], tleOnly: true },
     { field: 'tt', label: 'Tiers-temps (facultatif)', synonyms: ['tiers temps', 'tt', 'temps majore', '1 3 temps'] },
     { field: 'ine', label: 'Identifiant INE (facultatif)', synonyms: ['ine', 'identifiant', 'numero eleve', 'n eleve', 'id eleve', 'numero national'] },
     { field: 'sexe', label: 'Sexe (facultatif)', synonyms: ['sexe', 'genre'] },
@@ -279,6 +281,8 @@ function readRecord(entity: Entity, row: unknown[], mapping: Mapping, exams: Exa
     }
     if (rec.specialty1) rec.specialty1 = String(rec.specialty1).trim().toUpperCase();
     if (rec.specialty2) rec.specialty2 = String(rec.specialty2).trim().toUpperCase();
+    if (rec.specialtyChoice1) rec.specialtyChoice1 = String(rec.specialtyChoice1).trim().toUpperCase();
+    if (rec.specialtyChoice2) rec.specialtyChoice2 = String(rec.specialtyChoice2).trim().toUpperCase();
     if (rec.tt !== undefined) rec.tt = truthy(rec.tt);
     if (rec.sexe !== undefined) rec.sexe = /^(f|mme|fille)/i.test(rec.sexe) ? 'F' : 'M';
     if (rec.amenagements) { rec.labels = splitList(rec.amenagements).map(s => s.toUpperCase()); delete rec.amenagements; }
@@ -441,9 +445,9 @@ function mergeItem(entity: Entity, item: AnyItem, rec: Record<string, any>): Any
 export function templateFor(entity: Entity, niveau?: Niveau): string[][] {
   if (entity === 'eleves') {
     const tle = niveau === 'Tle';
-    const head = ['Nom', 'Prénom', 'Né(e) le', 'Classe', 'PAP', ...(tle ? ['Spécialité 1', 'Spécialité 2'] : [])];
+    const head = ['Nom', 'Prénom', 'Né(e) le', 'Classe', 'PAP', ...(tle ? ['Spécialité 1', 'Spécialité 2', 'Choix Spécialité 1', 'Choix Spécialité 2'] : [])];
     const classe = niveau === '3e' ? '3A' : niveau === '1re' ? '1G1' : niveau === 'Tle' ? 'TG1' : '2A';
-    return [head, ['DUPONT', 'Marie', '14/05/2009', classe, 'non', ...(tle ? ['MATHS', 'PC'] : [])]];
+    return [head, ['DUPONT', 'Marie', '14/05/2009', classe, 'non', ...(tle ? ['MATHS', 'PC', 'MATHS', 'PC'] : [])]];
   }
   if (entity === 'enseignants') {
     return [
