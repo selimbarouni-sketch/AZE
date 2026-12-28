@@ -11,7 +11,7 @@ import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { NIVEAUX, NIVEAU_LABELS, Niveau, distributionFor, takesExam, examWindows, overlaps } from '../../domain/enrollment';
 import { exportEmargements, exportEtiquettes } from '../../lib/listesNiveau';
-import { buildSpeEmargement, buildSpeRoomRecap, buildExamEffectifs, buildSujetsParSalle, sujetsParSalle, SujetSalleRow } from '../../lib/specialites';
+import { buildSpeEmargement, buildSpeRoomRecap, buildSpeCounts, buildExamEffectifs, buildSujetsParSalle, sujetsParSalle, SujetSalleRow } from '../../lib/specialites';
 import { studentSpecialtyFor } from '../../domain/disciplines';
 
 interface SectionProps {
@@ -93,6 +93,16 @@ export function SecretariatAffichages({ db }: SectionProps) {
     const doc = build(db);
     if (!doc) { alert("Aucune épreuve de spécialité avec des candidats. Vérifiez « Épreuves et horaires » et « Spécialités de Terminale »."); return; }
     doc.save(`${name}_${db.config.year}.pdf`);
+  };
+
+  /** Effectifs des candidats de Terminale par spécialité, séparés par épreuve/journée. */
+  const generateTerminaleSpecialtyCounts = () => {
+    const doc = buildSpeCounts(db);
+    if (!doc) {
+      alert("Aucun effectif de spécialité de Terminale à exporter. Vérifiez les choix de spécialités et les inscriptions aux épreuves.");
+      return;
+    }
+    doc.save(`Effectifs_Terminale_Par_Specialite_${db.config.year}.pdf`);
   };
 
 
@@ -647,6 +657,9 @@ export function SecretariatAffichages({ db }: SectionProps) {
                   </button>
                   <button onClick={() => generateSpe(buildSpeRoomRecap, 'Recap_Salle_Specialite')} className="w-full flex items-center justify-center gap-3 py-3 bg-amber-600 text-white rounded-2xl font-black uppercase tracking-widest text-[10px] hover:bg-amber-700">
                     <Printer size={16} />Récap intelligent salle × spécialité
+                  </button>
+                  <button onClick={generateTerminaleSpecialtyCounts} className="w-full flex items-center justify-center gap-3 py-3 bg-indigo-700 text-white rounded-2xl font-black uppercase tracking-widest text-[10px] hover:bg-indigo-800">
+                    <BarChart3 size={16} />Effectifs Terminale par spécialité
                   </button>
                   <button onClick={preparerTableauSujets} className="w-full flex items-center justify-center gap-3 py-3 bg-slate-800 text-white rounded-2xl font-black uppercase tracking-widest text-[10px] hover:bg-slate-900">
                     <ClipboardCheck size={16} />Préparer et valider les sujets par salle
