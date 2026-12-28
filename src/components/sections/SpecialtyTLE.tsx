@@ -44,6 +44,7 @@ export function SpecialtyTLE({ db, updateDb }: SectionProps) {
 
   const rooms = Array.from(new Set(Object.keys(db.distribution))).sort();
   const specialtyExams = bacExams.filter(e => e.specialtySlot === 1 || e.specialtySlot === 2);
+  const hasImportedChoiceColumns = terminales.some(s => !!(s.specialtyChoice1 || s.specialtyChoice2));
   const day1Exam = specialtyExams.find(e => e.specialtySlot === 1);
   const day2Exam = specialtyExams.find(e => e.specialtySlot === 2);
   const roomLookup = roomIndex(db.distribution, db.distributionParEpreuve);
@@ -267,11 +268,13 @@ export function SpecialtyTLE({ db, updateDb }: SectionProps) {
                  </select>
               </div>
               <div className="flex bg-slate-100 p-1 rounded-xl">
-               <button 
+               <button
                  onClick={autoAssign}
-                 className="px-4 py-2 bg-white text-indigo-600 rounded-lg text-[10px] font-black uppercase tracking-widest shadow-sm hover:bg-slate-50 transition-all active:scale-95"
+                 disabled={hasImportedChoiceColumns}
+                 title={hasImportedChoiceColumns ? "Les choix importés sont prioritaires et ne peuvent pas être remplacés par l'affectation automatique." : "Calculer une répartition automatique pour les anciennes sessions."}
+                 className="px-4 py-2 bg-white text-indigo-600 rounded-lg text-[10px] font-black uppercase tracking-widest shadow-sm hover:bg-slate-50 transition-all active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
                >
-                 Combiner (moins de sujets)
+                 {hasImportedChoiceColumns ? "Choix importés prioritaires" : "Combiner (moins de sujets)"}
                </button>
              </div>
              <div className="relative">
