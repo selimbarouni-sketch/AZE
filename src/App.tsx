@@ -38,6 +38,7 @@ import { SurveillanceEngine } from './components/pilotage/SurveillanceEngine';
 import { OralEngine } from './components/pilotage/OralEngine';
 import { Incidents } from './components/pilotage/Incidents';
 import { Today } from './components/pilotage/Today';
+import { ExamAgenda } from './components/pilotage/ExamAgenda';
 import { ExamsByLevel } from './components/pilotage/ExamsByLevel';
 import { OralsHub } from './components/pilotage/OralsHub';
 import { Guide } from './components/pilotage/Guide';
@@ -307,6 +308,7 @@ export default function App() {
       case 'admin-expert': return user.role === 'admin' ? <AdminExpert db={db} go={setActiveSection} /> : <Dashboard db={db} updateDb={updateDb} go={setActiveSection} />;
       case 'effectifs-epreuves': return user.role === 'admin' ? <ExamCounts db={db} /> : <Dashboard db={db} updateDb={updateDb} go={setActiveSection} />;
       case 'aujourdhui': return <Today db={db} updateDb={updateDb} go={setActiveSection} />;
+      case 'agenda': return <ExamAgenda db={db} updateDb={updateDb} />;
       case 'sessions': return <Sessions db={db} updateDb={updateDb} />;
       case 'publication': return <PublicationControl db={db} updateDb={updateDb} go={setActiveSection} />;
       case 'historique': return <History db={db} updateDb={updateDb} />;
