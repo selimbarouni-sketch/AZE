@@ -504,11 +504,21 @@ describe('13. Logo : proportions conservées', () => {
 });
 
 describe('12. Contrôle avant publication', () => {
-  it('signale les élèves de Terminale sans spécialité et les besoins de surveillance par spécialité', () => {
-    const s = [student('TG1', { specialty1: 'MATHS', specialty2: 'PC' }), student('TG1')];
+  it('contrôle les choix affectés aux deux jours, pas les seules spécialités suivies', () => {
+    const s = [
+      student('TG1', { specialty1: 'PC', specialty2: 'MATHS', specialtyChoice1: 'MATHS', specialtyChoice2: 'NSI' }),
+      // Les anciennes colonnes sont remplies, mais aucun choix de jour n'est renseigné.
+      student('TG1', { specialty1: 'SES', specialty2: 'PC' }),
+    ];
     const c = ctx({ students: s, exams: examTemplate('BAC', '2027-01-11'), rooms: [room('A', 20)], distribution: { A: s } });
     expect(group(runChecks(c), 'specialites').issues).toHaveLength(1);
     expect(buildNeeds(c, c).length).toBeGreaterThan(0);
+  });
+
+  it('accepte un choix CNED explicitement renseigné comme choix du jour', () => {
+    const s = student('TG1', { specialtyChoice1: 'CNED', specialtyChoice2: 'NSI' });
+    const c = ctx({ students: [s], exams: examTemplate('BAC', '2027-01-11') });
+    expect(group(runChecks(c), 'specialites').issues).toEqual([]);
   });
 });
 
