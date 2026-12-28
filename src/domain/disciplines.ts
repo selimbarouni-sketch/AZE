@@ -61,12 +61,14 @@ const intersects = (a: Set<string>, b: Set<string>) => [...a].some(x => b.has(x)
 
 /** Spécialité du candidat pour une épreuve « Spécialité n » (ou son choix explicite). */
 export function studentSpecialtyFor(student: Student, exam: Exam): string | undefined {
+  // Les colonnes « Choix Spécialité 1/2 » priment toujours sur les anciennes affectations par épreuve.
+  if (exam.specialtySlot === 1 && student.specialtyChoice1) return student.specialtyChoice1;
+  if (exam.specialtySlot === 2 && student.specialtyChoice2) return student.specialtyChoice2;
+  // Repli pour les sessions historiques qui n'ont pas encore les colonnes de choix.
   const choice = student.specialtyChoice?.[exam.name];
   if (choice) return choice;
-  // Les colonnes « Choix Spécialité 1/2 » sont la source de vérité pour les deux jours.
-  // Les anciennes colonnes restent en repli pour les dossiers historiques.
-  if (exam.specialtySlot === 1) return student.specialtyChoice1 || student.specialty1 || undefined;
-  if (exam.specialtySlot === 2) return student.specialtyChoice2 || student.specialty2 || undefined;
+  if (exam.specialtySlot === 1) return student.specialty1 || undefined;
+  if (exam.specialtySlot === 2) return student.specialty2 || undefined;
   return undefined;
 }
 

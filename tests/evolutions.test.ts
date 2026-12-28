@@ -329,6 +329,7 @@ describe('Convocations des spécialités de Terminale', () => {
     const s = student('TG1', {
       specialty1: 'PC', specialty2: 'MATHS',
       specialtyChoice1: 'MATHS', specialtyChoice2: 'NSI',
+      specialtyChoice: { 'Spécialité 1': 'PC', 'Spécialité 2': 'MATHS' },
     });
     const c = ctx({
       students: [s],
