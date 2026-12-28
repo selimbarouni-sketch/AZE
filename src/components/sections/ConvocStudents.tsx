@@ -6,6 +6,7 @@ import { DB } from '../../types';
 import { markGenerated } from '../../lib/reports';
 import { convocationsEleves } from '../../lib/officialDocs';
 import { distributionFor, hasOwnDistribution, takesExam } from '../../domain/enrollment';
+import { studentSpecialtyFor } from '../../domain/disciplines';
 import { Mail, FileText, Printer, AlertTriangle, ClipboardCheck } from 'lucide-react';
 import { cn, getComputedSlots, getLevelRank, shuffleArray, DEFAULT_STUDENT_INFO, renderRichText } from '../../lib/utils';
 import { jsPDF } from 'jspdf';
@@ -38,68 +39,13 @@ export function ConvocStudents({ db, updateDb, go }: SectionProps) {
     ],
   };
 
-  const TLE_MAPPING: Record<string, string[]> = {
-        "ADAIEL SAFI RAHMAN": ["MATHS", "SES"],
-        "ANANE DALIA": ["MATHS", "PC"],
-        "BACHAR LINA": ["MATHS", "HGGSP"],
-        "BANNOUR CHAHD": ["MATHS", "PC"],
-        "BANNOUR FATMA": ["MATHS", "PC"],
-        "BARDI HAMZA": ["HGGSP", "SES"],
-        "BEN ACHOUR IMEN": ["MATHS", "SES"],
-        "BEN YAHYA AMNA": ["MATHS", "SES"],
-        "BENZID GHASSEN": ["MATHS", "SES"],
-        "BERKAOUI ALA": ["MATHS", "SVT"],
-        "BOUAOUAJA YASSINE": ["MATHS", "NSI"],
-        "EL HADOUCHI HAMZA": ["MATHS", "NSI"],
-        "EL KATEB BAYA": ["HGGSP", "LLCR"],
-        "EL YOUNSI YOUSSEF": ["MATHS", "NSI"],
-        "ERRAIS ISLEM": ["MATHS", "SES"],
-        "FRANKA AMINE": ["MATHS", "SES"],
-        "GABSI RINED": ["MATHS", "SES"],
-        "JRAD YOUNES": ["PC", "NSI"],
-        "LEHNID BARAA": ["MATHS", "PC"],
-        "MAAMAR AMBRE": ["MATHS", "SVT"],
-        "OUELGHABET LIANNE": ["HGGSP", "SES"],
-        "RAHMANI ISSRA": ["PC", "SVT"],
-        "ROJBI RAYAN": ["MATHS", "NSI"],
-        "SLAMA HIBA": ["HGGSP", "SES"],
-        "TLIBA SARRA": ["MATHS", "SVT"],
-        "TRABELSI MALEK": ["PC", "SVT"],
-        "TRABELSI YASMINE": ["PC", "SVT"],
-        "ZARAA MOHAMED YOUSSEF": ["MATHS", "SES"],
-        "ZLITNI AYMEN": ["MATHS", "NSI"],
-        "ZRIDETTE MERYEM": ["MATHS", "SES"]
-    };
-
-    const getResSpec = (s: any, exam: any) => {
-        if (getLevelRank(s.classe) !== 30) return "";
-        const examName = (exam.name || "").toLowerCase();
-        if (examName.includes('philo')) return "";
-
-        const fullName = `${s.nom.trim().toUpperCase()} ${s.prenom.trim().toUpperCase()}`;
-        const mapping = TLE_MAPPING[fullName];
-        
-        // Priority 1: Direct mapping if it's a numbered specialty exam
-        if (examName.includes('spécialité 1') || examName.includes('spé 1')) {
-            return mapping ? mapping[0] : (s.specialty1 || s.specialty || "-");
-        }
-        if (examName.includes('spécialité 2') || examName.includes('spé 2')) {
-            return mapping ? mapping[1] : (s.specialty2 || "-");
-        }
-
-        // Priority 2: Student's explicit choice for this exam
-        let choice = s.specialtyChoice?.[exam.name];
-        if (choice) return choice;
-
-        // Priority 3: Fuzzy match mapping to exam name
-        if (mapping) {
-            if (examName.includes(mapping[0].toLowerCase())) return mapping[0];
-            if (mapping[1] && examName.includes(mapping[1].toLowerCase())) return mapping[1];
-        }
-
-        // Default: Specialty 1 for Tle
-        return mapping ? mapping[0] : (s.specialty1 || s.specialty || "-");
-    };
+  // Les PV utilisent les choix importés « Choix Spécialité 1/2 » comme les convocations
+  // et les pochettes ; aucune correspondance nominative codée en dur n'est nécessaire.
+  const getResSpec = (s: any, exam: any) => {
+      if (getLevelRank(s.classe) !== 30) return "";
+      if ((exam.name || "").toLowerCase().includes('philo')) return "";
+      return studentSpecialtyFor(s, exam) || exam.specialty || s.specialty || "-";
+  };
 
   const generatePDF = () => {
     const students = db.students.filter(s => {
@@ -275,11 +221,7 @@ export function ConvocStudents({ db, updateDb, go }: SectionProps) {
             
             // Dynamic exam name logic for mixed/specialty rooms
             const specialtyChoicesInRoom = examStudents
-                .map(s => {
-                    const choice = s.specialtyChoice?.[exam.name];
-                    const loose = !choice ? Object.entries(s.specialtyChoice || {}).find(([k]) => k.toLowerCase().includes(exam.name.toLowerCase()))?.[1] : null;
-                    return choice || loose;
-                })
+                .map(s => studentSpecialtyFor(s, exam))
                 .filter(Boolean);
             const uniqueRoomSpecs = Array.from(new Set(specialtyChoicesInRoom));
             let displayExamName = exam.name;
@@ -835,7 +777,8 @@ export function ConvocStudents({ db, updateDb, go }: SectionProps) {
                                     <div key={e.name} className="flex flex-col gap-1">
                                         <label className="text-[9px] font-bold text-slate-400 uppercase tracking-tighter">{e.name} ({new Date(e.date).toLocaleDateString()})</label>
                                         <select 
-                                            value={s.specialtyChoice?.[e.name] || ""}
+                                            value={studentSpecialtyFor(s, e) || ""}
+                                            disabled={Boolean(s.specialtyChoice1 || s.specialtyChoice2)}
                                             onChange={(ev) => updateDb(prev => ({
                                                 ...prev,
                                                 students: prev.students.map(std => std.id === s.id ? {
@@ -846,7 +789,7 @@ export function ConvocStudents({ db, updateDb, go }: SectionProps) {
                                             className="w-full bg-slate-50 border-none rounded-lg py-1.5 px-3 text-[10px] font-bold focus:ring-2 focus:ring-amber-500 outline-none appearance-none cursor-pointer"
                                         >
                                             <option value="">Choisir la matière...</option>
-                                            {[s.specialty1, s.specialty2].filter(Boolean).map(spec => (
+                                            {[...new Set([s.specialtyChoice1 || s.specialty1, s.specialtyChoice2 || s.specialty2].filter(Boolean))].map(spec => (
                                                 <option key={spec} value={spec}>{spec}</option>
                                             ))}
                                         </select>

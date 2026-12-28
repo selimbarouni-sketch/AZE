@@ -324,6 +324,44 @@ describe('10. Oral de français (EAF)', () => {
   });
 });
 
+describe('Convocations des spécialités de Terminale', () => {
+  it('affiche le choix retenu pour chaque jour, et non la spécialité simplement suivie', () => {
+    const s = student('TG1', {
+      specialty1: 'PC', specialty2: 'MATHS',
+      specialtyChoice1: 'MATHS', specialtyChoice2: 'NSI',
+      specialtyChoice: { 'Spécialité 1': 'PC', 'Spécialité 2': 'MATHS' },
+    });
+    const c = ctx({
+      students: [s],
+      exams: [
+        exam('Spécialité 1', '2027-01-11', '08:00', 240, 'BAC', { specialtySlot: 1 }),
+        exam('Spécialité 2', '2027-01-12', '08:00', 240, 'BAC', { specialtySlot: 2 }),
+      ],
+      distribution: { '001': [s] },
+    });
+    expect(studentConvocation(c, s).map(l => l.epreuve)).toEqual([
+      'Spécialité 1 — MATHS',
+      'Spécialité 2 — NSI',
+    ]);
+  });
+
+  it('ne convoque pas en salle le jour où le choix est CNED', () => {
+    const s = student('TG1', {
+      specialty1: 'MATHS', specialty2: 'NSI',
+      specialtyChoice1: 'CNED', specialtyChoice2: 'NSI',
+    });
+    const c = ctx({
+      students: [s],
+      exams: [
+        exam('Spécialité 1', '2027-01-11', '08:00', 240, 'BAC', { specialtySlot: 1 }),
+        exam('Spécialité 2', '2027-01-12', '08:00', 240, 'BAC', { specialtySlot: 2 }),
+      ],
+      distribution: { '001': [s] },
+    });
+    expect(studentConvocation(c, s).map(l => l.epreuve)).toEqual(['Spécialité 2 — NSI']);
+  });
+});
+
 describe('11. Oral du DNB', () => {
   it('groupes d\'environ 4 élèves, 2 jurés, professeur de la langue privilégié, jamais deux salles à la fois', () => {
     const students = [...classOf('3A', 18), ...classOf('3B', 6, 0, i => ({ oralLangue: i < 4 ? 'anglais' as const : 'espagnol' as const }))];
@@ -467,11 +505,21 @@ describe('13. Logo : proportions conservées', () => {
 });
 
 describe('12. Contrôle avant publication', () => {
-  it('signale les élèves de Terminale sans spécialité et les besoins de surveillance par spécialité', () => {
-    const s = [student('TG1', { specialty1: 'MATHS', specialty2: 'PC' }), student('TG1')];
+  it('contrôle les choix affectés aux deux jours, pas les seules spécialités suivies', () => {
+    const s = [
+      student('TG1', { specialty1: 'PC', specialty2: 'MATHS', specialtyChoice1: 'MATHS', specialtyChoice2: 'NSI' }),
+      // Les anciennes colonnes sont remplies, mais aucun choix de jour n'est renseigné.
+      student('TG1', { specialty1: 'SES', specialty2: 'PC' }),
+    ];
     const c = ctx({ students: s, exams: examTemplate('BAC', '2027-01-11'), rooms: [room('A', 20)], distribution: { A: s } });
     expect(group(runChecks(c), 'specialites').issues).toHaveLength(1);
     expect(buildNeeds(c, c).length).toBeGreaterThan(0);
+  });
+
+  it('accepte un choix CNED explicitement renseigné comme choix du jour', () => {
+    const s = student('TG1', { specialtyChoice1: 'CNED', specialtyChoice2: 'NSI' });
+    const c = ctx({ students: [s], exams: examTemplate('BAC', '2027-01-11') });
+    expect(group(runChecks(c), 'specialites').issues).toEqual([]);
   });
 });
 
