@@ -93,7 +93,15 @@ function drawPouch(pdf: jsPDF, pouch: Pouch, db: DB, design: Design, copies: num
   let y=8;
   // Le logo est seul, centré en haut de page ; les informations viennent en dessous.
   if (design.showLogo && logo) {
-    try { pdf.addImage(logo,'PNG',88,y,34,19,undefined,'FAST'); } catch { /* Le document reste imprimable sans logo si le fichier est invalide. */ }
+    try {
+      // Même gabarit que les pochettes/convocations : logo centré sur 80 mm,
+      // avec conservation du ratio pour éviter toute déformation.
+      const props = pdf.getImageProperties(logo);
+      const maxW = 80, maxH = 16;
+      const scale = Math.min(maxW / props.width, maxH / props.height);
+      const logoW = props.width * scale, logoH = props.height * scale;
+      pdf.addImage(logo,'PNG',(210-logoW)/2,10,logoW,logoH,undefined,'FAST');
+    } catch { /* Le document reste imprimable sans logo si le fichier est invalide. */ }
   }
   y+=21;
   textColor(muted); pdf.setFont(design.font,'bold'); pdf.setFontSize(6.5); pdf.text(design.department,105,y+2,{align:'center',maxWidth:185});
@@ -214,7 +222,7 @@ export function ExamPouches({ db }: Props) {
         <div className="mb-3 flex items-center justify-between gap-2"><div className="flex items-center gap-2 font-bold text-slate-800"><Eye size={17}/> Aperçu avant impression</div>{active&&<span className="text-xs text-slate-500">A4 • Portrait</span>}</div>
         {active ? <div className="mx-auto max-w-[430px] border-2 border-slate-400 bg-white p-4 shadow-lg sm:p-6" style={{aspectRatio:'210/297',fontFamily:design.font==='times'?'Georgia,serif':design.font==='courier'?'monospace':'Arial,sans-serif'}}>
           <div className="flex flex-col items-center border-b-2 pb-3 text-center" style={{borderColor:accent}}>
-            {design.showLogo&&db.config.logo&&<img src={db.config.logo} alt="Logo établissement" className="mb-2 h-12 max-w-[110px] object-contain"/>}
+            {design.showLogo&&db.config.logo&&<img src={db.config.logo} alt="Logo établissement" className="mb-2 h-16 max-w-[180px] object-contain"/>}
             <div className="text-[7px] font-bold uppercase tracking-wide text-slate-500">{design.department}</div><div className="mt-1 text-base font-black" style={{color:accent}}>{design.title}</div><div className="text-[8px] text-slate-500">{db.config.schoolName}</div><div className="mt-1 text-[7px] font-bold" style={{color:accent}}>SESSION : {db.session?.label||db.config.examType} • {db.config.year}</div>
           </div>
           <div className="mt-3 space-y-2 text-[8px] text-slate-700">
