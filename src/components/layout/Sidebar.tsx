@@ -183,6 +183,7 @@ export function Sidebar({ activeSection, setActiveSection, examType, year, logo,
         <Section label="3. Documents" />
         <MenuItem id="convoc-eleves" label="Convocations élèves" icon={Mail} />
         <MenuItem id="convoc-profs" label="Convocations surveillants & jurys" icon={Mail} />
+        <MenuItem id="exam-pouches" label="Pochettes d’examen" icon={ClipboardCheck} />
         <MenuItem id="sec-affichages" label="Documents du secrétariat" icon={ShieldCheck} />
 
         <Section label="4. Suivi" />

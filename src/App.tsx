@@ -20,6 +20,7 @@ import { ConvocStudents } from './components/sections/ConvocStudents';
 import { ConvocTeachers } from './components/sections/ConvocTeachers';
 import { Corrections } from './components/sections/Corrections';
 import { SecretariatAffichages } from './components/sections/SecretariatAffichages';
+import { ExamPouches } from './components/sections/ExamPouches';
 import { ResultsImport } from './components/sections/ResultsImport';
 import { ResultsAnalysis } from './components/sections/ResultsAnalysis';
 import { ResultsReleves } from './components/sections/ResultsReleves';
@@ -332,6 +333,7 @@ export default function App() {
       case 'planning-profs': return <PlanningProfs db={db} updateDb={updateDb} />;
       case 'convoc-eleves': return <ConvocStudents db={db} updateDb={updateDb} go={setActiveSection} />;
       case 'convoc-profs': return <ConvocTeachers db={db} updateDb={updateDb} go={setActiveSection} />;
+      case 'exam-pouches': return <ExamPouches db={db} />;
       case 'sec-orga': return <SecretariatAffichages db={db} updateDb={updateDb} />;
       case 'sec-daily-recap': return <SecretariatAffichages db={db} updateDb={updateDb} />;
       case 'sec-daily-rooms': return <SecretariatAffichages db={db} updateDb={updateDb} />;
