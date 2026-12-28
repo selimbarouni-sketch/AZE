@@ -1,7 +1,7 @@
 import { drawImageFit } from '../../lib/pdfImage';
 import React, { useState, useMemo } from 'react';
 import { DB, Teacher, Exam } from '../../types';
-import { Users, LayoutGrid, CheckCircle, Clock, Printer } from 'lucide-react';
+import { Users, LayoutGrid, CheckCircle, Clock, Printer, X, MapPin, CalendarDays } from 'lucide-react';
 import { cn, toMin, getComputedSlots, getLevelRank } from '../../lib/utils';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -14,6 +14,7 @@ interface SectionProps {
 export function PlanningProfs({ db, updateDb }: SectionProps) {
   const [viewMode, setViewMode] = useState<'synthesis' | 'planning'>('synthesis');
   const [showAllDays, setShowAllDays] = useState(false);
+  const [selectedTeacher, setSelectedTeacher] = useState<string | null>(null);
 
   const teachersWorkload = useMemo(() => {
     const workload: Record<string, { assigned: number }> = {};
@@ -111,6 +112,21 @@ export function PlanningProfs({ db, updateDb }: SectionProps) {
   };
 
   const sortedTeachers = [...db.teachers].sort((a,b) => a.nom.localeCompare(b.nom));
+
+  // Détail des affectations : épreuve, salle, type de créneau et horaires exacts.
+  const assignmentsForTeacher = (fullName: string) => Object.entries(db.planning || {})
+    .flatMap(([key, assignedName]) => {
+      if (!assignedName || assignedName.trim().toLocaleLowerCase('fr') !== fullName.trim().toLocaleLowerCase('fr')) return [];
+      const match = key.match(/^(\d+)_(.+)_(std|tt)_(\d+)_(\d+)$/);
+      if (!match) return [];
+      const exam = db.exams[Number(match[1])];
+      if (!exam) return [];
+      const roomKey = match[2], type = match[3] as 'std' | 'tt', slotIdx = Number(match[4]);
+      const slot = getComputedSlots(exam, type).find(s => (s.originalIdx ?? 0) === slotIdx);
+      if (!slot) return [];
+      return [{ id: key, date: exam.date, exam: exam.name, room: roomKey === 'VOLANT' ? 'Volant (couloirs)' : roomKey, start: slot.start, end: slot.end, type }];
+    })
+    .sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start) || a.room.localeCompare(b.room, 'fr', { numeric: true }));
 
   // Matrix Data Calculation
   const matrixData = useMemo(() => {
@@ -436,8 +452,11 @@ export function PlanningProfs({ db, updateDb }: SectionProps) {
                   return (
                     <tr key={t.id} className="group hover:bg-slate-50/50 transition-all duration-200">
                       <td className="py-4 px-6">
-                        <div className="font-black text-slate-800 uppercase tracking-tighter">{t.nom}</div>
-                        <div className="text-slate-400 text-[10px] font-bold">{t.prenom}</div>
+                        <button type="button" onClick={() => setSelectedTeacher(fullName)} className="text-left rounded-lg hover:bg-indigo-50 focus:outline-none focus:ring-2 focus:ring-indigo-400 px-2 py-1 -ml-2">
+                          <div className="font-black text-indigo-700 uppercase tracking-tighter">{t.nom}</div>
+                          <div className="text-slate-400 text-[10px] font-bold">{t.prenom}</div>
+                          <div className="text-[9px] text-indigo-400 font-semibold mt-1">Voir les affectations</div>
+                        </button>
                       </td>
                       <td className="py-4 px-6 text-center">
                         <span className="bg-slate-100 text-slate-500 px-3 py-1 rounded-xl text-[10px] font-black uppercase tracking-tight">
@@ -519,9 +538,9 @@ export function PlanningProfs({ db, updateDb }: SectionProps) {
                                             {assigned.length > 0 ? (
                                                 <div className="space-y-1">
                                                     {assigned.map((name, nIdx) => (
-                                                        <div key={nIdx} className="text-[10px] font-bold text-indigo-600 bg-indigo-50 py-1 px-2 rounded-lg truncate">
-                                                            {name.split(' ')[0]} {name.split(' ')[1]?.charAt(0)}.
-                                                        </div>
+                                                        <button type="button" key={nIdx} title={'Afficher les surveillances de ' + name} onClick={() => setSelectedTeacher(name)} className="block w-full text-[10px] font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 py-1 px-2 rounded-lg truncate">
+                                                            {name}
+                                                        </button>
                                                     ))}
                                                 </div>
                                             ) : (
@@ -548,9 +567,9 @@ export function PlanningProfs({ db, updateDb }: SectionProps) {
                                         {assigned.length > 0 ? (
                                             <div className="space-y-1">
                                                 {assigned.map((name, nIdx) => (
-                                                    <div key={nIdx} className="text-[10px] font-bold text-amber-600 bg-amber-50 py-1 px-2 rounded-lg truncate">
-                                                        {name.split(' ')[0]} {name.split(' ')[1]?.charAt(0)}.
-                                                    </div>
+                                                    <button type="button" key={nIdx} title={'Afficher les surveillances de ' + name} onClick={() => setSelectedTeacher(name)} className="block w-full text-[10px] font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 py-1 px-2 rounded-lg truncate">
+                                                        {name}
+                                                    </button>
                                                 ))}
                                             </div>
                                         ) : (
@@ -565,6 +584,29 @@ export function PlanningProfs({ db, updateDb }: SectionProps) {
            </div>
         </div>
       )}
+      {selectedTeacher && (() => {
+        const assignments = assignmentsForTeacher(selectedTeacher);
+        return (
+          <div className="fixed inset-0 z-[100] bg-slate-950/55 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="teacher-assignment-title" onClick={() => setSelectedTeacher(null)}>
+            <div className="bg-white w-full max-w-2xl max-h-[85vh] overflow-hidden rounded-3xl shadow-2xl" onClick={e => e.stopPropagation()}>
+              <div className="p-5 sm:p-6 bg-slate-900 text-white flex items-start justify-between gap-4">
+                <div><p className="text-xs uppercase tracking-widest text-indigo-300 font-bold">Détail des surveillances</p><h3 id="teacher-assignment-title" className="text-xl font-black mt-1">{selectedTeacher}</h3><p className="text-sm text-slate-300 mt-1">{assignments.length} affectation(s) dans la session active</p></div>
+                <button type="button" aria-label="Fermer" onClick={() => setSelectedTeacher(null)} className="p-2 rounded-xl hover:bg-white/10"><X size={20}/></button>
+              </div>
+              <div className="p-4 sm:p-6 overflow-y-auto max-h-[65vh]">
+                {assignments.length ? <div className="space-y-3">{assignments.map(a => (
+                  <div key={a.id} className="border border-slate-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center gap-3">
+                    <div className="p-2 rounded-xl bg-indigo-50 text-indigo-600 self-start"><CalendarDays size={18}/></div>
+                    <div className="min-w-0 flex-1"><div className="font-bold text-slate-800">{a.exam}</div><div className="text-sm text-slate-500 mt-1">{a.date ? new Date(a.date + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : 'Date non renseignée'} · {a.type === 'tt' ? 'Tiers-temps' : 'Créneau standard'}</div></div>
+                    <div className="sm:text-right shrink-0"><div className="font-black text-indigo-700">{a.start} – {a.end}</div><div className="text-sm text-slate-600 flex sm:justify-end items-center gap-1 mt-1"><MapPin size={13}/>{a.room}</div></div>
+                  </div>
+                ))}</div> : <div className="text-center py-10 text-slate-500">Aucune surveillance affectée à ce professeur dans cette session.</div>}
+              </div>
+              <div className="p-4 border-t border-slate-100 flex justify-end"><button type="button" onClick={() => setSelectedTeacher(null)} className="px-5 py-2.5 rounded-xl bg-slate-900 text-white font-bold">Fermer</button></div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }
