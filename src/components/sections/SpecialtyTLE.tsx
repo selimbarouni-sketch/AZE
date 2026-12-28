@@ -1,11 +1,12 @@
 import { saveFile } from '../../lib/examFolder';
 import React from 'react';
 import { DB } from '../../types';
-import { GraduationCap, AlertCircle, CheckCircle2, Search, Download } from 'lucide-react';
+import { GraduationCap, AlertCircle, CheckCircle2, Search, Download, FileText } from 'lucide-react';
 import { cn, getLevelRank } from '../../lib/utils';
 import { planSpecialtyDays } from '../../domain/specialtyPlan';
 import { studentSpecialtyFor } from '../../domain/disciplines';
 import { isCned, roomIndex, seatFor, takesExam } from '../../domain/enrollment';
+import { pdfTable } from '../../lib/reports';
 
 interface SectionProps {
   db: DB;
@@ -142,6 +143,29 @@ export function SpecialtyTLE({ db, updateDb }: SectionProps) {
     }));
   };
 
+
+  const exportSummaryPdf = () => {
+    const groups = specialtyExams.map(exam => {
+      const grouped = new Map<string, typeof terminales>();
+      terminales.forEach(student => {
+        const specialty = choiceFor(student, exam);
+        if (!specialty) return;
+        const room = isCned(specialty) ? 'CNED / Hors salle' : seatFor(student.id, exam, roomLookup) || 'SANS SALLE';
+        const key = specialty + '||' + room;
+        grouped.set(key, [...(grouped.get(key) || []), student]);
+      });
+      const body = [...grouped.entries()].sort((a, b) => a[0].localeCompare(b[0], 'fr')).map(([key, list]) => {
+        const [specialty, room] = key.split('||');
+        return [specialty, room, list.length, list.map(s => s.nom.toUpperCase() + ' ' + s.prenom).join(', ')];
+      });
+      return { title: exam.name + ' — ' + exam.date, body };
+    });
+    const body = groups.flatMap(g => g.body);
+    pdfTable(db, 'Répartition Terminale par spécialité et salle',
+      ['Spécialité', 'Salle', 'Effectif', 'Liste des candidats'], body,
+      { landscape: true, filename: 'Repartition_Terminale_Specialites_' + (db.config.year || 'session') + '.pdf', groups });
+  };
+
   const exportToCSV = () => {
     const headers = ["Nom", "Prénom", "Classe", "Spécialité 1", "Spécialité 2"];
     bacExams.forEach(exam => {
@@ -216,6 +240,14 @@ export function SpecialtyTLE({ db, updateDb }: SectionProps) {
           </div>
           
           <div className="flex gap-3">
+             <button
+               onClick={exportSummaryPdf}
+               disabled={specialtyExams.length === 0}
+               className="flex items-center gap-2 px-4 py-2 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-indigo-100 transition-all active:scale-95 disabled:opacity-40"
+             >
+               <FileText size={14} />
+               PDF spécialités / salles
+             </button>
              <button 
                onClick={exportToCSV}
                className="flex items-center gap-2 px-4 py-2 bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-emerald-100 transition-all active:scale-95"
