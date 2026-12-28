@@ -1,9 +1,9 @@
 import React from 'react';
 import { DB, Exam, Student } from '../../types';
-import { distributionFor, takesExam } from '../../domain/enrollment';
+import { candidateWindows, distributionFor, levelOf, roomIndex, seatFor, takesExam } from '../../domain/enrollment';
+import { studentSpecialtyFor } from '../../domain/disciplines';
 import { contextFromDb } from '../../domain/context';
 import { buildNeeds } from '../../domain/surveillance';
-import { NON_PLACE, speRows } from '../../lib/specialites';
 import { jsPDF } from 'jspdf';
 import { Printer, Settings2, RotateCcw, Download, Eye, Palette, FileText, SlidersHorizontal, Save } from 'lucide-react';
 
@@ -39,31 +39,36 @@ function buildPouches(db: DB): Pouch[] {
   const classesFor = (students: Student[]) => [...new Set(students.map(s => s.classe).filter(Boolean))]
     .sort((a, b) => a.localeCompare(b, 'fr', { numeric: true }));
 
-  // Les épreuves de spécialité de Terminale sont construites à partir des lignes réelles
-  // élève × épreuve × salle × spécialité. On ne regroupe jamais deux spécialités dans une pochette.
-  // speRows utilise distributionFor : la salle réellement affectée à l'épreuve est conservée.
-  const specialtyRows = speRows(db).filter(row => row.room !== NON_PLACE);
-  const specialtyExamIndexes = new Set<number>(
-    (db.exams || []).map((exam, index) => exam.specialtySlot ? index : -1).filter(index => index >= 0)
-  );
-  const specialtyGroups = new Map<string, typeof specialtyRows>();
-  specialtyRows.forEach(row => {
-    const examIndex = (db.exams || []).indexOf(row.exam);
-    if (examIndex < 0) return;
+  // Reprendre exactement la règle de placement du PDF officiel d'émargement :
+  // candidateWindows + roomIndex + seatFor. La pochette est ensuite séparée par spécialité.
+  const roomLookup = roomIndex(db.distribution || {}, db.distributionParEpreuve);
+  const specialtyExamIndexes = new Set<number>();
+  const specialtyGroups = new Map<string, { exam: Exam; examIndex: number; room: string; specialty: string; students: Student[] }>();
+  (db.exams || []).forEach((exam, examIndex) => {
+    const isSpecialtyExam = !!exam.specialtySlot || (db.students || []).some(student =>
+      levelOf(student.classe) === 'Tle' && !!studentSpecialtyFor(student, exam)
+    );
+    if (!isSpecialtyExam) return;
     specialtyExamIndexes.add(examIndex);
-    const key = [examIndex, row.room, row.subject].join('::');
-    if (!specialtyGroups.has(key)) specialtyGroups.set(key, []);
-    specialtyGroups.get(key)!.push(row);
+    (db.students || []).forEach(student => {
+      if (levelOf(student.classe) !== 'Tle' || !candidateWindows(student, exam).length) return;
+      const room = seatFor(student.id, exam, roomLookup);
+      if (!room) return;
+      const specialty = studentSpecialtyFor(student, exam) || exam.specialty || exam.discipline || exam.name;
+      const normalized = specialty.trim().toUpperCase();
+      if (!normalized || normalized === 'CNED' || (student.cnedSpecialties || []).some(value => value.trim().toUpperCase() === normalized)) return;
+      const key = [examIndex, room, normalized].join('::');
+      if (!specialtyGroups.has(key)) specialtyGroups.set(key, { exam, examIndex, room, specialty: normalized, students: [] });
+      const group = specialtyGroups.get(key)!;
+      if (!group.students.some(existing => existing.id === student.id)) group.students.push(student);
+    });
   });
-  specialtyGroups.forEach((rows, key) => {
-    const first = rows[0];
-    const examIndex = (db.exams || []).indexOf(first.exam);
-    const students = [...new Map(rows.map(row => [row.student.id, row.student])).values()];
+  specialtyGroups.forEach(group => {
     result.push({
-      key: `${first.exam.id || first.exam.name || examIndex}::${first.room}::${safeName(first.subject)}`,
-      exam: first.exam, examIndex, room: first.room, specialty: first.subject,
-      students, classes: classesFor(students), count: students.length,
-      supervisors: supervisorsFor(first.room, examIndex),
+      key: `${group.exam.id || group.exam.name || group.examIndex}::${group.room}::${safeName(group.specialty)}`,
+      exam: group.exam, examIndex: group.examIndex, room: group.room, specialty: group.specialty,
+      students: group.students, classes: classesFor(group.students), count: group.students.length,
+      supervisors: supervisorsFor(group.room, group.examIndex),
     });
   });
 
