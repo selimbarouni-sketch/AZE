@@ -86,17 +86,17 @@ export function takesExam(student: Student, exam: Exam): boolean {
   // La dictée DNB ne figure pas sur les convocations (règle historique)
   // (épreuve distincte nommée « Dictée » ; une partie de français « dont dictée » est bien convoquée)
   if (cat === 'DNB' && /^dict[ée]e\b/i.test(exam.name.trim())) return false;
-  // Spécialité choisie pour cette épreuve (une spécialité suivie au CNED ne se passe pas en salle)
+  // Les choix affectés aux jours 1 et 2 priment sur les anciennes spécialités suivies.
+  // Une spécialité CNED ne génère jamais de candidat en salle.
   const chosen = student.specialtyChoice?.[exam.name];
-  // « CNED » saisi à la place d'une spécialité vaut aussi : rien à passer en salle
-  if (level === 30 && chosen) return !isCned(chosen) && !(student.cnedSpecialties || []).includes(chosen);
-  // « Spécialité 1 / 2 » : chaque candidat compose dans sa propre spécialité. Dès que les jours sont
-  // affectés, il ne passe que les épreuves qui lui ont été attribuées (une seule spécialité, ou une
-  // spécialité suivie au CNED, ne donne qu'un jour d'épreuve).
-  if (level === 30 && exam.specialtySlot) return !Object.values(student.specialtyChoice || {}).some(Boolean);
+  if (level === 30 && chosen) return !isCned(chosen) && !(student.cnedSpecialties || []).some(v => v.trim().toUpperCase() === chosen.trim().toUpperCase());
+  if (level === 30 && exam.specialtySlot) {
+    const selected = studentSpecialtyFor(student, exam);
+    return !!selected && !isCned(selected) && !(student.cnedSpecialties || []).some(v => v.trim().toUpperCase() === selected.trim().toUpperCase());
+  }
   if (level === 30 && exam.specialty) {
-    const s1 = (student.specialty1 || '').toUpperCase().trim();
-    const s2 = (student.specialty2 || '').toUpperCase().trim();
+    const s1 = (student.specialtyChoice1 || student.specialty1 || '').toUpperCase().trim();
+    const s2 = (student.specialtyChoice2 || student.specialty2 || '').toUpperCase().trim();
     const ex = exam.specialty.toUpperCase().trim();
     if (ex && ex !== s1 && ex !== s2) return false;
   }
