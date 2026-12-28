@@ -7,6 +7,7 @@ import { planSpecialtyDays } from '../../domain/specialtyPlan';
 import { studentSpecialtyFor } from '../../domain/disciplines';
 import { isCned, roomIndex, seatFor, takesExam } from '../../domain/enrollment';
 import { pdfTable } from '../../lib/reports';
+import { withAudit } from '../../domain/store';
 
 interface SectionProps {
   db: DB;
@@ -81,13 +82,13 @@ export function SpecialtyTLE({ db, updateDb }: SectionProps) {
 
 
   const handleChoice = (studentId: string, examName: string, specialty: string) => {
-    updateDb(prev => ({
+    updateDb(prev => withAudit({
       ...prev,
       students: prev.students.map(s => s.id === studentId ? {
         ...s,
         specialtyChoice: { ...s.specialtyChoice, [examName]: specialty }
       } : s)
-    }));
+    }, 'Modification d’un choix de spécialité', examName + ' — ' + (prev.students.find(s => s.id === studentId)?.nom || studentId) + ' : ' + specialty));
   };
 
   /** Spécialités de l'élève passées en salle (hors celles suivies au CNED). */
@@ -96,7 +97,7 @@ export function SpecialtyTLE({ db, updateDb }: SectionProps) {
 
   /** Spécialité suivie au CNED : elle n'est pas passée en salle, et ses choix éventuels sont retirés. */
   const toggleCned = (studentId: string, specialty: string) => {
-    updateDb(prev => ({
+    updateDb(prev => withAudit({
       ...prev,
       students: prev.students.map(s => {
         if (s.id !== studentId) return s;
@@ -105,7 +106,7 @@ export function SpecialtyTLE({ db, updateDb }: SectionProps) {
         const choices = Object.fromEntries(Object.entries(s.specialtyChoice || {}).filter(([, v]) => v !== specialty));
         return { ...s, cnedSpecialties: [...cur, specialty], specialtyChoice: choices };
       })
-    }));
+    }, 'Modification du statut CNED', (prev.students.find(s => s.id === studentId)?.nom || studentId) + ' — ' + specialty));
   };
 
   /** Chaque élève passe ses deux spécialités, une par jour : on choisit l'orientation qui minimise le nombre de sujets. */
@@ -129,7 +130,7 @@ export function SpecialtyTLE({ db, updateDb }: SectionProps) {
       'Les choix déjà saisis pour ces épreuves seront remplacés.',
     ].join('\n');
     if (!confirm(msg)) return;
-    updateDb(prev => ({
+    updateDb(prev => withAudit({
       ...prev,
       students: prev.students.map(s => {
         if (getLevelRank(s.classe) !== 30) return s;
@@ -140,7 +141,7 @@ export function SpecialtyTLE({ db, updateDb }: SectionProps) {
         if (plan.day2[s.id]) choices[jour2.name] = plan.day2[s.id];
         return { ...s, specialtyChoice: choices };
       })
-    }));
+    }, 'Affectation automatique des spécialités', 'Terminale — ' + terminales.length + ' élève(s)'));
   };
 
 
