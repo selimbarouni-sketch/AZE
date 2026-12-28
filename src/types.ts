@@ -138,6 +138,9 @@ export interface Student {
   specialty?: string;
   specialty1?: string;
   specialty2?: string;
+  /** Choix retenus pour l'affectation aux épreuves des jours 1 et 2. */
+  specialtyChoice1?: string;
+  specialtyChoice2?: string;
   /** Spécialités suivies au CNED (valeurs de specialty1 / specialty2) : le candidat ne passe pas cette épreuve en salle. */
   cnedSpecialties?: string[];
   specialtyChoice?: Record<string, string>; // Maps date string or exam index to specialty name
