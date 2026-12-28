@@ -221,11 +221,7 @@ export function ConvocStudents({ db, updateDb, go }: SectionProps) {
             
             // Dynamic exam name logic for mixed/specialty rooms
             const specialtyChoicesInRoom = examStudents
-                .map(s => {
-                    const choice = s.specialtyChoice?.[exam.name];
-                    const loose = !choice ? Object.entries(s.specialtyChoice || {}).find(([k]) => k.toLowerCase().includes(exam.name.toLowerCase()))?.[1] : null;
-                    return choice || loose;
-                })
+                .map(s => studentSpecialtyFor(s, exam))
                 .filter(Boolean);
             const uniqueRoomSpecs = Array.from(new Set(specialtyChoicesInRoom));
             let displayExamName = exam.name;
