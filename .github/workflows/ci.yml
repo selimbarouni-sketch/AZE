@@ -73,9 +73,34 @@ jobs:
           fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\\n') + '\\n');
           console.log(JSON.stringify({ counts, packages: Object.keys(report.vulnerabilities || {}) }, null, 2));
           NODE
-      - name: Archiver le rapport détaillé
+      - name: Tester les correctifs compatibles sans changement majeur
+        shell: bash
+        run: |
+          cp package-lock.json package-lock-before-fix.json
+          npm audit fix --package-lock-only || true
+          npm audit --json > npm-audit-after.json || true
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const before = JSON.parse(fs.readFileSync('npm-audit.json', 'utf8')).metadata?.vulnerabilities || {};
+          const after = JSON.parse(fs.readFileSync('npm-audit-after.json', 'utf8')).metadata?.vulnerabilities || {};
+          const levels = ['critical','high','moderate','low','info','total'];
+          const lines = [
+            '# Comparaison avant / après correctifs compatibles',
+            '',
+            '| Gravité | Avant | Après |',
+            '|---|---:|---:|',
+            ...levels.map(k => `| ${k} | ${before[k] ?? 0} | ${after[k] ?? 0} |`)
+          ];
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\\n') + '\\n');
+          console.log(JSON.stringify({ before, after }, null, 2));
+          NODE
+      - name: Archiver les rapports et le lockfile candidat
         uses: actions/upload-artifact@v4
         with:
-          name: npm-audit-report
-          path: npm-audit.json
+          name: npm-audit-and-safe-fix-preview
+          path: |
+            npm-audit.json
+            npm-audit-after.json
+            package-lock-before-fix.json
+            package-lock.json
           retention-days: 14
