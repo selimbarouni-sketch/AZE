@@ -3,11 +3,12 @@ import { DB, Exam, Student } from '../../types';
 import { distributionFor, takesExam } from '../../domain/enrollment';
 import { contextFromDb } from '../../domain/context';
 import { buildNeeds } from '../../domain/surveillance';
+import { NON_PLACE, speRows } from '../../lib/specialites';
 import { jsPDF } from 'jspdf';
 import { Printer, Settings2, RotateCcw, Download, Eye, Palette, FileText, SlidersHorizontal, Save } from 'lucide-react';
 
 type PaletteKey = 'institutionnel' | 'ardoise' | 'emeraude' | 'bordeaux';
-type Pouch = { key: string; exam: Exam; examIndex: number; room: string; students: Student[]; classes: string[]; count: number; supervisors: string[] };
+type Pouch = { key: string; exam: Exam; examIndex: number; room: string; specialty?: string; students: Student[]; classes: string[]; count: number; supervisors: string[] };
 type Design = {
   palette: PaletteKey; accent: string; title: string; department: string; deadline: string;
   font: 'helvetica' | 'times' | 'courier'; showLogo: boolean; showFooter: boolean;
@@ -31,22 +32,61 @@ function buildPouches(db: DB): Pouch[] {
   const result: Pouch[] = [];
   const context = contextFromDb(db);
   const needs = buildNeeds(context, context);
+  const supervisorsFor = (room: string, examIndex: number) => [...new Set(needs
+    .filter(n => !n.volant && n.room === room && (n.examIdx === examIndex || (n.examIdxs || []).includes(examIndex)))
+    .map(n => (db.planning || {})[n.key])
+    .filter((name): name is string => !!name && !!name.trim()))];
+  const classesFor = (students: Student[]) => [...new Set(students.map(s => s.classe).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b, 'fr', { numeric: true }));
+
+  // Les épreuves de spécialité de Terminale sont construites à partir des lignes réelles
+  // élève × épreuve × salle × spécialité. On ne regroupe jamais deux spécialités dans une pochette.
+  // speRows utilise distributionFor : la salle réellement affectée à l'épreuve est conservée.
+  const specialtyRows = speRows(db).filter(row => row.room !== NON_PLACE);
+  const specialtyExamIndexes = new Set<number>(
+    (db.exams || []).map((exam, index) => exam.specialtySlot ? index : -1).filter(index => index >= 0)
+  );
+  const specialtyGroups = new Map<string, typeof specialtyRows>();
+  specialtyRows.forEach(row => {
+    const examIndex = (db.exams || []).indexOf(row.exam);
+    if (examIndex < 0) return;
+    specialtyExamIndexes.add(examIndex);
+    const key = [examIndex, row.room, row.subject].join('::');
+    if (!specialtyGroups.has(key)) specialtyGroups.set(key, []);
+    specialtyGroups.get(key)!.push(row);
+  });
+  specialtyGroups.forEach((rows, key) => {
+    const first = rows[0];
+    const examIndex = (db.exams || []).indexOf(first.exam);
+    const students = [...new Map(rows.map(row => [row.student.id, row.student])).values()];
+    result.push({
+      key: `${first.exam.id || first.exam.name || examIndex}::${first.room}::${safeName(first.subject)}`,
+      exam: first.exam, examIndex, room: first.room, specialty: first.subject,
+      students, classes: classesFor(students), count: students.length,
+      supervisors: supervisorsFor(first.room, examIndex),
+    });
+  });
+
+  // Les autres épreuves gardent leur fonctionnement habituel.
   (db.exams || []).forEach((exam, examIndex) => {
+    if (specialtyExamIndexes.has(examIndex)) return;
     const assigned = distributionFor(db.students || [], db.distribution || {}, db.distributionParEpreuve, exam);
     Object.entries(assigned).forEach(([room, roster]) => {
       const students = (roster || []).filter(student => takesExam(student, exam));
       if (!students.length) return;
-      const classes = [...new Set(students.map(s => s.classe).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr', { numeric: true }));
-      // buildNeeds connaît les postes réellement créés par le moteur de surveillance.
-      // examIdxs rattache aussi les épreuves simultanées partageant une même équipe en salle.
-      const supervisors = [...new Set(needs
-        .filter(n => !n.volant && n.room === room && (n.examIdx === examIndex || (n.examIdxs || []).includes(examIndex)))
-        .map(n => (db.planning || {})[n.key])
-        .filter((name): name is string => !!name && !!name.trim()))];
-      result.push({ key: `${exam.id || exam.name || examIndex}::${room}`, exam, examIndex, room, students, classes, count: students.length, supervisors });
+      result.push({
+        key: `${exam.id || exam.name || examIndex}::${room}`, exam, examIndex, room,
+        students, classes: classesFor(students), count: students.length,
+        supervisors: supervisorsFor(room, examIndex),
+      });
     });
   });
-  return result.sort((a, b) => (a.exam.date || '').localeCompare(b.exam.date || '') || (a.exam.time || '').localeCompare(b.exam.time || '') || a.room.localeCompare(b.room, 'fr', { numeric: true }) || a.exam.name.localeCompare(b.exam.name, 'fr'));
+  return result.sort((a, b) =>
+    (a.exam.date || '').localeCompare(b.exam.date || '') ||
+    a.room.localeCompare(b.room, 'fr', { numeric: true }) ||
+    (a.specialty || '').localeCompare(b.specialty || '', 'fr') ||
+    (a.exam.time || '').localeCompare(b.exam.time || '') ||
+    a.exam.name.localeCompare(b.exam.name, 'fr'));
 }
 
 async function logoAsPng(dataUrl?: string): Promise<string | undefined> {
@@ -112,7 +152,7 @@ function drawPouch(pdf: jsPDF, pouch: Pouch, db: DB, design: Design, copies: num
 
   section(y,'1.','Identification de l’épreuve'); y+=6;
   const gap=3, half=(width-gap)/2;
-  box(margin,y,half,11,'Épreuve / matière',pouch.exam.name+(pouch.exam.specialty?' • '+pouch.exam.specialty:''),{valueSize:8}); box(margin+half+gap,y,half,11,'Date',fmtDate(pouch.exam.date)); y+=13;
+  box(margin,y,half,11,'Épreuve / spécialité',pouch.specialty ? `${pouch.exam.name} • ${pouch.specialty}` : pouch.exam.name+(pouch.exam.specialty?' • '+pouch.exam.specialty:''),{valueSize:8}); box(margin+half+gap,y,half,11,'Date',fmtDate(pouch.exam.date)); y+=13;
   box(margin,y,half,11,'Niveau / classe(s)',pouch.classes.join(', ')||'À compléter'); box(margin+half+gap,y,half,11,'Horaire',pouch.exam.time||'À compléter'); y+=13;
   box(margin,y,half,11,'Salle d’examen',pouch.room,{shade:true,valueSize:9}); 
   const duration=Number(pouch.exam.durStd||0);
@@ -180,6 +220,7 @@ export function ExamPouches({ db }: Props) {
   const exams = [...new Set(pouches.map(p=>p.exam.name))].sort((a,b)=>a.localeCompare(b,'fr'));
   const rooms = [...new Set(pouches.map(p=>p.room))].sort((a,b)=>a.localeCompare(b,'fr',{numeric:true}));
   const filtered = pouches.filter(p=>(dateFilter==='ALL'||p.exam.date===dateFilter)&&(examFilter==='ALL'||p.exam.name===examFilter)&&(roomFilter==='ALL'||p.room===roomFilter));
+  const terminaleSpecialtyPouches = filtered.filter(p => !!p.specialty);
   const active = filtered.find(p=>p.key===selected) || filtered[0];
   React.useEffect(()=>{ if(active && selected!==active.key) setSelected(active.key); },[active?.key]);
   const quantity = (p:Pouch)=>copies[p.key] ?? p.count;
@@ -199,7 +240,7 @@ export function ExamPouches({ db }: Props) {
   return <div className="mx-auto max-w-7xl space-y-5">
     <div className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
       <div><div className="mb-1 flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-slate-500"><FileText size={15}/> Secrétariat d’examen</div><h1 className="text-2xl font-black tracking-tight text-slate-900">Pochettes d’examen</h1><p className="mt-1 text-sm text-slate-500">Une fiche A4 par épreuve et par salle, prête à glisser dans l’enveloppe.</p></div>
-      <div className="flex flex-wrap gap-2"><button onClick={()=>setCustomizing(v=>!v)} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50"><Settings2 size={16}/> Personnaliser</button><button onClick={()=>resetQuantities()} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50"><RotateCcw size={16}/> Réinitialiser</button><button onClick={()=>exportPdf(filtered)} disabled={!filtered.length} className="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold text-white shadow-sm disabled:opacity-40" style={{background:accent}}><Download size={16}/> PDF groupé ({filtered.length})</button></div>
+      <div className="flex flex-wrap gap-2"><button onClick={()=>setCustomizing(v=>!v)} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50"><Settings2 size={16}/> Personnaliser</button><button onClick={()=>resetQuantities()} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50"><RotateCcw size={16}/> Réinitialiser</button><button onClick={()=>exportPdf(terminaleSpecialtyPouches)} disabled={!terminaleSpecialtyPouches.length} className="inline-flex items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-sm font-bold text-indigo-800 disabled:opacity-40"><Download size={16}/> Pochettes Terminale ({terminaleSpecialtyPouches.length})</button><button onClick={()=>exportPdf(filtered)} disabled={!filtered.length} className="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold text-white shadow-sm disabled:opacity-40" style={{background:accent}}><Download size={16}/> PDF groupé ({filtered.length})</button></div>
     </div>
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       {[['Pochettes',pouches.length],['Élèves inscrits',pouches.reduce((n,p)=>n+p.count,0)],['Salles concernées',rooms.length],['Quantités modifiées',Object.keys(copies).filter(k=>copies[k]!==pouches.find(p=>p.key===k)?.count).length]].map(([label,value])=><div key={String(label)} className="rounded-xl border border-slate-200 bg-white p-4"><div className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</div><div className="mt-1 text-2xl font-black text-slate-900">{value}</div></div>)}
@@ -214,7 +255,7 @@ export function ExamPouches({ db }: Props) {
         </div>
         {!filtered.length ? <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center"><FileText className="mx-auto mb-2 text-slate-400"/><p className="font-bold text-slate-700">Aucune pochette à générer</p><p className="mt-1 text-sm text-slate-500">Vérifiez les épreuves, les inscriptions et les répartitions dans les salles.</p></div> :
         <div className="max-h-[620px] space-y-2 overflow-y-auto pr-1">{filtered.map(p=><div key={p.key} className={`rounded-xl border p-3 transition ${active?.key===p.key?'border-slate-400 bg-slate-50':'border-slate-200'}`}>
-          <button onClick={()=>setSelected(p.key)} className="w-full text-left"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><div className="truncate font-bold text-slate-900">{p.exam.name}</div><div className="mt-1 text-xs text-slate-500">{fmtDate(p.exam.date)} • {p.exam.time || 'Horaire à compléter'} • Salle {p.room}</div><div className="mt-1 text-xs text-slate-500">{p.classes.join(', ')}</div></div><span className="shrink-0 rounded-lg px-2.5 py-1 text-xs font-black" style={{background:PALETTES[design.palette].pale,color:PALETTES[design.palette].dark}}>{p.count} inscrits</span></div></button>
+          <button onClick={()=>setSelected(p.key)} className="w-full text-left"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><div className="truncate font-bold text-slate-900">{p.specialty || p.exam.name}</div><div className="mt-1 text-xs text-slate-500">{fmtDate(p.exam.date)} • {p.exam.time || 'Horaire à compléter'} • Salle {p.room}{p.specialty ? ' • Terminale' : ''}</div><div className="mt-1 text-xs text-slate-500">{p.classes.join(', ')}</div></div><span className="shrink-0 rounded-lg px-2.5 py-1 text-xs font-black" style={{background:PALETTES[design.palette].pale,color:PALETTES[design.palette].dark}}>{p.count} inscrits</span></div></button>
           <div className="mt-3 flex flex-wrap items-end justify-between gap-3 border-t border-slate-200 pt-3"><label className="flex items-center gap-2 text-xs font-bold text-slate-600">Sujets à placer <input type="number" min="0" max="999" value={quantity(p)} onChange={e=>setCopies(prev=>({...prev,[p.key]:Math.max(0,Math.floor(Number(e.target.value)||0))}))} className="w-20 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-center text-sm font-black text-slate-900"/></label><button onClick={()=>exportPdf([p])} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-white"><Printer size={14}/> Imprimer cette pochette</button></div>
         </div>)}</div>}
       </section>
@@ -226,7 +267,7 @@ export function ExamPouches({ db }: Props) {
             <div className="text-[7px] font-bold uppercase tracking-wide text-slate-500">{design.department}</div><div className="mt-1 text-base font-black" style={{color:accent}}>{design.title}</div><div className="text-[8px] text-slate-500">{db.config.schoolName}</div><div className="mt-1 text-[7px] font-bold" style={{color:accent}}>SESSION : {db.session?.label||db.config.examType} • {db.config.year}</div>
           </div>
           <div className="mt-3 space-y-2 text-[8px] text-slate-700">
-            {['1. IDENTIFICATION DE L’ÉPREUVE','2. EFFECTIFS & CONTRÔLE DES COPIES','3. ÉQUIPE DE SURVEILLANCE','4. SUIVI DE LA CORRECTION & REMISE'].map((s,i)=><div key={s}><div className="rounded px-2 py-1 font-black text-white" style={{background:accent}}>{s}</div>{i===0?<div className="grid grid-cols-2 gap-2 py-2"><div><b>ÉPREUVE / MATIÈRE :</b><br/>{active.exam.name}</div><div><b>DATE :</b><br/>{fmtDate(active.exam.date)}</div><div><b>NIVEAU / CLASSE(S) :</b><br/>{active.classes.join(', ')}</div><div><b>HORAIRE :</b><br/>{active.exam.time}</div><div><b>SALLE :</b><br/>{active.room}</div><div><b>DURÉE :</b><br/>{active.exam.durStd?Math.floor(active.exam.durStd/60)+' h '+active.exam.durStd%60+' min':'À compléter'}</div></div>:i===1?<div className="grid grid-cols-4 gap-1 py-2 text-center">{[['INSCRITS',active.count],['PRÉSENTS','___'],['ABSENTS','___'],['COPIES','___']].map(([l,v])=><div key={String(l)} className="rounded border border-slate-200 p-1"><b>{l}</b><div className="mt-1 text-sm font-black">{v}</div></div>)}</div>:i===2?<div className="space-y-1 py-2">{(active.supervisors.length?active.supervisors:['Surveillants à affecter']).map((name,index)=><div key={name+'-'+index} className="grid grid-cols-2 gap-2"><div className="rounded border border-slate-200 p-1.5"><b>Surveillant {index+1} :</b> {name}</div><div className="rounded border border-slate-200 p-1.5 text-slate-500">Émargement / signature</div></div>)}</div>:<div className="h-12 border-b border-slate-200"/>}</div>)}
+            {['1. IDENTIFICATION DE L’ÉPREUVE','2. EFFECTIFS & CONTRÔLE DES COPIES','3. ÉQUIPE DE SURVEILLANCE','4. SUIVI DE LA CORRECTION & REMISE'].map((s,i)=><div key={s}><div className="rounded px-2 py-1 font-black text-white" style={{background:accent}}>{s}</div>{i===0?<div className="grid grid-cols-2 gap-2 py-2"><div><b>ÉPREUVE / MATIÈRE :</b><br/>{active.specialty ? `${active.exam.name} • ${active.specialty}` : active.exam.name}</div><div><b>DATE :</b><br/>{fmtDate(active.exam.date)}</div><div><b>NIVEAU / CLASSE(S) :</b><br/>{active.classes.join(', ')}</div><div><b>HORAIRE :</b><br/>{active.exam.time}</div><div><b>SALLE :</b><br/>{active.room}</div><div><b>DURÉE :</b><br/>{active.exam.durStd?Math.floor(active.exam.durStd/60)+' h '+active.exam.durStd%60+' min':'À compléter'}</div></div>:i===1?<div className="grid grid-cols-4 gap-1 py-2 text-center">{[['INSCRITS',active.count],['PRÉSENTS','___'],['ABSENTS','___'],['COPIES','___']].map(([l,v])=><div key={String(l)} className="rounded border border-slate-200 p-1"><b>{l}</b><div className="mt-1 text-sm font-black">{v}</div></div>)}</div>:i===2?<div className="space-y-1 py-2">{(active.supervisors.length?active.supervisors:['Surveillants à affecter']).map((name,index)=><div key={name+'-'+index} className="grid grid-cols-2 gap-2"><div className="rounded border border-slate-200 p-1.5"><b>Surveillant {index+1} :</b> {name}</div><div className="rounded border border-slate-200 p-1.5 text-slate-500">Émargement / signature</div></div>)}</div>:<div className="h-12 border-b border-slate-200"/>}</div>)}
             <div className="pt-1"><b>CONTENU VÉRIFIÉ :</b><div className="mt-2 grid grid-cols-2 gap-2">{['Sujets restants','Copies corrigées','Feuille d’émargement','Rapport (si incident)'].map(s=><div key={s}>□ {s}</div>)}</div></div>
             <div className="mt-3 flex items-center justify-between rounded-lg p-2" style={{background:PALETTES[design.palette].pale,color:accent}}><b>QUANTITÉ DE SUJETS À PLACER</b><strong className="text-xl">{quantity(active)}</strong></div>
           </div>
