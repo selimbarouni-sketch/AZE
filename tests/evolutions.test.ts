@@ -145,7 +145,7 @@ describe('3. Import des élèves par niveau', () => {
     expect(parseDateFr('pas une date')).toBeNull();
   });
   it('modèles Excel conformes aux colonnes demandées', () => {
-    expect(templateFor('eleves', 'Tle')[0]).toEqual(['Nom', 'Prénom', 'Né(e) le', 'Classe', 'PAP', 'Spécialité 1', 'Spécialité 2']);
+    expect(templateFor('eleves', 'Tle')[0]).toEqual(['Nom', 'Prénom', 'Né(e) le', 'Classe', 'PAP', 'Spécialité 1', 'Spécialité 2', 'Choix Spécialité 1', 'Choix Spécialité 2']);
     expect(templateFor('eleves', '3e')[0]).toEqual(['Nom', 'Prénom', 'Né(e) le', 'Classe', 'PAP']);
     expect(templateFor('enseignants')[0]).toEqual(['Civilité', 'Nom', 'Prénom', 'Discipline', 'Indisponibilités de surveillance']);
   });
