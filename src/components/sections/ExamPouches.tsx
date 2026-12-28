@@ -1,11 +1,13 @@
 import React from 'react';
 import { DB, Exam, Student } from '../../types';
 import { distributionFor, takesExam } from '../../domain/enrollment';
+import { contextFromDb } from '../../domain/context';
+import { buildNeeds } from '../../domain/surveillance';
 import { jsPDF } from 'jspdf';
-import { Printer, Settings2, RotateCcw, Download, Eye, Palette, FileText, SlidersHorizontal } from 'lucide-react';
+import { Printer, Settings2, RotateCcw, Download, Eye, Palette, FileText, SlidersHorizontal, Save } from 'lucide-react';
 
 type PaletteKey = 'institutionnel' | 'ardoise' | 'emeraude' | 'bordeaux';
-type Pouch = { key: string; exam: Exam; room: string; students: Student[]; classes: string[]; count: number };
+type Pouch = { key: string; exam: Exam; examIndex: number; room: string; students: Student[]; classes: string[]; count: number; supervisors: string[] };
 type Design = {
   palette: PaletteKey; accent: string; title: string; department: string; deadline: string;
   font: 'helvetica' | 'times' | 'courier'; showLogo: boolean; showFooter: boolean;
@@ -27,97 +29,127 @@ const safeName = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '
 
 function buildPouches(db: DB): Pouch[] {
   const result: Pouch[] = [];
+  const context = contextFromDb(db);
+  const needs = buildNeeds(context, context);
   (db.exams || []).forEach((exam, examIndex) => {
     const assigned = distributionFor(db.students || [], db.distribution || {}, db.distributionParEpreuve, exam);
     Object.entries(assigned).forEach(([room, roster]) => {
       const students = (roster || []).filter(student => takesExam(student, exam));
       if (!students.length) return;
       const classes = [...new Set(students.map(s => s.classe).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr', { numeric: true }));
-      result.push({ key: `${exam.id || exam.name || examIndex}::${room}`, exam, room, students, classes, count: students.length });
+      // buildNeeds connaît les postes réellement créés par le moteur de surveillance.
+      // examIdxs rattache aussi les épreuves simultanées partageant une même équipe en salle.
+      const supervisors = [...new Set(needs
+        .filter(n => !n.volant && n.room === room && (n.examIdx === examIndex || (n.examIdxs || []).includes(examIndex)))
+        .map(n => (db.planning || {})[n.key])
+        .filter((name): name is string => !!name && !!name.trim()))];
+      result.push({ key: `${exam.id || exam.name || examIndex}::${room}`, exam, examIndex, room, students, classes, count: students.length, supervisors });
     });
   });
   return result.sort((a, b) => (a.exam.date || '').localeCompare(b.exam.date || '') || (a.exam.time || '').localeCompare(b.exam.time || '') || a.room.localeCompare(b.room, 'fr', { numeric: true }) || a.exam.name.localeCompare(b.exam.name, 'fr'));
 }
 
-function drawPouch(pdf: jsPDF, pouch: Pouch, db: DB, design: Design, copies: number) {
-  const pageW = 210, margin = 13, right = pageW - margin;
+async function logoAsPng(dataUrl?: string): Promise<string | undefined> {
+  if (!dataUrl) return undefined;
+  return new Promise(resolve => {
+    const image = new Image();
+    image.onload = () => {
+      try {
+        const canvas = document.createElement('canvas');
+        const ratio = Math.min(1200 / image.naturalWidth, 1200 / image.naturalHeight, 1);
+        canvas.width = Math.max(1, Math.round(image.naturalWidth * ratio));
+        canvas.height = Math.max(1, Math.round(image.naturalHeight * ratio));
+        const context = canvas.getContext('2d');
+        if (!context) return resolve(undefined);
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/png'));
+      } catch { resolve(undefined); }
+    };
+    image.onerror = () => resolve(undefined);
+    image.src = dataUrl;
+  });
+}
+
+function drawPouch(pdf: jsPDF, pouch: Pouch, db: DB, design: Design, copies: number, logo?: string) {
+  const margin = 12, right = 198, width = right - margin;
   const palette = { ...PALETTES[design.palette], color: design.accent || PALETTES[design.palette].color };
   const ink = '#172033', muted = '#64748B';
-  const rgb = (hex: string) => { const h = hex.replace('#', ''); return [parseInt(h.slice(0,2),16), parseInt(h.slice(2,4),16), parseInt(h.slice(4,6),16)] as [number,number,number]; };
+  const rgb = (hex: string) => { const h = hex.replace('#', ''); return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)] as [number,number,number]; };
   const fill = (hex: string) => pdf.setFillColor(...rgb(hex));
   const stroke = (hex: string) => pdf.setDrawColor(...rgb(hex));
   const textColor = (hex: string) => pdf.setTextColor(...rgb(hex));
-  const line = (x1:number,y1:number,x2:number,y2:number) => pdf.line(x1,y1,x2,y2);
-  const box = (x:number,y:number,w:number,h:number, label:string, value:string, opts:{shade?:boolean; valueSize?:number}={}) => {
-    fill(opts.shade ? palette.pale : '#FFFFFF'); stroke('#CBD5E1'); pdf.setLineWidth(0.25); pdf.roundedRect(x,y,w,h,1.2,1.2,'FD');
-    textColor(muted); pdf.setFont(design.font,'bold'); pdf.setFontSize(6.5); pdf.text(label.toUpperCase(),x+3,y+4);
-    textColor(ink); pdf.setFont(design.font,'bold'); pdf.setFontSize(opts.valueSize || 9);
-    const lines = pdf.splitTextToSize(value || ' ', w-6); pdf.text(lines.slice(0,2),x+3,y+9);
+  const box = (x:number,y:number,w:number,h:number,label:string,value:string,opts:{shade?:boolean;valueSize?:number}={}) => {
+    fill(opts.shade ? palette.pale : '#FFFFFF'); stroke('#CBD5E1'); pdf.setLineWidth(0.22); pdf.roundedRect(x,y,w,h,1,1,'FD');
+    textColor(muted); pdf.setFont(design.font,'bold'); pdf.setFontSize(5.8); pdf.text(label.toUpperCase(),x+2.5,y+3.7);
+    textColor(ink); pdf.setFont(design.font,'bold'); pdf.setFontSize(opts.valueSize || 8);
+    const lines = pdf.splitTextToSize(value || ' ', w-5); pdf.text(lines.slice(0,1),x+2.5,y+8.4);
   };
-  const section = (y:number, n:string, title:string) => {
-    fill(palette.color); pdf.roundedRect(margin,y,right-margin,6,1,1,'F');
-    textColor('#FFFFFF'); pdf.setFont(design.font,'bold'); pdf.setFontSize(8); pdf.text(n + '  ' + title.toUpperCase(),margin+3,y+4.2);
+  const section = (y:number,n:string,title:string) => {
+    fill(palette.color); pdf.roundedRect(margin,y,width,5,0.8,0.8,'F');
+    textColor('#FFFFFF'); pdf.setFont(design.font,'bold'); pdf.setFontSize(7.2); pdf.text(n+'  '+title.toUpperCase(),margin+2.5,y+3.6);
   };
-  let y = 10;
-  // En-tête institutionnel avec logo réel configuré dans l'application.
-  if (design.showLogo && db.config.logo) {
-    try {
-      const format = db.config.logo.startsWith('data:image/png') ? 'PNG' : 'JPEG';
-      pdf.addImage(db.config.logo, format, margin, y, 21, 21, undefined, 'FAST');
-    } catch { /* Un logo non pris en charge ne bloque pas la pochette. */ }
+  // Cadre extérieur de la feuille A4, tracé en premier pour ne jamais recouvrir le contenu.
+  stroke('#94A3B8'); pdf.setLineWidth(0.45); pdf.rect(5,5,200,287);
+  let y=8;
+  // Le logo est seul, centré en haut de page ; les informations viennent en dessous.
+  if (design.showLogo && logo) {
+    try { pdf.addImage(logo,'PNG',88,y,34,19,undefined,'FAST'); } catch { /* Le document reste imprimable sans logo si le fichier est invalide. */ }
   }
-  const left = design.showLogo && db.config.logo ? margin + 25 : margin;
-  textColor(muted); pdf.setFont(design.font,'bold'); pdf.setFontSize(7.5); pdf.text(design.department, left, y+4);
-  textColor(palette.dark); pdf.setFont(design.font,'bold'); pdf.setFontSize(17); pdf.text(design.title, left, y+12);
-  textColor(muted); pdf.setFont(design.font,'normal'); pdf.setFontSize(8); pdf.text(db.config.schoolName || 'Établissement scolaire', left, y+18);
-  fill(palette.pale); stroke(palette.color); pdf.roundedRect(151,y,46,21,2,2,'FD');
-  textColor(palette.color); pdf.setFont(design.font,'bold'); pdf.setFontSize(7); pdf.text('SESSION',174,y+6,{align:'center'});
-  textColor(ink); pdf.setFontSize(10); pdf.text((db.session?.label || db.config.examType || 'Session').toUpperCase().slice(0,22),174,y+12,{align:'center'});
-  pdf.setFont(design.font,'normal'); pdf.setFontSize(7); pdf.text(db.session?.year || db.config.year || '',174,y+17,{align:'center'});
-  y += 24;
+  y+=21;
+  textColor(muted); pdf.setFont(design.font,'bold'); pdf.setFontSize(6.5); pdf.text(design.department,105,y+2,{align:'center',maxWidth:185});
+  textColor(palette.dark); pdf.setFont(design.font,'bold'); pdf.setFontSize(14); pdf.text(design.title,105,y+9,{align:'center',maxWidth:185});
+  textColor(muted); pdf.setFont(design.font,'normal'); pdf.setFontSize(7); pdf.text(db.config.schoolName || 'Établissement scolaire',105,y+14,{align:'center',maxWidth:185});
+  textColor(palette.color); pdf.setFont(design.font,'bold'); pdf.setFontSize(6.5); pdf.text('SESSION : '+(db.session?.label || db.config.examType || 'Session').toUpperCase().slice(0,22)+' • '+(db.session?.year || db.config.year || ''),105,y+19,{align:'center'});
+  y+=25;
 
-  section(y,'1.','Identification de l’épreuve'); y += 8;
-  box(margin,y,108,14,'Épreuve / matière',pouch.exam.name + (pouch.exam.specialty ? ' • '+pouch.exam.specialty : ''),{valueSize:10});
-  box(124,y,73,14,'Date',fmtDate(pouch.exam.date)); y += 16;
-  box(margin,y,108,14,'Niveau / classe(s)',pouch.classes.join(', ') || 'À compléter');
-  box(124,y,73,14,'Horaire',pouch.exam.time || 'À compléter'); y += 16;
-  box(margin,y,108,14,'Salle d’examen',pouch.room,{shade:true,valueSize:12});
-  const duration = Number(pouch.exam.durStd || 0);
-  box(124,y,73,14,'Durée',duration ? `${Math.floor(duration/60)} h ${String(duration%60).padStart(2,'0')} min` : 'À compléter'); y += 18;
+  section(y,'1.','Identification de l’épreuve'); y+=6;
+  const gap=3, half=(width-gap)/2;
+  box(margin,y,half,11,'Épreuve / matière',pouch.exam.name+(pouch.exam.specialty?' • '+pouch.exam.specialty:''),{valueSize:8}); box(margin+half+gap,y,half,11,'Date',fmtDate(pouch.exam.date)); y+=13;
+  box(margin,y,half,11,'Niveau / classe(s)',pouch.classes.join(', ')||'À compléter'); box(margin+half+gap,y,half,11,'Horaire',pouch.exam.time||'À compléter'); y+=13;
+  box(margin,y,half,11,'Salle d’examen',pouch.room,{shade:true,valueSize:9}); 
+  const duration=Number(pouch.exam.durStd||0);
+  box(margin+half+gap,y,half,11,'Durée',duration?`${Math.floor(duration/60)} h ${String(duration%60).padStart(2,'0')} min`:'À compléter'); y+=14;
 
-  section(y,'2.','Effectifs & contrôle des copies'); y += 8;
-  const gap=3, w=(right-margin-gap*3)/4;
-  box(margin,y,w,15,'Inscrits',String(pouch.count),{shade:true,valueSize:16});
-  box(margin+w+gap,y,w,15,'Présents','____________',{valueSize:12});
-  box(margin+(w+gap)*2,y,w,15,'Absents','____________',{valueSize:12});
-  box(margin+(w+gap)*3,y,w,15,'Copies rendues','____________',{valueSize:11}); y += 17;
-  fill('#FFFFFF'); stroke('#CBD5E1'); pdf.roundedRect(margin,y,right-margin,18,1.2,1.2,'FD');
-  textColor(ink); pdf.setFont(design.font,'bold'); pdf.setFontSize(7.5); pdf.text('NOMS ET PRÉNOMS DES ÉLÈVES ABSENTS (OU INCIDENTS ÉVENTUELS) :',margin+3,y+5);
-  y += 20;
+  section(y,'2.','Effectifs & contrôle des copies'); y+=6;
+  const statGap=2, statW=(width-statGap*3)/4;
+  box(margin,y,statW,12,'Inscrits',String(pouch.count),{shade:true,valueSize:12});
+  box(margin+statW+statGap,y,statW,12,'Présents','________',{valueSize:9});
+  box(margin+(statW+statGap)*2,y,statW,12,'Absents','________',{valueSize:9});
+  box(margin+(statW+statGap)*3,y,statW,12,'Copies rendues','________',{valueSize:8}); y+=14;
+  fill('#FFFFFF'); stroke('#CBD5E1'); pdf.roundedRect(margin,y,width,14,1,1,'FD');
+  textColor(ink); pdf.setFont(design.font,'bold'); pdf.setFontSize(6.2); pdf.text('NOMS ET PRÉNOMS DES ÉLÈVES ABSENTS (OU INCIDENTS ÉVENTUELS) :',margin+2.5,y+4);
+  y+=16;
 
-  section(y,'3.','Équipe de surveillance'); y += 8;
-  const col=(right-margin)/2;
-  box(margin,y,col,15,'Nom & prénom du surveillant 1','',{}); box(margin+col,y,col,15,'Émargement / signature','',{}); y+=17;
-  box(margin,y,col,15,'Nom & prénom du surveillant 2','',{}); box(margin+col,y,col,15,'Émargement / signature','',{}); y+=19;
-
-  section(y,'4.','Suivi de la correction & remise'); y+=8;
-  box(margin,y,88,14,'Nom du correcteur',''); box(104,y,93,14,'Date & signature de retrait',''); y+=16;
-  box(margin,y,88,14,'Date limite de remise des rapports',design.deadline); box(104,y,93,14,'Date & signature de retour des copies',''); y+=16;
-  box(margin,y,184,13,'Observations du secrétariat',''); y+=16;
-
-  textColor(palette.dark); pdf.setFont(design.font,'bold'); pdf.setFontSize(8); pdf.text('CONTENU VÉRIFIÉ DE LA POCHETTE :',margin,y); y+=5;
-  pdf.setFont(design.font,'normal'); pdf.setFontSize(8);
-  ['Sujets restants','Copies corrigées','Feuille d’émargement','Rapport (si incident)'].forEach((label,i)=>{
-    const x = margin + (i%2)*91, yy=y+Math.floor(i/2)*7;
-    stroke('#475569'); pdf.rect(x,yy-3,3.5,3.5); textColor(ink); pdf.text(label,x+6,yy);
+  section(y,'3.','Équipe de surveillance'); y+=6;
+  const supervisors=pouch.supervisors.length?pouch.supervisors:['Surveillant 1 : à affecter','Surveillant 2 : à affecter'];
+  const rows=Math.max(2,supervisors.length);
+  const rowH=10;
+  supervisors.forEach((name,i)=>{
+    const rowName=name || `Surveillant ${i+1}`;
+    box(margin,y,half,rowH,`Surveillant ${i+1} – Nom & prénom`,rowName,{valueSize:7.5});
+    box(margin+half+gap,y,half,rowH,'Émargement / signature','');
+    y+=rowH+1;
   });
-  y += 13;
-  fill(palette.pale); stroke(palette.color); pdf.roundedRect(margin,y,184,13,1.5,1.5,'FD');
-  textColor(palette.dark); pdf.setFont(design.font,'bold'); pdf.setFontSize(8); pdf.text('QUANTITÉ À PLACER DANS L’ENVELOPPE',margin+4,y+5);
-  pdf.setFontSize(13); pdf.text(String(copies),right-5,y+9,{align:'right'});
-  if (design.showFooter) {
-    textColor(muted); pdf.setFont(design.font,'normal'); pdf.setFontSize(7);
-    pdf.text(`${db.config.city ? db.config.city + ' • ' : ''}${db.config.schoolName || 'EXAMCONTROL'}  |  Document de suivi interne`,105,294,{align:'center'});
+  y+=2;
+
+  section(y,'4.','Suivi de la correction & remise'); y+=6;
+  box(margin,y,half,11,'Nom du correcteur',''); box(margin+half+gap,y,half,11,'Date & signature de retrait',''); y+=13;
+  box(margin,y,half,11,'Date limite de remise des rapports',design.deadline); box(margin+half+gap,y,half,11,'Date & signature de retour des copies',''); y+=13;
+  box(margin,y,width,10,'Observations du secrétariat',''); y+=13;
+
+  textColor(palette.dark); pdf.setFont(design.font,'bold'); pdf.setFontSize(7); pdf.text('CONTENU VÉRIFIÉ DE LA POCHETTE :',margin,y); y+=5;
+  pdf.setFont(design.font,'normal'); pdf.setFontSize(7);
+  ['Sujets restants','Copies corrigées','Feuille d’émargement','Rapport (si incident)'].forEach((label,i)=>{
+    const x=margin+(i%2)*91, yy=y+Math.floor(i/2)*6;
+    stroke('#475569'); pdf.rect(x,yy-2.5,3,3); textColor(ink); pdf.text(label,x+5,yy);
+  });
+  y+=13;
+  fill(palette.pale); stroke(palette.color); pdf.roundedRect(margin,y,width,11,1,1,'FD');
+  textColor(palette.dark); pdf.setFont(design.font,'bold'); pdf.setFontSize(7); pdf.text('QUANTITÉ À PLACER DANS L’ENVELOPPE',margin+3,y+4.5);
+  pdf.setFontSize(12); pdf.text(String(copies),right-4,y+8,{align:'right'});
+  if(design.showFooter){
+    textColor(muted); pdf.setFont(design.font,'normal'); pdf.setFontSize(6);
+    pdf.text(`${db.config.city?db.config.city+' • ':''}${db.config.schoolName||'EXAMCONTROL'} | Document de suivi interne`,105,291,{align:'center'});
   }
 }
 
@@ -132,7 +164,9 @@ export function ExamPouches({ db }: Props) {
   const [roomFilter,setRoomFilter] = React.useState('ALL');
   const [selected,setSelected] = React.useState<string>('');
   const [customizing,setCustomizing] = React.useState(false);
-  React.useEffect(()=>{ try { localStorage.setItem(DESIGN_KEY,JSON.stringify(design)); } catch {} },[design]);
+  const [savedDesign,setSavedDesign] = React.useState(true);
+  React.useEffect(()=>{ setSavedDesign(false); },[design]);
+  const saveDesign=()=>{ try { localStorage.setItem(DESIGN_KEY,JSON.stringify(design)); setSavedDesign(true); } catch { setSavedDesign(false); } };
   const pouches = React.useMemo(()=>buildPouches(db),[db]);
   const dates = [...new Set(pouches.map(p=>p.exam.date).filter(Boolean))].sort();
   const exams = [...new Set(pouches.map(p=>p.exam.name))].sort((a,b)=>a.localeCompare(b,'fr'));
@@ -142,10 +176,11 @@ export function ExamPouches({ db }: Props) {
   React.useEffect(()=>{ if(active && selected!==active.key) setSelected(active.key); },[active?.key]);
   const quantity = (p:Pouch)=>copies[p.key] ?? p.count;
   const updateDesign = (patch:Partial<Design>)=>setDesign(prev=>({...prev,...patch}));
-  const exportPdf = (items:Pouch[]) => {
+  const exportPdf = async (items:Pouch[]) => {
     if(!items.length) return;
     const pdf = new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
-    items.forEach((p,i)=>{ if(i) pdf.addPage(); drawPouch(pdf,p,db,design,quantity(p)); });
+    const logo = design.showLogo ? await logoAsPng(db.config.logo) : undefined;
+    items.forEach((p,i)=>{ if(i) pdf.addPage(); drawPouch(pdf,p,db,design,quantity(p),logo); });
     const session=safeName(db.session?.label || db.config.examType || 'session');
     pdf.save(`pochettes-examen-${session}-${safeName(db.config.year || db.session?.year || 'session')}.pdf`);
   };
@@ -161,21 +196,6 @@ export function ExamPouches({ db }: Props) {
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       {[['Pochettes',pouches.length],['Élèves inscrits',pouches.reduce((n,p)=>n+p.count,0)],['Salles concernées',rooms.length],['Quantités modifiées',Object.keys(copies).filter(k=>copies[k]!==pouches.find(p=>p.key===k)?.count).length]].map(([label,value])=><div key={String(label)} className="rounded-xl border border-slate-200 bg-white p-4"><div className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</div><div className="mt-1 text-2xl font-black text-slate-900">{value}</div></div>)}
     </div>
-    {customizing && <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <div className="mb-4 flex items-center gap-2"><Palette size={18} className="text-slate-600"/><h2 className="font-bold text-slate-900">Personnalisation du modèle</h2></div>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="sm:col-span-2 lg:col-span-4"><span className={labelClass}>Thème professionnel</span><div className="grid grid-cols-2 gap-2 md:grid-cols-4">{(Object.keys(PALETTES) as PaletteKey[]).map(key=><button key={key} onClick={()=>updateDesign({palette:key,accent:PALETTES[key].color})} className={`rounded-xl border p-3 text-left ${design.palette===key?'border-slate-900 ring-2 ring-slate-200':'border-slate-200'}`}><span className="mb-2 block h-7 rounded-md" style={{background:PALETTES[key].color}}/><span className="text-xs font-bold text-slate-700">{PALETTES[key].label}</span></button>)}</div></div>
-        <label><span className={labelClass}>Couleur principale</span><input type="color" value={accent} onChange={e=>updateDesign({accent:e.target.value})} className="h-10 w-full cursor-pointer rounded-lg border border-slate-200 p-1"/></label>
-        <label><span className={labelClass}>Police du document</span><select className={fieldClass} value={design.font} onChange={e=>updateDesign({font:e.target.value as Design['font']})}><option value="helvetica">Helvetica – moderne</option><option value="times">Times – classique</option><option value="courier">Courier – administratif</option></select></label>
-        <label><span className={labelClass}>Titre principal</span><input className={fieldClass} value={design.title} onChange={e=>updateDesign({title:e.target.value})}/></label>
-        <label><span className={labelClass}>Direction / service</span><input className={fieldClass} value={design.department} onChange={e=>updateDesign({department:e.target.value})}/></label>
-        <label><span className={labelClass}>Date limite des rapports</span><input className={fieldClass} value={design.deadline} onChange={e=>updateDesign({deadline:e.target.value})}/></label>
-        <label className="flex items-center gap-2 pt-5 text-sm font-medium text-slate-700"><input type="checkbox" checked={design.showLogo} onChange={e=>updateDesign({showLogo:e.target.checked})}/> Afficher le logo de l’établissement</label>
-        <label className="flex items-center gap-2 pt-5 text-sm font-medium text-slate-700"><input type="checkbox" checked={design.showFooter} onChange={e=>updateDesign({showFooter:e.target.checked})}/> Afficher le pied de page</label>
-        <div className="flex items-end"><button onClick={()=>setDesign(DEFAULT_DESIGN)} className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-bold text-slate-600 hover:bg-slate-50">Restaurer le thème initial</button></div>
-      </div>
-      <p className="mt-3 text-xs text-slate-500">Les préférences graphiques sont mémorisées sur cet appareil. Le logo utilisé est celui enregistré dans « Établissement & documents ».</p>
-    </div>}
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(360px,0.9fr)]">
       <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="mb-4 flex items-center gap-2"><SlidersHorizontal size={17}/><h2 className="font-bold text-slate-900">Liste des pochettes</h2></div>
@@ -192,14 +212,13 @@ export function ExamPouches({ db }: Props) {
       </section>
       <section className="min-w-0 rounded-2xl border border-slate-200 bg-slate-100 p-3 sm:p-4">
         <div className="mb-3 flex items-center justify-between gap-2"><div className="flex items-center gap-2 font-bold text-slate-800"><Eye size={17}/> Aperçu avant impression</div>{active&&<span className="text-xs text-slate-500">A4 • Portrait</span>}</div>
-        {active ? <div className="mx-auto max-w-[430px] bg-white p-4 shadow-lg sm:p-6" style={{aspectRatio:'210/297',fontFamily:design.font==='times'?'Georgia,serif':design.font==='courier'?'monospace':'Arial,sans-serif'}}>
-          <div className="flex items-center gap-3 border-b-2 pb-3" style={{borderColor:accent}}>
-            {design.showLogo&&db.config.logo?<img src={db.config.logo} alt="Logo établissement" className="h-12 w-12 object-contain"/>:<div className="flex h-12 w-12 items-center justify-center rounded-lg text-xs font-black text-white" style={{background:accent}}>LOGO</div>}
-            <div className="min-w-0 flex-1"><div className="text-[7px] font-bold uppercase tracking-wide text-slate-500">{design.department}</div><div className="mt-1 text-base font-black" style={{color:accent}}>{design.title}</div><div className="text-[8px] text-slate-500">{db.config.schoolName}</div></div>
-            <div className="rounded-lg p-2 text-center" style={{background:PALETTES[design.palette].pale}}><div className="text-[7px] font-bold" style={{color:accent}}>SESSION</div><div className="text-[8px] font-black text-slate-800">{db.session?.label||db.config.examType}</div><div className="text-[7px] text-slate-500">{db.config.year}</div></div>
+        {active ? <div className="mx-auto max-w-[430px] border-2 border-slate-400 bg-white p-4 shadow-lg sm:p-6" style={{aspectRatio:'210/297',fontFamily:design.font==='times'?'Georgia,serif':design.font==='courier'?'monospace':'Arial,sans-serif'}}>
+          <div className="flex flex-col items-center border-b-2 pb-3 text-center" style={{borderColor:accent}}>
+            {design.showLogo&&db.config.logo&&<img src={db.config.logo} alt="Logo établissement" className="mb-2 h-12 max-w-[110px] object-contain"/>}
+            <div className="text-[7px] font-bold uppercase tracking-wide text-slate-500">{design.department}</div><div className="mt-1 text-base font-black" style={{color:accent}}>{design.title}</div><div className="text-[8px] text-slate-500">{db.config.schoolName}</div><div className="mt-1 text-[7px] font-bold" style={{color:accent}}>SESSION : {db.session?.label||db.config.examType} • {db.config.year}</div>
           </div>
           <div className="mt-3 space-y-2 text-[8px] text-slate-700">
-            {['1. IDENTIFICATION DE L’ÉPREUVE','2. EFFECTIFS & CONTRÔLE DES COPIES','3. ÉQUIPE DE SURVEILLANCE','4. SUIVI DE LA CORRECTION & REMISE'].map((s,i)=><div key={s}><div className="rounded px-2 py-1 font-black text-white" style={{background:accent}}>{s}</div>{i===0?<div className="grid grid-cols-2 gap-2 py-2"><div><b>ÉPREUVE / MATIÈRE :</b><br/>{active.exam.name}</div><div><b>DATE :</b><br/>{fmtDate(active.exam.date)}</div><div><b>NIVEAU / CLASSE(S) :</b><br/>{active.classes.join(', ')}</div><div><b>HORAIRE :</b><br/>{active.exam.time}</div><div><b>SALLE :</b><br/>{active.room}</div><div><b>DURÉE :</b><br/>{active.exam.durStd?Math.floor(active.exam.durStd/60)+' h '+active.exam.durStd%60+' min':'À compléter'}</div></div>:i===1?<div className="grid grid-cols-4 gap-1 py-2 text-center">{[['INSCRITS',active.count],['PRÉSENTS','___'],['ABSENTS','___'],['COPIES','___']].map(([l,v])=><div key={String(l)} className="rounded border border-slate-200 p-1"><b>{l}</b><div className="mt-1 text-sm font-black">{v}</div></div>)}</div>:<div className="h-12 border-b border-slate-200"/>}</div>)}
+            {['1. IDENTIFICATION DE L’ÉPREUVE','2. EFFECTIFS & CONTRÔLE DES COPIES','3. ÉQUIPE DE SURVEILLANCE','4. SUIVI DE LA CORRECTION & REMISE'].map((s,i)=><div key={s}><div className="rounded px-2 py-1 font-black text-white" style={{background:accent}}>{s}</div>{i===0?<div className="grid grid-cols-2 gap-2 py-2"><div><b>ÉPREUVE / MATIÈRE :</b><br/>{active.exam.name}</div><div><b>DATE :</b><br/>{fmtDate(active.exam.date)}</div><div><b>NIVEAU / CLASSE(S) :</b><br/>{active.classes.join(', ')}</div><div><b>HORAIRE :</b><br/>{active.exam.time}</div><div><b>SALLE :</b><br/>{active.room}</div><div><b>DURÉE :</b><br/>{active.exam.durStd?Math.floor(active.exam.durStd/60)+' h '+active.exam.durStd%60+' min':'À compléter'}</div></div>:i===1?<div className="grid grid-cols-4 gap-1 py-2 text-center">{[['INSCRITS',active.count],['PRÉSENTS','___'],['ABSENTS','___'],['COPIES','___']].map(([l,v])=><div key={String(l)} className="rounded border border-slate-200 p-1"><b>{l}</b><div className="mt-1 text-sm font-black">{v}</div></div>)}</div>:i===2?<div className="space-y-1 py-2">{(active.supervisors.length?active.supervisors:['Surveillants à affecter']).map((name,index)=><div key={name+'-'+index} className="grid grid-cols-2 gap-2"><div className="rounded border border-slate-200 p-1.5"><b>Surveillant {index+1} :</b> {name}</div><div className="rounded border border-slate-200 p-1.5 text-slate-500">Émargement / signature</div></div>)}</div>:<div className="h-12 border-b border-slate-200"/>}</div>)}
             <div className="pt-1"><b>CONTENU VÉRIFIÉ :</b><div className="mt-2 grid grid-cols-2 gap-2">{['Sujets restants','Copies corrigées','Feuille d’émargement','Rapport (si incident)'].map(s=><div key={s}>□ {s}</div>)}</div></div>
             <div className="mt-3 flex items-center justify-between rounded-lg p-2" style={{background:PALETTES[design.palette].pale,color:accent}}><b>QUANTITÉ DE SUJETS À PLACER</b><strong className="text-xl">{quantity(active)}</strong></div>
           </div>
@@ -208,5 +227,21 @@ export function ExamPouches({ db }: Props) {
         <p className="mt-3 text-center text-xs text-slate-500">Le PDF reprend la mise en page A4 et les couleurs du thème sélectionné.</p>
       </section>
     </div>
+    {customizing && <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="mb-4 flex items-center gap-2"><Palette size={18} className="text-slate-600"/><h2 className="font-bold text-slate-900">Personnalisation du modèle</h2></div>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="sm:col-span-2 lg:col-span-4"><span className={labelClass}>Thème professionnel</span><div className="grid grid-cols-2 gap-2 md:grid-cols-4">{(Object.keys(PALETTES) as PaletteKey[]).map(key=><button key={key} onClick={()=>updateDesign({palette:key,accent:PALETTES[key].color})} className={`rounded-xl border p-3 text-left ${design.palette===key?'border-slate-900 ring-2 ring-slate-200':'border-slate-200'}`}><span className="mb-2 block h-7 rounded-md" style={{background:PALETTES[key].color}}/><span className="text-xs font-bold text-slate-700">{PALETTES[key].label}</span></button>)}</div></div>
+        <label><span className={labelClass}>Couleur principale</span><input type="color" value={accent} onChange={e=>updateDesign({accent:e.target.value})} className="h-10 w-full cursor-pointer rounded-lg border border-slate-200 p-1"/></label>
+        <label><span className={labelClass}>Police du document</span><select className={fieldClass} value={design.font} onChange={e=>updateDesign({font:e.target.value as Design['font']})}><option value="helvetica">Helvetica – moderne</option><option value="times">Times – classique</option><option value="courier">Courier – administratif</option></select></label>
+        <label><span className={labelClass}>Titre principal</span><input className={fieldClass} value={design.title} onChange={e=>updateDesign({title:e.target.value})}/></label>
+        <label><span className={labelClass}>Direction / service</span><input className={fieldClass} value={design.department} onChange={e=>updateDesign({department:e.target.value})}/></label>
+        <label><span className={labelClass}>Date limite des rapports</span><input className={fieldClass} value={design.deadline} onChange={e=>updateDesign({deadline:e.target.value})}/></label>
+        <label className="flex items-center gap-2 pt-5 text-sm font-medium text-slate-700"><input type="checkbox" checked={design.showLogo} onChange={e=>updateDesign({showLogo:e.target.checked})}/> Afficher le logo de l’établissement</label>
+        <label className="flex items-center gap-2 pt-5 text-sm font-medium text-slate-700"><input type="checkbox" checked={design.showFooter} onChange={e=>updateDesign({showFooter:e.target.checked})}/> Afficher le pied de page</label>
+        <div className="flex items-end"><button onClick={()=>setDesign(DEFAULT_DESIGN)} className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-bold text-slate-600 hover:bg-slate-50">Restaurer le thème initial</button></div>
+      </div>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3"><p className="text-xs text-slate-500">Le logo provient de « Établissement & documents ». Les réglages restent disponibles sur cet appareil après enregistrement.</p><button onClick={saveDesign} className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-bold text-white" style={{background:accent}}><Save size={15}/> {savedDesign?'Enregistré':'Enregistrer les réglages'}</button></div>
+    </div>}
+
   </div>;
 }
