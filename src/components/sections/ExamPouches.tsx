@@ -4,7 +4,7 @@ import { distributionFor, takesExam } from '../../domain/enrollment';
 import { contextFromDb } from '../../domain/context';
 import { buildNeeds } from '../../domain/surveillance';
 import { jsPDF } from 'jspdf';
-import { Printer, Settings2, RotateCcw, Download, Eye, Palette, FileText, SlidersHorizontal } from 'lucide-react';
+import { Printer, Settings2, RotateCcw, Download, Eye, Palette, FileText, SlidersHorizontal, Save } from 'lucide-react';
 
 type PaletteKey = 'institutionnel' | 'ardoise' | 'emeraude' | 'bordeaux';
 type Pouch = { key: string; exam: Exam; examIndex: number; room: string; students: Student[]; classes: string[]; count: number; supervisors: string[] };
@@ -88,20 +88,19 @@ function drawPouch(pdf: jsPDF, pouch: Pouch, db: DB, design: Design, copies: num
     fill(palette.color); pdf.roundedRect(margin,y,width,5,0.8,0.8,'F');
     textColor('#FFFFFF'); pdf.setFont(design.font,'bold'); pdf.setFontSize(7.2); pdf.text(n+'  '+title.toUpperCase(),margin+2.5,y+3.6);
   };
+  // Cadre extérieur de la feuille A4, tracé en premier pour ne jamais recouvrir le contenu.
+  stroke('#94A3B8'); pdf.setLineWidth(0.45); pdf.rect(5,5,200,287);
   let y=8;
-  // Logo en tête de chaque page : conversion préalable en PNG pour accepter PNG, JPEG, WEBP et SVG.
+  // Le logo est seul, centré en haut de page ; les informations viennent en dessous.
   if (design.showLogo && logo) {
-    try { pdf.addImage(logo,'PNG',margin,y,24,19,undefined,'FAST'); } catch { /* Le document reste imprimable sans logo si le fichier est invalide. */ }
+    try { pdf.addImage(logo,'PNG',88,y,34,19,undefined,'FAST'); } catch { /* Le document reste imprimable sans logo si le fichier est invalide. */ }
   }
-  const left=design.showLogo && logo ? margin+27 : margin;
-  textColor(muted); pdf.setFont(design.font,'bold'); pdf.setFontSize(6.5); pdf.text(design.department,left,y+4);
-  textColor(palette.dark); pdf.setFont(design.font,'bold'); pdf.setFontSize(14); pdf.text(design.title,left,y+11);
-  textColor(muted); pdf.setFont(design.font,'normal'); pdf.setFontSize(7); pdf.text(db.config.schoolName || 'Établissement scolaire',left,y+16);
-  fill(palette.pale); stroke(palette.color); pdf.roundedRect(153,y,45,19,1.5,1.5,'FD');
-  textColor(palette.color); pdf.setFont(design.font,'bold'); pdf.setFontSize(6.5); pdf.text('SESSION',175.5,y+5.5,{align:'center'});
-  textColor(ink); pdf.setFontSize(9); pdf.text((db.session?.label || db.config.examType || 'Session').toUpperCase().slice(0,22),175.5,y+11,{align:'center'});
-  pdf.setFont(design.font,'normal'); pdf.setFontSize(6.5); pdf.text(db.session?.year || db.config.year || '',175.5,y+16,{align:'center'});
-  y+=22;
+  y+=21;
+  textColor(muted); pdf.setFont(design.font,'bold'); pdf.setFontSize(6.5); pdf.text(design.department,105,y+2,{align:'center',maxWidth:185});
+  textColor(palette.dark); pdf.setFont(design.font,'bold'); pdf.setFontSize(14); pdf.text(design.title,105,y+9,{align:'center',maxWidth:185});
+  textColor(muted); pdf.setFont(design.font,'normal'); pdf.setFontSize(7); pdf.text(db.config.schoolName || 'Établissement scolaire',105,y+14,{align:'center',maxWidth:185});
+  textColor(palette.color); pdf.setFont(design.font,'bold'); pdf.setFontSize(6.5); pdf.text('SESSION : '+(db.session?.label || db.config.examType || 'Session').toUpperCase().slice(0,22)+' • '+(db.session?.year || db.config.year || ''),105,y+19,{align:'center'});
+  y+=25;
 
   section(y,'1.','Identification de l’épreuve'); y+=6;
   const gap=3, half=(width-gap)/2;
@@ -165,7 +164,9 @@ export function ExamPouches({ db }: Props) {
   const [roomFilter,setRoomFilter] = React.useState('ALL');
   const [selected,setSelected] = React.useState<string>('');
   const [customizing,setCustomizing] = React.useState(false);
-  React.useEffect(()=>{ try { localStorage.setItem(DESIGN_KEY,JSON.stringify(design)); } catch {} },[design]);
+  const [savedDesign,setSavedDesign] = React.useState(true);
+  React.useEffect(()=>{ setSavedDesign(false); },[design]);
+  const saveDesign=()=>{ try { localStorage.setItem(DESIGN_KEY,JSON.stringify(design)); setSavedDesign(true); } catch { setSavedDesign(false); } };
   const pouches = React.useMemo(()=>buildPouches(db),[db]);
   const dates = [...new Set(pouches.map(p=>p.exam.date).filter(Boolean))].sort();
   const exams = [...new Set(pouches.map(p=>p.exam.name))].sort((a,b)=>a.localeCompare(b,'fr'));
@@ -195,21 +196,6 @@ export function ExamPouches({ db }: Props) {
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       {[['Pochettes',pouches.length],['Élèves inscrits',pouches.reduce((n,p)=>n+p.count,0)],['Salles concernées',rooms.length],['Quantités modifiées',Object.keys(copies).filter(k=>copies[k]!==pouches.find(p=>p.key===k)?.count).length]].map(([label,value])=><div key={String(label)} className="rounded-xl border border-slate-200 bg-white p-4"><div className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</div><div className="mt-1 text-2xl font-black text-slate-900">{value}</div></div>)}
     </div>
-    {customizing && <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <div className="mb-4 flex items-center gap-2"><Palette size={18} className="text-slate-600"/><h2 className="font-bold text-slate-900">Personnalisation du modèle</h2></div>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="sm:col-span-2 lg:col-span-4"><span className={labelClass}>Thème professionnel</span><div className="grid grid-cols-2 gap-2 md:grid-cols-4">{(Object.keys(PALETTES) as PaletteKey[]).map(key=><button key={key} onClick={()=>updateDesign({palette:key,accent:PALETTES[key].color})} className={`rounded-xl border p-3 text-left ${design.palette===key?'border-slate-900 ring-2 ring-slate-200':'border-slate-200'}`}><span className="mb-2 block h-7 rounded-md" style={{background:PALETTES[key].color}}/><span className="text-xs font-bold text-slate-700">{PALETTES[key].label}</span></button>)}</div></div>
-        <label><span className={labelClass}>Couleur principale</span><input type="color" value={accent} onChange={e=>updateDesign({accent:e.target.value})} className="h-10 w-full cursor-pointer rounded-lg border border-slate-200 p-1"/></label>
-        <label><span className={labelClass}>Police du document</span><select className={fieldClass} value={design.font} onChange={e=>updateDesign({font:e.target.value as Design['font']})}><option value="helvetica">Helvetica – moderne</option><option value="times">Times – classique</option><option value="courier">Courier – administratif</option></select></label>
-        <label><span className={labelClass}>Titre principal</span><input className={fieldClass} value={design.title} onChange={e=>updateDesign({title:e.target.value})}/></label>
-        <label><span className={labelClass}>Direction / service</span><input className={fieldClass} value={design.department} onChange={e=>updateDesign({department:e.target.value})}/></label>
-        <label><span className={labelClass}>Date limite des rapports</span><input className={fieldClass} value={design.deadline} onChange={e=>updateDesign({deadline:e.target.value})}/></label>
-        <label className="flex items-center gap-2 pt-5 text-sm font-medium text-slate-700"><input type="checkbox" checked={design.showLogo} onChange={e=>updateDesign({showLogo:e.target.checked})}/> Afficher le logo de l’établissement</label>
-        <label className="flex items-center gap-2 pt-5 text-sm font-medium text-slate-700"><input type="checkbox" checked={design.showFooter} onChange={e=>updateDesign({showFooter:e.target.checked})}/> Afficher le pied de page</label>
-        <div className="flex items-end"><button onClick={()=>setDesign(DEFAULT_DESIGN)} className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-bold text-slate-600 hover:bg-slate-50">Restaurer le thème initial</button></div>
-      </div>
-      <p className="mt-3 text-xs text-slate-500">Les préférences graphiques sont mémorisées sur cet appareil. Le logo utilisé est celui enregistré dans « Établissement & documents ».</p>
-    </div>}
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(360px,0.9fr)]">
       <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="mb-4 flex items-center gap-2"><SlidersHorizontal size={17}/><h2 className="font-bold text-slate-900">Liste des pochettes</h2></div>
@@ -226,11 +212,10 @@ export function ExamPouches({ db }: Props) {
       </section>
       <section className="min-w-0 rounded-2xl border border-slate-200 bg-slate-100 p-3 sm:p-4">
         <div className="mb-3 flex items-center justify-between gap-2"><div className="flex items-center gap-2 font-bold text-slate-800"><Eye size={17}/> Aperçu avant impression</div>{active&&<span className="text-xs text-slate-500">A4 • Portrait</span>}</div>
-        {active ? <div className="mx-auto max-w-[430px] bg-white p-4 shadow-lg sm:p-6" style={{aspectRatio:'210/297',fontFamily:design.font==='times'?'Georgia,serif':design.font==='courier'?'monospace':'Arial,sans-serif'}}>
-          <div className="flex items-center gap-3 border-b-2 pb-3" style={{borderColor:accent}}>
-            {design.showLogo&&db.config.logo?<img src={db.config.logo} alt="Logo établissement" className="h-12 w-12 object-contain"/>:<div className="flex h-12 w-12 items-center justify-center rounded-lg text-xs font-black text-white" style={{background:accent}}>LOGO</div>}
-            <div className="min-w-0 flex-1"><div className="text-[7px] font-bold uppercase tracking-wide text-slate-500">{design.department}</div><div className="mt-1 text-base font-black" style={{color:accent}}>{design.title}</div><div className="text-[8px] text-slate-500">{db.config.schoolName}</div></div>
-            <div className="rounded-lg p-2 text-center" style={{background:PALETTES[design.palette].pale}}><div className="text-[7px] font-bold" style={{color:accent}}>SESSION</div><div className="text-[8px] font-black text-slate-800">{db.session?.label||db.config.examType}</div><div className="text-[7px] text-slate-500">{db.config.year}</div></div>
+        {active ? <div className="mx-auto max-w-[430px] border-2 border-slate-400 bg-white p-4 shadow-lg sm:p-6" style={{aspectRatio:'210/297',fontFamily:design.font==='times'?'Georgia,serif':design.font==='courier'?'monospace':'Arial,sans-serif'}}>
+          <div className="flex flex-col items-center border-b-2 pb-3 text-center" style={{borderColor:accent}}>
+            {design.showLogo&&db.config.logo&&<img src={db.config.logo} alt="Logo établissement" className="mb-2 h-12 max-w-[110px] object-contain"/>}
+            <div className="text-[7px] font-bold uppercase tracking-wide text-slate-500">{design.department}</div><div className="mt-1 text-base font-black" style={{color:accent}}>{design.title}</div><div className="text-[8px] text-slate-500">{db.config.schoolName}</div><div className="mt-1 text-[7px] font-bold" style={{color:accent}}>SESSION : {db.session?.label||db.config.examType} • {db.config.year}</div>
           </div>
           <div className="mt-3 space-y-2 text-[8px] text-slate-700">
             {['1. IDENTIFICATION DE L’ÉPREUVE','2. EFFECTIFS & CONTRÔLE DES COPIES','3. ÉQUIPE DE SURVEILLANCE','4. SUIVI DE LA CORRECTION & REMISE'].map((s,i)=><div key={s}><div className="rounded px-2 py-1 font-black text-white" style={{background:accent}}>{s}</div>{i===0?<div className="grid grid-cols-2 gap-2 py-2"><div><b>ÉPREUVE / MATIÈRE :</b><br/>{active.exam.name}</div><div><b>DATE :</b><br/>{fmtDate(active.exam.date)}</div><div><b>NIVEAU / CLASSE(S) :</b><br/>{active.classes.join(', ')}</div><div><b>HORAIRE :</b><br/>{active.exam.time}</div><div><b>SALLE :</b><br/>{active.room}</div><div><b>DURÉE :</b><br/>{active.exam.durStd?Math.floor(active.exam.durStd/60)+' h '+active.exam.durStd%60+' min':'À compléter'}</div></div>:i===1?<div className="grid grid-cols-4 gap-1 py-2 text-center">{[['INSCRITS',active.count],['PRÉSENTS','___'],['ABSENTS','___'],['COPIES','___']].map(([l,v])=><div key={String(l)} className="rounded border border-slate-200 p-1"><b>{l}</b><div className="mt-1 text-sm font-black">{v}</div></div>)}</div>:i===2?<div className="space-y-1 py-2">{(active.supervisors.length?active.supervisors:['Surveillants à affecter']).map((name,index)=><div key={name+'-'+index} className="grid grid-cols-2 gap-2"><div className="rounded border border-slate-200 p-1.5"><b>Surveillant {index+1} :</b> {name}</div><div className="rounded border border-slate-200 p-1.5 text-slate-500">Émargement / signature</div></div>)}</div>:<div className="h-12 border-b border-slate-200"/>}</div>)}
@@ -242,5 +227,21 @@ export function ExamPouches({ db }: Props) {
         <p className="mt-3 text-center text-xs text-slate-500">Le PDF reprend la mise en page A4 et les couleurs du thème sélectionné.</p>
       </section>
     </div>
+    {customizing && <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="mb-4 flex items-center gap-2"><Palette size={18} className="text-slate-600"/><h2 className="font-bold text-slate-900">Personnalisation du modèle</h2></div>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="sm:col-span-2 lg:col-span-4"><span className={labelClass}>Thème professionnel</span><div className="grid grid-cols-2 gap-2 md:grid-cols-4">{(Object.keys(PALETTES) as PaletteKey[]).map(key=><button key={key} onClick={()=>updateDesign({palette:key,accent:PALETTES[key].color})} className={`rounded-xl border p-3 text-left ${design.palette===key?'border-slate-900 ring-2 ring-slate-200':'border-slate-200'}`}><span className="mb-2 block h-7 rounded-md" style={{background:PALETTES[key].color}}/><span className="text-xs font-bold text-slate-700">{PALETTES[key].label}</span></button>)}</div></div>
+        <label><span className={labelClass}>Couleur principale</span><input type="color" value={accent} onChange={e=>updateDesign({accent:e.target.value})} className="h-10 w-full cursor-pointer rounded-lg border border-slate-200 p-1"/></label>
+        <label><span className={labelClass}>Police du document</span><select className={fieldClass} value={design.font} onChange={e=>updateDesign({font:e.target.value as Design['font']})}><option value="helvetica">Helvetica – moderne</option><option value="times">Times – classique</option><option value="courier">Courier – administratif</option></select></label>
+        <label><span className={labelClass}>Titre principal</span><input className={fieldClass} value={design.title} onChange={e=>updateDesign({title:e.target.value})}/></label>
+        <label><span className={labelClass}>Direction / service</span><input className={fieldClass} value={design.department} onChange={e=>updateDesign({department:e.target.value})}/></label>
+        <label><span className={labelClass}>Date limite des rapports</span><input className={fieldClass} value={design.deadline} onChange={e=>updateDesign({deadline:e.target.value})}/></label>
+        <label className="flex items-center gap-2 pt-5 text-sm font-medium text-slate-700"><input type="checkbox" checked={design.showLogo} onChange={e=>updateDesign({showLogo:e.target.checked})}/> Afficher le logo de l’établissement</label>
+        <label className="flex items-center gap-2 pt-5 text-sm font-medium text-slate-700"><input type="checkbox" checked={design.showFooter} onChange={e=>updateDesign({showFooter:e.target.checked})}/> Afficher le pied de page</label>
+        <div className="flex items-end"><button onClick={()=>setDesign(DEFAULT_DESIGN)} className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-bold text-slate-600 hover:bg-slate-50">Restaurer le thème initial</button></div>
+      </div>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3"><p className="text-xs text-slate-500">Le logo provient de « Établissement & documents ». Les réglages restent disponibles sur cet appareil après enregistrement.</p><button onClick={saveDesign} className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-bold text-white" style={{background:accent}}><Save size={15}/> {savedDesign?'Enregistré':'Enregistrer les réglages'}</button></div>
+    </div>}
+
   </div>;
 }
