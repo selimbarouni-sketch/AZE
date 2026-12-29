@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   Settings, Users, Puzzle, Calendar, CalendarClock, Mail, Box, BarChart, Zap,
   ChevronDown, ChevronRight, ShieldCheck, LayoutDashboard, Layers,
-  ClipboardCheck, History as HistoryIcon, AlertOctagon, BookOpen, UserCog, LogOut
+  ClipboardCheck, History as HistoryIcon, AlertOctagon, BookOpen, UserCog, LogOut, Eye, EyeOff, Radio
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { STATUS_LABELS } from '../../domain/store';
@@ -22,11 +22,14 @@ interface SidebarProps {
   roleLabel?: string;
   isUserAdmin?: boolean;
   onLogout?: () => void;
+  simpleMode?: boolean;
+  onToggleSimpleMode?: () => void;
 }
 
 export function Sidebar({
   activeSection, setActiveSection, examType, year, logo, theme, isAdmin = true,
-  sessionLabel, sessionStatus, currentUser, roleLabel, isUserAdmin = false, onLogout
+  sessionLabel, sessionStatus, currentUser, roleLabel, isUserAdmin = false, onLogout,
+  simpleMode = false, onToggleSimpleMode
 }: SidebarProps) {
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({
     overview: true, prepare: false, organize: false, documents: false, followup: false
@@ -35,13 +38,14 @@ export function Sidebar({
 
   useEffect(() => {
     const group =
-      ['dashboard', 'agenda', 'aujourdhui', 'vue-directe', 'sessions', 'publication', 'historique'].includes(activeSection) ? 'overview' :
+      ['dashboard', 'agenda', 'aujourdhui', 'sessions', 'publication', 'historique'].includes(activeSection) ? 'overview' :
+      activeSection === 'vue-directe' ? (simpleMode ? 'live' : 'overview') :
       ['config', 'epreuves', 'import', 'data-eleves', 'data-profs', 'data-salles', 'data-amenagements', 'data-specialties'].includes(activeSection) ? 'prepare' :
       ['organization', 'moteur-surveillance', 'planning-rooms', 'planning-profs', 'oraux'].includes(activeSection) ? 'organize' :
       ['convoc-eleves', 'convoc-profs', 'exam-pouches', 'sec-affichages', 'sec-orga', 'sec-daily-recap', 'sec-daily-rooms', 'sec-seating-plans', 'sec-matieres', 'sec-lots'].includes(activeSection) ? 'documents' :
       ['incidents', 'res-import', 'res-analyse', 'res-releves', 'res-datavis', 'res-simul'].includes(activeSection) ? 'followup' : '';
     if (group) setOpenGroups(prev => ({ ...prev, [group]: true }));
-  }, [activeSection]);
+  }, [activeSection, simpleMode]);
 
   const toggleGroup = (key: string) => setOpenGroups(prev => ({ ...prev, [key]: !prev[key] }));
 
@@ -120,7 +124,16 @@ export function Sidebar({
 
       <nav className="flex-1 px-3 py-1 space-y-1 pb-8" aria-label="Navigation principale">
         <SectionLabel>Espaces de travail</SectionLabel>
-        <Group id="overview" label="Vue d’ensemble" icon={LayoutDashboard}>
+        {onToggleSimpleMode && (
+          <button type="button" onClick={onToggleSimpleMode} className={cn(
+            "mb-2 flex w-full items-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-bold transition-colors",
+            isMidnight ? "border-slate-700 text-slate-300 hover:bg-slate-800" : "border-indigo-100 bg-indigo-50/60 text-indigo-700 hover:bg-indigo-50"
+          )}>
+            {simpleMode ? <Eye size={15} /> : <EyeOff size={15} />}
+            {simpleMode ? 'Afficher Pilotage & Préparation' : 'Masquer Pilotage & Préparation'}
+          </button>
+        )}
+        {!simpleMode && <Group id="overview" label="Vue d’ensemble" icon={LayoutDashboard}>
           <MenuItem id="dashboard" label="Tableau de bord" icon={LayoutDashboard} />
           <MenuItem id="aujourdhui" label="Aujourd’hui" icon={Calendar} />
           <MenuItem id="vue-directe" label="Vue des épreuves en direct" icon={CalendarClock} />
@@ -128,9 +141,12 @@ export function Sidebar({
           <MenuItem id="sessions" label="Sessions d’examen" icon={Layers} />
           <MenuItem id="publication" label="Contrôle & publication" icon={ClipboardCheck} />
           <MenuItem id="historique" label="Versions & journal" icon={HistoryIcon} />
-        </Group>
+        </Group>}
+        {simpleMode && <Group id="live" label="Suivi de session" icon={Radio}>
+          <MenuItem id="vue-directe" label="Vue des épreuves en direct" icon={CalendarClock} />
+        </Group>}
 
-        {isAdmin && (
+        {!simpleMode && isAdmin && (
           <>
             <Group id="prepare" label="Préparer" icon={Settings}>
               <MenuItem id="config" label="Établissement & documents" icon={Settings} />
