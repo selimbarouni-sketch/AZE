@@ -3,7 +3,8 @@ import { Wand2, Scale, Lock, Unlock, Download, Printer, CheckCircle2, AlertTrian
 import { PageProps, Page, Card, Stat, Badge, Button, Field, DataTable, inputCls, hours, frDate } from './ui';
 import { contextFromDb, teacherName } from '../../domain/context';
 import { SurveillanceResult, buildNeeds, buildReport, generateSurveillance, keyWindow, teacherDuties, weekdayName } from '../../domain/surveillance';
-import { fmtMin } from '../../domain/enrollment';
+import { candidateWindows, fmtMin, isAmenage, roomIndex, seatFor } from '../../domain/enrollment';
+import { parseKey } from '../../domain/planningKeys';
 import { can, isFrozen, isReadOnly, withAudit } from '../../domain/store';
 import { exportXlsx, pdfTable } from '../../lib/reports';
 import { Teacher } from '../../types';
@@ -22,6 +23,42 @@ export function SurveillanceEngine({ db, updateDb }: PageProps) {
   const readOnly = isReadOnly(db.session) || !can(role, 'generer');
 
   const run = (mode: 'completer' | 'reequilibrer', ignoreLocks = false) => setProposal({ ...generateSurveillance(ctx, { mode, ignoreLocks }), ignoreLocks });
+
+  // Recalcule uniquement les postes des salles accueillant des élèves avec aménagements.
+  // Les autres affectations et tous les postes verrouillés sont conservés.
+  const runAmenagements = () => {
+    const seats = roomIndex(ctx.distribution, ctx.distributionParEpreuve);
+    const roomByName = new Map(ctx.rooms.map(r => [r.nom, r]));
+    const targetRoomsByExam = new Map<number, Set<string>>();
+    needs.forEach(n => {
+      if (!n.room) return;
+      const examIndexes = n.examIdxs || [n.examIdx];
+      const roomIsAmenagee = !!(roomByName.get(n.room)?.isAmen || roomByName.get(n.room)?.isTT);
+      const hasAmenage = examIndexes.some(ei => {
+        const exam = ctx.exams[ei];
+        return !!exam && ctx.students.some(s => isAmenage(s) && seatFor(s.id, exam, seats) === n.room && candidateWindows(s, exam).length > 0);
+      });
+      if (!roomIsAmenagee && !hasAmenage) return;
+      examIndexes.forEach(ei => {
+        if (!targetRoomsByExam.has(ei)) targetRoomsByExam.set(ei, new Set());
+        targetRoomsByExam.get(ei)!.add(n.room!);
+      });
+    });
+    if (targetRoomsByExam.size === 0) { alert('Aucune salle avec élève bénéficiant d’un aménagement (PAP, PPS, tiers-temps, aide humaine ou matérielle) n’a été détectée.'); return; }
+    const isTargetKey = (key: string) => {
+      const parsed = parseKey(key);
+      return !!parsed && !parsed.volant && !!parsed.room && !!targetRoomsByExam.get(parsed.examIdx)?.has(parsed.room);
+    };
+    const currentPlanning = db.planning || {};
+    const keptPlanning = Object.fromEntries(Object.entries(currentPlanning).filter(([key, name]) => !!name && (!isTargetKey(key) || !!db.planningLocks?.[key])));
+    const frozenKeys = Object.fromEntries(Object.entries(currentPlanning).filter(([key, name]) => !!name && (!isTargetKey(key) || !!db.planningLocks?.[key])).map(([key]) => [key, true]));
+    const scopedContext = { ...ctx, planning: keptPlanning, planningLocks: frozenKeys };
+    const result = generateSurveillance(scopedContext, { mode: 'reequilibrer' });
+    const changes = [...new Set([...Object.keys(currentPlanning), ...Object.keys(result.planning)])]
+      .map(key => ({ key, before: currentPlanning[key] || undefined, after: result.planning[key] || undefined }))
+      .filter(change => change.before !== change.after);
+    setProposal({ ...result, changes });
+  };
   // Surveillances verrouillées : « Rééquilibrer » ne les déplace pas. Quand elles sont nombreuses, l'équilibre est bloqué.
   const lockedCount = Object.entries(db.planning).filter(([k, v]) => v && db.planningLocks?.[k]).length;
   const assignedCount = Object.values(db.planning).filter(Boolean).length;
@@ -136,6 +173,7 @@ export function SurveillanceEngine({ db, updateDb }: PageProps) {
         <div className="flex flex-wrap gap-2 mt-5">
           <Button disabled={readOnly} onClick={() => run('completer')}><Wand2 size={16} />Générer les surveillances</Button>
           <Button disabled={readOnly} variant="secondary" onClick={() => run('reequilibrer')}><Scale size={16} />Rééquilibrer les surveillances</Button>
+          <Button disabled={readOnly} variant="secondary" onClick={runAmenagements}><Wand2 size={16} />Actualiser les salles aménagées (PAP / TT)</Button>
           {lockedCount > 0 && <Button disabled={readOnly} variant="secondary" onClick={rebalanceAll}><Scale size={16} />Rééquilibrer tout (y compris verrouillées)</Button>}
           <span className="flex-1" />
           <Button disabled={readOnly} variant="ghost" onClick={() => lockAll(true)}><Lock size={14} />Tout verrouiller</Button>
@@ -148,6 +186,7 @@ export function SurveillanceEngine({ db, updateDb }: PageProps) {
           </div>
         )}
         <p className="text-xs text-slate-500 mt-2">« Générer » complète les postes vacants sans toucher aux affectations existantes. « Rééquilibrer » recalcule toutes les affectations non verrouillées. Rien n'est appliqué avant votre validation.</p>
+        <p className="text-xs text-slate-500 mt-1">« Actualiser les salles aménagées » recalcule les surveillances des salles accueillant des élèves PAP, PPS, tiers-temps ou bénéficiant d'aides humaines/matérielles. Les autres surveillances et toutes les affectations verrouillées sont conservées. Vérifiez la proposition avant de l'appliquer.</p>
         <p className="text-xs text-slate-500 mt-1">Algorithme : affectation gloutonne des postes du plus contraint au moins contraint (enseignant le moins chargé), puis recuit simulé et amélioration locale par déplacements et échanges de postes entre enseignants tant que l'écart d'heures en salle diminue (volants non comptés), chaque mouvement étant revérifié contre toutes les règles.</p>
       </Card>
 
