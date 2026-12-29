@@ -57,6 +57,7 @@ import { Save, FileInput, Menu, X, Home, CalendarDays, MapPinned, FileText, More
 import { SUBFOLDERS, autoBackup, saveFile } from './lib/examFolder';
 import { setSignatureSource } from './lib/signature';
 import { ExamFolderBanner } from './components/pilotage/ExamFolderPanel';
+import { makeSnapshot, saveSnapshot, listSnapshots, deleteSnapshot } from './lib/snapshots';
 
 const STORAGE_KEY = 'OrgaExamCollege_State_v2'; // Changed key to force clean state if needed, or I can migrate
 
@@ -176,6 +177,26 @@ export default function App() {
   }, [db]);
   const dbRef = useRef(db);
   dbRef.current = db;
+  const lastAutoSnapshotRef = useRef('');
+  const activeSnapshotPayload = JSON.stringify({ dataset: db.uiState.activeDataset, data: pickDataset(db) });
+  useEffect(() => {
+    if (lastAutoSnapshotRef.current === activeSnapshotPayload) return;
+    const payload = JSON.parse(activeSnapshotPayload) as { dataset: string; data: ExamDataset };
+    const timer = window.setTimeout(async () => {
+      try {
+        const current = dbRef.current;
+        await saveSnapshot(makeSnapshot(payload.dataset, current.uiState.currentUser || 'Système', 'Sauvegarde automatique', payload.data));
+        const snapshots = await listSnapshots(payload.dataset);
+        const automatic = snapshots.filter(item => item.label === 'Sauvegarde automatique');
+        for (const old of automatic.slice(30)) await deleteSnapshot(old.id);
+        lastAutoSnapshotRef.current = activeSnapshotPayload;
+      } catch (error) {
+        console.warn('Sauvegarde automatique de version indisponible', error);
+      }
+    }, 60000);
+    return () => window.clearTimeout(timer);
+  }, [activeSnapshotPayload]);
+
   useEffect(() => {
     const flush = () => { if (document.visibilityState === 'hidden') void autoBackup(dbRef.current); };
     document.addEventListener('visibilitychange', flush);
@@ -261,6 +282,14 @@ export default function App() {
       return;
     }
     alert("Pour installer EXAMCONTROL : ouvrez le menu de votre navigateur puis choisissez « Installer l’application » ou « Ajouter à l’écran d’accueil ».");
+  };
+
+  const handleToggleSimpleMode = () => {
+    const enteringSimpleMode = !db.uiState.simpleMode;
+    updateDb(prev => ({ ...prev, uiState: { ...prev.uiState, simpleMode: enteringSimpleMode } }));
+    if (enteringSimpleMode && ['dashboard', 'aujourdhui', 'agenda', 'sessions', 'publication', 'historique'].includes(activeSection)) {
+      setActiveSection('vue-directe');
+    }
   };
 
   const handleLogout = () => {
@@ -376,6 +405,8 @@ export default function App() {
         logo={db.config.logo}
         theme={theme.sideDark ? 'midnight' : 'light'}
         isAdmin={user.role !== 'consultation'}
+        simpleMode={!!db.uiState.simpleMode}
+        onToggleSimpleMode={handleToggleSimpleMode}
       />
       </div>
 
