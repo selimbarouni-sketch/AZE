@@ -35,7 +35,7 @@ export function Sidebar({
 
   useEffect(() => {
     const group =
-      ['dashboard', 'agenda', 'aujourdhui', 'sessions', 'publication', 'historique'].includes(activeSection) ? 'overview' :
+      ['dashboard', 'agenda', 'aujourdhui', 'vue-directe', 'sessions', 'publication', 'historique'].includes(activeSection) ? 'overview' :
       ['config', 'epreuves', 'import', 'data-eleves', 'data-profs', 'data-salles', 'data-amenagements', 'data-specialties'].includes(activeSection) ? 'prepare' :
       ['organization', 'moteur-surveillance', 'planning-rooms', 'planning-profs', 'oraux'].includes(activeSection) ? 'organize' :
       ['convoc-eleves', 'convoc-profs', 'exam-pouches', 'sec-affichages', 'sec-orga', 'sec-daily-recap', 'sec-daily-rooms', 'sec-seating-plans', 'sec-matieres', 'sec-lots'].includes(activeSection) ? 'documents' :
@@ -123,6 +123,7 @@ export function Sidebar({
         <Group id="overview" label="Vue d’ensemble" icon={LayoutDashboard}>
           <MenuItem id="dashboard" label="Tableau de bord" icon={LayoutDashboard} />
           <MenuItem id="aujourdhui" label="Aujourd’hui" icon={Calendar} />
+          <MenuItem id="vue-directe" label="Vue des épreuves en direct" icon={CalendarClock} />
           <MenuItem id="agenda" label="Agenda des examens" icon={CalendarClock} />
           <MenuItem id="sessions" label="Sessions d’examen" icon={Layers} />
           <MenuItem id="publication" label="Contrôle & publication" icon={ClipboardCheck} />
