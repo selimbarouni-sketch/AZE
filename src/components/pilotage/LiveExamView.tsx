@@ -83,7 +83,26 @@ export function LiveExamView({ db, syncPhase }: Props) {
       title="Vue des épreuves en direct"
       subtitle={`${db.session?.label || db.uiState.activeDataset} · ${dateLabel(currentDate)}`}
       icon={Radio}
-      actions={<Badge tone={sync.tone}><span className="inline-flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-current" />{sync.label}</span></Badge>}
+      actions={
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-black tracking-wider text-emerald-700"
+            title="Vue de suivi en direct"
+          >
+            <span className="relative flex h-2.5 w-2.5">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75 motion-reduce:animate-none" />
+              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
+            </span>
+            LIVE
+          </span>
+          <Badge tone={sync.tone}>
+            <span className="inline-flex items-center gap-1">
+              <span className="h-1.5 w-1.5 rounded-full bg-current" />
+              {sync.label}
+            </span>
+          </Badge>
+        </div>
+      }
     >
       <Card>
         <div className="flex items-center gap-3">
