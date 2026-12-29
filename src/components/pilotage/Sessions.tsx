@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { Layers, Plus, Play, Trash2, Eraser } from 'lucide-react';
 import { PageProps, Page, Card, Badge, Button, Field, inputCls, frDate } from './ui';
 import { STATUS_LABELS, ROLE_LABELS, canTransition, can, defaultMeta, deleteDataset, emptyDataset, findTestData, removeTestData, resetAllData, nextStatuses, pickDataset, switchDataset, withAudit, newExamId } from '../../domain/store';
-import { deleteSnapshotsOf } from '../../lib/snapshots';
+import { deleteSnapshotsOf, makeSnapshot, saveSnapshot } from '../../lib/snapshots';
 import { SessionMeta, SessionStatus, UserRole, ExamDataset } from '../../types';
 
 const ACTION_LABELS: Record<SessionStatus, string> = {
@@ -35,12 +35,22 @@ export function Sessions({ db, updateDb }: PageProps) {
     setForm({ ...form, name: '' });
   };
 
-  const setStatus = (key: string, to: SessionStatus) => {
+  const setStatus = async (key: string, to: SessionStatus) => {
     if (to === 'publie') return alert('La publication se fait depuis « Contrôle & publication », après vérification.');
     const isActive = key === db.uiState.activeDataset;
     const cur = (isActive ? db.session : db.datasets[key].session) || defaultMeta(key, db.config.year);
     if (!canTransition(cur.status, to)) return;
     if (cur.status === 'publie' && !confirm('Repasser une session publiée en préparation : les convocations diffusées pourront devenir obsolètes. Continuer ?')) return;
+    if (to === 'archive') {
+      const finalData = isActive ? pickDataset(db) : db.datasets[key];
+      try {
+        await saveSnapshot(makeSnapshot(key, db.uiState.currentUser || 'Direction', 'Copie finale avant archivage', finalData, true));
+      } catch (error) {
+        console.error('Échec de la sauvegarde finale avant archivage', error);
+        alert('La copie finale n’a pas pu être enregistrée. La session n’a pas été archivée. Vérifiez le stockage du navigateur puis réessayez.');
+        return;
+      }
+    }
     updateDb(prev => {
       const session = { ...cur, status: to };
       const next = isActive ? { ...prev, session } : { ...prev, datasets: { ...prev.datasets, [key]: { ...prev.datasets[key], session } } };
