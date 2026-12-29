@@ -41,6 +41,7 @@ export function History({ db, updateDb }: PageProps) {
 
   return (
     <Page title="Versions & journal" subtitle="Enregistrez des versions, comparez-les, restaurez-les. Chaque opération importante est tracée." icon={HistoryIcon}>
+      <p className="text-xs text-slate-500">Une version automatique est créée après une minute sans modification, avec conservation des 30 dernières sauvegardes automatiques. L’archivage crée également une copie finale protégée.</p>
       <Card title="Versions de la session">
         {can(role, 'modifier') && (
           <div className="flex flex-wrap gap-2 mb-4">
