@@ -457,7 +457,7 @@ export default function App() {
             <CalendarDays size={20} /><span>Sessions</span>
           </button>
           <button type="button" onClick={() => setActiveSection('organization')} className={cn('mobile-nav-item', activeSection === 'organization' && 'is-active')} aria-current={activeSection === 'organization' ? 'page' : undefined}>
-            <MapPinned size={20} /><span>Salles</span>
+            <MapPinned size={20} /><span>Répartition</span>
           </button>
           <button type="button" onClick={() => setActiveSection('sec-affichages')} className={cn('mobile-nav-item', activeSection === 'sec-affichages' && 'is-active')} aria-current={activeSection === 'sec-affichages' ? 'page' : undefined}>
             <FileText size={20} /><span>Documents</span>
