@@ -33,17 +33,13 @@ export function Sidebar({
   });
   const isMidnight = theme === 'midnight';
 
-  const groupForSection = (id: string) => {
-    if (['dashboard', 'agenda', 'aujourdhui', 'sessions', 'publication', 'historique'].includes(id)) return 'overview';
-    if (['config', 'epreuves', 'import', 'data-eleves', 'data-profs', 'data-salles', 'data-amenagements', 'data-specialties'].includes(id)) return 'prepare';
-    if (['organization', 'moteur-surveillance', 'planning-rooms', 'planning-profs', 'oraux'].includes(id)) return 'organize';
-    if (['convoc-eleves', 'convoc-profs', 'exam-pouches', 'sec-affichages', 'sec-orga', 'sec-daily-recap', 'sec-daily-rooms', 'sec-seating-plans', 'sec-matieres', 'sec-lots'].includes(id)) return 'documents';
-    if (['incidents', 'res-import', 'res-analyse', 'res-releves', 'res-datavis', 'res-simul'].includes(id)) return 'followup';
-    return '';
-  };
-
   useEffect(() => {
-    const group = groupForSection(activeSection);
+    const group =
+      ['dashboard', 'agenda', 'aujourdhui', 'sessions', 'publication', 'historique'].includes(activeSection) ? 'overview' :
+      ['config', 'epreuves', 'import', 'data-eleves', 'data-profs', 'data-salles', 'data-amenagements', 'data-specialties'].includes(activeSection) ? 'prepare' :
+      ['organization', 'moteur-surveillance', 'planning-rooms', 'planning-profs', 'oraux'].includes(activeSection) ? 'organize' :
+      ['convoc-eleves', 'convoc-profs', 'exam-pouches', 'sec-affichages', 'sec-orga', 'sec-daily-recap', 'sec-daily-rooms', 'sec-seating-plans', 'sec-matieres', 'sec-lots'].includes(activeSection) ? 'documents' :
+      ['incidents', 'res-import', 'res-analyse', 'res-releves', 'res-datavis', 'res-simul'].includes(activeSection) ? 'followup' : '';
     if (group) setOpenGroups(prev => ({ ...prev, [group]: true }));
   }, [activeSection]);
 
