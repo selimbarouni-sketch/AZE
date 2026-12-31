@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Wand2, Scale, Lock, Unlock, Download, Printer, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { PageProps, Page, Card, Stat, Badge, Button, Field, DataTable, inputCls, hours, frDate } from './ui';
 import { contextFromDb, teacherName } from '../../domain/context';
-import { SurveillanceResult, buildNeeds, buildReport, generateSurveillance, keyWindow, teacherDuties, weekdayName } from '../../domain/surveillance';
+import { SurveillanceResult, buildNeeds, buildReport, generateSurveillance, keyWindow, teacherDuties, weekdayName, replacementCandidates } from '../../domain/surveillance';
 import { candidateWindows, fmtMin, isAmenage, roomIndex, seatFor } from '../../domain/enrollment';
 import { parseKey } from '../../domain/planningKeys';
 import { can, isFrozen, isReadOnly, withAudit } from '../../domain/store';
@@ -18,8 +18,20 @@ export function SurveillanceEngine({ db, updateDb }: PageProps) {
   const current = useMemo(() => buildReport(ctx, db.planning, needs), [ctx, db.planning, needs]);
   const [proposal, setProposal] = useState<(SurveillanceResult & { ignoreLocks?: boolean }) | null>(null);
   const [unavFilter, setUnavFilter] = useState('');
+  const [replacementKey, setReplacementKey] = useState('');
+  const [replacementTeacher, setReplacementTeacher] = useState('');
   const [unav, setUnav] = useState({ teacher: '', date: '', start: '08:00', end: '12:00', motif: '', weekday: '' });
   const report = proposal?.report || current;
+  const replacementNeeds = needs.filter(n => !!db.planning[n.key]);
+  const replacementOptions = useMemo(() => replacementKey ? replacementCandidates(ctx, replacementKey) : [], [ctx, db.planning, replacementKey]);
+  const applyReplacement = () => {
+    if (!replacementKey || !replacementTeacher) return;
+    const previous = db.planning[replacementKey];
+    updateDb(prev => withAudit({ ...prev, planning: { ...prev.planning, [replacementKey]: replacementTeacher } },
+      'Remplacement volant proposé et appliqué', `${previous} remplacé par ${replacementTeacher} – ${replacementKey}`));
+    setReplacementKey('');
+    setReplacementTeacher('');
+  };
   const readOnly = isReadOnly(db.session) || !can(role, 'generer');
 
   const run = (mode: 'completer' | 'reequilibrer', ignoreLocks = false) => setProposal({ ...generateSurveillance(ctx, { mode, ignoreLocks }), ignoreLocks });
@@ -188,6 +200,38 @@ export function SurveillanceEngine({ db, updateDb }: PageProps) {
         <p className="text-xs text-slate-500 mt-2">« Générer » complète les postes vacants sans toucher aux affectations existantes. « Rééquilibrer » recalcule toutes les affectations non verrouillées. Rien n'est appliqué avant votre validation.</p>
         <p className="text-xs text-slate-500 mt-1">« Actualiser les salles aménagées » recalcule les surveillances des salles accueillant des élèves PAP, PPS, tiers-temps ou bénéficiant d'aides humaines/matérielles. Les autres surveillances et toutes les affectations verrouillées sont conservées. Vérifiez la proposition avant de l'appliquer.</p>
         <p className="text-xs text-slate-500 mt-1">Algorithme : affectation gloutonne des postes du plus contraint au moins contraint (enseignant le moins chargé), puis recuit simulé et amélioration locale par déplacements et échanges de postes entre enseignants tant que l'écart d'heures en salle diminue (volants non comptés), chaque mouvement étant revérifié contre toutes les règles.</p>
+      </Card>
+
+      <Card title="Remplacement d’un enseignant absent" >
+        <p className="text-sm text-slate-600 mb-3">Sélectionnez le poste de surveillance laissé vacant. L’application classe les enseignants mobilisables par nombre d’heures de surveillance déjà effectuées dans cette session, du moins chargé au plus chargé. Les indisponibilités, conflits horaires, pauses, plafonds, jurys, accompagnements et règles de discipline sont vérifiés.</p>
+        <div className="grid md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto] gap-3 items-end">
+          <Field label="Surveillance à remplacer">
+            <select className={inputCls} value={replacementKey} disabled={readOnly} onChange={e => { setReplacementKey(e.target.value); setReplacementTeacher(''); }}>
+              <option value="">Choisir le poste et l’enseignant absent…</option>
+              {replacementNeeds.map(n => <option key={n.key} value={n.key}>{frDate(n.date)} · {fmtMin(n.start)}–{fmtMin(n.end)} · {n.examName} · {n.room || 'Volant'} · poste {n.post + 1} — {db.planning[n.key]}</option>)}
+            </select>
+          </Field>
+          <Field label="Remplaçant proposé">
+            <select className={inputCls} value={replacementTeacher} disabled={readOnly || !replacementKey || replacementOptions.length === 0} onChange={e => setReplacementTeacher(e.target.value)}>
+              <option value="">Choisir un enseignant…</option>
+              {replacementOptions.map(t => <option key={t.name} value={t.name}>{t.name} — {hours(t.minutes)} déjà effectuées</option>)}
+            </select>
+          </Field>
+          <Button disabled={readOnly || !replacementKey || !replacementTeacher} onClick={applyReplacement}>Appliquer le remplacement</Button>
+        </div>
+        {replacementKey && (
+          <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50/50 p-3">
+            <strong className="text-sm text-emerald-900">Enseignants disponibles, classés par charge de surveillance</strong>
+            {replacementOptions.length ? (
+              <ol className="mt-2 grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                {replacementOptions.slice(0, 6).map((t, i) => <li key={t.name} className="rounded-lg bg-white border border-emerald-100 px-3 py-2 text-sm flex items-center gap-2">
+                  <span className="font-bold text-emerald-700">{i + 1}.</span><span className="font-semibold flex-1">{t.name}</span><span className="text-xs text-slate-500">{hours(t.minutes)}</span>
+                </li>)}
+              </ol>
+            ) : <p className="mt-2 text-sm text-rose-700">Aucun enseignant ne respecte toutes les contraintes pour ce créneau. Le poste reste inchangé.</p>}
+            <p className="text-xs text-slate-500 mt-2">La proposition ne modifie rien tant que vous n’avez pas cliqué sur « Appliquer le remplacement ». L’affectation est journalisée.</p>
+          </div>
+        )}
       </Card>
 
       {proposal && (
