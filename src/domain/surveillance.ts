@@ -698,3 +698,60 @@ export function examinerBusy(ctx: PlanningContext, exclude?: OralKind): Map<stri
   });
   return busy;
 }
+
+export interface ReplacementCandidate {
+  name: string;
+  minutes: number;
+  count: number;
+}
+
+/**
+ * Propose des remplaçants pour une surveillance déjà affectée.
+ * Le poste absent est retiré du calcul de charge et de conflits ; toutes les autres
+ * surveillances, indisponibilités, oraux, accompagnements et règles de discipline restent actifs.
+ */
+export function replacementCandidates(ctx: PlanningContext, key: string): ReplacementCandidate[] {
+  const needs = buildNeeds(ctx, ctx);
+  const need = needs.find(n => n.key === key);
+  if (!need || !ctx.planning[key]) return [];
+  const minBreak = ctx.config.minBreakBetweenSurv ?? 0;
+  const external = externalBusy(ctx);
+  const seats = roomIndex(ctx.distribution, ctx.distributionParEpreuve);
+  const disciplines = needDisciplines(ctx, need, seats);
+  const remaining = Object.entries(ctx.planning).filter(([k, name]) => k !== key && !!name);
+  const workload = new Map<string, { minutes: number; count: number; duties: Need[] }>();
+  ctx.teachers.forEach(t => workload.set(norm(teacherName(t)), { minutes: 0, count: 0, duties: [] }));
+  const needsByKey = new Map(needs.map(n => [n.key, n]));
+  remaining.forEach(([assignedKey, name]) => {
+    const w = keyWindow(assignedKey, ctx, needsByKey);
+    if (!w) return;
+    const k = norm(name);
+    if (!workload.has(k)) workload.set(k, { minutes: 0, count: 0, duties: [] });
+    const entry = workload.get(k)!;
+    entry.minutes += w.end - w.start;
+    entry.count++;
+    entry.duties.push(w);
+  });
+
+  return ctx.teachers
+    .filter(t => {
+      if (t.excludeFromAutoPlanning) return false;
+      const name = teacherName(t), k = norm(name);
+      if (availabilityRule(t, need)) return false;
+      if ((external.get(k) || []).some(b => overlaps(b, need))) return false;
+      const duties = workload.get(k)?.duties || [];
+      if (duties.some(d => overlaps(d, need))) return false;
+      if (minBreak > 0 && duties.some(d => d.date === need.date && !overlaps(d, need)
+        && Math.max(d.start - need.end, need.start - d.end) < minBreak)) return false;
+      const max = t.maxSurveillances;
+      if (max !== undefined && max !== null && (workload.get(k)?.count || 0) >= max) return false;
+      if (need.dictee && !isFrenchTeacher(t)) return false;
+      if (disciplineConflict(t, disciplines)) return false;
+      return true;
+    })
+    .map(t => {
+      const entry = workload.get(norm(teacherName(t))) || { minutes: 0, count: 0, duties: [] };
+      return { name: teacherName(t), minutes: entry.minutes, count: entry.count };
+    })
+    .sort((a, b) => a.minutes - b.minutes || a.count - b.count || a.name.localeCompare(b.name, 'fr'));
+}
