@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   CalendarDays, ChevronLeft, ChevronRight, Clock3, DoorOpen,
   Radio, Search, Users, UserRound, AlertTriangle, RefreshCw
@@ -44,9 +44,35 @@ export function LiveExamView({ db, syncPhase }: Props) {
   const exams = useMemo(() => currentDate ? dayPlan(ctx, currentDate) : [], [ctx, currentDate]);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [studentQuery, setStudentQuery] = useState('');
+  const [clock, setClock] = useState(() => new Date());
+  useEffect(() => {
+    const timer = window.setInterval(() => setClock(new Date()), 30000);
+    return () => window.clearInterval(timer);
+  }, []);
   const selected = exams.find(e => String(e.examIdx) === selectedKey) || null;
   const sync = syncPresentation(syncPhase);
   const dateIndex = currentDate ? dates.indexOf(currentDate) : -1;
+  const isCurrentDay = currentDate === localToday();
+  const nowMinutes = clock.getHours() * 60 + clock.getMinutes();
+  const phaseOf = (exam: (typeof exams)[number]) => {
+    if (!isCurrentDay) return 'programmee' as const;
+    if (nowMinutes < exam.start) return 'a-venir' as const;
+    if (nowMinutes < exam.end) return 'en-cours' as const;
+    return 'terminee' as const;
+  };
+  const phaseCounts = exams.reduce((acc, exam) => {
+    acc[phaseOf(exam)]++;
+    return acc;
+  }, { 'programmee': 0, 'a-venir': 0, 'en-cours': 0, 'terminee': 0 });
+  const vacantPosts = exams.reduce((n, exam) => n + exam.rooms.reduce((sum, room) => sum + room.vacant, 0) + exam.vacantVolants, 0);
+  const teacherAbsences = (db.incidents || []).filter(item => item.date === currentDate && item.type === 'absence' && !!item.teacherName);
+  const liveAlerts = [
+    ...exams.flatMap(exam => {
+      const count = exam.rooms.reduce((sum, room) => sum + room.vacant, 0) + exam.vacantVolants;
+      return count ? [{ id: `vacant-${exam.examIdx}`, title: exam.name, detail: `${count} poste(s) de surveillance non pourvu(s)`, tone: 'warn' as const }] : [];
+    }),
+    ...teacherAbsences.map(item => ({ id: item.id, title: item.teacherName || 'Enseignant', detail: item.description || 'Absence signalée', tone: 'bad' as const }))
+  ];
 
   const teacherCount = selected
     ? new Set(selected.rooms.flatMap(room => room.surveillants)).size + selected.volants.length
@@ -70,7 +96,7 @@ export function LiveExamView({ db, syncPhase }: Props) {
 
   if (!currentDate) {
     return (
-      <Page title="Vue des épreuves en direct" subtitle="Suivi des salles, des surveillants et des candidats." icon={Radio}>
+      <Page title="Pilotage en direct" subtitle="Vue opérationnelle de la session : activité, alertes, salles, surveillants et candidats." icon={Radio}>
         <Card>
           <p className="text-sm text-slate-600">Aucune épreuve datée dans cette session.</p>
         </Card>
@@ -80,14 +106,14 @@ export function LiveExamView({ db, syncPhase }: Props) {
 
   return (
     <Page
-      title="Vue des épreuves en direct"
+      title="Pilotage en direct"
       subtitle={`${db.session?.label || db.uiState.activeDataset} · ${dateLabel(currentDate)}`}
       icon={Radio}
       actions={
         <div className="flex flex-wrap items-center gap-2">
           <span
             className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-black tracking-wider text-emerald-700"
-            title="Vue de suivi en direct"
+            title="Pilotage de la session"
           >
             <span className="relative flex h-2.5 w-2.5">
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75 motion-reduce:animate-none" />
@@ -126,6 +152,45 @@ export function LiveExamView({ db, syncPhase }: Props) {
           ><ChevronRight size={18} /></button>
         </div>
       </Card>
+
+      <Card title="Situation de la session" actions={<span className="text-xs font-semibold text-slate-500 tabular-nums">{clock.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} · actualisation automatique</span>}>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <Stat label="En cours" value={phaseCounts['en-cours']} tone={phaseCounts['en-cours'] ? 'good' : 'neutral'} />
+          <Stat label="À venir" value={isCurrentDay ? phaseCounts['a-venir'] : exams.length} />
+          <Stat label="Terminées" value={isCurrentDay ? phaseCounts['terminee'] : 0} />
+          <Stat label="Alertes actives" value={liveAlerts.length} tone={liveAlerts.length ? 'warn' : 'good'} />
+        </div>
+        <div className="mt-4 grid gap-2">
+          {exams.map(exam => {
+            const phase = phaseOf(exam);
+            const phaseLabel = phase === 'en-cours' ? 'En cours' : phase === 'terminee' ? 'Terminée' : phase === 'a-venir' ? 'À venir' : 'Programmée';
+            const tone = phase === 'en-cours' ? 'good' : phase === 'terminee' ? 'neutral' : 'info';
+            return (
+              <button type="button" key={exam.examIdx} onClick={() => { setSelectedKey(String(exam.examIdx)); setStudentQuery(''); }}
+                className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 px-3 py-2.5 text-left hover:border-indigo-300 hover:bg-slate-50">
+                <span className="min-w-0 flex-1 font-semibold text-sm text-slate-800">{exam.name}</span>
+                <span className="text-xs tabular-nums text-slate-500">{fmtMin(exam.start)} – {fmtMin(exam.end)}</span>
+                <Badge tone={tone}>{phaseLabel}</Badge>
+              </button>
+            );
+          })}
+          {!exams.length && <p className="text-sm text-slate-500">Aucune épreuve prévue pour cette date.</p>}
+        </div>
+      </Card>
+
+      {liveAlerts.length > 0 && (
+        <Card title="Alertes nécessitant une attention">
+          <ul className="space-y-2">
+            {liveAlerts.map(alert => (
+              <li key={alert.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-100 bg-amber-50/50 px-3 py-2 text-sm">
+                <AlertTriangle size={16} className={alert.tone === 'bad' ? 'text-rose-600' : 'text-amber-600'} />
+                <strong>{alert.title}</strong><span className="text-slate-600">— {alert.detail}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-xs text-slate-500">Les alertes sont calculées à partir des affectations et des incidents enregistrés ; elles ne remplacent pas le pointage réel sur place.</p>
+        </Card>
+      )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
         <Stat label="Épreuves du jour" value={exams.length} hint="Épreuves programmées" />
