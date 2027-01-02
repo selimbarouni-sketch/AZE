@@ -51,9 +51,14 @@ export class FirebaseAuth implements AuthProvider {
   /** Accès Firestore pour la synchronisation des données. */
   firestore() { return { fs: this.sdk.fs, db: this.db }; }
   private get db() { return this.sdk.fs.getFirestore(this.app); }
-  private call<T>(name: string, data: T) {
-    return this.sdk.fn.httpsCallable(this.sdk.fn.getFunctions(this.app, this.region), name)(data).catch(e => { throw new AuthError(message(e)); });
+  async callFunction<T = unknown>(name: string, data: unknown): Promise<T> {
+    try {
+      const result = await this.sdk.fn.httpsCallable(this.sdk.fn.getFunctions(this.app, this.region), name)(data);
+      return result.data as T;
+    } catch (e) { throw new AuthError(message(e)); }
   }
+
+  private call<T>(name: string, data: T) { return this.callFunction(name, data); }
 
   async needsSetup() { return false; }
   async setupFirstAdmin() { throw new AuthError('En mode serveur, le premier administrateur se crée dans la console Firebase (voir MIGRATION.md).'); }

@@ -20,6 +20,8 @@ export interface NewUser { email: string; nom: string; role: UserRole; password:
 
 export interface AuthProvider {
   readonly mode: 'local' | 'firebase';
+  /** Appel sécurisé d'une fonction Firebase callable (disponible en mode cloud). */
+  callFunction?<T = unknown>(name: string, data: unknown): Promise<T>;
   /** Aucun compte n'existe encore (mode local) : il faut créer le premier administrateur. */
   needsSetup(): Promise<boolean>;
   /** Crée le premier administrateur ; en mode local, renvoie le code de secours à conserver. */
