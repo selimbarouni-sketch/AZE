@@ -79,7 +79,7 @@ export function ArchivesIA({db,updateDb,auth,autoBackup=true}:Props) {
     <div className="flex flex-wrap gap-2">
       <Button variant={tab==='archives'?'primary':'secondary'} onClick={()=>setTab('archives')}><Archive size={16}/>Archives & sauvegardes</Button>
       <Button variant={tab==='ia'?'primary':'secondary'} onClick={()=>setTab('ia')}><BrainCircuit size={16}/>Assistant IA</Button>
-      <Button variant="secondary" onClick={refresh} disabled={busy!==' '}><RefreshCw size={15}/>Actualiser</Button>
+      <Button variant="secondary" onClick={refresh} disabled={!!busy}><RefreshCw size={15}/>Actualiser</Button>
     </div>
     {auth.mode!=='firebase' && <Card><p className="text-sm text-amber-800">Mode local : les archives partagées Web/Windows et Gemini nécessitent une connexion Firebase commune.</p></Card>}
     {error && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{error}</div>}
