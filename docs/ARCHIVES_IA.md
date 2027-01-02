@@ -2,7 +2,7 @@
 
 ## Périmètre de cette première livraison technique
 
-Cette branche ajoute les services Firebase côté serveur. Elle ne remplace pas encore l'interface « Versions & journal » et ne branche pas encore les boutons de l'application sur ces nouveaux services.
+Cette branche ajoute les services Firebase côté serveur et l'écran « Archives & IA » dans le menu de l'application Web.
 
 ### Archives partagées Web / Windows
 - `examensArchiverSession` crée une archive immuable dans `etablissements/{uid}/archives/{archiveId}`.
@@ -60,10 +60,15 @@ examensAssistantIA({
 })
 ```
 
-## Étapes restantes côté interface
-1. Ajouter « Archives & IA » au menu de navigation Web et Windows.
-2. Brancher les sauvegardes automatiques importantes sur `examensArchiverSession` lorsque Firebase est actif.
-3. Ajouter historique, consultation, comparaison et restauration avec confirmation.
-4. Ajouter l'écran de conversation IA et construire un contexte anonymisé à partir des données de session.
-5. Journaliser chaque archivage et restauration avec l'utilisateur, la date, la source et la session.
-6. Ajouter tests d'intégration Firebase Emulator et vérifier les autorisations avant déploiement.
+## État de l'interface Web
+- Menu « Archives & IA » ajouté dans la navigation Web.
+- Sauvegarde cloud automatique après 2 minutes de stabilité et sauvegarde manuelle.
+- Historique des archives, lecture et restauration avec copie de sécurité et confirmation.
+- Assistant Gemini alimenté par un contexte agrégé ; aucun nom d'élève ou d'enseignant n'est inclus dans le contexte envoyé.
+- Les archives portent la date, l'auteur et l'identifiant de session côté serveur.
+
+## À terminer / activer
+- Porter le client d'archives dans l'application Windows afin que les deux clients utilisent les mêmes fonctions Firebase.
+- Configurer le secret Gemini et déployer les fonctions Firebase.
+- Ajouter tests d'intégration Firebase Emulator et valider les règles d'accès avant production.
+- Ajouter une comparaison visuelle des sauvegardes et un export de rapport IA.
