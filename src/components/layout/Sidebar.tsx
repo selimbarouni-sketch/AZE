@@ -136,7 +136,7 @@ export function Sidebar({
         {!simpleMode && <Group id="overview" label="Vue d’ensemble" icon={LayoutDashboard}>
           <MenuItem id="dashboard" label="Tableau de bord" icon={LayoutDashboard} />
           <MenuItem id="aujourdhui" label="Aujourd’hui" icon={Calendar} />
-          <MenuItem id="vue-directe" label="Vue des épreuves en direct" icon={CalendarClock} />
+          <MenuItem id="vue-directe" label="Pilotage en direct" icon={CalendarClock} />
           <MenuItem id="agenda" label="Agenda des examens" icon={CalendarClock} />
           <MenuItem id="sessions" label="Sessions d’examen" icon={Layers} />
           <MenuItem id="publication" label="Contrôle & publication" icon={ClipboardCheck} />
