@@ -45,6 +45,7 @@ import { ExamsByLevel } from './components/pilotage/ExamsByLevel';
 import { OralsHub } from './components/pilotage/OralsHub';
 import { Guide } from './components/pilotage/Guide';
 import { Accounts } from './components/pilotage/Accounts';
+import { ArchivesIA } from './components/pilotage/ArchivesIA';
 import { useAuth } from './auth/AuthGate';
 import { useCloudSync } from './cloud/useCloudSync';
 import { CloudSetupPanel, CloudSyncChip } from './components/layout/CloudSync';
@@ -150,6 +151,25 @@ export default function App() {
 
   // Synchronisation en ligne (application Windows, site, téléphone) quand un compte en ligne est utilisé
   const sync = useCloudSync(auth, user, db, setDb);
+
+  // Archive cloud automatique après une période de stabilité, pour éviter une écriture à chaque frappe.
+  const cloudArchivePayload = JSON.stringify(db);
+  const lastCloudArchiveRef = useRef('');
+  useEffect(() => {
+    if (auth.mode !== 'firebase' || !auth.callFunction || cloudArchivePayload.length > 4_000_000) return;
+    if (lastCloudArchiveRef.current === cloudArchivePayload) return;
+    const timer = window.setTimeout(() => {
+      void auth.callFunction!('examensArchiverSession', {
+        sessionId: dbRef.current.uiState.activeDataset || 'session',
+        label: 'Sauvegarde automatique',
+        snapshot: cloudArchivePayload,
+        schemaVersion: 1
+      }).then(() => { lastCloudArchiveRef.current = cloudArchivePayload; })
+        .catch(error => console.warn('Sauvegarde cloud automatique indisponible', error));
+    }, 120000);
+    return () => window.clearTimeout(timer);
+  }, [auth, cloudArchivePayload]);
+
 
   // Sur téléphone, l'application s'ouvre sur la journée d'examen
   const [activeSection, setActiveSectionRaw] = useState('dashboard');
@@ -344,6 +364,7 @@ export default function App() {
       case 'sessions': return <Sessions db={db} updateDb={updateDb} />;
       case 'publication': return <PublicationControl db={db} updateDb={updateDb} go={setActiveSection} />;
       case 'historique': return <History db={db} updateDb={updateDb} />;
+      case 'archives-ia': return <ArchivesIA db={db} updateDb={updateDb} auth={auth} autoBackup={false} />;
       case 'import': return <ImportWizard db={db} updateDb={updateDb} />;
       case 'moteur-surveillance': return <SurveillanceEngine db={db} updateDb={updateDb} />;
       case 'moteur-oraux': return <OralEngine db={db} updateDb={updateDb} go={setActiveSection} />;
