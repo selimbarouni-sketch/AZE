@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Archive, BrainCircuit, Cloud, Download, RefreshCw, RotateCcw, Save, ShieldCheck } from 'lucide-react';
+import { Archive, BrainCircuit, RefreshCw, RotateCcw, Save, ShieldCheck } from 'lucide-react';
 import type { DB } from '../../types';
 import type { AuthProvider } from '../../auth/types';
 import { withAudit } from '../../domain/store';
@@ -69,7 +69,7 @@ export function ArchivesIA({db,updateDb,auth,autoBackup=true}:Props) {
       rooms:db.rooms.map(r=>({capacity:r.capacite,accessible:!!r.accessible,special:!!r.isSpecial})),
       surveillanceCount:Object.keys(db.planning||{}).length,
       studentsByClass:Object.entries(db.students.reduce((a,s)=>{a[s.classe]=(a[s.classe]||0)+1;return a;},{} as Record<string,number>)),
-      auditRecent:(db.audit||[]).slice(-30).map(e=>({date:e.at,action:e.action,details:e.details||''}))
+      auditRecent:(db.audit||[]).slice(-30).map(e=>({date:e.at,action:e.action}))
     });
     try {const r=await call<{answer:string}>('examensAssistantIA',{question:question.trim(),context});setAnswer(r.answer||'Aucune réponse.');}
     catch(e){setError((e as Error).message)} finally {setBusy('');}
@@ -86,7 +86,7 @@ export function ArchivesIA({db,updateDb,auth,autoBackup=true}:Props) {
     {tab==='archives' ? <>
       <Card title="Sauvegarde de la session active" actions={<Badge tone={auth.mode==='firebase'?'good':'warn'}>{auth.mode==='firebase'?'Cloud connecté':'Stockage local'}</Badge>}>
         <p className="text-sm text-slate-600 mb-3">Session : <strong>{current}</strong>. La sauvegarde contient les paramètres, les salles, les enseignants et l'ensemble des sessions enregistrées dans l'état courant.</p>
-        <div className="flex flex-wrap items-center gap-3"><Button onClick={()=>void save()} disabled={busy!==' '}><Save size={16}/>Sauvegarder maintenant</Button>{lastSaved&&<span className="text-xs text-slate-500">Dernière sauvegarde demandée : {lastSaved}</span>}</div>
+        <div className="flex flex-wrap items-center gap-3"><Button onClick={()=>void save()} disabled={!!busy}><Save size={16}/>Sauvegarder maintenant</Button>{lastSaved&&<span className="text-xs text-slate-500">Dernière sauvegarde demandée : {lastSaved}</span>}</div>
       </Card>
       <Card title="Historique des archives" actions={<Button variant="secondary" onClick={()=>void refresh()} disabled={!!busy}><RefreshCw size={15}/>Actualiser</Button>}>
         {archives.length===0?<p className="text-sm text-slate-500">Aucune archive cloud trouvée. Créez une sauvegarde pour démarrer l'historique.</p>:<div className="space-y-2">{archives.map(a=><div key={a.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3">
