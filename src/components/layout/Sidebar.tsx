@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   Settings, Users, Puzzle, Calendar, CalendarClock, Mail, Box, BarChart, Zap,
   ChevronDown, ChevronRight, ShieldCheck, LayoutDashboard, Layers,
-  ClipboardCheck, History as HistoryIcon, AlertOctagon, BookOpen, UserCog, LogOut, Eye, EyeOff, Radio
+  ClipboardCheck, History as HistoryIcon, AlertOctagon, BookOpen, UserCog, LogOut, Eye, EyeOff, Radio, Archive
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { STATUS_LABELS } from '../../domain/store';
@@ -38,7 +38,7 @@ export function Sidebar({
 
   useEffect(() => {
     const group =
-      ['dashboard', 'agenda', 'aujourdhui', 'sessions', 'publication', 'historique'].includes(activeSection) ? 'overview' :
+      ['dashboard', 'agenda', 'aujourdhui', 'sessions', 'publication', 'historique', 'archives-ia'].includes(activeSection) ? 'overview' :
       activeSection === 'vue-directe' ? (simpleMode ? 'live' : 'overview') :
       ['config', 'epreuves', 'import', 'data-eleves', 'data-profs', 'data-salles', 'data-amenagements', 'data-specialties'].includes(activeSection) ? 'prepare' :
       ['organization', 'moteur-surveillance', 'planning-rooms', 'planning-profs', 'oraux'].includes(activeSection) ? 'organize' :
@@ -141,6 +141,7 @@ export function Sidebar({
           <MenuItem id="sessions" label="Sessions d’examen" icon={Layers} />
           <MenuItem id="publication" label="Contrôle & publication" icon={ClipboardCheck} />
           <MenuItem id="historique" label="Versions & journal" icon={HistoryIcon} />
+          <MenuItem id="archives-ia" label="Archives & IA" icon={Archive} />
         </Group>}
         {simpleMode && <Group id="live" label="Suivi de session" icon={Radio}>
           <MenuItem id="vue-directe" label="Vue des épreuves en direct" icon={CalendarClock} />
