@@ -64,7 +64,6 @@ export function LiveExamView({ db, syncPhase }: Props) {
     acc[phaseOf(exam)]++;
     return acc;
   }, { 'programmee': 0, 'a-venir': 0, 'en-cours': 0, 'terminee': 0 });
-  const vacantPosts = exams.reduce((n, exam) => n + exam.rooms.reduce((sum, room) => sum + room.vacant, 0) + exam.vacantVolants, 0);
   const teacherAbsences = (db.incidents || []).filter(item => item.date === currentDate && item.type === 'absence' && !!item.teacherName);
   const liveAlerts = [
     ...exams.flatMap(exam => {
